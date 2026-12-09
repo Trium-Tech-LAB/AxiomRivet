@@ -6,9 +6,10 @@
 import type { Database } from "../database.types";
 import { estimateBySubject, type ReportRow } from "../sampled-audit/estimate";
 import { validatedFeatures } from "../validation/features";
-import { maskNumbers, maskPassageIn } from "./amounts";
+import { maskNumbers, shownPassage } from "./amounts";
 import { SENT_FRAGMENT_CHARS } from "./kinds";
-import { allIn, type Client } from "./reading.server";
+import { EXCHANGE_COLUMNS, type OfferExchange, showOfferExchanges } from "./offer-exchanges.server";
+import { allIn, type Client, fragmentsAround } from "./reading.server";
 import type { Detail } from "./register";
 import { withSources } from "./register.server";
 
@@ -97,6 +98,12 @@ export type DrawnItem = DrawnCommon &
         };
       }
     | {
+        type: "exchange";
+        /** R92b: an answer of the assistant that used the offer, as its asker read it. */
+        exchange: OfferExchange;
+        fileOfFragment: Record<string, string | null>;
+      }
+    | {
         type: "fragment";
         fragment: {
           id: string;
@@ -130,15 +137,15 @@ export async function readTenderAudits(supabase: Client, projectId: string, audi
   const drawn = await supabase
     .from("tender_sampled_audit_item")
     .select(
-      "id, finding_id, offer_item_id, scan_id, subject_key, subject_version, stratum, drawn_order",
+      "id, finding_id, offer_item_id, scan_id, exchange_id, subject_key, subject_version, stratum, drawn_order",
     )
     .eq("audit_id", audit.id)
     .order("drawn_order");
   fail("tender_sampled_audit_item", drawn.error);
   const items = drawn.data ?? [];
-  const ids = (key: "finding_id" | "offer_item_id" | "scan_id") =>
+  const ids = (key: "finding_id" | "offer_item_id" | "scan_id" | "exchange_id") =>
     items.flatMap((i) => (i[key] ? [i[key]] : []));
-  const [verdicts, report, findings, proposed, scans, validated] = await Promise.all([
+  const [verdicts, report, findings, proposed, scans, exchanges, validated] = await Promise.all([
     allIn(
       items.map((i) => i.id),
       (chunk, from, to) =>
@@ -170,6 +177,14 @@ export async function readTenderAudits(supabase: Client, projectId: string, audi
       supabase
         .from("tender_item_scan")
         .select("id, fragment_id, model, refused")
+        .in("id", chunk)
+        .order("id")
+        .range(from, to),
+    ),
+    allIn(ids("exchange_id"), (chunk, from, to) =>
+      supabase
+        .from("tender_assistant_exchange")
+        .select(EXCHANGE_COLUMNS)
         .in("id", chunk)
         .order("id")
         .range(from, to),
@@ -224,7 +239,14 @@ export async function readTenderAudits(supabase: Client, projectId: string, audi
   const proposal = new Map(proposed.map((p) => [p.id, p]));
   const writtenOf = new Map(written.map((w) => [w.item_id, w]));
   const scan = new Map(scans.map((c) => [c.id, c]));
+  const shown = await showOfferExchanges(supabase, exchanges);
+  const exchange = new Map(shown.exchanges.map((e) => [e.id, e]));
   const fragment = new Map(fragments.map((f) => [f.id, f]));
+  // What the neighbouring fragments write around a proposal's fragment (R92 review).
+  const aroundOf = await fragmentsAround(
+    supabase,
+    proposed.flatMap((p) => (p.fragment_id ? [p.fragment_id] : [])),
+  );
   const piece = new Map(pieces.map((p) => [p.id, p]));
   /** Where a fragment is: its piece and its place in it. */
   const where = (f: (typeof fragments)[number]): DrawnSource => {
@@ -277,12 +299,25 @@ export async function readTenderAudits(supabase: Client, projectId: string, audi
                 equipmentTag: w.equipment_tag,
                 // The passage as the register shows it: its amounts masked, read with the text
                 // around it at every place its fragment writes it.
-                passage: maskPassageIn(f.text, p.passage),
+                passage: shownPassage(f.text, p.passage, aroundOf.get(f.id)?.around ?? {}),
                 model: p.model ?? "",
                 source: where(f),
               },
             },
           ];
+        }
+        if (i.exchange_id) {
+          const e = exchange.get(i.exchange_id);
+          return e
+            ? [
+                {
+                  ...common,
+                  type: "exchange" as const,
+                  exchange: e,
+                  fileOfFragment: shown.fileOfFragment,
+                },
+              ]
+            : [];
         }
         const c = i.scan_id ? scan.get(i.scan_id) : undefined;
         const f = c ? fragment.get(c.fragment_id) : undefined;

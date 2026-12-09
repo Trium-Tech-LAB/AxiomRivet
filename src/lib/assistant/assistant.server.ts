@@ -45,7 +45,7 @@ const must = <T>(r: { data: T; error: { message: string; code?: string } | null 
 const nonEmpty = <T>(list: T[] | undefined) => (list && list.length > 0 ? list : undefined);
 
 /** The order of precedence recorded for the project by T, most binding kind first. */
-async function precedenceAt(db: Db, projectId: string, recordedAt: string) {
+export async function precedenceAt(db: Db, projectId: string, recordedAt: string) {
   const order = must(
     await db
       .from("precedence_order")
@@ -63,7 +63,7 @@ async function precedenceAt(db: Db, projectId: string, recordedAt: string) {
 
 type SearchRow = Database["public"]["Functions"]["assistant_search"]["Returns"][number];
 
-const labelsOf = (row: SearchRow): CitationLabels => ({
+export const labelsOf = (row: SearchRow): CitationLabels => ({
   phase: row.phase,
   piece: row.piece_kind,
   number: row.label_number,
@@ -71,7 +71,7 @@ const labelsOf = (row: SearchRow): CitationLabels => ({
   date: row.label_date,
 });
 
-const sentOf = (row: SearchRow): SentPassage => ({
+export const sentOf = (row: SearchRow): SentPassage => ({
   id: row.fragment_id,
   documentId: row.document_id,
   pieceKind: row.piece_kind,
@@ -79,16 +79,25 @@ const sentOf = (row: SearchRow): SentPassage => ({
   labels: labelsOf(row),
 });
 
+/** A question's search and what was searched, read under the asker's own session. */
+export type Gathered = {
+  recordedAt: string;
+  verdict: boolean;
+  search: (text: string, minMatched: number, byCoverage: boolean) => Promise<SearchRow[]>;
+  searched: {
+    filters: { phase: string[]; piece_kind: string[]; work_package_id: string | null };
+    pieces: string[];
+    undated_minutes: number;
+  };
+  filters: { phase?: string[]; piece_kind?: string[]; work_package_id?: string };
+};
+
 /**
- * Asks one question and stores the exchange. A question that asks for a verdict is answered with
- * its sources and the fixed "no opinion" sentence, without any call (R43 design decision 3). The
- * model is resolved only when a call is needed.
+ * Checks that the asker is an internal member of the project and prepares the question's search:
+ * the sources at (X, T) within the filters, and the undated minutes left out. Shared with any
+ * other store of exchanges, which asks the same question of the same sources.
  */
-export async function askQuestion(
-  db: Db,
-  resolve: () => Promise<AssistantModel>,
-  q: Question,
-): Promise<string> {
+export async function gatherQuestion(db: Db, q: Question): Promise<Gathered> {
   const level = must(await db.rpc("access_level", { p_project_id: q.projectId }));
   if (level !== "full" && level !== "limited")
     throw Object.assign(new Error("not found"), { code: "42501" });
@@ -96,7 +105,6 @@ export async function askQuestion(
   const recordedAt = q.recordedAt && q.recordedAt < now ? q.recordedAt : now;
   const phases = nonEmpty(q.filters.phase);
   const kinds = nonEmpty(q.filters.pieceKind);
-  const verdict = asksVerdict(q.question);
   const search = async (text: string, minMatched: number, byCoverage: boolean) =>
     must(
       await db.rpc("assistant_search", {
@@ -112,7 +120,6 @@ export async function askQuestion(
         p_limit: MAX_PASSAGES,
       }),
     );
-  // What was searched: the sources at (X, T) within the filters, and the undated minutes left out.
   const sources = must(
     await db.rpc("assistant_sources", {
       p_project_id: q.projectId,
@@ -131,45 +138,74 @@ export async function askQuestion(
     .eq("phase", "site_meeting")
     .is("meeting_on", null);
   if (undated.error) throw new Error(undated.error.message);
-  const searched = {
-    filters: {
-      phase: phases ?? [],
-      piece_kind: kinds ?? [],
-      work_package_id: q.filters.workPackageId ?? null,
+  return {
+    recordedAt,
+    verdict: asksVerdict(q.question),
+    search,
+    searched: {
+      filters: {
+        phase: phases ?? [],
+        piece_kind: kinds ?? [],
+        work_package_id: q.filters.workPackageId ?? null,
+      },
+      pieces: [...new Set(sources.map((s) => s.document_id))],
+      undated_minutes: minutesSearched ? (undated.count ?? 0) : 0,
     },
-    pieces: [...new Set(sources.map((s) => s.document_id))],
-    undated_minutes: minutesSearched ? (undated.count ?? 0) : 0,
+    filters: {
+      ...(phases ? { phase: phases } : {}),
+      ...(kinds ? { piece_kind: kinds } : {}),
+      ...(q.filters.workPackageId ? { work_package_id: q.filters.workPackageId } : {}),
+    },
   };
-  const filters = {
-    ...(phases ? { phase: phases } : {}),
-    ...(kinds ? { piece_kind: kinds } : {}),
-    ...(q.filters.workPackageId ? { work_package_id: q.filters.workPackageId } : {}),
-  };
+}
+
+/**
+ * The answer to a question that asks for a verdict: its sources only, passages holding at least
+ * two words of the question, the closest first, and the fixed "no opinion" sentence (R43 design
+ * decision 3). A fragment too short to stand as a citation never sets the bar for the others (S4).
+ */
+export async function verdictAnswer(g: Gathered, question: string) {
+  const found = (await g.search(withoutVerdict(question), 2, true)).filter(
+    (r) => norm(r.text).length >= MIN_PASSAGE_CHARS,
+  );
+  const best = Math.max(0, ...found.map((r) => r.matched));
+  const rows = found.filter((r) => r.matched === best);
+  const sentences = rows.map(
+    (r): StoredSentence => ({
+      lead: "",
+      text: `"${r.text}"`,
+      citations: [{ fragment_id: r.fragment_id, passage: r.text, labels: labelsOf(r) }],
+    }),
+  );
+  return { rows, sentences };
+}
+
+/**
+ * Asks one question and stores the exchange. A question that asks for a verdict is answered with
+ * its sources and the fixed "no opinion" sentence, without any call (R43 design decision 3). The
+ * model is resolved only when a call is needed.
+ */
+export async function askQuestion(
+  db: Db,
+  resolve: () => Promise<AssistantModel>,
+  q: Question,
+): Promise<string> {
+  const g = await gatherQuestion(db, q);
+  const recordedAt = g.recordedAt;
 
   let status: ExchangeStatus;
   let rows: SearchRow[];
   let kept: KeptAnswer = { sentences: [], removed: [], contradictions: [] };
   let model: string | null = null;
   let fixed: string[] = [];
-  if (verdict) {
-    // The sources only: passages holding at least two words of the question, the closest first.
-    // A fragment too short to stand as a citation never sets the bar for the others (S4).
-    const found = (await search(withoutVerdict(q.question), 2, true)).filter(
-      (r) => norm(r.text).length >= MIN_PASSAGE_CHARS,
-    );
-    const best = Math.max(0, ...found.map((r) => r.matched));
-    rows = found.filter((r) => r.matched === best);
-    kept.sentences = rows.map(
-      (r): StoredSentence => ({
-        lead: "",
-        text: `"${r.text}"`,
-        citations: [{ fragment_id: r.fragment_id, passage: r.text, labels: labelsOf(r) }],
-      }),
-    );
+  if (g.verdict) {
+    const answer = await verdictAnswer(g, q.question);
+    rows = answer.rows;
+    kept.sentences = answer.sentences;
     fixed = ["no_opinion"];
     status = kept.sentences.length > 0 ? "answered" : "not_found";
   } else {
-    rows = await search(q.question, 1, false);
+    rows = await g.search(q.question, 1, false);
     if (rows.length === 0) status = "not_found";
     else {
       const sent = rows.map(sentOf);
@@ -203,7 +239,7 @@ export async function askQuestion(
         question: q.question,
         as_of: q.asOf,
         recorded_at: recordedAt,
-        filters,
+        filters: g.filters,
         status,
         fixed,
         model_called: model !== null,
@@ -213,7 +249,7 @@ export async function askQuestion(
         sentences: status === "answered" ? kept.sentences : [],
         removed: kept.removed,
         contradictions: status === "answered" ? kept.contradictions : [],
-        searched,
+        searched: g.searched,
       })
       .select("id")
       .single(),

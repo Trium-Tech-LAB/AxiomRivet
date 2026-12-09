@@ -34,11 +34,15 @@ Rules:
  * The user message: the question and the passages in data blocks whose marker carries a random
  * nonce, so that a document cannot close a block and speak as the operator (invariant 7).
  */
-export function assistantPrompt(question: string, passages: SentPassage[]): Prompt {
+export function assistantPrompt(
+  question: string,
+  passages: SentPassage[],
+  system: string = ASSISTANT_SYSTEM,
+): Prompt {
   const nonce = randomBytes(8).toString("hex");
   const block = (lines: string[]) => [`<data-${nonce}>`, ...lines, `</data-${nonce}>`].join("\n");
   return {
-    system: ASSISTANT_SYSTEM,
+    system,
     user: [
       "Question:",
       block([cap(question)]),

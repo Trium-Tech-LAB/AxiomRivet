@@ -11,6 +11,7 @@ const SETTING = [
   "tests/db/tender-items.test.ts",
   "tests/db/tender-item-audit.test.ts",
   "tests/db/tender-quotes.test.ts",
+  "tests/db/tender-assistant.test.ts",
 ];
 
 export default defineConfig({

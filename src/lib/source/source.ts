@@ -14,6 +14,7 @@ const sourceSchema = z.union([
   }),
   z.object({ intakeFileId: z.uuid() }),
   z.object({ indexFileId: z.uuid() }),
+  z.object({ tenderFragmentId: z.uuid() }),
 ]) satisfies z.ZodType<Source>;
 
 /** The source viewer's one read, with the account's own rights. */

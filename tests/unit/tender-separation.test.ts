@@ -6,7 +6,9 @@ import { describe, expect, it } from "vitest";
 // its tables or its bucket, none of them reaches the model, and none issues a link to a file.
 // R90 opens one door in the second: the offer items proposal, in one server module, behind the
 // deployment's setting. R91 opens a second one: a quote read as a datasheet is, in one server
-// module, behind the same setting. The tests below name those doors and nothing else.
+// module, behind the same setting. R92b opens a third: a question to the assistant that includes
+// the offer, in one server module, behind the same setting. The tests below name those doors and
+// nothing else.
 
 const SRC = join(import.meta.dirname, "../../src");
 const OWN = [
@@ -42,9 +44,10 @@ describe("the tender file in the source", () => {
     // R89 adds the kind of result feedback names (R5a) and the two subjects of the validation
     // catalog, labelled like every other kind and subject.
     // R90 adds the kind of result of an item and the subject of the offer items proposal.
-    // R91 adds the kind of result of a row of a quote's comparison.
+    // R91 adds the kind of result of a row of a quote's comparison, R92b an exchange with the
+    // assistant that used the offer and its subject.
     const labels =
-      /\b[a-z_]*(only_in|unmatched)_tender\b|\btender_(finding|item|quote_row|offer_items|documents_as_priced|pricing_coverage): /g;
+      /\b[a-z_]*(only_in|unmatched)_tender\b|\btender_(finding|item|quote_row|offer_items|documents_as_priced|pricing_coverage|assistant_exchange|assistant): /g;
     const naming = files
       .filter((f) => !OWN.some((rule) => rule.test(f.name)) && !ALLOWED.has(f.name))
       .filter((f) =>
@@ -59,6 +62,9 @@ describe("the tender file in the source", () => {
     // model settings screen shows the deployment's setting. R91: the deadlines list the end of
     // a quote's validity, under a kind of their own that links to the quotes' screen. Nothing
     // else.
+    // R92: the source viewer opens a row of a pricing study through one function of the tender
+    // file, and the assessment and change order screens show its panel, one component. R92b: the
+    // assistant's screen shows the offer's source group, one component and two server functions.
     expect(naming).toEqual([
       "components/nav/SideNav.tsx",
       "components/steering/ItemLink.tsx",
@@ -66,8 +72,27 @@ describe("the tender file in the source", () => {
       "lib/deadlines/deadlines.server.ts",
       "lib/feedback/values.ts",
       "lib/llm.ts",
+      "lib/source/read.server.ts",
+      "routes/_app/projects.$projectId_.assistant.tsx",
+      "routes/_app/projects.$projectId_.change-orders.tsx",
+      "routes/_app/projects.$projectId_.review.tsx",
       "routes/_app/settings.model.tsx",
     ]);
+    const textOf = (name: string) => files.find((f) => f.name === name)?.text ?? "";
+    const tenderImports = (name: string) =>
+      [...textOf(name).matchAll(/from "[^"]*\/tender\/([^"]+)"/g)].map((m) => m[1]);
+    expect(tenderImports("lib/source/read.server.ts")).toEqual(["beside.server"]);
+    expect(textOf("lib/source/read.server.ts")).not.toMatch(/from\("tender|rpc\("[a-z_]*tender/);
+    for (const name of [
+      "routes/_app/projects.$projectId_.change-orders.tsx",
+      "routes/_app/projects.$projectId_.review.tsx",
+    ]) {
+      expect(tenderImports(name)).toEqual(["OfferBeside"]);
+      expect(textOf(name)).not.toMatch(/from\("tender|rpc\("[a-z_]*tender/);
+    }
+    const assistant = "routes/_app/projects.$projectId_.assistant.tsx";
+    expect(tenderImports(assistant)).toEqual(["OfferAssistant", "offer-assistant"]);
+    expect(textOf(assistant)).not.toMatch(/from\("tender|rpc\("[a-z_]*tender/);
     // The deadlines take one function of the tender file, which answers an account that does
     // not read it with nothing, and read no tender table themselves.
     const deadlines = files.find((f) => f.name === "lib/deadlines/deadlines.server.ts")?.text ?? "";
@@ -103,28 +128,58 @@ describe("the tender file in the source", () => {
     expect(shell).not.toMatch(/from\("tender/);
   });
 
-  it("reaches the model from two modules only: the offer items of R90, the quotes of R91", () => {
+  it("reaches the model from three modules only: the items of R90, the quotes of R91, the assistant of R92b", () => {
     const imports = /from "[^"]*\/(llm|model-settings\/[^"]*|[^"]*prompt)"/;
     const reaching = own.filter((f) => imports.test(f.text)).map((f) => f.name);
     expect(reaching).toEqual([
+      "lib/tender/assistant-prompt.ts",
+      "lib/tender/assistant.server.ts",
       "lib/tender/items-prompt.ts",
       "lib/tender/items-simulated.ts",
       "lib/tender/items.server.ts",
       "lib/tender/items.ts",
+      "lib/tender/offer-assistant.ts",
       "lib/tender/quotes-prompt.ts",
       "lib/tender/quotes.server.ts",
       "lib/tender/quotes.ts",
     ]);
     const text = (name: string) => own.find((f) => f.name === name)?.text ?? "";
-    // All but the two server modules take types from the adapter and nothing that runs.
-    const servers = ["lib/tender/items.server.ts", "lib/tender/quotes.server.ts"];
+    // All but the server modules take types from the adapter and nothing that runs; the
+    // assistant's prompt adds the offer's rules to R43's, whose builder it calls.
+    const servers = [
+      "lib/tender/assistant.server.ts",
+      "lib/tender/items.server.ts",
+      "lib/tender/offer-assistant.ts",
+      "lib/tender/quotes.server.ts",
+    ];
     for (const name of reaching.filter((n) => !servers.includes(n))) {
       const lines = text(name)
         .split("\n")
-        .filter((line) => imports.test(line));
+        .filter((line) => imports.test(line))
+        .filter(
+          (line) =>
+            !(
+              name === "lib/tender/assistant-prompt.ts" &&
+              line === 'import { ASSISTANT_SYSTEM, assistantPrompt } from "../assistant/prompt";'
+            ),
+        );
       expect(lines.length).toBeGreaterThan(0);
       for (const line of lines) expect(line).toMatch(/^import type /);
     }
+    // R92b: one module calls the assistant's model, once, with the prompt of one builder that
+    // refuses unless the setting was read as on, on passages masked first.
+    expect(own.filter((f) => /\.answerQuestion\(/.test(f.text)).map((f) => f.name)).toEqual([
+      "lib/tender/assistant.server.ts",
+    ]);
+    expect(text("lib/tender/assistant.server.ts").match(/\.answerQuestion\(/g)).toHaveLength(1);
+    expect(own.filter((f) => /offerAssistantPrompt\(/.test(f.text)).map((f) => f.name)).toEqual([
+      "lib/tender/assistant-prompt.ts",
+      "lib/tender/assistant.server.ts",
+    ]);
+    expect(text("lib/tender/assistant-prompt.ts")).toMatch(
+      /if \(settings\.tenderModel !== true\) throw new TenderTextWithheld\(\);/,
+    );
+    expect(text("lib/tender/assistant.server.ts")).toMatch(/maskForReading\(/);
     // One module calls the model, and one function of it does.
     const callers = own.filter((f) => /\.proposeOfferItems\(/.test(f.text)).map((f) => f.name);
     expect(callers).toEqual(["lib/tender/items.server.ts"]);
@@ -136,6 +191,7 @@ describe("the tender file in the source", () => {
     );
     expect(resolving).toEqual([
       'lib/tender/items.server.ts: "offer_item_proposal"',
+      'lib/tender/offer-assistant.ts: "assistant"',
       'lib/tender/quotes.server.ts: "datasheet_comparison"',
     ]);
     expect(own.filter((f) => /await compareQuote\(/.test(f.text)).map((f) => f.name)).toEqual([
@@ -168,6 +224,24 @@ describe("the tender file in the source", () => {
     expect(text("lib/tender/items-prompt.ts")).toMatch(
       /if \(settings\.tenderModel !== true\) throw new TenderTextWithheld\(\);/,
     );
+  });
+
+  it("leaves the offer out of every prompt, reply, reply sheet and export to the client (R92)", () => {
+    // The panel's module is imported by its component and the server functions only; what builds
+    // an assessment's prompt, its reply, the reply sheet or an export reads nothing of it.
+    const importing = files
+      .filter((f) => /from "(?:[^"]*\/tender\/|\.\/)beside(\.server)?"/.test(f.text))
+      .map((f) => f.name);
+    expect(importing).toEqual([
+      "components/tender/OfferBeside.tsx",
+      "lib/source/read.server.ts",
+      "lib/tender/beside.server.ts",
+      "lib/tender/tender.ts",
+    ]);
+    for (const f of files.filter((f) =>
+      /^lib\/(assessment|reply-sheet|comments|export|library|assistant)/.test(f.name),
+    ))
+      expect([f.name, /tender|OfferBeside/i.test(f.text)]).toEqual([f.name, false]);
   });
 
   it("issues no link to a stored file", () => {

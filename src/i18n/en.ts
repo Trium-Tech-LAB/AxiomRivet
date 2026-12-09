@@ -2007,6 +2007,7 @@ export const en = {
       tender_finding: "Finding of the tender file",
       tender_item: "Proposed item of the offer assumptions register",
       tender_quote_row: "Row of the comparison of a quote of the tender file",
+      tender_assistant_exchange: "Answer of the assistant that used the offer",
       remark_sort: "Proposed sort of a remark",
     },
     untriaged: "Not triaged",
@@ -3652,6 +3653,7 @@ export const en = {
       tender_pricing_coverage: "Tender file: pricing coverage",
       tender_offer_items: "Tender file: proposed offer assumptions",
       tender_priced_equipment: "Tender file: priced equipment against the requirements",
+      tender_assistant: "Tender file: the assistant with the offer as a source",
     },
   },
   steering: {
@@ -5520,6 +5522,58 @@ export const en = {
         },
       },
     },
+    offerAssistant: {
+      include: "Include the offer (internal, not contractual)",
+      includeHint:
+        "For this question only. The passages of the tender file it finds, amounts masked, are sent to the model provider; the answer is kept apart from your other questions.",
+      title: "Questions with the offer: internal, not contractual",
+      intro:
+        "Kept apart from your other questions: read by you while you read the tender file, and by the accounts that audit it. A citation of the offer is never a contract source and is never cited to the client. No amount is shown.",
+      none: "No question with the offer yet.",
+      label: {
+        internal: "Offer, internal",
+        submitted: "Offer, submitted",
+      },
+      dated: "dated {date}",
+      offerSent: {
+        one: "{count} passage of the offer was sent with the question",
+        other: "{count} passages of the offer were sent with the question",
+      },
+      noOffer: "No passage of the offer holds the question's words.",
+      settingOff:
+        "The deployment's setting that sends the tender file to the model is off: the offer cannot be included.",
+      errors: {
+        settingOff: "The deployment's setting is off: nothing was sent and nothing was recorded.",
+      },
+    },
+    beside: {
+      title: "From the offer: internal, not contractual",
+      intro:
+        "What the tender file holds on the same article numbers or equipment tags as the contract side. Read by the readers of the tender file only: it enters no proposed reply, no reply sheet and no export to the client. No amount is shown.",
+      noKey: "The contract side names no article number and no equipment tag: nothing to match.",
+      nothing: "Nothing of the offer shares {keys}.",
+      items: "Validated items of the offer assumptions ({count})",
+      rows: "Rows of the pricing studies ({count})",
+      byArticle: "article {article}",
+      byTag: "tag {tag}",
+      row: "row {row}",
+      mention: "price cell: {mention}",
+      priceStates: {
+        filled: "price cell filled",
+        empty: "price cell empty",
+        unread: "price cell not read",
+      },
+      viewer:
+        "The rows of the pricing study as the tender file holds them: the price column shows what its cell holds, never its value.",
+      columns: {
+        row: "Row",
+        article: "No.",
+        designation: "Designation",
+        quantity: "Quantity",
+        unit: "Unit",
+        price: "Price cell",
+      },
+    },
     quotes: {
       open: "Priced equipment",
       title: "Equipment priced in the quotes",
@@ -5709,6 +5763,11 @@ export const en = {
         cost: "Cost of the calls: {low} to {high} {currency}, from the prices recorded for this model.",
         noCost: "No price is recorded for this model: no cost is shown.",
         nothingLeft: "Every fragment of these pieces was already examined with this model.",
+        cut: {
+          one: "{count} fragment is longer than {chars} characters: the model reads only its first {chars}, and the rest of it is examined by no run. Read it by hand.",
+          other:
+            "{count} fragments are longer than {chars} characters: the model reads only their first {chars}, and the rest of them is examined by no run. Read them by hand.",
+        },
         cap: "Cap on the calls of this run",
         confirm: "Confirm and start",
         running: "Run in progress: {calls} of {cap} calls made. Keep this screen open.",
@@ -5735,6 +5794,8 @@ export const en = {
           settingOff: "The deployment's setting is off: nothing is sent to a model.",
           noProvider: "No model provider is configured.",
           nothingLeft: "Nothing is left to examine.",
+          modelChanged:
+            "The configured model changed since the estimate: nothing was started. Estimate the calls again.",
           cap: "The cap is between one call and the calls the estimate shows.",
           failed: "The run could not go on.",
         },
@@ -5769,6 +5830,27 @@ export const en = {
       shouldBeGaps: "should have been gaps",
       withMisses:
         "For the offer assumptions a model proposes, the sample also holds fragments the model was sent and proposed nothing in. There the rate is the share of those fragments that do write an item. It is not the share of all the items the model missed: an item missed in a fragment where the model proposed another one is not seen. An item is judged as the model wrote it, before any correction by a person.",
+      assistant: "Answers of the assistant that used the offer",
+      exchange: "Answer {order}",
+      withAnswers:
+        "For the answers of the assistant that used the offer, the sample also holds answers that found nothing. There the rate is the share of those answers whose sources did hold an answer. An answer is judged as its asker read it.",
+      exchangeStrata: {
+        finding: "Answer with citations",
+        no_gap: "Answer that found nothing",
+        other: "No-opinion answer",
+        all: "All",
+      },
+      exchangeHints: {
+        agreed:
+          "Each sentence states what its citations state, and a citation of the offer is not presented as the contract.",
+        wrong:
+          "A false alarm: a sentence states what its citations do not, or presents the offer as the contract.",
+        missed: "The answer is right, but the passages sent held more of the answer than it gives.",
+      },
+      notFoundHints: {
+        agreed: "The passages searched hold no answer to the question.",
+        missed: "The passages searched hold an answer that was not given.",
+      },
       offerItems: "Offer assumptions proposed by a model",
       proposal: "Proposal {order}",
       fragment: "Fragment {order}",
