@@ -128,6 +128,28 @@ function NoteCard({ note, data }: { note: Note; data: Data }) {
             <p className="text-sm text-amber-700 dark:text-amber-400">{t("notes.pendingBlock")}</p>
           )
         )}
+        {note.passages.withNumber > 0 && (
+          <p
+            data-testid="note-coverage"
+            className={
+              note.passages.examined < note.passages.withNumber
+                ? "text-sm text-amber-700 dark:text-amber-400"
+                : "text-sm text-muted-foreground"
+            }
+          >
+            {t(
+              note.passages.examined < note.passages.withNumber
+                ? "notes.coverageLeft"
+                : "notes.coverageDone",
+              { examined: note.passages.examined, total: note.passages.withNumber },
+            )}
+          </p>
+        )}
+        {note.passages.withoutItem > 0 && (
+          <p className="text-sm text-muted-foreground" data-testid="note-coverage-without-item">
+            {t.plural("notes.coverageWithoutItem", note.passages.withoutItem)}
+          </p>
+        )}
       </header>
       {data.canDecide && (
         <div className="flex flex-wrap items-center gap-3">
@@ -140,7 +162,7 @@ function NoteCard({ note, data }: { note: Note; data: Data }) {
                 {t("notes.proposed", run)}
               </span>
               {run.remaining > 0 && (
-                <Button variant="outline" disabled={busy} onClick={() => propose(run.next)}>
+                <Button variant="outline" disabled={busy} onClick={() => propose(0)}>
                   {t("notes.more")}
                 </Button>
               )}

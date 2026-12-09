@@ -633,6 +633,8 @@ export const en = {
     },
     import: "Import comments",
     codeCell: "Review code cell (e.g. B1)",
+    headerRow: "Row of the column headers",
+    headerRowOption: "Row {row}: {headers}",
     savedMapping: "Mapping of this project used.",
     changeMapping: "Change",
     duplicate: "This file was already imported. Nothing was duplicated.",
@@ -1095,6 +1097,23 @@ export const en = {
       written_acceptance: "Written acceptance",
       meeting_minutes: "Meeting minutes",
       note: "Note",
+      reply_sent: "Validated reply sent",
+    },
+    repliesSent: {
+      proposal: {
+        one: "{count} remark with a validated reply in this export is still open in the follow-up. Once the file is sent to the project manager, record it as answered.",
+        other:
+          "{count} remarks with a validated reply in this export are still open in the follow-up. Once the file is sent to the project manager, record them as answered.",
+      },
+      record: {
+        one: "File sent: record {count} remark as answered",
+        other: "File sent: record {count} remarks as answered",
+      },
+      recorded: {
+        one: "{count} remark recorded as answered.",
+        other: "{count} remarks recorded as answered.",
+      },
+      refused: "Not recorded: following these remarks is not within your role or work packages.",
     },
     recorded: "Recorded by {who} on {date}: {source}",
     notRecorded: "No status recorded: open.",
@@ -1232,6 +1251,8 @@ export const en = {
       callCap:
         "The monthly cap on model calls is reached: no further call is made this month. A deployment administrator can raise it in the model settings.",
       actionFailed: "The action failed. Nothing was recorded; try again.",
+      verdictWord:
+        "Not validated: the reply states a verdict (found: {words}). The tool flags gaps and certifies nothing, so it writes no such word in a reply. Reword it (say what was checked and against which passage), then validate.",
     },
     progress: "{done} of {total} assessed",
     searchFallback: {
@@ -1253,6 +1274,12 @@ export const en = {
     reject: "Reject",
   },
   export: {
+    replyWithheld: "Reply not written: its wording is to revise on the review screen.",
+    withheld: {
+      one: "{count} reply was not written: its wording holds a word the tool never writes. Revise it on the review screen, then export again.",
+      other:
+        "{count} replies were not written: their wording holds a word the tool never writes. Revise them on the review screen, then export again.",
+    },
     checksSheet: "Checks",
     checkHeaders: {
       deliverable: "Deliverable",
@@ -1406,6 +1433,10 @@ export const en = {
         "The list of fire safety checks to acknowledge changed since you read it: read it again.",
       wrongStage:
         "This revision is not at this stage, or a check has no result on its current values.",
+      noteChecksBlocking:
+        "A check of this calculation note shows a gap, is to run again, or was set aside as not applicable over a gap. Run it again, or have the note's revision approved in the checks' own circuit, where a gap is accepted by a derogation with its reason; then approve the index.",
+      noteNotExamined:
+        "Passages of this calculation note that hold a number were examined by no run. Continue its inventory on the Calculation notes screen, or verify with the reason for leaving them out.",
       noteNotSettled:
         "A calculation note of this index has not been read, has no inventory, or has items still pending: read the deposit, then settle its items on the Calculation notes screen.",
       noAccount: "No account has this e-mail.",
@@ -2622,6 +2653,23 @@ export const en = {
     },
   },
   register: {
+    noteChecks: {
+      title: "Checks of the note read at index {index}",
+      count: ": {count}",
+      none: "No check on the note read at this index.",
+      blocking: {
+        one: "{count} check holds the approval of this index: it shows a gap, is to run again, or was set aside as not applicable over a gap or over a rule revised since. The approval waits for it, unless the note's latest revision was approved in the checks' own circuit and nothing changed since.",
+        other:
+          "{count} checks hold the approval of this index: each shows a gap, is to run again, or was set aside as not applicable over a gap or over a rule revised since. The approval waits for them, unless the note's latest revision was approved in the checks' own circuit and nothing changed since.",
+      },
+      earlierIndex: {
+        one: "Index {index}: {count} check",
+        other: "Index {index}: {count} checks",
+      },
+      earlier:
+        "These checks of an earlier index showed a gap or were to run again, and no approved revision covers them. They do not hold the approval of this index: see that it answers them.",
+      open: "Open the checks",
+    },
     open: "Deliverables",
     title: "Deliverables",
     empty: "No document yet: add one or import a list.",
@@ -2666,7 +2714,7 @@ export const en = {
       deposit: "To deposit",
       visa: "Visa",
       sort: "Sort",
-      code: "Code to map",
+      code: "Review code to enter or map",
       done: "Cycle over",
     },
     statuses: { to_do: "To do", in_progress: "In progress", validated: "Validated" },
@@ -2717,6 +2765,9 @@ export const en = {
       indexFile: "File of the index (optional)",
       indexFileHint:
         "Imported as the execution document of this index, so that it is read: a calculation note is verified only once its inventory is settled.",
+      verifyReason: "Reason for verifying without the passages not examined",
+      returnCode: "Review code of the return",
+      recordReturnCode: "Record the code",
       verify: "Verified",
       approve: "Approve",
       returnIt: "Return",
@@ -2746,6 +2797,12 @@ export const en = {
       drop: "Drop",
       kept: "kept",
       dropped: "dropped",
+      contract: "Contract status: {status} ({basis})",
+      contractValidated: "validated by a person",
+      contractProposed: "proposed, not validated",
+      contractRework:
+        "Sent for rework: check who bears it before the design office reworks the document.",
+      contractBeforeRework: "To settle before any rework is asked of the design office.",
     },
     add: {
       open: "Add a document",
@@ -2918,6 +2975,10 @@ export const en = {
       stale: "Refused.",
       blocking: "Refused.",
       wrongStage: "This document is not at that step.",
+      noteChecksBlocking:
+        "A check of this calculation note shows a gap, is to run again, or was set aside as not applicable over a gap. Run it again, or have the note's revision approved in the checks' own circuit, where a gap is accepted by a derogation with its reason; then approve the index.",
+      noteNotExamined:
+        "Passages of this calculation note that hold a number were examined by no run. Continue its inventory on the Calculation notes screen, or verify with the reason for leaving them out.",
       noteNotSettled:
         "A calculation note of this index has not been read, has no inventory, or has items still pending: read the deposit, then settle its items on the Calculation notes screen.",
       depositSameAsEarlier:
@@ -3275,6 +3336,10 @@ export const en = {
     errors: {
       forbidden: "Your role does not allow this.",
       wrongStage: "This document is not at that step.",
+      noteChecksBlocking:
+        "A check of this calculation note shows a gap, is to run again, or was set aside as not applicable over a gap. Run it again, or have the note's revision approved in the checks' own circuit, where a gap is accepted by a derogation with its reason; then approve the index.",
+      noteNotExamined:
+        "Passages of this calculation note that hold a number were examined by no run. Continue its inventory on the Calculation notes screen, or verify with the reason for leaving them out.",
       noteNotSettled:
         "A calculation note of this index has not been read, has no inventory, or has items still pending: read the deposit, then settle its items on the Calculation notes screen.",
       linkRule:
@@ -4466,6 +4531,14 @@ export const en = {
     counts:
       "{checked} checked by the engine \u00b7 {reviewed} reviewed by a person \u00b7 {notApplicable} not applicable \u00b7 {pending} pending \u00b7 {rejected} rejected",
     noVerdict: "Counts only, never a single verdict on the note.",
+    coverageLeft:
+      "{examined} of {total} passages with a number examined. The verification of the index waits for the rest, or for the checker's reason for leaving it out.",
+    coverageDone: "{total} passages with a number, all examined.",
+    coverageWithoutItem: {
+      one: "{count} passage examined gave no item: the run found nothing to check there, or what it proposed was refused. Read it if the note is in doubt, and add what is missing by hand.",
+      other:
+        "{count} passages examined gave no item: the run found nothing to check there, or what it proposed was refused. Read them if the note is in doubt, and add what is missing by hand.",
+    },
     pendingBlock: "While an item is pending, the note does not leave internal checking.",
     noInventory: "No inventory yet: the note does not leave internal checking until it has one.",
     propose: "Propose the inventory",

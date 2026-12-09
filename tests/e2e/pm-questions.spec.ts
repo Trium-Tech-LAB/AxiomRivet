@@ -86,24 +86,18 @@ for (const locale of ["en", "fr"] as const) {
     await form.getByLabel(t("pmQuestions.due")).fill(TODAY);
     await form.getByRole("button", { name: t("pmQuestions.raise") }).click();
     const card = page.getByRole("article", { name: t("pmQuestions.reference", { number: 1 }) });
-    await expect(card.getByTestId("pm-question-status")).toHaveText(
-      t("pmQuestions.statuses.open"),
-    );
+    await expect(card.getByTestId("pm-question-status")).toHaveText(t("pmQuestions.statuses.open"));
     await expect(card.getByText(PASSAGE)).toBeVisible();
 
     // Exported for sending: the tool sends nothing.
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: t("pmQuestions.export.button") }).click();
-    expect((await download).suggestedFilename()).toBe(
-      `${t("pmQuestions.export.fileName")}.xlsx`,
-    );
+    expect((await download).suggestedFilename()).toBe(`${t("pmQuestions.export.fileName")}.xlsx`);
 
     // A person records it sent, then the answer, then closes it.
     await card.getByLabel(t("pmQuestions.sentDay")).fill(TODAY);
     await card.getByRole("button", { name: t("pmQuestions.markSent") }).click();
-    await expect(card.getByTestId("pm-question-status")).toHaveText(
-      t("pmQuestions.statuses.sent"),
-    );
+    await expect(card.getByTestId("pm-question-status")).toHaveText(t("pmQuestions.statuses.sent"));
     await card.getByLabel(t("pmQuestions.answerText")).fill("500 m3/h confirmé.");
     await card.getByLabel(t("pmQuestions.answerDay")).fill(TODAY);
     await card.getByRole("button", { name: t("pmQuestions.recordAnswer") }).click();
