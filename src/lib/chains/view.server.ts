@@ -289,9 +289,12 @@ export async function readChainView(
       replySheets: sheets,
       remarks: (remarks[index] ?? []).map((remark) => {
         const outgoing = links.filter((l) => l.fromId === remark.id);
+        // A remark only held here (it names a document its file is not attached to) follows no
+        // thread of this chain, so its absence from the next return says nothing.
+        const heldOnly = routes[index]?.get(remark.id)?.about === false;
         const threadSignal: ThreadSignal | null = confirmed.some((l) => l.fromId === remark.id)
           ? "raised_again"
-          : isLast || outgoing.some((l) => l.state === "proposed")
+          : isLast || heldOnly || outgoing.some((l) => l.state === "proposed")
             ? null
             : "not_raised_again";
         const mine = replies.filter((r) => r.link?.commentId === remark.id);
