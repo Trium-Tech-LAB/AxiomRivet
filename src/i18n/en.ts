@@ -1829,6 +1829,7 @@ export const en = {
       baseline_finding: "Finding of a baseline review",
       tender_finding: "Finding of the tender file",
       tender_item: "Proposed item of the offer assumptions register",
+      tender_quote_row: "Row of the comparison of a quote of the tender file",
       remark_sort: "Proposed sort of a remark",
     },
     untriaged: "Not triaged",
@@ -3175,6 +3176,7 @@ export const en = {
       tender_documents_as_priced: "Tender file: documents as priced against the signed baseline",
       tender_pricing_coverage: "Tender file: pricing coverage",
       tender_offer_items: "Tender file: proposed offer assumptions",
+      tender_priced_equipment: "Tender file: priced equipment against the requirements",
     },
   },
   steering: {
@@ -4451,6 +4453,8 @@ export const en = {
     none: "Nothing late or due soon in your projects.",
     alert: "Alert",
     questionsOverdue: "Overdue questions",
+    quotesValidity: "Quotes of the tender file whose validity ends (internal)",
+    quoteValidUntil: "prices valid until",
     figures: {
       documents_late: "Late documents",
       remarks_overdue: "Overdue remarks",
@@ -4613,6 +4617,9 @@ export const en = {
       quantity_differs: "Quantity that differs from the signed bill of quantities",
       quantity_units_differ: "Quantities in units that are not compared",
       pricing_quantity_not_compared: "Quantity not compared: not one written number",
+      priced_value_differs: "Value of a quote that differs from the requirement",
+      priced_value_to_compare: "Value of a quote to compare with the requirement",
+      priced_requirement_unanswered: "Requirement a quote does not answer",
     },
     comparison: {
       title: "As priced against as signed",
@@ -4813,6 +4820,7 @@ export const en = {
       passes: {
         documents_as_priced: "Tender documents as priced against the signed baseline",
         pricing_coverage: "Pricing coverage",
+        priced_equipment: "Priced equipment against the requirements",
       },
       readingOf: "{pass}: reading recorded on {date}",
       noReading:
@@ -4945,6 +4953,7 @@ export const en = {
         watch_points: "Watch points",
         questions: "Questions still open",
         offer_items: "Items of the offer assumptions register, validated",
+        priced_equipment: "Lines of the equipment list priced in a quote",
       },
       columns: {
         workPackage: "Work package",
@@ -4965,6 +4974,12 @@ export const en = {
         passage: "Passage",
         fate: "In the contract",
         proposedBy: "Proposed by a model",
+        designation: "Designation",
+        quote: "Quote",
+        supplierReference: "Supplier's reference of the quote",
+        quotedOn: "Date of the quote",
+        validUntil: "Prices valid until",
+        pricedReference: "Reference of the model priced",
       },
       noNote: "No note",
       export: {
@@ -4981,7 +4996,88 @@ export const en = {
           watchPoints: "Watch points",
           questions: "Questions",
           items: "Offer assumptions",
+          priced: "Priced equipment",
         },
+      },
+    },
+    quotes: {
+      open: "Priced equipment",
+      title: "Equipment priced in the quotes",
+      intro:
+        "Each supplier's or subcontractor's quote of the tender file, linked by a person to the lines of the equipment list it prices, then compared with the validated requirements of those lines' work packages, as a datasheet is. These are gaps and questions for a person to decide, not a verdict. Internal: nothing here is contractual, and nothing here is sent to the client.",
+      amounts:
+        "No amount is kept or shown: a quote is read without the amounts the tool recognises, and the amounts of a cited passage are shown as {mask}.",
+      back: "Tender file",
+      register: "Tender register",
+      empty: "The tender file holds no supplier's or subcontractor's quote.",
+      quote: "Quote {name}",
+      detail: {
+        title: "What the quote says of itself",
+        supplierReference: "Supplier's reference of the quote",
+        quotedOn: "Date of the quote",
+        validUntil: "Prices valid until",
+        record: "Record",
+        recorded: "Recorded by {name} on {date}.",
+        none: "Nothing recorded yet.",
+        proposal:
+          "The form is filled with what the rules read in the quote's text, for you to confirm or correct. Nothing is recorded until you do.",
+        proposalNone: "The rules read no reference and no date in the quote's text.",
+        deadline:
+          "The validity date appears in the deadlines of the accounts that read the tender file, and of nobody else, from {days} days before it.",
+      },
+      lines: {
+        title: "Lines of the equipment list this quote prices",
+        none: "Linked to no line yet: a quote is compared once it is linked.",
+        proposed: "Tags of the equipment list found in the quote's text",
+        link: "Link",
+        unlink: "Remove the link",
+        add: "Link another line",
+        choose: "Line of the equipment list",
+        noEquipment: "The equipment list of the project is empty.",
+        pricedReference: "Reference of the model priced",
+        recordReference: "Record the reference",
+        referenceStates: {
+          written: "The reference priced is written in the datasheet submitted for this line.",
+          not_written:
+            "Another reference than the one priced? The reference priced is not written in the datasheet submitted for this line. Information, not a gap.",
+          unread:
+            "The reference priced is too short to be looked for in the datasheet submitted for this line.",
+        },
+      },
+      comparison: {
+        title: "Comparison with the contract",
+        run: "Compare with the contract",
+        rerun: "Compare again",
+        running: "Comparing…",
+        settingOff:
+          "The deployment's setting that lets a model read the tender file is off: no quote is compared and nothing is sent. A deployment administrator turns it on from the model settings.",
+        meta: "Compared on {date} by {model}: {requirements} requirements offered, {removed} rows removed by the checks.",
+        notCompared: "Not compared yet.",
+        nothingFound:
+          "Nothing kept from this comparison: no characteristic and no requirement were matched.",
+        notShown: {
+          one: "{count} value found within its bound is not kept: fire safety, possible gaps only.",
+          other:
+            "{count} values found within their bound are not kept: fire safety, possible gaps only.",
+        },
+        stale: "The lines linked changed since this comparison: compare again.",
+        fireSafety:
+          "Fire safety: this quote prices equipment of a smoke control or sprinkler work package, or names fire safety equipment. Only possible gaps are kept.",
+        characteristic: "The quote states",
+        findings:
+          "A value that differs, a value to compare and a requirement the quote does not answer are findings of the tender register, where a person sorts them.",
+      },
+      errors: {
+        forbidden: "Your access does not allow this.",
+        invalid:
+          "Refused: a reference of at most 100 characters with no amount, and a validity date that is not before the quote's date.",
+        failed: "Nothing was recorded. Try again.",
+        settingOff: "The deployment's setting is off: no call was made and nothing was recorded.",
+        noProvider: "No model provider is configured: nothing was sent.",
+        notLinked: "Link the quote to a line of the equipment list first.",
+        cap: "The monthly cap of model calls is reached: nothing was sent.",
+        modelError:
+          "The model did not answer: the quote keeps its earlier comparison. Try again later.",
       },
     },
     items: {

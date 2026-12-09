@@ -1,15 +1,14 @@
 // R90: the prompt of the offer items proposal. The only prompt that holds text of a tender piece,
 // and only while the deployment's setting is on: the builder refuses otherwise.
 import type { Prompt } from "../llm";
-import { SENT_FRAGMENT_CHARS } from "./kinds";
+import { SENT_FRAGMENT_CHARS, TenderTextWithheld } from "./kinds";
 
 export const OFFER_ITEMS_PROMPT_VERSION = "offeritems-1";
 
 /** Fragment text sent to the model, as for a requirement proposal. */
 export const MAX_FRAGMENT_CHARS = SENT_FRAGMENT_CHARS;
 
-/** The deployment's setting is off: no prompt holds a character of a tender piece. */
-export class TenderTextWithheld extends Error {}
+export { TenderTextWithheld };
 
 const SYSTEM = `You read one fragment of a piece of the file a French building services contractor
 priced its offer from; its kind is given (technical_memo, supplier_quote, subcontractor_quote,

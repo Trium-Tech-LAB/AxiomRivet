@@ -18,7 +18,11 @@ export type TenderDismissReason = (typeof TENDER_DISMISS_REASONS)[number];
 export const TENDER_CHANGES = ["new", "unchanged", "changed", "lifted"] as const;
 export type TenderChange = (typeof TENDER_CHANGES)[number];
 
-export const TENDER_PASSES = ["documents_as_priced", "pricing_coverage"] as const;
+export const TENDER_PASSES = [
+  "documents_as_priced",
+  "pricing_coverage",
+  "priced_equipment",
+] as const;
 
 export type RegisterSource = {
   side: "tender" | "baseline";
@@ -109,11 +113,13 @@ export function questionLine(detail: Detail, sources: RegisterSource[]): Questio
 /**
  * Whether the export may name the kind of a finding. A kind of the pricing coverage says what
  * the pricing study holds (no row for an article, an empty price cell, a mention, another
- * quantity): it leaves only with the tender side. A kind of the comparison names a difference
- * between the tender documents and the signed ones, which the client wrote both.
+ * quantity), and a kind of the priced equipment what a quote holds (a value that differs, a
+ * requirement it does not answer): they leave only with the tender side. A kind of the
+ * comparison names a difference between the tender documents and the signed ones, which the
+ * client wrote both. Any other pass is read as internal.
  */
 export function kindLeaves(pass: string, line: QuestionLine) {
-  return pass !== "pricing_coverage" || line.tenderLeaves;
+  return pass === "documents_as_priced" || line.tenderLeaves;
 }
 
 export type SheetPiece = {
@@ -157,6 +163,19 @@ export type SheetItem = {
   workPackageIds: string[];
 };
 
+/** A line of the equipment list a quote prices (R91), as the sheet lists it. No amount. */
+export type SheetPriced = {
+  id: string;
+  tag: string;
+  designation: string;
+  quote: string;
+  supplierReference: string;
+  quotedOn: string;
+  validUntil: string;
+  pricedReference: string;
+  workPackageIds: string[];
+};
+
 export const PAIR_STATES = [
   "identical",
   "different",
@@ -174,6 +193,7 @@ export type HandoverGroup = {
   watchPoints: SheetFinding[];
   questions: SheetFinding[];
   items: SheetItem[];
+  priced: SheetPriced[];
 };
 
 /**
@@ -188,6 +208,7 @@ export function handoverSheet(input: {
   watchPoints: SheetFinding[];
   questions: SheetFinding[];
   items?: SheetItem[];
+  priced?: SheetPriced[];
 }): HandoverGroup[] {
   const known = new Set(input.workPackages.map((wp) => wp.id));
   const inGroup =
@@ -210,6 +231,7 @@ export function handoverSheet(input: {
         watchPoints: input.watchPoints.filter(mine),
         questions: input.questions.filter(mine),
         items: (input.items ?? []).filter(mine),
+        priced: (input.priced ?? []).filter(mine),
       };
     })
     .filter(
@@ -218,6 +240,7 @@ export function handoverSheet(input: {
           g.watchPoints.length +
           g.questions.length +
           g.items.length +
+          g.priced.length +
           PAIR_STATES.reduce((n, state) => n + g.pairs[state].length, 0) >
         0,
     );

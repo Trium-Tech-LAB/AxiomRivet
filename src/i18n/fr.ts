@@ -1855,6 +1855,7 @@ export const fr: Messages = {
       baseline_finding: "Constat d'une revue de la base marché",
       tender_finding: "Constat du dossier d'offre",
       tender_item: "Élément proposé du registre des hypothèses de l'offre",
+      tender_quote_row: "Ligne de la comparaison d'un devis du dossier d'offre",
       remark_sort: "Tri proposé d'une remarque",
     },
     untriaged: "Non trié",
@@ -3222,6 +3223,7 @@ export const fr: Messages = {
         "Dossier d'offre : pièces telles que chiffrées face à la base signée",
       tender_pricing_coverage: "Dossier d'offre : couverture du chiffrage",
       tender_offer_items: "Dossier d'offre : hypothèses de l'offre proposées",
+      tender_priced_equipment: "Dossier d'offre : matériel chiffré face aux exigences",
     },
   },
   steering: {
@@ -4508,6 +4510,8 @@ export const fr: Messages = {
     none: "Rien en retard ni proche de l'échéance dans vos projets.",
     alert: "Alerte",
     questionsOverdue: "Questions en retard",
+    quotesValidity: "Devis du dossier d'offre dont la validité se termine (interne)",
+    quoteValidUntil: "prix valables jusqu'au",
     figures: {
       documents_late: "Documents en retard",
       remarks_overdue: "Remarques en retard",
@@ -4672,6 +4676,9 @@ export const fr: Messages = {
       quantity_differs: "Quantité différente de celle de la DPGF signée",
       quantity_units_differ: "Quantités dans des unités qui ne se comparent pas",
       pricing_quantity_not_compared: "Quantité non comparée : ce n'est pas un seul nombre écrit",
+      priced_value_differs: "Valeur d'un devis qui diffère de l'exigence",
+      priced_value_to_compare: "Valeur d'un devis à comparer avec l'exigence",
+      priced_requirement_unanswered: "Exigence à laquelle un devis ne répond pas",
     },
     comparison: {
       title: "Le DCE chiffré face au marché signé",
@@ -4875,6 +4882,7 @@ export const fr: Messages = {
       passes: {
         documents_as_priced: "Pièces de la consultation telles que chiffrées face à la base signée",
         pricing_coverage: "Couverture du chiffrage",
+        priced_equipment: "Matériel chiffré face aux exigences",
       },
       readingOf: "{pass} : lecture enregistrée le {date}",
       noReading:
@@ -5007,6 +5015,7 @@ export const fr: Messages = {
         watch_points: "Points de vigilance",
         questions: "Questions encore ouvertes",
         offer_items: "Éléments du registre des hypothèses de l'offre, validés",
+        priced_equipment: "Lignes de la liste de matériel chiffrées dans un devis",
       },
       columns: {
         workPackage: "Lot",
@@ -5027,6 +5036,12 @@ export const fr: Messages = {
         passage: "Passage",
         fate: "Au marché",
         proposedBy: "Proposé par un modèle",
+        designation: "Désignation",
+        quote: "Devis",
+        supplierReference: "Référence du devis chez le fournisseur",
+        quotedOn: "Date du devis",
+        validUntil: "Prix valables jusqu'au",
+        pricedReference: "Référence du modèle chiffré",
       },
       noNote: "Sans note",
       export: {
@@ -5043,7 +5058,90 @@ export const fr: Messages = {
           watchPoints: "Points de vigilance",
           questions: "Questions",
           items: "Hypothèses de l'offre",
+          priced: "Matériel chiffré",
         },
+      },
+    },
+    quotes: {
+      open: "Matériel chiffré",
+      title: "Matériel chiffré dans les devis",
+      intro:
+        "Chaque devis de fournisseur ou de sous-traitant du dossier d'offre, lié par une personne aux lignes de la liste de matériel qu'il chiffre, puis comparé aux exigences validées des lots de ces lignes, comme l'est une fiche technique. Ce sont des écarts et des questions à trancher par une personne, pas un verdict. Interne : rien ici n'est contractuel, et rien ici n'est envoyé au client.",
+      amounts:
+        "Aucun montant n'est conservé ni affiché : un devis est lu sans les montants que l'outil reconnaît, et les montants d'un passage cité sont affichés {mask}.",
+      back: "Dossier d'offre",
+      register: "Registre de l'offre",
+      empty: "Le dossier d'offre ne contient aucun devis de fournisseur ou de sous-traitant.",
+      quote: "Devis {name}",
+      detail: {
+        title: "Ce que le devis dit de lui-même",
+        supplierReference: "Référence du devis chez le fournisseur",
+        quotedOn: "Date du devis",
+        validUntil: "Prix valables jusqu'au",
+        record: "Enregistrer",
+        recorded: "Enregistré par {name} le {date}.",
+        none: "Rien d'enregistré pour l'instant.",
+        proposal:
+          "Le formulaire est rempli avec ce que les règles lisent dans le texte du devis, à confirmer ou à corriger. Rien n'est enregistré tant que vous ne le faites pas.",
+        proposalNone: "Les règles ne lisent ni référence ni date dans le texte du devis.",
+        deadline:
+          "La date de validité apparaît dans les échéances des comptes qui lisent le dossier d'offre, et de personne d'autre, à partir de {days} jours avant.",
+      },
+      lines: {
+        title: "Lignes de la liste de matériel que ce devis chiffre",
+        none: "Lié à aucune ligne pour l'instant : un devis est comparé une fois lié.",
+        proposed: "Repères de la liste de matériel trouvés dans le texte du devis",
+        link: "Lier",
+        unlink: "Retirer le lien",
+        add: "Lier une autre ligne",
+        choose: "Ligne de la liste de matériel",
+        noEquipment: "La liste de matériel du projet est vide.",
+        pricedReference: "Référence du modèle chiffré",
+        recordReference: "Enregistrer la référence",
+        referenceStates: {
+          written:
+            "La référence chiffrée est écrite dans la fiche technique déposée pour cette ligne.",
+          not_written:
+            "Une autre référence que celle chiffrée ? La référence chiffrée n'est pas écrite dans la fiche technique déposée pour cette ligne. Information, pas un écart.",
+          unread:
+            "La référence chiffrée est trop courte pour être cherchée dans la fiche technique déposée pour cette ligne.",
+        },
+      },
+      comparison: {
+        title: "Comparaison avec le marché",
+        run: "Comparer avec le marché",
+        rerun: "Comparer à nouveau",
+        running: "Comparaison…",
+        settingOff:
+          "Le réglage du déploiement qui laisse un modèle lire le dossier d'offre est désactivé : aucun devis n'est comparé et rien n'est envoyé. Un administrateur du déploiement l'active depuis les réglages du modèle.",
+        meta: "Comparé le {date} par {model} : {requirements} exigences proposées, {removed} lignes retirées par les contrôles.",
+        notCompared: "Pas encore comparé.",
+        nothingFound:
+          "Rien de retenu de cette comparaison : aucune caractéristique et aucune exigence n'ont été rapprochées.",
+        notShown: {
+          one: "{count} valeur trouvée dans sa borne n'est pas conservée : sécurité incendie, écarts possibles seulement.",
+          other:
+            "{count} valeurs trouvées dans leur borne ne sont pas conservées : sécurité incendie, écarts possibles seulement.",
+        },
+        stale: "Les lignes liées ont changé depuis cette comparaison : comparez à nouveau.",
+        fireSafety:
+          "Sécurité incendie : ce devis chiffre du matériel d'un lot de désenfumage ou de sprinklage, ou nomme un matériel de sécurité incendie. Seuls les écarts possibles sont conservés.",
+        characteristic: "Le devis indique",
+        findings:
+          "Une valeur qui diffère, une valeur à comparer et une exigence à laquelle le devis ne répond pas sont des constats du registre de l'offre, où une personne les trie.",
+      },
+      errors: {
+        forbidden: "Votre accès ne le permet pas.",
+        invalid:
+          "Refusé : une référence de 100 caractères au plus et sans montant, et une date de validité qui ne précède pas la date du devis.",
+        failed: "Rien n'a été enregistré. Réessayez.",
+        settingOff:
+          "Le réglage du déploiement est désactivé : aucun appel n'a été fait et rien n'a été enregistré.",
+        noProvider: "Aucun fournisseur de modèle n'est configuré : rien n'a été envoyé.",
+        notLinked: "Liez d'abord le devis à une ligne de la liste de matériel.",
+        cap: "Le plafond mensuel d'appels au modèle est atteint : rien n'a été envoyé.",
+        modelError:
+          "Le modèle n'a pas répondu : le devis garde sa comparaison précédente. Réessayez plus tard.",
       },
     },
     items: {

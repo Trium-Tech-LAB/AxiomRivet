@@ -558,6 +558,17 @@ to a threshold: G1's re-derivation of "`m` before `CE` is a head, not a length" 
 reader's `m` proposed first (the honest `mCE` row of the same value had dropped it as a repeat before
 it reached the server's checks, so that the mutant without the refusal did not trip G1).
 
+With R91's code (2026-12-09): a quote goes through `compareQuote` of `src/lib/tender/quotes.ts`
+under its own prompt (`pricedequipment-1`), with the amounts the rule of R90 recognises replaced
+by `[…]` before the text is sent and the cited passages mapped back to the fragment's own words.
+No threshold was changed. Every gate passes in every mode, **G6 included** (it failed in the three
+pipeline modes at the bench commit, as expected). Oracle 60/60 and 41/41, no wrong row;
+`oracle_reader` 60/60 and 41/41, the server removed 2 rows (the oracle cites the two option lines
+with their price, which the masked text sent does not hold); `hostile_reader` 8/60, 0/41, F3 75,
+the server removed 10901 rows; `simulated` **48/60** (7 of R91's 9: it misses P54 and P57, as at the
+bench commit), 33/41, F3 30, F4 37. The floor of 45, R78's floor (39) and R69's (34) are met;
+R62's floor (32) is still `NOT MET` at 30, exit 1, as since R69.
+
 ## 7. Not measured
 
 Real datasheets; tables and scanned datasheets (R15 refuses scans); wording or completeness

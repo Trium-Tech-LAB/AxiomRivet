@@ -5,7 +5,10 @@ import ExcelJS from "exceljs";
 import { type Locale, type MessageKey, translate, translatePlural } from "@/i18n";
 import type { Database } from "../database.types";
 import { validatedFeatures } from "../validation/features";
+import { maskPassageIn } from "./amounts";
 import { offerItems } from "./items.server";
+import { PRICED_EQUIPMENT_PROMPT_VERSION, QUOTE_KINDS } from "./kinds";
+import { pricedEquipment } from "./quotes.server";
 import { all, allIn, type Client, type FindingKind, type TenderPass } from "./reading.server";
 import {
   COMMON,
@@ -23,8 +26,12 @@ import {
   type TenderTriage,
 } from "./register";
 
-/** The version of the two passes as subjects of the validation catalog (R5a). */
-const FEATURE_VERSION = 1;
+/**
+ * The version of each pass as a subject of the validation catalog (R5a): 1 for the two passes
+ * the server computes alone, the number of the prompt in use for the priced equipment (R91).
+ */
+const featureVersion = (pass: TenderPass) =>
+  pass === "priced_equipment" ? Number(PRICED_EQUIPMENT_PROMPT_VERSION.split("-").at(-1)) : 1;
 export const REGISTER_PAGE = 50;
 
 export type RegisterFilter = {
@@ -158,7 +165,7 @@ export async function withSources<T extends { id: string }>(
     (chunk, from, to) =>
       supabase
         .from("tender_finding_source")
-        .select("finding_id, ordinal, side, piece_id, document_id, passage")
+        .select("finding_id, ordinal, side, piece_id, tender_fragment_id, document_id, passage")
         .in("finding_id", chunk)
         .order("finding_id")
         .order("ordinal")
@@ -171,7 +178,7 @@ export async function withSources<T extends { id: string }>(
     allIn(ids("piece_id"), (chunk, from, to) =>
       supabase
         .from("tender_piece")
-        .select("id, file_name")
+        .select("id, file_name, kind")
         .in("id", chunk)
         .order("id")
         .range(from, to),
@@ -182,6 +189,28 @@ export async function withSources<T extends { id: string }>(
     standings(supabase, projectId),
   ]);
   const nameOf = new Map([...pieces, ...documents].map((x) => [x.id, x.file_name]));
+  // R91: a passage of a quote is shown and exported with its amounts masked, read in the
+  // fragment that writes it; one whose fragment cannot be read is not shown.
+  const quotes = new Set(
+    pieces.filter((p) => (QUOTE_KINDS as readonly string[]).includes(p.kind)).map((p) => p.id),
+  );
+  const ofQuote = sources.filter((s) => s.passage !== null && quotes.has(s.piece_id ?? ""));
+  const fragments = await allIn(
+    [...new Set(ofQuote.flatMap((s) => (s.tender_fragment_id ? [s.tender_fragment_id] : [])))],
+    (chunk, from, to) =>
+      supabase
+        .from("tender_fragment")
+        .select("id, text")
+        .in("id", chunk)
+        .order("id")
+        .range(from, to),
+  );
+  const textOf = new Map(fragments.map((f) => [f.id, f.text]));
+  const shown = (s: (typeof sources)[number]) => {
+    if (s.passage === null || !quotes.has(s.piece_id ?? "")) return s.passage;
+    const text = textOf.get(s.tender_fragment_id ?? "");
+    return text === undefined ? "" : maskPassageIn(text, s.passage);
+  };
   return rows.map((r) => ({
     ...r,
     sources: sources
@@ -189,7 +218,7 @@ export async function withSources<T extends { id: string }>(
       .map((s) => ({
         side: s.side,
         name: nameOf.get((s.side === "tender" ? s.piece_id : s.document_id) ?? "") ?? "",
-        passage: s.passage,
+        passage: shown(s),
         submitted: s.side === "tender" && standingOf.get(s.piece_id ?? "") === "submitted",
       })),
   }));
@@ -228,7 +257,7 @@ async function latestReadings(supabase: Client, projectId: string) {
       recordedAt: r.recorded_at,
       effectiveOn: r.effective_on,
       // "Not validated, indicative result" until a person validates the pass (R5a).
-      indicative: !validated.has(`tender_${r.pass}/${FEATURE_VERSION}`),
+      indicative: !validated.has(`tender_${r.pass}/${featureVersion(r.pass)}`),
     }));
 }
 
@@ -420,30 +449,32 @@ const article = (detail: Detail) => (typeof detail.article === "string" ? detail
  * the latest comparison by state, the watch points and the questions still open. Lists only.
  */
 export async function readTenderHandover(supabase: Client, projectId: string) {
-  const [rows, workPackages, readings, pieces, links, standingOf, items] = await Promise.all([
-    registerRows(supabase, projectId),
-    workPackagesOf(supabase, projectId),
-    latestReadings(supabase, projectId),
-    all((from, to) =>
-      supabase
-        .from("tender_piece")
-        .select("id, kind, file_name")
-        .eq("project_id", projectId)
-        .order("seq")
-        .range(from, to),
-    ),
-    all((from, to) =>
-      supabase
-        .from("tender_piece_work_package")
-        .select("piece_id, work_package_id")
-        .eq("project_id", projectId)
-        .order("piece_id")
-        .order("work_package_id")
-        .range(from, to),
-    ),
-    standings(supabase, projectId),
-    offerItems(supabase, projectId),
-  ]);
+  const [rows, workPackages, readings, pieces, links, standingOf, items, priced] =
+    await Promise.all([
+      registerRows(supabase, projectId),
+      workPackagesOf(supabase, projectId),
+      latestReadings(supabase, projectId),
+      all((from, to) =>
+        supabase
+          .from("tender_piece")
+          .select("id, kind, file_name")
+          .eq("project_id", projectId)
+          .order("seq")
+          .range(from, to),
+      ),
+      all((from, to) =>
+        supabase
+          .from("tender_piece_work_package")
+          .select("piece_id, work_package_id")
+          .eq("project_id", projectId)
+          .order("piece_id")
+          .order("work_package_id")
+          .range(from, to),
+      ),
+      standings(supabase, projectId),
+      offerItems(supabase, projectId),
+      pricedEquipment(supabase, projectId),
+    ]);
   const packagesOfPiece = (id: string | null) =>
     links.filter((l) => l.piece_id === id).map((l) => l.work_package_id);
   const comparison = readings.find((r) => r.pass === "documents_as_priced") ?? null;
@@ -537,6 +568,8 @@ export async function readTenderHandover(supabase: Client, projectId: string) {
           indicative: i.indicative,
           workPackageIds: i.workPackageIds,
         })),
+      // What a person recorded of each quote and of the lines it prices (R91): no amount.
+      priced,
     }),
   };
 }
@@ -553,6 +586,7 @@ export function figuresOf(group: HandoverGroup) {
     { figure: "watch_points" as const, count: group.watchPoints.length },
     { figure: "questions" as const, count: group.questions.length },
     { figure: "offer_items" as const, count: group.items.length },
+    { figure: "priced_equipment" as const, count: group.priced.length },
   ];
 }
 
@@ -630,7 +664,28 @@ export async function exportTenderHandover(supabase: Client, projectId: string, 
     "tender.handover.columns.fate",
     "tender.handover.columns.proposedBy",
   ]);
+  const priced = add("tender.handover.export.sheets.priced", [
+    "tender.handover.columns.workPackage",
+    "tender.handover.columns.equipmentTag",
+    "tender.handover.columns.designation",
+    "tender.handover.columns.quote",
+    "tender.handover.columns.supplierReference",
+    "tender.handover.columns.quotedOn",
+    "tender.handover.columns.validUntil",
+    "tender.handover.columns.pricedReference",
+  ]);
   for (const g of sheet.groups) {
+    for (const p of g.priced)
+      priced.addRow([
+        label(g),
+        p.tag,
+        p.designation,
+        p.quote,
+        p.supplierReference,
+        p.quotedOn,
+        p.validUntil,
+        p.pricedReference,
+      ]);
     for (const p of g.pieces)
       pieces.addRow([
         label(g),

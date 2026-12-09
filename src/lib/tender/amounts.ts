@@ -100,3 +100,47 @@ const ANY_NUMBER = new RegExp(`\\p{Nd}(?:(?:[.,${APOSTROPHES}]|${S}){0,2}\\p{Nd}
  * writes amounts with no currency beside them, which the rule of an amount does not see.
  */
 export const maskNumbers = (text: string) => maskAmounts(text).replace(ANY_NUMBER, AMOUNT_MASK);
+
+/**
+ * R91: a text as it is handed to be read for something other than its prices: each amount the
+ * rule recognises replaced by the mask, and the way back. `span` gives, for a range of the
+ * masked text, the range of the original that writes it; a range that starts or ends inside a
+ * mask takes the whole amount, so that a passage cut inside a mask never names part of one.
+ */
+export function maskForReading(text: string): {
+  text: string;
+  span: (start: number, end: number) => [number, number];
+} {
+  // Each piece of the masked text, with the range of the original it stands for.
+  const pieces: { at: number; length: number; from: number; to: number; masked: boolean }[] = [];
+  let masked = "";
+  let at = 0;
+  const push = (from: number, to: number, mask: boolean) => {
+    if (to <= from) return;
+    const written = mask ? AMOUNT_MASK : text.slice(from, to);
+    pieces.push({ at: masked.length, length: written.length, from, to, masked: mask });
+    masked += written;
+  };
+  for (const found of text.matchAll(new RegExp(AMOUNT, "giu"))) {
+    push(at, found.index, false);
+    push(found.index, found.index + found[0].length, true);
+    at = found.index + found[0].length;
+  }
+  push(at, text.length, false);
+  const original = (offset: number, end: boolean) => {
+    for (const p of pieces) {
+      const inside = end ? offset > p.at && offset <= p.at + p.length : offset < p.at + p.length;
+      if (!inside || offset < p.at) continue;
+      if (p.masked) return end ? p.to : p.from;
+      return p.from + (offset - p.at);
+    }
+    return text.length;
+  };
+  return {
+    text: masked,
+    span: (start, end) => {
+      const from = original(start, false);
+      return [from, end > start ? Math.max(from, original(end, true)) : from];
+    },
+  };
+}
