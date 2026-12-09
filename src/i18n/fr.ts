@@ -3059,7 +3059,7 @@ export const fr: Messages = {
       invalid: "Refusé.",
       duplicate: "Ce code est déjà au registre.",
       notAwaitingReturn:
-        "Cet indice ne prend pas de retour : il n’est pas déposé, ou ce fichier est déjà l’un de ses retours.",
+        "Cet indice ne prend pas de retour : il n’est pas déposé, l’entrée est passée à un indice suivant, ou ce fichier est déjà l’un de ses retours.",
       linkRule: "Refusé : le lien est retiré, ou le lot de ce retour est déjà envoyé.",
       prerequisiteSelf: "Un document ne peut pas s'attendre lui-même.",
       prerequisiteDuplicate: "Ce préalable est déjà enregistré.",

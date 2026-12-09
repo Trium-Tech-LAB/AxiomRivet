@@ -3017,7 +3017,7 @@ export const en = {
       invalid: "Refused.",
       duplicate: "This code is already in the register.",
       notAwaitingReturn:
-        "This index takes no return: it is not deposited, or this file is already one of its returns.",
+        "This index takes no return: it is not deposited, the entry has moved on to a later index, or this file is already one of its returns.",
       linkRule: "Refused: the link is withdrawn, or the package of this return is already sent.",
       prerequisiteSelf: "A document cannot wait on itself.",
       prerequisiteDuplicate: "This prerequisite is already recorded.",
