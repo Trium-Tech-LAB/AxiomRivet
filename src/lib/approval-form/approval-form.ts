@@ -155,10 +155,10 @@ export const saveApprovalTemplate = createServerFn({ method: "POST" })
       throw error;
     }
     if (!headers) return { ok: false as const, error: "unknownSheet" as const };
-    const read = headers as Record<string, string>;
+    const read = headers.headers as Record<string, string>;
     if (Object.values(read).some((h) => !h.trim() || h.length > 200))
       return { ok: false as const, error: "headerMissing" as const };
-    if (verdictHeaders(read).length > 0)
+    if (verdictHeaders(read).length > 0 || verdictHeaders(headers.labels).length > 0)
       return { ok: false as const, error: "verdictHeader" as const };
     const columns = Object.fromEntries(
       Object.entries(mapping.columns).flatMap(([field, column]) =>

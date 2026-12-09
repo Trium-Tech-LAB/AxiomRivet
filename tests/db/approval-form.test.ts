@@ -58,7 +58,7 @@ async function blankForm(lastRow = MAPPING.lastRow) {
 }
 
 async function saveTemplate(db: Db, project: string, bytes: Uint8Array, mapping = MAPPING) {
-  const headers = (await headersOf(bytes, mapping)) as Record<string, string>;
+  const headers = (await headersOf(bytes, mapping))?.headers as Record<string, string>;
   return db.rpc("save_approval_form_template", {
     p_project_id: project,
     p_sheet: mapping.sheet,
@@ -150,7 +150,15 @@ describe("R101 the approval request form", () => {
     const rows = await must(
       owner.db.from("approval_form_line").select("id, status").eq("datasheet_row_id", first.rowId),
     );
-    expect(rows.map((r) => r.status)).toEqual(["validated", "dropped", "validated"]);
+    expect(rows.map((r) => r.status).slice(0, 3)).toEqual(["validated", "dropped", "validated"]);
+    // A text of blanks and line breaks only is no text.
+    await must(
+      decide(owner.db, first.rowId, "validated", { ...first.proposal, difference: "\n\t " }),
+    );
+    const [blankDifference] = await must(
+      owner.db.rpc("approval_form_lines_in_force", { p_document_id: cta }),
+    );
+    expect(blankDifference?.difference).toBeNull();
     // Nothing is written but through the function, nothing is changed afterwards.
     const forged = await owner.db.from("approval_form_line").insert({
       project_id: projectId,
@@ -220,7 +228,7 @@ describe("R101 the approval request form", () => {
     expect(now.get(`B${MAPPING.lastRow + 2}`)).toBeUndefined();
   });
 
-  it("refuses a line with a verdict word in either language, whatever the write path", async () => {
+  it("shows and refuses at export a verdict word written past the server's check, in either language", async () => {
     const form = await readApprovalForm(owner.db, { projectId, documentId: cta });
     const line = form.lines.find((l) => l.decision?.status === "validated");
     if (!line) throw new Error("no validated line");
@@ -230,6 +238,8 @@ describe("R101 the approval request form", () => {
       await must(decide(owner.db, line.rowId, "validated", { ...line.proposal, difference: word }));
       const filled = await fillApprovalForm(owner.db, projectId, cta, blank);
       expect(filled).toMatchObject({ ok: false, error: "verdictWords" });
+      const shown = await readApprovalForm(owner.db, { projectId, documentId: cta });
+      expect(shown.lines.find((l) => l.rowId === line.rowId)?.verdictWords).toBe(true);
     }
     await must(decide(owner.db, line.rowId, "validated", line.proposal));
     expect((await fillApprovalForm(owner.db, projectId, cta, blank)).ok).toBe(true);

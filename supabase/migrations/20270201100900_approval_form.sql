@@ -33,7 +33,7 @@ $$;
 
 /**
  * The mapping of a form: the header cells (designation, makeModel, reference; each optional), the
- * line columns (article, required and proposed required, difference optional, each with the
+ * line columns (article, required, proposed and difference, each with the
  * header text it had on the row above the first line), and the rows of the line area. No header
  * cell lies inside the line area, and no column or cell is mapped twice.
  */
@@ -46,6 +46,7 @@ language sql immutable set search_path = '' as $$
     and p_first_row between 2 and 1000000
     and p_last_row between p_first_row and p_first_row + 999
     and p_columns ? 'article' and p_columns ? 'required' and p_columns ? 'proposed'
+    and p_columns ? 'difference'
     and not exists (
       select 1 from jsonb_each(p_columns) e
       where e.key not in ('article', 'required', 'proposed', 'difference')
@@ -73,7 +74,7 @@ $$;
 /** Text a person wrote into a line: normalized, bounded, no control character but line breaks. */
 create function public.approval_text_valid(p text) returns boolean
 language sql immutable set search_path = '' as $$
-  select p is nfc normalized and btrim(p) <> '' and char_length(p) <= 4000
+  select p is nfc normalized and p ~ '[^[:space:]]' and char_length(p) <= 4000
     and p !~ '[\x01-\x08\x0B\x0C\x0E-\x1F\x7F]';
 $$;
 
@@ -297,7 +298,8 @@ begin
     v_text := array[null, null, null, null]::text[];
   else
     v_text := array(
-      select nullif(normalize(btrim(t), nfc), '') from unnest(v_text) with ordinality u(t, i)
+      select case when t ~ '[^[:space:]]' then normalize(btrim(t, E' \t\r\n'), nfc) end
+      from unnest(v_text) with ordinality u(t, i)
       order by i);
   end if;
   perform pg_advisory_xact_lock(726101, hashtext(p_row_id::text));
@@ -344,6 +346,8 @@ declare
 begin
   perform public.require_aal2();
   perform public.require_scope_of('document', p_document_id);
+  perform public.require_approval_form_actor(
+    (select d.project_id from public.document d where d.id = p_document_id));
   select count(*)::integer into v_count
   from public.datasheet_row x
   join public.requirement r on r.id = x.requirement_id

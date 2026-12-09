@@ -3870,6 +3870,7 @@ export const en = {
       toDecide: "To decide",
       validated: "Validated",
       dropped: "Left out",
+      verdictWords: "Holds a verdict word",
     },
     cells: {
       designation: "Designation",
@@ -3912,12 +3913,12 @@ export const en = {
       notALine: "This line is no longer part of the form: reload the page.",
       stale: "The requirement of this line was decided again: compare the datasheet again.",
       missingText: "A validated line needs the article and the required characteristic.",
-      verdictWords:
-        "A line or a detail holds a verdict word: write the difference without a verdict.",
+      verdictWords: "A line or a detail holds a verdict word: write it without a verdict.",
       cellInLines: "A header cell lies inside the line area: choose another cell.",
       unknownSheet: "This sheet is not in the form.",
       headerMissing: "A mapped column has no header on the row above the first line.",
-      verdictHeader: "A mapped column asks for a verdict: the tool never fills such a column.",
+      verdictHeader:
+        "A mapped column or cell asks for a verdict or an opinion: the tool never fills it.",
       unreadable: "This file cannot be read as an Excel workbook.",
       missingFile: "Choose a file.",
       fileTooLarge: "This file is too large.",

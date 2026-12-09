@@ -2,6 +2,7 @@ import { createFileRoute, Link, useHydrated, useNavigate, useRouter } from "@tan
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
 import { z } from "zod";
+import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -216,7 +217,7 @@ function TemplateForm({ projectId, mapped }: { projectId: string; mapped: boolea
             name={field}
             label={t(`approvalForm.columns.${field}`)}
             placeholder="B"
-            required={field !== "difference"}
+            required
           />
         ))}
       </div>
@@ -352,9 +353,12 @@ function LineCard({
   return (
     <li className="flex flex-col gap-2 rounded-md border p-3" data-testid="approval-line">
       <div className="flex items-center gap-2">
-        <Badge variant={status === "validated" ? "default" : "outline"}>
-          {t(`approvalForm.statuses.${status ?? "toDecide"}`)}
+        <Badge variant={status === "validated" && !line.verdictWords ? "default" : "outline"}>
+          {t(
+            `approvalForm.statuses.${line.verdictWords ? "verdictWords" : (status ?? "toDecide")}`,
+          )}
         </Badge>
+        <FeedbackButton kind="datasheet_row" subjectId={line.rowId} />
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         {APPROVAL_LINE_FIELDS.map((field) => (

@@ -13,6 +13,7 @@ import {
   isLineRow,
   type LineTexts,
   lineVerdictWords,
+  opinionWords,
   proposedLine,
   type StoredTemplate,
   storedTemplateSchema,
@@ -110,25 +111,32 @@ export async function readApprovalForm(
     ...view,
     template,
     request,
-    lines: lineRows.map((row) => ({
-      rowId: row.id,
-      kind: row.kind,
-      proposal: proposedLine(
-        row,
-        row.requirement_version?.fragment_id
-          ? (articles.get(row.requirement_version.fragment_id) ?? null)
-          : null,
-      ),
-      decision: decisions.get(row.id) ?? null,
-    })),
+    lines: lineRows.map((row) => {
+      const decision = decisions.get(row.id) ?? null;
+      return {
+        rowId: row.id,
+        kind: row.kind,
+        proposal: proposedLine(
+          row,
+          row.requirement_version?.fragment_id
+            ? (articles.get(row.requirement_version.fragment_id) ?? null)
+            : null,
+        ),
+        decision,
+        // A validation recorded past the server's check (the function called directly) is shown
+        // as holding a verdict word, and the export refuses it: the database keeps no word list.
+        verdictWords: decision?.texts ? lineVerdictWords(decision.texts, row).length > 0 : false,
+      };
+    }),
   };
 }
 
 export type ApprovalFormRead = Awaited<ReturnType<typeof readApprovalForm>>;
 
 /**
- * The headers of the mapped columns, read on the row above the first line of the form's sheet.
- * Null when the sheet is missing.
+ * The headers of the mapped columns, read on the row above the first line of the form's sheet,
+ * and the label of each mapped header cell, read in the cell on its left. Null when the sheet is
+ * missing.
  */
 export async function headersOf(bytes: Uint8Array, mapping: ApprovalMapping) {
   const workbook = await loadWorkbook(bytes);
@@ -139,12 +147,24 @@ export async function headersOf(bytes: Uint8Array, mapping: ApprovalMapping) {
     const column = mapping.columns[field];
     if (column) headers[field] = cellText(sheet.getCell(`${column}${mapping.firstRow - 1}`)) ?? "";
   }
-  return headers;
+  const labels: string[] = [];
+  for (const ref of Object.values(mapping.headerCells)) {
+    if (!ref) continue;
+    const cell = sheet.getCell(ref);
+    const left =
+      Number(cell.col) > 1 ? sheet.getCell(Number(cell.row), Number(cell.col) - 1) : null;
+    const label = left ? cellText(left) : null;
+    if (label) labels.push(label);
+  }
+  return { headers, labels };
 }
 
-/** A header that asks for a verdict ("Conformité", "Compliance") is never a column we fill. */
-export const verdictHeaders = (headers: Record<string, string>) =>
-  Object.values(headers).flatMap((h) => findBannedWords(h));
+/**
+ * A header or a label that asks for a verdict ("Conformité", "Compliance") or for the project
+ * manager's opinion ("Avis", "Visa", "Approval") is never one the tool fills.
+ */
+export const verdictHeaders = (headers: Record<string, string> | string[]) =>
+  Object.values(headers).flatMap((h) => [...findBannedWords(h), ...opinionWords(h)]);
 
 export type ApprovalExportError =
   | "noTemplate"
@@ -242,19 +262,30 @@ export async function fillApprovalForm(
     const text = header[field];
     if (mapped && text) writes.push({ cell: mapped.cell, text });
   }
-  inForce.forEach((line, i) => {
+  let lineWrites = 0;
+  for (const [i, line] of inForce.entries()) {
     const row = template.first_row + i;
     for (const field of APPROVAL_LINE_FIELDS) {
       const mapped = template.columns[field];
       const text = line[field];
-      if (mapped && text) writes.push({ cell: `${mapped.column}${row}`, text });
+      if (!text) continue;
+      // Every column is mapped; a stored mapping that lost one never drops a person's text.
+      if (!mapped) return { ok: false, error: "layoutChanged" };
+      writes.push({ cell: `${mapped.column}${row}`, text });
+      lineWrites++;
     }
-  });
+  }
   // A row of the line area the sheet does not list yet is added empty: the area is bounded.
-  const filled = fillCells(bytes, template.sheet, writes, { createRows: true });
+  // The header cells are written only where the sheet has them; a row of the bounded line area
+  // the sheet does not list yet is added empty first.
+  const lineStart = writes.length - lineWrites;
+  const headerFilled = fillCells(bytes, template.sheet, writes.slice(0, lineStart));
+  const filled = fillCells(headerFilled.bytes, template.sheet, writes.slice(lineStart), {
+    createRows: true,
+  });
   // A cell that already holds something, is merged or is missing is never written over: the
   // person fixes the form rather than receiving it short of a value.
-  if (filled.blocked.length > 0)
-    return { ok: false, error: "cellsNotEmpty", cells: filled.blocked };
+  const blocked = [...headerFilled.blocked, ...filled.blocked];
+  if (blocked.length > 0) return { ok: false, error: "cellsNotEmpty", cells: blocked };
   return { ok: true, bytes: filled.bytes, lines: inForce.length };
 }

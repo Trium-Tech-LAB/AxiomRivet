@@ -66,6 +66,14 @@ describe("R101 the verdict words of a line", () => {
     expect(lineVerdictWords({ difference: "Débit inférieur de 500 m3/h." }, row())).toEqual([]);
   });
 
+  it("exempts the text of the requirement a person validated", () => {
+    const required = "Matériels conformes à FAB-STD-1";
+    const validated = row({
+      requirement_version: { fragment_id: "f1", text: required, passage: "Passage." },
+    });
+    expect(lineVerdictWords({ required }, validated)).toEqual([]);
+  });
+
   it("exempts the passages the row cites, and only those", () => {
     const quoted = "Les matériels seront conformes à la norme FAB-STD-1.";
     const cited = row({ requirement_passage: quoted });
@@ -77,6 +85,14 @@ describe("R101 the verdict words of a line", () => {
     expect(verdictHeaders({ difference: "Conformité" })).not.toEqual([]);
     expect(verdictHeaders({ difference: "Compliance" })).not.toEqual([]);
     expect(verdictHeaders({ difference: "Écart" })).toEqual([]);
+    // A column or a cell that asks for the project manager's opinion, in either language.
+    expect(verdictHeaders({ difference: "Avis du maître d'œuvre" })).not.toEqual([]);
+    expect(verdictHeaders(["Visa MOE"])).not.toEqual([]);
+    expect(verdictHeaders(["Approval status"])).not.toEqual([]);
+    expect(verdictHeaders(["Décision"])).not.toEqual([]);
+    expect(verdictHeaders(["Caractéristique demandée", "Désignation", "Marque et modèle"])).toEqual(
+      [],
+    );
   });
 });
 

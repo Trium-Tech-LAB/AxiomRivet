@@ -3927,6 +3927,7 @@ export const fr: Messages = {
       toDecide: "À décider",
       validated: "Validée",
       dropped: "Écartée",
+      verdictWords: "Contient un mot de verdict",
     },
     cells: {
       designation: "Désignation",
@@ -3970,13 +3971,13 @@ export const fr: Messages = {
       stale: "L'exigence de cette ligne a été décidée à nouveau : comparez à nouveau la fiche.",
       missingText: "Une ligne validée demande l'article et la caractéristique demandée.",
       verdictWords:
-        "Une ligne ou une information contient un mot de verdict : écrivez l'écart sans verdict.",
+        "Une ligne ou une information contient un mot de verdict : écrivez-la sans verdict.",
       cellInLines: "Une cellule d'en-tête est dans la zone des lignes : choisissez-en une autre.",
       unknownSheet: "Cette feuille n'est pas dans le formulaire.",
       headerMissing:
         "Une colonne cartographiée n'a pas d'en-tête sur la ligne au-dessus de la première.",
       verdictHeader:
-        "Une colonne cartographiée demande un avis : l'outil ne remplit jamais une telle colonne.",
+        "Une colonne ou une cellule cartographiée demande un verdict ou un avis : l'outil ne la remplit jamais.",
       unreadable: "Ce fichier ne se lit pas comme un classeur Excel.",
       missingFile: "Choisissez un fichier.",
       fileTooLarge: "Ce fichier est trop volumineux.",

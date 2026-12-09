@@ -7,7 +7,10 @@ import { verdictWordsOf } from "../assessment/verdict-words";
 export const APPROVAL_HEADER_FIELDS = ["designation", "makeModel", "reference"] as const;
 export type ApprovalHeaderField = (typeof APPROVAL_HEADER_FIELDS)[number];
 
-/** Columns of the line area. No field takes a verdict: a verdict cell is never written. */
+/**
+ * Columns of the line area, each one mapped: a person's validated text is never left out of the
+ * form. No field takes a verdict: a verdict cell is never written.
+ */
 export const APPROVAL_LINE_FIELDS = ["article", "required", "proposed", "difference"] as const;
 export type ApprovalLineField = (typeof APPROVAL_LINE_FIELDS)[number];
 
@@ -29,7 +32,7 @@ export const approvalMappingSchema = z
       article: column,
       required: column,
       proposed: column,
-      difference: column.optional(),
+      difference: column,
     }),
     firstRow: z.number().int().min(2).max(1_000_000),
     lastRow: z.number().int().min(2),
@@ -111,13 +114,53 @@ export function proposedLine(row: ComparedRow, articleRef: string | null): LineT
 
 /**
  * The verdict words of a person's line (invariant 1): the passages the row cites, stored and
- * checked by R22, are quoted source text and exempt; nothing the caller sends is.
+ * checked by R22, and the text of the requirement a person validated are exempt; nothing the
+ * caller sends is.
  */
 export function lineVerdictWords(texts: Partial<LineTexts>, row: ComparedRow): string[] {
-  const cited = [row.passage, row.requirement_passage, row.requirement_version?.passage].filter(
-    (p): p is string => !!p,
-  );
+  const cited = [
+    row.passage,
+    row.requirement_passage,
+    row.requirement_version?.passage,
+    row.requirement_version?.text,
+  ].filter((p): p is string => !!p);
   return [
     ...new Set(Object.values(texts).flatMap((text) => (text ? verdictWordsOf(text, cited) : []))),
   ];
+}
+
+/**
+ * Words of a header or a label that asks for the project manager's opinion or decision, in either
+ * language: a column or a cell so labelled is never one the tool fills (with the verdict words).
+ */
+const OPINION_WORDS = [
+  "avis",
+  "visa",
+  "d\u00e9cision",
+  "decision",
+  "approbation",
+  "agr\u00e9ment",
+  "agrement",
+  "accept\u00e9",
+  "accepte",
+  "refus\u00e9",
+  "refuse",
+  "statut",
+  "opinion",
+  "approval",
+  "approved",
+  "accepted",
+  "rejected",
+  "status",
+  "verdict",
+  "review",
+];
+
+/** The opinion words of a header or a label: whole words, case and accents as written or not. */
+export function opinionWords(label: string): string[] {
+  const words = label
+    .normalize("NFC")
+    .toLocaleLowerCase()
+    .split(/[^\p{L}\p{N}]+/u);
+  return OPINION_WORDS.filter((w) => words.includes(w));
 }
