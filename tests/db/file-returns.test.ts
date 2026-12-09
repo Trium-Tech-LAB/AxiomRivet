@@ -679,6 +679,19 @@ describe("a returned file answering several documents", () => {
     expect(view?.replies.map((r) => [r.returnId, r.link?.commentId, r.link?.state])).toEqual([
       [second.id, t.onP2, "confirmed"],
     ]);
+    // The assistant cites the file through the return the account reads.
+    const sources = await must(
+      limited.db.rpc("assistant_sources_at", {
+        p_project_id: t.projectId,
+        p_as_of: TODAY,
+        p_recorded_at: new Date().toISOString(),
+      }),
+    );
+    expect(
+      sources
+        .filter((s) => s.document_id === t.sheet)
+        .map((s) => [s.label_number, s.label_revision]),
+    ).toEqual([["P-2", "A"]]);
   });
 
   it("lets an office read whole a file whose remarks are all about its entries", async () => {
