@@ -127,6 +127,7 @@ describe("R98 digest", () => {
       interfaces: [],
       pmQuestions: [],
       lateReturns: [],
+      snags: [],
       supplies: [
         supplyOf({ ...base, equipmentId: "late", neededOn: "2027-02-22" }, false),
         supplyOf({ ...base, equipmentId: "soon", neededOn: "2027-02-23" }, false),

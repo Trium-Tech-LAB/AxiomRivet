@@ -13,6 +13,7 @@ import {
   itemsIn,
   type NoteIn,
   refusalCounts,
+  type SnagIn,
   type SteeringInput,
   steeringAlerts,
   steeringLists,
@@ -57,6 +58,21 @@ const supply = (equipmentId: string, workPackageId: string, over: Partial<Supply
     },
     false,
   );
+
+const snag = (
+  id: string,
+  workPackageId: string | null,
+  state: SnagIn["state"],
+  dueOn: string | null,
+): SnagIn => ({
+  id,
+  reference: id.toUpperCase(),
+  description: "Snag",
+  workPackageId,
+  state,
+  dueOn,
+  inLatestList: true,
+});
 
 function input(over: Partial<SteeringInput> = {}): SteeringInput {
   return {
@@ -239,6 +255,15 @@ function input(over: Partial<SteeringInput> = {}): SteeringInput {
       }),
       // Latest day to order 2026-06-23, past the 7-day window: in neither list.
       supply("e5", "B", { neededOn: "2026-08-18", leadWeeks: 8 }),
+    ],
+    // R104: a snag to clear and overdue on A, one cleared on B, one accepted, one of no package,
+    // one absent from the latest list (in no figure).
+    snags: [
+      snag("s1", "A", "open", "2026-06-01"),
+      snag("s2", "B", "cleared", "2026-06-01"),
+      snag("s3", "A", "accepted", "2026-06-01"),
+      snag("s4", null, "refused", null),
+      { ...snag("s5", "A", "open", "2026-06-01"), inLatestList: false },
     ],
     ...over,
   };
