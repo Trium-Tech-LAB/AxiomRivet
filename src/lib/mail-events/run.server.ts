@@ -57,7 +57,8 @@ const codeOf = (error: unknown) => {
 
 /**
  * Whether the person reads the event's object now, through their own policies: the one check
- * that decides who receives an e-mail. A read refused counts as not reading.
+ * that decides who receives an e-mail. Policies hide a row without an error; an error (a token
+ * refused, the API down) is a failure of the run, never "not a reader".
  */
 async function reads(client: Client, event: MailEvent): Promise<boolean> {
   const { data, error } = await client
@@ -65,10 +66,11 @@ async function reads(client: Client, event: MailEvent): Promise<boolean> {
     .select("id")
     .eq("id", event.object_id)
     .maybeSingle();
-  return !error && data !== null;
+  if (error) throw Object.assign(new Error("read"), { code: `read_${error.code ?? "unknown"}` });
+  return data !== null;
 }
 
-async function handle(service: Client, ids: string[], outcome: "sent" | "no_server" | "expired") {
+async function handle(service: Client, ids: string[], outcome: "sent" | "no_server") {
   if (ids.length === 0) return;
   const { error } = await service.from("mail_event_handled").upsert(
     ids.map((event_id) => ({ event_id, outcome })),
@@ -95,6 +97,13 @@ export async function runMailEvents(run: MailEventRun): Promise<MailEventReport>
     notEligible: 0,
     failed: {},
   };
+  // A backlog older than a day is expired in bulk first, whether e-mail is on or not.
+  const expired = await run.service.rpc("mail_events_expire", {
+    p_before: new Date(now() - MAIL_EVENT_MAX_AGE_MS).toISOString(),
+    ...(run.projectId && { p_project_id: run.projectId }),
+  });
+  if (expired.error) throw Object.assign(new Error("expire"), { code: expired.error.code });
+  report.expired = expired.data ?? 0;
   const due = await run.service.rpc("mail_events_due", {
     p_before: new Date(windowStart(now(), run.windowMinutes)).toISOString(),
     p_limit: MAIL_EVENT_BATCH,
@@ -112,14 +121,7 @@ export async function runMailEvents(run: MailEventRun): Promise<MailEventReport>
     report.noServer = events.length;
     return report;
   }
-  const stale = events.filter((e) => now() - Date.parse(e.created_at) > MAIL_EVENT_MAX_AGE_MS);
-  await handle(
-    run.service,
-    stale.map((e) => e.id),
-    "expired",
-  );
-  report.expired = stale.length;
-  const fresh = events.filter((e) => !stale.includes(e));
+  const fresh = events;
 
   // Who may receive each event, before each person's own read.
   const eventsOf = new Map<string, MailEvent[]>();
@@ -145,19 +147,19 @@ export async function runMailEvents(run: MailEventRun): Promise<MailEventReport>
   const preferenceOf = new Map(preferences.map((p) => [p.user_id, p]));
 
   for (const [userId, theirs] of eventsOf) {
+    const record = async (
+      list: MailEvent[],
+      outcome: "opted_out" | "not_reader" | "not_eligible" | "failed",
+    ) => {
+      if (list.length === 0) return;
+      const { error } = await run.service.from("mail_delivery").upsert(
+        list.map((e) => ({ event_id: e.id, user_id: userId, outcome })),
+        { onConflict: "event_id,user_id", ignoreDuplicates: true },
+      );
+      if (error) throw Object.assign(new Error("delivery"), { code: error.code });
+    };
     try {
       const preference = preferenceOf.get(userId);
-      const record = async (
-        list: MailEvent[],
-        outcome: "opted_out" | "not_reader" | "not_eligible",
-      ) => {
-        if (list.length === 0) return;
-        const { error } = await run.service.from("mail_delivery").upsert(
-          list.map((e) => ({ event_id: e.id, user_id: userId, outcome })),
-          { onConflict: "event_id,user_id", ignoreDuplicates: true },
-        );
-        if (error) throw Object.assign(new Error("delivery"), { code: error.code });
-      };
       const optedOut = theirs.filter((e) => preference?.mail_opt_out.includes(e.kind));
       await record(optedOut, "opted_out");
       report.optedOut += optedOut.length;
@@ -227,6 +229,9 @@ export async function runMailEvents(run: MailEventRun): Promise<MailEventReport>
     } catch (failure) {
       const code = codeOf(failure);
       report.failed[code] = (report.failed[code] ?? 0) + 1;
+      // Each event of this person not yet recorded is recorded as failed: never sent later, and
+      // never a silent gap in the records.
+      await record(theirs, "failed").catch(() => undefined);
     }
   }
   await handle(

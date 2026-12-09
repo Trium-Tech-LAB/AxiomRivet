@@ -16,9 +16,15 @@ const secret = process.env.AXR_DIGEST_JWT_SECRET ?? "";
 delete process.env.AXR_DIGEST_JWT_SECRET;
 const publicUrl = process.env.AXR_PUBLIC_URL?.replace(/\/+$/, "") ?? "";
 const window = Number(process.env.AXR_MAIL_WINDOW_MINUTES ?? "15");
-const windowMinutes = Number.isInteger(window) && window >= 1 && window <= 1440 ? window : 15;
+// At most 12 hours: an event older than a day when its window is taken expires unsent.
+const windowMinutes = Number.isInteger(window) && window >= 1 && window <= 720 ? window : 15;
 
-const mailOn = mailEnabled() && secret.length >= 32;
+const mailOn = mailEnabled();
+if (mailOn && secret.length < 32) {
+  // E-mail is on but the reads as each person cannot be signed: handle nothing, fail loudly.
+  console.log("mail-events: AXR_DIGEST_JWT_SECRET is not set, nothing handled");
+  process.exit(1);
+}
 if (mailOn) {
   try {
     await verifyMail();

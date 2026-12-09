@@ -70,7 +70,9 @@ create table public.mail_delivery (
   id uuid primary key default gen_random_uuid(),
   event_id uuid not null references public.mail_event (id) on delete cascade,
   user_id uuid not null references auth.users (id) on delete cascade,
-  outcome text not null check (outcome in ('mailed', 'opted_out', 'not_reader', 'not_eligible')),
+  -- failed: the person's step failed (a read, the claim): nothing sent, never retried.
+  outcome text not null
+    check (outcome in ('mailed', 'opted_out', 'not_reader', 'not_eligible', 'failed')),
   batch_id uuid references public.mail_batch (id) on delete cascade,
   created_at timestamptz not null default now(),
   check ((outcome = 'mailed') = (batch_id is not null)),
@@ -95,7 +97,13 @@ begin
       with check ((select public.require_aal2()))', v_table);
     -- No permissive policy: no account reads or writes it.
     execute format('revoke all on public.%1$s from anon, authenticated, service_role', v_table);
-    execute format('grant select, insert on public.%1$s to service_role', v_table);
+    -- The outbox is written by the triggers alone: the service role reads it and records the
+    -- handling, never queues an event.
+    if v_table = 'mail_event' then
+      execute format('grant select on public.%1$s to service_role', v_table);
+    else
+      execute format('grant select, insert on public.%1$s to service_role', v_table);
+    end if;
   end loop;
 end;
 $$;
@@ -108,11 +116,14 @@ grant update (mail_opt_out) on public.person_preference to authenticated;
 
 -- Writing the events -------------------------------------------------------------------------
 
-/** The office a register entry is assigned to now, or null. */
+/** The design office a register entry is assigned to now, or null (ours, or nobody's). */
 create function public.mail_entry_party(p_entry_id uuid) returns uuid
 language sql stable security definer set search_path = '' as $$
-  select r.party_id from public.register_entry_party r
-  where r.entry_id = p_entry_id order by r.seq desc limit 1;
+  select a.party_id from (
+    select r.party_id from public.register_entry_party r
+    where r.entry_id = p_entry_id order by r.seq desc limit 1
+  ) a join public.party y on y.id = a.party_id
+  where y.kind <> 'internal';
 $$;
 
 /** Whether an account acts as a member, not withdrawn, of an office other than ours. */
@@ -213,6 +224,26 @@ $$;
 
 -- Reading them, for the command only ----------------------------------------------------------
 
+/**
+ * Events taken too late to be worth an e-mail (the timer stopped, or the events were turned off),
+ * handled as expired in one statement, so that a backlog never holds the fresh ones back (of one
+ * project: tests).
+ */
+create function public.mail_events_expire(p_before timestamptz, p_project_id uuid default null)
+returns integer
+language sql security definer set search_path = '' as $$
+  with done as (
+    insert into public.mail_event_handled (event_id, outcome)
+    select e.id, 'expired' from public.mail_event e
+    where e.created_at < p_before
+      and (p_project_id is null or e.project_id = p_project_id)
+      and not exists (select 1 from public.mail_event_handled h where h.event_id = e.id)
+    on conflict (event_id) do nothing
+    returning 1
+  )
+  select count(*)::integer from done;
+$$;
+
 /** Events older than the window and not handled yet, oldest first (of one project: tests). */
 create function public.mail_events_due(
   p_before timestamptz, p_limit integer, p_project_id uuid default null
@@ -254,5 +285,7 @@ $$;
 
 revoke execute on function public.mail_kind_to_us, public.mail_entry_party,
   public.mail_office_member, public.mail_event_write, public.mail_on_insert,
-  public.mail_events_due, public.mail_event_candidates from public, anon, authenticated;
-grant execute on function public.mail_events_due, public.mail_event_candidates to service_role;
+  public.mail_events_expire, public.mail_events_due, public.mail_event_candidates
+  from public, anon, authenticated, service_role;
+grant execute on function public.mail_events_expire, public.mail_events_due,
+  public.mail_event_candidates to service_role;

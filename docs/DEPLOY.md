@@ -442,7 +442,7 @@ not, nothing is claimed or sent and the command fails, so the next run sends tha
 **Operator choice; on as soon as e-mail is on** (R97). Every 5 minutes
 `axiomrivet-mail-events.timer` runs `axr mail-events`. Each event below is recorded, ids only, in
 `mail_event` when it happens; the command takes the events of each finished window of
-`AXR_MAIL_WINDOW_MINUTES` (15 by default, set in `axiomrivet.conf`) and sends each person one
+`AXR_MAIL_WINDOW_MINUTES` (15 by default, at most 720, set in `axiomrivet.conf`) and sends each person one
 e-mail for all the events of that window they may receive:
 
 - to the members of a design office: an order sent to it, an index of its own returned, a rework
@@ -461,13 +461,15 @@ token): a person whose access was withdrawn, or who does not read that entry, re
   kind its label, its count and a link to the screen where it is. No project name, no code, no
   title, no remark, passage, file name, party or person.
 - **Records.** Each event handled (`mail_event_handled`), each person looked at
-  (`mail_delivery`: mailed, opted out, not a reader, not eligible) and each e-mail
+  (`mail_delivery`: mailed, opted out, not a reader, not eligible, failed) and each e-mail
   (`mail_batch`, and `mail_batch_failure` when the server refused it) is an inserted row, read
   by nobody through the API. A delivery is recorded before the e-mail goes, so a second or
   concurrent run sends no event twice; a refused e-mail is not retried.
 - **Without a mail server** (no `AXR_SMTP_URL`), the command handles the events and sends nothing;
-  the status page says that e-mail is off. An event taken more than a day after it happened
-  (the timer stopped) is handled as expired and sends nothing. If the SMTP server does not answer,
+  the status page says that e-mail is off. An event more than a day old (the timer stopped, or
+  the e-mails were turned off) is handled as expired and sends nothing. With e-mail on and no
+  signing secret, the command handles nothing and fails. A read that fails (a token the database
+  refuses, the API down) fails that person's events, never counts them as not read. If the SMTP server does not answer,
   nothing is handled and the command fails, so the next run sends these events.
 - **Logs.** One line of counts (events, e-mails, opted out, not readers, not eligible, expired,
   failures by code): `journalctl -u axiomrivet-mail-events`.

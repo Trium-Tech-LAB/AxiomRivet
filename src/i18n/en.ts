@@ -28,7 +28,7 @@ export const en = {
     allHealthy: "Every part is healthy.",
     someFailed: "Some parts are not healthy: run sudo axr status on the server.",
     mail: {
-      on: "A mail server is set up: invitations, codes, the daily digest and event e-mails are sent.",
+      on: "A mail server is set up: invitations and codes are sent, and the daily digest and event e-mails unless the operator turned them off.",
       off: "No mail server is set up: no e-mail is sent, neither the daily digest nor the event e-mails.",
     },
     parts: {

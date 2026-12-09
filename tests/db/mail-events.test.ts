@@ -289,6 +289,110 @@ describe("R97 event e-mails", () => {
     ).toBe("{index_deposited}");
   });
 
+  it("tells the office of a return, never our side when the entry is taken back in-house", async () => {
+    const own = await newEntry(p.owner.db, p.projectId, "MAIL-OWN", { work_package_id: p.wp.A });
+    await must(
+      p.owner.db.rpc("assign_register_entry", { p_entry_id: own, p_party_id: p.parties.internal }),
+    );
+    await must(event(p.owner.db, own, "drafted", { index: "A" }));
+    const returned = await must(
+      event(p.checker.db, own, "verification_returned", { reason: "Revoir" }),
+    );
+    const events = await must(
+      serviceClient()
+        .from("mail_event")
+        .select("id")
+        .eq("object_id", returned as string),
+    );
+    expect(events).toEqual([]);
+  });
+
+  it("sends nothing to a person whose scope was narrowed before the sending", async () => {
+    const narrow = await newUser();
+    await ok(
+      p.owner.db.rpc("add_party_member", {
+        p_party_id: p.parties.internal,
+        p_email: narrow.email,
+        p_work_package_ids: [p.wp.A],
+      }),
+    );
+    const q = await newEntry(p.owner.db, p.projectId, "MAIL-NARROW", { work_package_id: p.wp.A });
+    await must(p.owner.db.rpc("assign_register_entry", { p_entry_id: q, p_party_id: p.parties.X }));
+    await order(p.owner.db, p.parties.X, q);
+    await deposit(p.do1.db, q, "note-Q.pdf");
+    const [deposited] = await must(
+      serviceClient()
+        .from("mail_event")
+        .select("id, object_id")
+        .eq("project_id", p.projectId)
+        .eq("kind", "index_deposited")
+        .order("seq", { ascending: false })
+        .limit(1),
+    );
+    // The person reads the deposit, until their scope moves to package B.
+    const readsIt = async () =>
+      (
+        await narrow.db
+          .from("index_file")
+          .select("id")
+          .eq("id", deposited?.object_id as string)
+      ).data?.length;
+    expect(await readsIt()).toBe(1);
+    await ok(
+      p.owner.db.rpc("set_member_scope", {
+        p_project_id: p.projectId,
+        p_user_id: narrow.userId,
+        p_work_package_ids: [p.wp.B],
+      }),
+    );
+    expect(await readsIt()).toBe(0);
+    await run();
+    const rows = await must(
+      serviceClient()
+        .from("mail_delivery")
+        .select("user_id, outcome")
+        .eq("event_id", deposited?.id as string),
+    );
+    expect(rows.find((r) => r.user_id === narrow.userId)?.outcome).toBe("not_reader");
+    expect(mails.map((m) => m.to)).not.toContain(narrow.email);
+  });
+
+  it("fails loudly, and records no one as not reading, when the reads are refused", async () => {
+    const r = await newEntry(p.owner.db, p.projectId, "MAIL-SECRET", { work_package_id: p.wp.A });
+    await must(p.owner.db.rpc("assign_register_entry", { p_entry_id: r, p_party_id: p.parties.X }));
+    const sent = await order(p.owner.db, p.parties.X, r);
+    const before = mails.length;
+    const wrong = await runMailEvents({
+      service: serviceClient(),
+      secret: "a-signing-secret-the-database-does-not-know-00",
+      publicUrl: PUBLIC,
+      mailOn: true,
+      windowMinutes: WINDOW,
+      now: later,
+      projectId: p.projectId,
+      send: async (to, subject, text) => {
+        mails.push({ to, subject, text });
+      },
+    });
+    expect(Object.keys(wrong.failed).length).toBeGreaterThan(0);
+    expect(mails.length).toBe(before);
+    const [e] = await must(
+      serviceClient()
+        .from("mail_event")
+        .select("id")
+        .eq("object_id", sent as string),
+    );
+    const rows = await must(
+      serviceClient()
+        .from("mail_delivery")
+        .select("outcome")
+        .eq("event_id", e?.id as string),
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.map((x) => x.outcome)).not.toContain("not_reader");
+    expect(new Set(rows.map((x) => x.outcome))).toEqual(new Set(["failed"]));
+  });
+
   it("sends nothing without a mail server, and nothing for an event taken too late", async () => {
     const fresh = async (code: string) => {
       const id = await newEntry(p.owner.db, p.projectId, code, { work_package_id: p.wp.A });

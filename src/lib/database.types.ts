@@ -7270,6 +7270,9 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"mail_events_expire":
+{ Args: { "p_before": string,"p_project_id"?: string }; Returns: number
+                           },
 "mail_kind_to_us":
 { Args: { "p_kind": Database["public"]['Enums']["mail_event_kind"] }; Returns: boolean
                            },

@@ -29,7 +29,7 @@ export const fr: Messages = {
     allHealthy: "Toutes les parties sont en état.",
     someFailed: "Des parties sont en défaut : lancez sudo axr status sur le serveur.",
     mail: {
-      on: "Un serveur de courriel est configuré : invitations, codes, courriel quotidien et courriels d'événements partent.",
+      on: "Un serveur de courriel est configuré : invitations et codes partent, ainsi que le courriel quotidien et les courriels d'événements sauf si l'exploitant les a coupés.",
       off: "Aucun serveur de courriel n'est configuré : aucun courriel ne part, ni le courriel quotidien ni les courriels d'événements.",
     },
     parts: {
