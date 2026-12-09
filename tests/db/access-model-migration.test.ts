@@ -293,7 +293,8 @@ describe("the catalog (design test 2)", () => {
         'attach_review_return', 'import_reply_sheet', 'import_execution_document',
         'tender_projects', 'reads_tender', 'writes_tender', 'names_tender_readers',
         'require_tender_writer', 'grant_tender_reader', 'withdraw_tender_reader',
-        'tender_readers', 'import_tender_piece', 'record_tender_standing'])
+        'tender_readers', 'import_tender_piece', 'record_tender_standing',
+        'record_tender_pair', 'record_tender_reading'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -603,6 +604,10 @@ describe("the catalog (design test 2)", () => {
         "import_tender_piece",
         "names_tender_readers",
         "reads_tender",
+        // R87: a decision on a pair and a reading of the comparison, by a writer of the tender
+        // file (require_tender_writer); the reading works out the state of each pair itself.
+        "record_tender_pair",
+        "record_tender_reading",
         "record_tender_standing",
         "tender_projects",
         "tender_readers",

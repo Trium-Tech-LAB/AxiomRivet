@@ -1,6 +1,8 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
+import { z } from "zod";
+import { TenderComparison } from "@/components/tender/TenderComparison";
 import { TenderDrop } from "@/components/tender/TenderDrop";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -10,6 +12,7 @@ import { useDateFormat, useT } from "@/i18n";
 import { TENDER_STANDINGS, type TenderStanding } from "@/lib/tender/kinds";
 import {
   downloadTenderPieceFn,
+  getTenderComparison,
   getTenderFile,
   grantTenderReaderFn,
   recordTenderStandingFn,
@@ -19,15 +22,28 @@ import {
 // R86: the tender file, apart from the contract baseline. For an account that does not read it,
 // this screen does not exist: the answer is that of an address the tool does not have.
 export const Route = createFileRoute("/_app/projects/$projectId_/tender")({
-  loader: async ({ params }) => {
-    const tender = await getTenderFile({ data: { projectId: params.projectId } });
-    if (!tender) throw notFound();
-    return tender;
+  // R87: the day the signed baseline is read at; today's when the address names none.
+  validateSearch: z.object({
+    day: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional()
+      .catch(undefined),
+  }),
+  loaderDeps: ({ search }) => ({ day: search.day }),
+  loader: async ({ params, deps }) => {
+    const [tender, comparison] = await Promise.all([
+      getTenderFile({ data: { projectId: params.projectId } }),
+      getTenderComparison({ data: { projectId: params.projectId, effectiveOn: deps.day } }),
+    ]);
+    if (!tender || !comparison) throw notFound();
+    return { tender, comparison };
   },
   component: TenderFile,
 });
 
 type Tender = NonNullable<Awaited<ReturnType<typeof getTenderFile>>>;
+// R87 adds the comparison with the signed baseline below the pieces, read with the same access.
 
 function Readers({ projectId, readers }: { projectId: string; readers: Tender["readers"] }) {
   const t = useT();
@@ -266,7 +282,8 @@ function Pieces({ tender }: { tender: Tender }) {
 function TenderFile() {
   const t = useT();
   const { projectId } = Route.useParams();
-  const tender = Route.useLoaderData();
+  const { tender, comparison } = Route.useLoaderData();
+  const navigate = Route.useNavigate();
   return (
     <section className="mx-auto flex max-w-6xl flex-col gap-8 px-6 pt-2 pb-10">
       <div className="flex flex-col gap-2">
@@ -289,6 +306,12 @@ function TenderFile() {
         )}
       </section>
       <Pieces tender={tender} />
+      <TenderComparison
+        projectId={projectId}
+        comparison={comparison}
+        canWrite={tender.canWrite}
+        showDay={(day) => void navigate({ search: { day }, replace: true })}
+      />
     </section>
   );
 }
