@@ -47,6 +47,7 @@ import { Route as AppProjectsProjectIdInterfacesRouteImport } from './routes/_ap
 import { Route as AppProjectsProjectIdLateReturnsRouteImport } from './routes/_app/projects.$projectId_.late-returns'
 import { Route as AppProjectsProjectIdLightingRouteImport } from './routes/_app/projects.$projectId_.lighting'
 import { Route as AppProjectsProjectIdLinksRouteImport } from './routes/_app/projects.$projectId_.links'
+import { Route as AppProjectsProjectIdLoadsRouteImport } from './routes/_app/projects.$projectId_.loads'
 import { Route as AppProjectsProjectIdNotesRouteImport } from './routes/_app/projects.$projectId_.notes'
 import { Route as AppProjectsProjectIdOfficeRouteImport } from './routes/_app/projects.$projectId_.office'
 import { Route as AppProjectsProjectIdOrdersRouteImport } from './routes/_app/projects.$projectId_.orders'
@@ -276,6 +277,12 @@ const AppProjectsProjectIdLinksRoute =
     path: '/projects/$projectId/links',
     getParentRoute: () => AppRoute,
   } as any)
+const AppProjectsProjectIdLoadsRoute =
+  AppProjectsProjectIdLoadsRouteImport.update({
+    id: '/projects/$projectId_/loads',
+    path: '/projects/$projectId/loads',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjectsProjectIdNotesRoute =
   AppProjectsProjectIdNotesRouteImport.update({
     id: '/projects/$projectId_/notes',
@@ -429,6 +436,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/late-returns': typeof AppProjectsProjectIdLateReturnsRoute
   '/projects/$projectId/lighting': typeof AppProjectsProjectIdLightingRoute
   '/projects/$projectId/links': typeof AppProjectsProjectIdLinksRoute
+  '/projects/$projectId/loads': typeof AppProjectsProjectIdLoadsRoute
   '/projects/$projectId/notes': typeof AppProjectsProjectIdNotesRoute
   '/projects/$projectId/office': typeof AppProjectsProjectIdOfficeRoute
   '/projects/$projectId/orders': typeof AppProjectsProjectIdOrdersRoute
@@ -487,6 +495,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId/late-returns': typeof AppProjectsProjectIdLateReturnsRoute
   '/projects/$projectId/lighting': typeof AppProjectsProjectIdLightingRoute
   '/projects/$projectId/links': typeof AppProjectsProjectIdLinksRoute
+  '/projects/$projectId/loads': typeof AppProjectsProjectIdLoadsRoute
   '/projects/$projectId/notes': typeof AppProjectsProjectIdNotesRoute
   '/projects/$projectId/office': typeof AppProjectsProjectIdOfficeRoute
   '/projects/$projectId/orders': typeof AppProjectsProjectIdOrdersRoute
@@ -547,6 +556,7 @@ export interface FileRoutesById {
   '/_app/projects/$projectId_/late-returns': typeof AppProjectsProjectIdLateReturnsRoute
   '/_app/projects/$projectId_/lighting': typeof AppProjectsProjectIdLightingRoute
   '/_app/projects/$projectId_/links': typeof AppProjectsProjectIdLinksRoute
+  '/_app/projects/$projectId_/loads': typeof AppProjectsProjectIdLoadsRoute
   '/_app/projects/$projectId_/notes': typeof AppProjectsProjectIdNotesRoute
   '/_app/projects/$projectId_/office': typeof AppProjectsProjectIdOfficeRoute
   '/_app/projects/$projectId_/orders': typeof AppProjectsProjectIdOrdersRoute
@@ -607,6 +617,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/late-returns'
     | '/projects/$projectId/lighting'
     | '/projects/$projectId/links'
+    | '/projects/$projectId/loads'
     | '/projects/$projectId/notes'
     | '/projects/$projectId/office'
     | '/projects/$projectId/orders'
@@ -665,6 +676,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/late-returns'
     | '/projects/$projectId/lighting'
     | '/projects/$projectId/links'
+    | '/projects/$projectId/loads'
     | '/projects/$projectId/notes'
     | '/projects/$projectId/office'
     | '/projects/$projectId/orders'
@@ -724,6 +736,7 @@ export interface FileRouteTypes {
     | '/_app/projects/$projectId_/late-returns'
     | '/_app/projects/$projectId_/lighting'
     | '/_app/projects/$projectId_/links'
+    | '/_app/projects/$projectId_/loads'
     | '/_app/projects/$projectId_/notes'
     | '/_app/projects/$projectId_/office'
     | '/_app/projects/$projectId_/orders'
@@ -1024,6 +1037,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsProjectIdLinksRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/$projectId_/loads': {
+      id: '/_app/projects/$projectId_/loads'
+      path: '/projects/$projectId/loads'
+      fullPath: '/projects/$projectId/loads'
+      preLoaderRoute: typeof AppProjectsProjectIdLoadsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projects/$projectId_/notes': {
       id: '/_app/projects/$projectId_/notes'
       path: '/projects/$projectId/notes'
@@ -1191,6 +1211,7 @@ interface AppRouteChildren {
   AppProjectsProjectIdLateReturnsRoute: typeof AppProjectsProjectIdLateReturnsRoute
   AppProjectsProjectIdLightingRoute: typeof AppProjectsProjectIdLightingRoute
   AppProjectsProjectIdLinksRoute: typeof AppProjectsProjectIdLinksRoute
+  AppProjectsProjectIdLoadsRoute: typeof AppProjectsProjectIdLoadsRoute
   AppProjectsProjectIdNotesRoute: typeof AppProjectsProjectIdNotesRoute
   AppProjectsProjectIdOfficeRoute: typeof AppProjectsProjectIdOfficeRoute
   AppProjectsProjectIdOrdersRoute: typeof AppProjectsProjectIdOrdersRoute
@@ -1245,6 +1266,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProjectsProjectIdLateReturnsRoute: AppProjectsProjectIdLateReturnsRoute,
   AppProjectsProjectIdLightingRoute: AppProjectsProjectIdLightingRoute,
   AppProjectsProjectIdLinksRoute: AppProjectsProjectIdLinksRoute,
+  AppProjectsProjectIdLoadsRoute: AppProjectsProjectIdLoadsRoute,
   AppProjectsProjectIdNotesRoute: AppProjectsProjectIdNotesRoute,
   AppProjectsProjectIdOfficeRoute: AppProjectsProjectIdOfficeRoute,
   AppProjectsProjectIdOrdersRoute: AppProjectsProjectIdOrdersRoute,

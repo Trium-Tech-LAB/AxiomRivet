@@ -47,7 +47,8 @@ export async function sendItemFeedback(
       | "smoke_reconciliation_item"
       | "lighting_reconciliation_item"
       | "fire_detection_reconciliation_item"
-      | "sprinkler_reconciliation_item";
+      | "sprinkler_reconciliation_item"
+      | "load_reconciliation_item";
     anchorId: string;
     locator: Record<string, string | null>;
     category: Enums["feedback_category"];
@@ -67,6 +68,16 @@ export async function sendItemFeedback(
   // R68 too (public.send_sprinkler_feedback).
   if (input.kind === "sprinkler_reconciliation_item") {
     const { error } = await db.rpc("send_sprinkler_feedback", {
+      p_anchor_id: input.anchorId,
+      p_locator: input.locator,
+      p_category: input.category,
+      ...(input.comment?.trim() && { p_comment: input.comment }),
+    });
+    return outcome(error);
+  }
+  // R100 too (public.send_loads_feedback).
+  if (input.kind === "load_reconciliation_item") {
+    const { error } = await db.rpc("send_loads_feedback", {
       p_anchor_id: input.anchorId,
       p_locator: input.locator,
       p_category: input.category,

@@ -2019,6 +2019,7 @@ export const fr: Messages = {
       lighting_reconciliation_item: "Élément du rapprochement de l'éclairage de sécurité",
       fire_detection_reconciliation_item: "Élément du rapprochement du SSI",
       sprinkler_reconciliation_item: "Élément du rapprochement des installations sprinkler",
+      load_reconciliation_item: "Élément du rapprochement des puissances électriques",
       baseline_finding: "Constat d'une revue de la base marché",
       remark_sort: "Tri proposé d'une remarque",
     },
@@ -3244,6 +3245,35 @@ export const fr: Messages = {
       invalid: "Refusé : vérifiez les dates et le délai (1 à 260 semaines).",
     },
   },
+  loads: {
+    open: "Puissances électriques entre lots",
+    title: "Puissances électriques rapprochées entre lots",
+    intro:
+      "Chaque équipement d'un autre lot qui annonce une puissance électrique, dans un élément validé d'une note en vigueur de son lot ou dans une valeur de fiche technique validée par une personne, est cherché par son repère dans les éléments validés des notes en vigueur des lots courants forts (le bilan de puissance). Les puissances écrites sont comparées telles qu'écrites, valeur et unité, par le serveur et jamais par le moteur de règles : rien ici n'est un résultat de vérification. Seuls les écarts possibles sont listés, chacun avec ses sources ; ce qui est trouvé est compté, jamais listé.",
+    indicative: "Non validé, résultat indicatif : une personne revoit chaque ligne.",
+    fireSafety:
+      "Les équipements d'un lot désenfumage, détection incendie ou sprinklage sont listés de la même façon : écarts possibles seulement.",
+    external: "Le rapprochement est lu par les comptes de l'entreprise sur ce projet.",
+    noPattern:
+      "Aucun modèle de repère n'est défini pour ce projet : aucun repère n'est lu, chaque équipement annonçant une puissance est listé comme non cherché.",
+    origins: { note: "note", datasheet: "fiche technique" },
+    source: "{origin} {document} : {value} {unit}",
+    counts: {
+      title: "Comptés",
+      stating: "{count} équipements d'autres lots annonçant une puissance",
+      found: "{count} nommés dans le bilan de puissance",
+      sameValue: "{count} avec la même puissance écrite",
+      notCompared: "{count} trouvés mais non comparés (aucune puissance de même nature)",
+      balance: "{items} éléments de bilan de puissance, {tagged} nommant un repère",
+    },
+    lists: {
+      empty: "Aucun listé.",
+      stated_not_in_balance: "Puissance annoncée, absent du bilan de puissance",
+      powers_differ: "Puissances écrites différentes",
+      balance_not_on_list: "Nommé dans le bilan de puissance, absent de la liste des équipements",
+      not_sought: "Repère illisible par le modèle du projet : non cherché",
+    },
+  },
   lateReturns: {
     open: "Retours de visa en retard",
     title: "Les retours de visa en retard du maître d'œuvre",
@@ -3650,6 +3680,7 @@ export const fr: Messages = {
       lighting_reconciliation: "Rapprochement de l'éclairage de sécurité",
       fire_detection_reconciliation: "Rapprochement du SSI",
       sprinkler_reconciliation: "Rapprochement des installations sprinkler",
+      trade_loads_reconciliation: "Puissances électriques rapprochées entre lots",
       tag_reading: "Repères lus sur un plan",
       remark_sort: "Tri proposé des remarques retournées",
     },

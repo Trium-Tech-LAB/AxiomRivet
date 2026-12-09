@@ -1990,6 +1990,7 @@ export const en = {
       lighting_reconciliation_item: "Emergency lighting reconciliation item",
       fire_detection_reconciliation_item: "Fire safety system reconciliation item",
       sprinkler_reconciliation_item: "Sprinkler installations reconciliation item",
+      load_reconciliation_item: "Electrical loads reconciliation item",
       baseline_finding: "Finding of a baseline review",
       remark_sort: "Proposed sort of a remark",
     },
@@ -3202,6 +3203,35 @@ export const en = {
       invalid: "Refused: check the dates and the lead time (1 to 260 weeks).",
     },
   },
+  loads: {
+    open: "Electrical loads between trades",
+    title: "Electrical loads reconciled between trades",
+    intro:
+      "Each piece of equipment of another trade stating an electrical power, in a validated item of a current note of its package or in a datasheet value a person validated, is looked for by its tag in the validated items of the current notes of the electrical power packages (the power balance). The written powers are compared as written, value and unit, by the server and never by the rule engine: nothing here is a check result. Only possible gaps are listed, each with its sources; what is found is counted, never listed.",
+    indicative: "Not validated, indicative result: a person reviews each line.",
+    fireSafety:
+      "The equipment of a smoke control, fire detection or sprinkler package is listed the same way: possible gaps only.",
+    external: "The reconciliation is read by the contractor's accounts on this project.",
+    noPattern:
+      "No tag pattern is set for this project: no tag is read, every equipment stating a power is listed as not looked for.",
+    origins: { note: "note", datasheet: "datasheet" },
+    source: "{origin} {document}: {value} {unit}",
+    counts: {
+      title: "Counted",
+      stating: "{count} equipment of other trades stating a power",
+      found: "{count} named in the power balance",
+      sameValue: "{count} with the same written power",
+      notCompared: "{count} found but not compared (no power of the same kind)",
+      balance: "{items} power balance items, {tagged} naming a tag",
+    },
+    lists: {
+      empty: "None listed.",
+      stated_not_in_balance: "Stating a power, not named in the power balance",
+      powers_differ: "Written powers that differ",
+      balance_not_on_list: "Named in the power balance, not on the equipment list",
+      not_sought: "Tag the project's pattern cannot read: not looked for",
+    },
+  },
   lateReturns: {
     open: "Late review returns",
     title: "The project manager's late review returns",
@@ -3596,6 +3626,7 @@ export const en = {
       lighting_reconciliation: "Emergency lighting reconciliation",
       fire_detection_reconciliation: "Fire safety system reconciliation",
       sprinkler_reconciliation: "Sprinkler installations reconciliation",
+      trade_loads_reconciliation: "Electrical loads reconciled between trades",
       tag_reading: "Tags read on a drawing",
       remark_sort: "Proposed sort of returned remarks",
     },

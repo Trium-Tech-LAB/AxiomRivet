@@ -9,6 +9,7 @@ import {
   type COMPUTED_KINDS,
   FEEDBACK_CATEGORIES,
   type FIRE_DETECTION_LISTS,
+  type LOAD_LISTS,
   type RESULT_KINDS,
   type SMOKE_LISTS,
   type SPRINKLER_LISTS,
@@ -45,6 +46,11 @@ export type ComputedSubject =
         tag: string | null;
         zone_id: string | null;
       };
+    }
+  | {
+      kind: "load_reconciliation_item";
+      anchorId: string;
+      locator: { list: (typeof LOAD_LISTS)[number]; tag: string | null; zone_id: string | null };
     };
 
 /** Wrong, missed or unclear, with an optional comment, on one result. */
