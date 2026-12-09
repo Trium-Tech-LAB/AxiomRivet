@@ -5062,6 +5062,35 @@ export const fr: Messages = {
         },
       },
     },
+    beside: {
+      title: "Selon l'offre : interne, non contractuel",
+      intro:
+        "Ce que le dossier d'offre contient sur les mêmes numéros d'article ou repères d'équipement que le côté contractuel. Lu par les lecteurs du dossier d'offre seulement : rien n'entre dans une réponse proposée, une fiche réponse ou un export au client. Aucun montant n'est affiché.",
+      noKey:
+        "Le côté contractuel ne nomme aucun numéro d'article ni repère d'équipement : rien à rapprocher.",
+      nothing: "Rien de l'offre ne partage {keys}.",
+      items: "Éléments validés des hypothèses de l'offre ({count})",
+      rows: "Lignes des études de prix ({count})",
+      byArticle: "article {article}",
+      byTag: "repère {tag}",
+      row: "ligne {row}",
+      mention: "case prix : {mention}",
+      priceStates: {
+        filled: "case prix remplie",
+        empty: "case prix vide",
+        unread: "case prix non lue",
+      },
+      viewer:
+        "Les lignes de l'étude de prix telles que le dossier d'offre les garde : la colonne prix dit ce que contient sa case, jamais sa valeur.",
+      columns: {
+        row: "Ligne",
+        article: "N°",
+        designation: "Désignation",
+        quantity: "Quantité",
+        unit: "Unité",
+        price: "Case prix",
+      },
+    },
     quotes: {
       open: "Matériel chiffré",
       title: "Matériel chiffré dans les devis",

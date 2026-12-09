@@ -59,6 +59,8 @@ describe("the tender file in the source", () => {
     // model settings screen shows the deployment's setting. R91: the deadlines list the end of
     // a quote's validity, under a kind of their own that links to the quotes' screen. Nothing
     // else.
+    // R92: the source viewer opens a row of a pricing study through one function of the tender
+    // file, and the assessment and change order screens show its panel, one component.
     expect(naming).toEqual([
       "components/nav/SideNav.tsx",
       "components/steering/ItemLink.tsx",
@@ -66,8 +68,23 @@ describe("the tender file in the source", () => {
       "lib/deadlines/deadlines.server.ts",
       "lib/feedback/values.ts",
       "lib/llm.ts",
+      "lib/source/read.server.ts",
+      "routes/_app/projects.$projectId_.change-orders.tsx",
+      "routes/_app/projects.$projectId_.review.tsx",
       "routes/_app/settings.model.tsx",
     ]);
+    const textOf = (name: string) => files.find((f) => f.name === name)?.text ?? "";
+    const tenderImports = (name: string) =>
+      [...textOf(name).matchAll(/from "[^"]*\/tender\/([^"]+)"/g)].map((m) => m[1]);
+    expect(tenderImports("lib/source/read.server.ts")).toEqual(["beside.server"]);
+    expect(textOf("lib/source/read.server.ts")).not.toMatch(/from\("tender|rpc\("[a-z_]*tender/);
+    for (const name of [
+      "routes/_app/projects.$projectId_.change-orders.tsx",
+      "routes/_app/projects.$projectId_.review.tsx",
+    ]) {
+      expect(tenderImports(name)).toEqual(["OfferBeside"]);
+      expect(textOf(name)).not.toMatch(/from\("tender|rpc\("[a-z_]*tender/);
+    }
     // The deadlines take one function of the tender file, which answers an account that does
     // not read it with nothing, and read no tender table themselves.
     const deadlines = files.find((f) => f.name === "lib/deadlines/deadlines.server.ts")?.text ?? "";
@@ -168,6 +185,24 @@ describe("the tender file in the source", () => {
     expect(text("lib/tender/items-prompt.ts")).toMatch(
       /if \(settings\.tenderModel !== true\) throw new TenderTextWithheld\(\);/,
     );
+  });
+
+  it("leaves the offer out of every prompt, reply, reply sheet and export to the client (R92)", () => {
+    // The panel's module is imported by its component and the server functions only; what builds
+    // an assessment's prompt, its reply, the reply sheet or an export reads nothing of it.
+    const importing = files
+      .filter((f) => /from "(?:[^"]*\/tender\/|\.\/)beside(\.server)?"/.test(f.text))
+      .map((f) => f.name);
+    expect(importing).toEqual([
+      "components/tender/OfferBeside.tsx",
+      "lib/source/read.server.ts",
+      "lib/tender/beside.server.ts",
+      "lib/tender/tender.ts",
+    ]);
+    for (const f of files.filter((f) =>
+      /^lib\/(assessment|reply-sheet|comments|export|library|assistant)/.test(f.name),
+    ))
+      expect([f.name, /tender|OfferBeside/i.test(f.text)]).toEqual([f.name, false]);
   });
 
   it("issues no link to a stored file", () => {

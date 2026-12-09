@@ -7,6 +7,7 @@ import { LOCALE_COOKIE, negotiateLocale } from "@/i18n";
 import { INTAKE_LIMITS } from "../intake/archive";
 import { requireUser } from "../supabase.server";
 import { createTenderAudit, readTenderAudits, recordTenderVerdict } from "./audit.server";
+import { readOfferBeside } from "./beside.server";
 import { readTenderComparison, recordTenderPair, runTenderComparison } from "./compare.server";
 import { readTenderCoverage, runTenderCoverage } from "./coverage.server";
 import {
@@ -492,4 +493,29 @@ export const setTenderModelSettingFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
     return setTenderModelSetting(supabase, data.enabled, data.operatorName);
+  });
+
+// --- R92: the offer beside day-to-day work --------------------------------------------------------
+
+/**
+ * What of the offer shares an article number or an equipment tag with the contract fragments a
+ * remark's assessment cites, or a change order writes; null for an account that does not read the
+ * tender file.
+ */
+export const getOfferBeside = createServerFn({ method: "GET" })
+  .validator(
+    z.union([
+      z.object({ projectId: z.uuid(), assessmentId: z.uuid() }),
+      z.object({ projectId: z.uuid(), changeOrderId: z.uuid() }),
+    ]),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return readOfferBeside(
+      supabase,
+      data.projectId,
+      "assessmentId" in data
+        ? { assessmentId: data.assessmentId }
+        : { changeOrderId: data.changeOrderId },
+    );
   });

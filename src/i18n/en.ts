@@ -5000,6 +5000,34 @@ export const en = {
         },
       },
     },
+    beside: {
+      title: "From the offer: internal, not contractual",
+      intro:
+        "What the tender file holds on the same article numbers or equipment tags as the contract side. Read by the readers of the tender file only: it enters no proposed reply, no reply sheet and no export to the client. No amount is shown.",
+      noKey: "The contract side names no article number and no equipment tag: nothing to match.",
+      nothing: "Nothing of the offer shares {keys}.",
+      items: "Validated items of the offer assumptions ({count})",
+      rows: "Rows of the pricing studies ({count})",
+      byArticle: "article {article}",
+      byTag: "tag {tag}",
+      row: "row {row}",
+      mention: "price cell: {mention}",
+      priceStates: {
+        filled: "price cell filled",
+        empty: "price cell empty",
+        unread: "price cell not read",
+      },
+      viewer:
+        "The rows of the pricing study as the tender file holds them: the price column shows what its cell holds, never its value.",
+      columns: {
+        row: "Row",
+        article: "No.",
+        designation: "Designation",
+        quantity: "Quantity",
+        unit: "Unit",
+        price: "Price cell",
+      },
+    },
     quotes: {
       open: "Priced equipment",
       title: "Equipment priced in the quotes",

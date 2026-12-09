@@ -9,6 +9,7 @@ import { AnchorLabel } from "@/components/project/CommentsPanel";
 import { FragmentLocation, PieceKind } from "@/components/project/piece";
 import { PdfPage } from "@/components/review/PdfPage";
 import { SourceViewer } from "@/components/source/SourceViewer";
+import { OfferBeside } from "@/components/tender/OfferBeside";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -561,6 +562,8 @@ function ReviewScreen() {
                   )}
                 </fieldset>
               )}
+              {/* R92: for a reader of the tender file only; nothing of it enters the reply. */}
+              <OfferBeside projectId={projectId} target={{ assessmentId: assessment.id }} />
               {assessment.missing_information && (
                 <p className="text-sm">
                   <span className="font-medium">{t("review.missing")} </span>

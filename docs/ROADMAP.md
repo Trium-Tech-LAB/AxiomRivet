@@ -2203,6 +2203,31 @@ right row (E2E); an assistant answer citing the offer labels it, and an answer w
 source group cites no tender fragment (tests on the assistant bench's fixtures extended with a
 fabricated tender piece); the panels pass the banned-word check in both languages (E2E).
 
+As built, R92a (the two panels, 2026-12-09), the points this section left open:
+
+- **What is matched.** On the contract side, the fragments the remark's current assessment cites,
+  or every fragment of the change order; their article numbers (the fragment's own, or one opening
+  its text, read as R88 reads them: "03.2." is "3.2") and the tags of the equipment list their text
+  names (R21's test). On the offer side, the items of the register a person validated (R90) and the
+  rows of the pieces of kind `pricing_study` (R88). An article matches only the same number, never a
+  finer or coarser one; a tag matches when the row's or item's text names it, or the item's own tag
+  is it. At most 50 of each list are shown, with their count.
+- **What is shown.** For an item, its kind, text, piece and standing; for a row, its number,
+  designation, quantity, unit, piece, sheet, row, standing and what its price cell holds (filled,
+  empty, a mention, not read), never a value; texts pass through R90's mask of amounts. Each line
+  says which article or tag it shares.
+- **The link.** A row opens in the source viewer of R8a among the 30 rows before and after it, as
+  the tender file holds them (the columns a person mapped at import), not the workbook's own cells:
+  reading the workbook again would read its prices. The viewer says so.
+- **Who.** `readOfferBeside` and `readTenderRows` read through the caller's session and answer an
+  account that does not read the tender file with nothing; the panel is then absent. The modules
+  that build an assessment's prompt, a reply, the reply sheet and the exports import nothing of the
+  tender file (separation test); the panel's server function is the only reader.
+
+Known limits of R92a: a remark whose assessment cites no fragment, or cites fragments with no
+article number and no tag, shows the panel with nothing to match; rows of a take-off or of a quote
+workbook are not listed (pricing studies only); quantities shown are as written, never compared.
+
 ### R93 — Measurement M-tender on a real tender file (new)
 
 On one real tender file, on the deployment that holds it: counts only (`pnpm measure`, rules of
