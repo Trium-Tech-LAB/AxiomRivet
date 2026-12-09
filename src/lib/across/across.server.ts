@@ -4,6 +4,7 @@ import { remarkRoutes } from "../chains/routes.server";
 import { readChainView } from "../chains/view.server";
 import type { Anchor } from "../comments/types";
 import type { Database, Json } from "../database.types";
+import { all } from "../tags/tags.server";
 import {
   type BlankPages,
   comparePassage,
@@ -189,17 +190,21 @@ export async function compareReturns(
       const [before, now, anchors, routes] = await Promise.all([
         fragmentsOf(previousText),
         fragmentsOf(reviewedText),
-        supabase
-          .from("comment")
-          .select("id, ordinal, anchor, original_text, reviewed_document")
-          .eq("document_id", ret.documentId)
-          .order("ordinal"),
+        // Page by page: the remarks are partitioned below by the return that holds them.
+        all((from, to) =>
+          supabase
+            .from("comment")
+            .select("id, ordinal, anchor, original_text, reviewed_document")
+            .eq("document_id", ret.documentId)
+            .order("ordinal")
+            .order("id")
+            .range(from, to),
+        ),
         remarkRoutes(supabase, ret.documentId),
       ]);
-      if (anchors.error) throw new Error(anchors.error.message);
       // The remarks about this return's document: the file may return other documents, and a
       // remark naming a document it does not return is held by a return without being about it.
-      for (const c of anchors.data) {
+      for (const c of anchors) {
         const route = routes.get(c.id);
         if (route?.returnId !== ret.id || !route.about) {
           base.counts.otherDocument++;
