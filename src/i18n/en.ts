@@ -1657,7 +1657,7 @@ export const en = {
       friction_loss_consistency:
         "Stated linear pressure loss, recomputed (Colebrook, or 64 / Re in laminar flow)",
       heat_loss_consistency:
-        "Stated heat loss of a room, recomputed ((Σ U A + Σ ψ L + air flow × heat capacity) × Δt)",
+        "Stated heat loss of a room, recomputed (Σ U A × Δt + Σ ψ L × Δt + air flow × heat capacity × Δt, a Δt per wall when its far side is given)",
       power_budget:
         "Power budget of a PoE switch or a power supply against the consumptions of its devices",
       battery_autonomy:
@@ -1680,11 +1680,25 @@ export const en = {
       expansion_vessel:
         "Expansion vessel volume against the volume required (V × e × Pf / (Pf − Pi), absolute pressures)",
       domestic_simultaneity:
-        "Design flow of a domestic water network against the probable flow (c × Σ flows / √(n − 1)), decided by squaring",
+        "Design flow of a domestic water network against the probable flow (c × Σ flows / √(n − 1), outlets one by one or in groups), decided by squaring",
       gravity_flow:
         "Flow of a gravity pipe (Manning-Strickler) against the flow it must carry, decided by sixth powers",
       insulation_heat_loss_consistency:
-        "Stated heat loss per metre of an insulated pipe recomputed (2π λ Δt / ln(De / Di), bounded by rationals)",
+        "Stated heat loss per metre of an insulated pipe recomputed (π Δt / (ln(De / Di) / 2λ + 1 / (h De)), h when given, bounded by rationals)",
+      coil_enthalpy_consistency:
+        "Stated coil power recomputed from the enthalpies of the air (ρ × Q × |h in − h out|)",
+      cumulated_voltage_drop:
+        "Voltage drop cumulated from the origin: the sum of the validated drops of each section, against the maximum",
+      valve_pressure_drop_consistency:
+        "Stated pressure drop of a valve recomputed from its Kv ((Q / Kv)² bar, Kv the flow under one bar)",
+      sprinkler_heads_flow:
+        "Sprinkler design flow against the heads in operation (flow of one head × their number, per group) plus the allowances",
+      nr_band_limit:
+        "Sound level band by band against the limits of an NR curve from the deployment's table (largest excess, in dB)",
+      conductor_thermal_withstand:
+        "Thermal withstand of a conductor: k² S² against I² t, or against the let-through energy of the protective device",
+      conductor_section_vs_table:
+        "Section of the neutral or of the protective conductor against the minimum of the deployment's table",
       fire_safety_threshold: "Fire safety: value against the threshold",
       fire_safety_ratio_min: "Fire safety: ratio at least a minimum",
       fire_safety_ratio_max: "Fire safety: ratio at most a maximum",
@@ -1727,7 +1741,7 @@ export const en = {
       fire_safety_friction_loss_consistency:
         "Fire safety: stated linear pressure loss, recomputed (Colebrook, or 64 / Re in laminar flow)",
       fire_safety_heat_loss_consistency:
-        "Fire safety: stated heat loss of a room, recomputed ((Σ U A + Σ ψ L + air flow × heat capacity) × Δt)",
+        "Fire safety: stated heat loss of a room, recomputed (Σ U A × Δt + Σ ψ L × Δt + air flow × heat capacity × Δt, a Δt per wall when its far side is given)",
       fire_safety_transported_power_vs_emitters:
         "Fire safety: power carried by the water flow (ρ × c × Q × Δt) against the power of the emitters it feeds",
       fire_safety_pump_pressure_vs_network:
@@ -1735,11 +1749,23 @@ export const en = {
       fire_safety_expansion_vessel:
         "Fire safety: expansion vessel volume against the volume required (V × e × Pf / (Pf − Pi), absolute pressures)",
       fire_safety_domestic_simultaneity:
-        "Fire safety: design flow of a domestic water network against the probable flow (c × Σ flows / √(n − 1)), decided by squaring",
+        "Fire safety: design flow of a domestic water network against the probable flow (c × Σ flows / √(n − 1), outlets one by one or in groups), decided by squaring",
       fire_safety_gravity_flow:
         "Fire safety: flow of a gravity pipe (Manning-Strickler) against the flow it must carry, decided by sixth powers",
       fire_safety_insulation_heat_loss_consistency:
-        "Fire safety: stated heat loss per metre of an insulated pipe recomputed (2π λ Δt / ln(De / Di), bounded by rationals)",
+        "Fire safety: stated heat loss per metre of an insulated pipe recomputed (π Δt / (ln(De / Di) / 2λ + 1 / (h De)), h when given, bounded by rationals)",
+      fire_safety_coil_enthalpy_consistency:
+        "Fire safety: stated coil power recomputed from the enthalpies of the air (ρ × Q × |h in − h out|)",
+      fire_safety_cumulated_voltage_drop:
+        "Fire safety: voltage drop cumulated from the origin: the sum of the validated drops of each section, against the maximum",
+      fire_safety_valve_pressure_drop_consistency:
+        "Fire safety: stated pressure drop of a valve recomputed from its Kv ((Q / Kv)² bar, Kv the flow under one bar)",
+      fire_safety_nr_band_limit:
+        "Fire safety: sound level band by band against the limits of an NR curve from the deployment's table (largest excess, in dB)",
+      fire_safety_conductor_thermal_withstand:
+        "Fire safety: thermal withstand of a conductor: k² S² against I² t, or against the let-through energy of the protective device",
+      fire_safety_conductor_section_vs_table:
+        "Fire safety: section of the neutral or of the protective conductor against the minimum of the deployment's table",
     },
     ruleGroups: {
       general: "General",
@@ -1890,6 +1916,23 @@ export const en = {
       conductivity: "Thermal conductivity of the insulation (W/(m.K))",
       outer_diameter: "Outer diameter, insulation included",
       inner_diameter: "Inner diameter of the insulation (outside of the pipe)",
+      surface_coefficient: "Outer surface coefficient h (W/(m².K)), if the note uses one",
+      temperature_beyond:
+        "Temperature on the far side (unheated room, ground, neighbour), if not the outdoor one",
+      group: "Group of identical outlets",
+      outlets: "Number of outlets",
+      enthalpy_in: "Enthalpy of the air entering the coil (kJ/kg)",
+      enthalpy_out: "Enthalpy of the air leaving the coil (kJ/kg)",
+      kv: "Kv of the valve (flow under a drop of one bar, m³/h)",
+      head_group: "Group of heads in operation",
+      heads: "Number of heads",
+      limit: "Limit of the curve for this band (dB)",
+      adiabatic_factor: "Factor k of the conductor (A.s^0.5/mm²), from the deployment's table",
+      fault_current: "Fault current (with the breaking time, or give the let-through energy)",
+      breaking_time: "Breaking time of the protective device",
+      let_through_energy:
+        "Let-through energy I²t of the protective device (A²s), instead of the current and the time",
+      minimum_section: "Minimum section from the deployment's table",
     },
     item: "{name} {n}",
     optional: "optional",
@@ -2054,6 +2097,10 @@ export const en = {
       k_factor: "K factor of a sprinkler head",
       volume: "Volume",
       power_per_length: "Power per length (loss per metre of pipe)",
+      specific_fan_power: "Specific fan power (W/(m³/s))",
+      specific_enthalpy: "Specific enthalpy (kJ/kg)",
+      adiabatic_factor: "Factor k of a conductor",
+      let_through_energy: "Let-through energy (A²s)",
     },
     classTitle: "Required class",
     classHint:
