@@ -83,10 +83,10 @@ export async function readRecurring(supabase: Client, env: NodeJS.ProcessEnv = p
     await Promise.all([
       allIn(documentIds, (chunk, from, to) =>
         supabase
-          .from("review_return")
-          .select("document_id, submission(document_code)")
+          .from("return_remark")
+          .select("comment_id, document_code")
           .in("document_id", chunk)
-          .order("id")
+          .order("comment_id")
           .range(from, to),
       ),
       all((from, to) =>
@@ -127,7 +127,9 @@ export async function readRecurring(supabase: Client, env: NodeJS.ProcessEnv = p
       ),
     ]);
 
-  const codeOf = new Map(returns.map((r) => [r.document_id, r.submission?.document_code ?? null]));
+  // The document a remark is about: the one of the return it is routed to (as the view
+  // remark_theme_member reads it), else its file.
+  const codeOf = new Map(returns.map((r) => [r.comment_id, r.document_code]));
   // Latest decision per pair.
   const decided = new Map<string, { fromId: string; toId: string; decision: string }>();
   for (const l of links)
@@ -140,7 +142,7 @@ export async function readRecurring(supabase: Client, env: NodeJS.ProcessEnv = p
     rows.map((c) => ({
       id: c.id,
       projectId: c.project_id,
-      deliverable: `${c.project_id}|${codeOf.get(c.document_id) ?? c.document_id}`,
+      deliverable: `${c.project_id}|${codeOf.get(c.id) ?? c.document_id}`,
       text: c.original_text,
       at: c.created_at,
     })),
