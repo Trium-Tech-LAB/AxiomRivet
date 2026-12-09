@@ -206,3 +206,35 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke execute on function public.project_owner_changes from public, anon;
 grant execute on function public.project_owner_changes to authenticated;
+
+-- revoke_role read the owner with no lock: a revocation of the administrator role of an account
+-- that a transfer was making the owner passed its test on the former owner, and took the role
+-- once the transfer was committed. Under the lock a transfer takes first, it meets the owner.
+create or replace function public.revoke_role(p_project_id uuid, p_user_id uuid,
+  p_role public.project_role)
+returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.require_aal2();
+  perform public.require_full_access(p_project_id);
+  perform public.require_role(p_project_id, array['administrator']::public.project_role[]);
+  perform public.lock_project_access(p_project_id);
+  if p_role = 'administrator' and (p_user_id = auth.uid() or exists (
+    select 1 from public.project p where p.id = p_project_id and p.owner_id = p_user_id
+  )) then
+    raise exception 'this administrator role cannot be removed' using errcode = 'insufficient_privilege';
+  end if;
+  delete from public.project_member m
+  where m.project_id = p_project_id and m.user_id = p_user_id and m.role = p_role;
+  -- The last role gone, the account is out of the project, as before R11.
+  if not exists (select 1 from public.project_member m
+                 where m.project_id = p_project_id and m.user_id = p_user_id)
+     and not exists (select 1 from public.project p
+                     where p.id = p_project_id and p.owner_id = p_user_id) then
+    update public.party_member set revoked_at = now()
+    where project_id = p_project_id and user_id = p_user_id and revoked_at is null;
+    delete from public.member_work_package w
+    where w.project_id = p_project_id and w.user_id = p_user_id;
+  end if;
+end;
+$$;
