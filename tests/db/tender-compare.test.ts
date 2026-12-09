@@ -344,8 +344,9 @@ describe("the differences", () => {
 
   it("keeps the key of a finding from one reading to the next when nothing changed", async () => {
     const keys = (id: string) =>
-      ownerSql(`select string_agg(kind || ':' || object_key || ':' || finding_key, ',' order by 1)
-        from public.tender_finding where reading_id = '${id}'`);
+      ownerSql(`select string_agg(k, ',' order by k)
+        from (select kind || ':' || object_key || ':' || finding_key as k
+          from public.tender_finding where reading_id = '${id}') f`);
     const before = keys(reading.id);
     const again = await run();
     expect(again.id).not.toBe(reading.id);

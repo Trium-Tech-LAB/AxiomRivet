@@ -208,12 +208,15 @@ export async function readTenderComparison(
   >(
     x: T | undefined,
   ) => (x ? { id: x.id, fileName: x.fileName, pieceKind: x.pieceKind, index: x.index } : null);
+  // As a reading records it: while a tender piece is to decide, a signed piece nothing is set
+  // against may still be its counterpart, and is not called absent from the tender file.
+  const toDecide = pairs.some((p) => p.state === "undecided");
   return {
     effectiveOn,
     pairs: pairs.map((p) => {
       const piece = p.piece_id ? pieceOf.get(p.piece_id) : undefined;
       return {
-        state: p.state,
+        state: p.state === "only_in_baseline" && toDecide ? ("undecided" as const) : p.state,
         piece: named(piece),
         document: named(p.document_id ? documentOf.get(p.document_id) : undefined),
         proposedDocumentId:

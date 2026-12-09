@@ -404,6 +404,7 @@ declare
   v_source jsonb;
   v_ordinal integer;
 begin
+  perform public.require_aal2();
   perform public.require_tender_writer(p_project_id);
   if p_pass is null or p_effective_on is null or p_effective_on > (v_now at time zone 'utc')::date
       + 3650 then

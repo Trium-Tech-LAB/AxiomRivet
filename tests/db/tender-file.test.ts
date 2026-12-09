@@ -631,13 +631,17 @@ describe("the first separation: the offer and the contract", () => {
     // No view reads a tender table, and no function but the tender file's own names one.
     expect(count(`pg_views where schemaname = 'public' and definition like '%tender\\_%'`)).toBe(0);
     const functions = ownerSql(`select p.proname from pg_proc p
-      where p.pronamespace = 'public'::regnamespace and p.prosrc ~ 'tender_(piece|fragment|reader)'
+      where p.pronamespace = 'public'::regnamespace and p.prosrc ~ 'tender_(piece|fragment|reader|pair|reading|finding)'
       order by 1`).split("\n");
     expect(functions).toEqual([
       "account_reads_tender",
       "grant_tender_reader",
       "import_tender_piece",
+      // R87: the pairs and the readings of the comparison with the signed baseline.
+      "record_tender_pair",
+      "record_tender_reading",
       "record_tender_standing",
+      "tender_pairs_at",
       "tender_piece_counts",
       "tender_reader_follow",
       "tender_reader_named",
@@ -848,7 +852,7 @@ describe("the edges of an import and of a naming", () => {
         and r.rolname in ('anon', 'authenticated', 'service_role')
         and has_sequence_privilege(r.oid, c.oid, 'select, usage, update')`);
     expect(open).toBe("");
-    expect(count(`pg_class where relkind = 'S' and relname like 'tender\\_%'`)).toBe(3);
+    expect(count(`pg_class where relkind = 'S' and relname like 'tender\\_%'`)).toBe(6);
   });
 
   // An account's access narrows in one transaction while another names it: neither sees the
