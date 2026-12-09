@@ -73,6 +73,16 @@ pub enum Dimension {
     /// metre. It converts to no other dimension (a power over a length is no derived quantity of
     /// the closed table of `quotient`).
     PowerPerLength,
+    /// R107: a specific fan power, an electric power over an air flow, in watts per cubic metre per
+    /// second; the quotient of a power by a volume flow (`quotient`).
+    SpecificFanPower,
+    /// R108: a specific enthalpy of moist air, in joules per kilogram.
+    SpecificEnthalpy,
+    /// R113: the factor k of a conductor in the adiabatic check k^2 S^2 >= I^2 t, in amperes times
+    /// the square root of a second per square metre; usually written per square millimetre.
+    AdiabaticFactor,
+    /// R113: a let-through energy I^2 t, in square amperes times seconds.
+    LetThroughEnergy,
 }
 
 impl Dimension {
@@ -97,6 +107,10 @@ impl Dimension {
             Dimension::Charge => "Ah",
             Dimension::KFactor => "l/min/bar^0.5",
             Dimension::PowerPerLength => "W/m",
+            Dimension::SpecificFanPower => "W/(m3/s)",
+            Dimension::SpecificEnthalpy => "J/kg",
+            Dimension::AdiabaticFactor => "A.s^0.5/m2",
+            Dimension::LetThroughEnergy => "A2s",
             Dimension::Volume => "m3",
             Dimension::Ratio => "1",
             Dimension::FlowPerPerson => "m3/s/pers",
@@ -128,6 +142,8 @@ impl Dimension {
             (VolumeFlow, Volume) => Some(AirChangeRate),
             (Power, Area) => Some(PowerPerArea),
             (Pressure, Length) => Some(PressurePerLength),
+            // R107: the specific fan power.
+            (Power, VolumeFlow) => Some(SpecificFanPower),
             (a, b) if a == b && !matches!(a, Temperature | SoundLevel | Decibel) => Some(Ratio),
             _ => None,
         }
@@ -251,6 +267,8 @@ pub fn lookup(unit: &str) -> Option<(Dimension, u64, u64)> {
         "h" => (Duration, 1, 1),
         "min" => (Duration, 1, 60),
         "s" => (Duration, 1, 3600),
+        // R113: a breaking time as a protective device's data states it.
+        "ms" => (Duration, 1, 3_600_000),
         "ah" => (Charge, 1, 1),
         "mah" => (Charge, 1, 1000),
         // R64: sprinkler systems. A flow in litres per minute, a density in millimetres per
@@ -278,6 +296,22 @@ pub fn lookup(unit: &str) -> Option<(Dimension, u64, u64)> {
         "mm/m" => (Ratio, 1, 1000),
         "cm/m" => (Ratio, 1, 100),
         "w/m" => (PowerPerLength, 1, 1),
+        // R107: a specific fan power, as a note writes it (the unit is read whole: never as a
+        // power followed by a flow).
+        "w/(m3/s)" | "w.s/m3" | "ws/m3" => (SpecificFanPower, 1, 1),
+        "kw/(m3/s)" => (SpecificFanPower, 1000, 1),
+        "w/(m3/h)" => (SpecificFanPower, 3600, 1),
+        "w/(l/s)" => (SpecificFanPower, 1000, 1),
+        // R108: a specific enthalpy of moist air.
+        "j/kg" => (SpecificEnthalpy, 1, 1),
+        "kj/kg" => (SpecificEnthalpy, 1000, 1),
+        // R113: the factor k of a conductor, per square millimetre (10^6 per square metre), and a
+        // let-through energy. "a2s" folds "A2s" and "A²s"; "ka2s" is a square kiloampere second.
+        "a.s^0.5/mm2" | "a.s0.5/mm2" | "a.s0,5/mm2" | "as^0.5/mm2" | "a\u{221a}s/mm2"
+        | "a.\u{221a}s/mm2" | "a\u{00b7}s^0.5/mm2" => (AdiabaticFactor, 1_000_000, 1),
+        "a.s^0.5/m2" | "as^0.5/m2" | "a\u{221a}s/m2" | "a.\u{221a}s/m2" => (AdiabaticFactor, 1, 1),
+        "a2s" | "a2.s" => (LetThroughEnergy, 1, 1),
+        "ka2s" | "ka2.s" => (LetThroughEnergy, 1_000_000, 1),
         _ => return None,
     })
 }

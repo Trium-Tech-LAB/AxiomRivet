@@ -101,3 +101,74 @@ fn refusals() {
         "dimension_mismatch:wall.1.transmittance"
     );
 }
+
+/// R106: the outside wall of `room` gives onto an unheated space at 5 °C (7.5 W/K x 14 K = 105 W
+/// in place of 195 W), and a third wall 0.5 x 10 = 5 W/K onto a neighbour at 22 °C, warmer than
+/// the room (-15 W): 1027 - 90 - 15 = 922 W. Without the far-side temperatures, every wall faces
+/// -7 °C: 44.5 W/K x 26 K = 1157 W.
+fn room_with_neighbours(stated: &str, far_sides: bool) -> Value {
+    let mut inputs = room(stated);
+    inputs["wall.3.transmittance"] = q("0,5", "W/(m2.K)");
+    inputs["wall.3.area"] = q("10", "m2");
+    if far_sides {
+        inputs["wall.1.temperature_beyond"] = q("5", "°C");
+        inputs["wall.3.temperature_beyond"] = q("22", "°C");
+    }
+    inputs
+}
+
+#[test]
+fn a_temperature_beyond_each_wall() {
+    let out = eval(req(room_with_neighbours("930", true), q("1", "%")));
+    assert_eq!(out["state"], "satisfied", "{out}");
+    assert_eq!(rat(&out["computed"]), r(922, 1));
+    let out = eval(req(room_with_neighbours("930", false), q("1", "%")));
+    assert_eq!(out["state"], "violated", "{out}");
+    assert_eq!(rat(&out["computed"]), r(1157, 1));
+    // A bridge takes a far-side temperature too: 6 W/K x (19 - 5) = 84 W in place of 156 W.
+    let mut inputs = room("955");
+    inputs["bridge.1.temperature_beyond"] = q("5", "°C");
+    let out = eval(req(inputs, q("0", "W")));
+    assert_eq!(out["state"], "satisfied", "{out}");
+    assert_eq!(rat(&out["computed"]), r(955, 1));
+    // A far-side temperature is a temperature.
+    let mut inputs = room("1027");
+    inputs["wall.1.temperature_beyond"] = q("5", "K/m");
+    let out = eval(req(inputs, q("1", "%")));
+    assert_eq!(out["state"], "not_verifiable", "{out}");
+}
+
+#[test]
+fn a_room_colder_than_outside_keeps_the_loss_of_version_one() {
+    // 26 °C inside against 30 °C outside, the same walls: |39.5 x (-4)| = 158 W, as version 1.
+    let mut inputs = room("158");
+    inputs["temperature_inside"] = q("26", "°C");
+    inputs["temperature_outside"] = q("30", "°C");
+    let out = eval(req(inputs, q("0", "W")));
+    assert_eq!(out["state"], "satisfied", "{out}");
+    assert_eq!(rat(&out["computed"]), r(158, 1));
+}
+
+/// Expert review of lot 6: an interior room at 18 °C, 17 °C outside, one wall of 10 W/K to the
+/// outside and one of 10 W/K to a neighbour at 22 °C: +10 - 40 = -30 W, a net gain. No stated
+/// loss is compared with it, neither 30 W nor 0 W.
+#[test]
+fn a_net_gain_is_no_loss() {
+    let inputs = |stated: &str| {
+        json!({
+            "temperature_inside": q("18", "°C"),
+            "temperature_outside": q("17", "°C"),
+            "stated": q(stated, "W"),
+            "wall.1.transmittance": q("1", "W/(m2.K)"),
+            "wall.1.area": q("10", "m2"),
+            "wall.2.transmittance": q("1", "W/(m2.K)"),
+            "wall.2.area": q("10", "m2"),
+            "wall.2.temperature_beyond": q("22", "°C"),
+        })
+    };
+    for stated in ["30", "0"] {
+        let out = eval(req(inputs(stated), q("0", "W")));
+        assert_eq!(out["state"], "not_verifiable", "{out}");
+        assert_eq!(out["reason"], "net_heat_gain", "{out}");
+    }
+}

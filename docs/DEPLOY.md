@@ -488,7 +488,7 @@ token): a person whose access was withdrawn, or who does not read that entry, re
   `install.sh` then disables the timer. Events are still recorded meanwhile: turned back on within
   a day, the first run sends those of the last day, older ones expire. The project manager never receives an e-mail: the tool
   has no account for them.
-=======
+
 ### Presentation video
 
 The public page (`/`) opens on a simple version for people who do not work with software, and

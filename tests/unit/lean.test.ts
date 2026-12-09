@@ -21,6 +21,7 @@ import {
   type LeanInput,
   leanInputFor,
   leanPrefix,
+  MAX_CERTIFICATE_DIGITS,
   PINNED_SOURCES,
   PINNED_TOOLCHAIN,
   printedAxioms,
@@ -224,7 +225,7 @@ describe("formal check in Lean 4", () => {
       { ...input, a: { value: "2000\ntheorem x : False := by sorry", unit: "m3/h" } },
       { ...input, a: { value: "2000", unit: "m3/h } theorem x : False := sorry --" } },
       { ...input, certificate: { lhs: "25 + 0", rhs: "27" } },
-      { ...input, certificate: { lhs: "9".repeat(81), rhs: "27" } },
+      { ...input, certificate: { lhs: "9".repeat(MAX_CERTIFICATE_DIGITS + 1), rhs: "27" } },
     ];
     for (const bad of injected) {
       expect(generateData(bad)).toBeNull();

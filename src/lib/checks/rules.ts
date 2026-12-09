@@ -54,6 +54,14 @@ export const ENGINE_RULES = [
   "domestic_simultaneity",
   "gravity_flow",
   "insulation_heat_loss_consistency",
+  // R108 to R114, the calculation models after the 1.7 audit (R107 is `ratio_max`).
+  "coil_enthalpy_consistency",
+  "cumulated_voltage_drop",
+  "valve_pressure_drop_consistency",
+  "sprinkler_heads_flow",
+  "nr_band_limit",
+  "conductor_thermal_withstand",
+  "conductor_section_vs_table",
 ] as const;
 export type EngineRuleId = (typeof ENGINE_RULES)[number];
 
@@ -123,6 +131,12 @@ export const FIRE_SAFETY_ALIASES = {
   fire_safety_domestic_simultaneity: "domestic_simultaneity",
   fire_safety_gravity_flow: "gravity_flow",
   fire_safety_insulation_heat_loss_consistency: "insulation_heat_loss_consistency",
+  fire_safety_coil_enthalpy_consistency: "coil_enthalpy_consistency",
+  fire_safety_cumulated_voltage_drop: "cumulated_voltage_drop",
+  fire_safety_valve_pressure_drop_consistency: "valve_pressure_drop_consistency",
+  fire_safety_nr_band_limit: "nr_band_limit",
+  fire_safety_conductor_thermal_withstand: "conductor_thermal_withstand",
+  fire_safety_conductor_section_vs_table: "conductor_section_vs_table",
 } as const satisfies Record<string, EngineRuleId>;
 export type FireSafetyAliasId = keyof typeof FIRE_SAFETY_ALIASES;
 
@@ -147,6 +161,8 @@ export const RULE_GROUPS = {
     "sound_attenuation_chain",
     "friction_loss_consistency",
     "heat_loss_consistency",
+    "coil_enthalpy_consistency",
+    "nr_band_limit",
   ],
   smoke_control: [
     "smoke_threshold",
@@ -163,6 +179,9 @@ export const RULE_GROUPS = {
     "breaking_capacity_vs_short_circuit",
     "breaking_capacity_vs_impedance",
     "emergency_illuminance",
+    "cumulated_voltage_drop",
+    "conductor_thermal_withstand",
+    "conductor_section_vs_table",
   ],
   low_current: ["power_budget", "battery_autonomy", "loop_capacity"],
   sprinkler: [
@@ -172,6 +191,7 @@ export const RULE_GROUPS = {
     "hazen_williams_consistency",
     "water_supply_vs_demand",
     "tank_volume",
+    "sprinkler_heads_flow",
   ],
   // R72 to R77 (docs/RULES-PIPING.md): piping is not fire safety. The water velocity, the water
   // friction of R25a and the generic rules serve it from their own groups.
@@ -182,6 +202,7 @@ export const RULE_GROUPS = {
     "domestic_simultaneity",
     "gravity_flow",
     "insulation_heat_loss_consistency",
+    "valve_pressure_drop_consistency",
   ],
   fire_safety: [
     "fire_safety_threshold",
@@ -216,6 +237,12 @@ export const RULE_GROUPS = {
     "fire_safety_domestic_simultaneity",
     "fire_safety_gravity_flow",
     "fire_safety_insulation_heat_loss_consistency",
+    "fire_safety_coil_enthalpy_consistency",
+    "fire_safety_cumulated_voltage_drop",
+    "fire_safety_valve_pressure_drop_consistency",
+    "fire_safety_nr_band_limit",
+    "fire_safety_conductor_thermal_withstand",
+    "fire_safety_conductor_section_vs_table",
   ],
 } as const satisfies Record<
   string,
@@ -352,7 +379,20 @@ export const FIXED_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
     "outer_diameter",
     "inner_diameter",
     "stated",
+    // R106: optional, the sixth fixed input when given.
+    "surface_coefficient",
   ],
+  coil_enthalpy_consistency: ["flow", "density", "enthalpy_in", "enthalpy_out", "stated"],
+  valve_pressure_drop_consistency: ["flow", "kv", "stated"],
+  sprinkler_heads_flow: ["design_flow"],
+  conductor_thermal_withstand: [
+    "adiabatic_factor",
+    "cross_section",
+    "fault_current",
+    "breaking_time",
+    "let_through_energy",
+  ],
+  conductor_section_vs_table: ["cross_section", "minimum_section"],
 };
 
 /**
@@ -388,9 +428,10 @@ export const LIST_INPUTS: Partial<Record<EngineRuleId, readonly [string, readonl
   sound_level_sum: [["band", ["level", "weighting"]]],
   sound_room_level: [["band", ["level", "weighting"]]],
   sound_attenuation_chain: [["attenuation", []]],
+  // R106: each with the temperature on its far side, optional.
   heat_loss_consistency: [
-    ["wall", ["transmittance", "area"]],
-    ["bridge", ["transmittance", "length"]],
+    ["wall", ["transmittance", "area", "temperature_beyond"]],
+    ["bridge", ["transmittance", "length", "temperature_beyond"]],
   ],
   power_budget: [["device", ["consumption", "count"]]],
   battery_autonomy: [["load", ["current", "duration"]]],
@@ -410,7 +451,20 @@ export const LIST_INPUTS: Partial<Record<EngineRuleId, readonly [string, readonl
     ["component", []],
   ],
   transported_power_vs_emitters: [["emitter", []]],
-  domestic_simultaneity: [["outlet", []]],
+  // R106: groups of identical outlets, a base flow and a number each.
+  domestic_simultaneity: [
+    ["outlet", []],
+    ["group", ["flow", "outlets"]],
+  ],
+  // R109: the drop of each section from the origin.
+  cumulated_voltage_drop: [["section", []]],
+  // R111: groups of heads in operation, and the allowances of R65.
+  sprinkler_heads_flow: [
+    ["head_group", ["flow", "heads"]],
+    ["allowance", []],
+  ],
+  // R112: each band's level and the curve's limit for it.
+  nr_band_limit: [["band", ["level", "limit"]]],
 };
 
 /**
@@ -471,7 +525,20 @@ const REQUIRED_INPUTS: Record<EngineRuleId, readonly string[]> = {
   expansion_vessel: FIXED_INPUTS.expansion_vessel ?? [],
   domestic_simultaneity: FIXED_INPUTS.domestic_simultaneity ?? [],
   gravity_flow: FIXED_INPUTS.gravity_flow ?? [],
-  insulation_heat_loss_consistency: FIXED_INPUTS.insulation_heat_loss_consistency ?? [],
+  insulation_heat_loss_consistency: [
+    "conductivity",
+    "temperature_difference",
+    "outer_diameter",
+    "inner_diameter",
+    "stated",
+  ],
+  coil_enthalpy_consistency: FIXED_INPUTS.coil_enthalpy_consistency ?? [],
+  cumulated_voltage_drop: [],
+  valve_pressure_drop_consistency: FIXED_INPUTS.valve_pressure_drop_consistency ?? [],
+  sprinkler_heads_flow: ["design_flow"],
+  nr_band_limit: [],
+  conductor_thermal_withstand: ["adiabatic_factor", "cross_section"],
+  conductor_section_vs_table: ["cross_section", "minimum_section"],
 };
 const OPTIONAL_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
   fan_pressure_vs_network: ["density"],
@@ -482,6 +549,10 @@ const OPTIONAL_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
   voltage_drop: ["phase_to_neutral_voltage", "line_voltage"],
   heat_loss_consistency: ["air_flow", "air_heat_capacity"],
   pump_pressure_vs_network: ["density"],
+  // R106: the outer surface coefficient of an insulated pipe.
+  insulation_heat_loss_consistency: ["surface_coefficient"],
+  // R113: the let-through energy, or the fault current and the breaking time.
+  conductor_thermal_withstand: ["let_through_energy", "fault_current", "breaking_time"],
 };
 
 /** Optional single inputs of which exactly one is given: shown as such, not as optional. */
@@ -607,6 +678,21 @@ export const INPUT_NAMES = [
   "conductivity",
   "outer_diameter",
   "inner_diameter",
+  "surface_coefficient",
+  "temperature_beyond",
+  "group",
+  "outlets",
+  "enthalpy_in",
+  "enthalpy_out",
+  "kv",
+  "head_group",
+  "heads",
+  "limit",
+  "adiabatic_factor",
+  "fault_current",
+  "breaking_time",
+  "let_through_energy",
+  "minimum_section",
 ] as const;
 export type InputName = (typeof INPUT_NAMES)[number];
 
