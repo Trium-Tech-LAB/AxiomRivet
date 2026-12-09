@@ -11,13 +11,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useAction } from "@/components/use-action";
 import { type MessageKey, useLocale, useT } from "@/i18n";
 import {
   advanceBaselineReview,
   cancelBaselineReview,
+  createCheckFromFinding,
   decisionCandidates,
   exportReviewQuestions,
   extendBaselineReview,
+  type FindingCheckError,
+  findingCheckDeliverables,
   getBaselineReview,
   getPieceListSources,
   quoteBaselineReview,
@@ -888,11 +892,108 @@ function FindingCard({ finding: f, open }: { finding: FindingView; open: boolean
           })}
         </p>
       )}
+      {table && <FindingChecks finding={f} open={open} />}
       <div className="flex flex-wrap items-start gap-2">
         {open && <TriageForm finding={f} />}
         <FeedbackButton kind="baseline_finding" subjectId={f.id} />
       </div>
     </li>
+  );
+}
+
+/**
+ * The last link of R82: a table finding a person decided through a requirement that person
+ * validated offers to create the check, through the existing path. The values become proposed
+ * inputs citing their passages; nothing here is a result.
+ */
+function FindingChecks({ finding, open }: { finding: FindingView; open: boolean }) {
+  const t = useT();
+  const id = useId();
+  const { projectId } = Route.useParams();
+  const deliverablesOf = useServerFn(findingCheckDeliverables);
+  const create = useServerFn(createCheckFromFinding);
+  const { run, busy, errorAlert } = useAction<FindingCheckError>(
+    (error) => `baselineReview.findingCheck.errors.${error}`,
+  );
+  const [deliverables, setDeliverables] = useState<{ id: string; title: string }[] | null>(null);
+  const [deliverable, setDeliverable] = useState("");
+  const decided = finding.triage?.status === "decided" && finding.triage.requirementVersionId;
+  const checksLink = (
+    <Link
+      to="/projects/$projectId/checks"
+      params={{ projectId }}
+      className="text-link hover:underline"
+    >
+      {t("baselineReview.findingCheck.openChecks")}
+    </Link>
+  );
+  return (
+    <div className="flex flex-col gap-2 text-sm" data-testid="finding-checks">
+      {finding.checks.length > 0 && (
+        <p data-testid="finding-check-created">
+          {t("baselineReview.findingCheck.created", { count: finding.checks.length })} {checksLink}
+        </p>
+      )}
+      {open && !decided && finding.checks.length === 0 && (
+        <p className="text-xs text-muted-foreground">
+          {t("baselineReview.findingCheck.needsDecision")}
+        </p>
+      )}
+      {open && decided && (
+        <details
+          onToggle={(e) => {
+            if (!e.currentTarget.open || deliverables) return;
+            void deliverablesOf({ data: { projectId } }).then((list) => {
+              setDeliverables(list);
+              setDeliverable(list[0]?.id ?? "");
+            });
+          }}
+        >
+          <summary className="cursor-pointer">{t("baselineReview.findingCheck.title")}</summary>
+          <form
+            className="mt-2 flex flex-col gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (deliverable)
+                void run(() =>
+                  create({ data: { findingId: finding.id, deliverableId: deliverable } }),
+                );
+            }}
+          >
+            <p className="text-muted-foreground">{t("baselineReview.findingCheck.hint")}</p>
+            {errorAlert}
+            {deliverables && deliverables.length === 0 ? (
+              <p className="text-muted-foreground">
+                {t("baselineReview.findingCheck.noDeliverable")} {checksLink}
+              </p>
+            ) : (
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor={`${id}-deliverable`}>
+                    {t("baselineReview.findingCheck.deliverable")}
+                  </Label>
+                  <select
+                    id={`${id}-deliverable`}
+                    className={selectClass}
+                    value={deliverable}
+                    onChange={(e) => setDeliverable(e.target.value)}
+                  >
+                    {(deliverables ?? []).map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <Button size="sm" type="submit" disabled={busy || !deliverable}>
+                  {t("baselineReview.findingCheck.submit")}
+                </Button>
+              </div>
+            )}
+          </form>
+        </details>
+      )}
+    </div>
   );
 }
 

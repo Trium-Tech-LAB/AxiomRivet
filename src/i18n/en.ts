@@ -3793,6 +3793,30 @@ export const en = {
         table: "{rule}: computed {computed}, against {threshold}",
       },
     },
+    findingCheck: {
+      title: "Create the check",
+      hint: "The check is created on the requirement this finding was decided on. Each value the finding computed on becomes a proposed input citing its passage: the check gives a result only once a person has validated them.",
+      deliverable: "Deliverable",
+      noDeliverable: "No deliverable yet: create one on the checks screen.",
+      submit: "Create the check",
+      created:
+        "Checks created from this finding: {count}. Their inputs wait for a person's validation.",
+      openChecks: "Open the checks",
+      needsDecision:
+        "To create its check, first decide this finding through a requirement you validated.",
+      errors: {
+        forbidden: "Only a producer who reads every work package creates a check.",
+        ruleDoesNotApply:
+          "The computation of this finding does not apply to the requirement it was decided on: it takes a maximum deviation.",
+        notValidated: "The requirement this finding was decided on is no longer validated.",
+        noWorkPackage:
+          "This deliverable has no work package, which a project with smoke control asks for: give it one first.",
+        notDecided: "First decide this finding through a requirement you validated.",
+        passages:
+          "Two values of this finding share one passage: create the check by hand on the checks screen.",
+        invalid: "Refused.",
+      },
+    },
     triage: {
       title: "Triage",
       statuses: {

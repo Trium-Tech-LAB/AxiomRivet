@@ -3845,6 +3845,30 @@ export const fr: Messages = {
         table: "{rule} : calculé {computed}, face à {threshold}",
       },
     },
+    findingCheck: {
+      title: "Créer la vérification",
+      hint: "La vérification est créée sur l'exigence par laquelle ce constat a été tranché. Chaque valeur sur laquelle le constat a calculé devient une entrée proposée qui cite son passage : la vérification ne donne un résultat qu'une fois ces entrées validées par une personne.",
+      deliverable: "Livrable",
+      noDeliverable: "Aucun livrable : créez-en un sur l'écran des vérifications.",
+      submit: "Créer la vérification",
+      created:
+        "Vérifications créées depuis ce constat : {count}. Leurs entrées attendent la validation d'une personne.",
+      openChecks: "Ouvrir les vérifications",
+      needsDecision:
+        "Pour créer sa vérification, tranchez d'abord ce constat par une exigence que vous avez validée.",
+      errors: {
+        forbidden: "Seul un producteur qui lit tous les lots crée une vérification.",
+        ruleDoesNotApply:
+          "Le calcul de ce constat ne s'applique pas à l'exigence par laquelle il a été tranché : il prend un écart maximal.",
+        notValidated: "L'exigence par laquelle ce constat a été tranché n'est plus validée.",
+        noWorkPackage:
+          "Ce livrable n'a pas de lot, ce qu'un projet avec désenfumage demande : donnez-lui d'abord un lot.",
+        notDecided: "Tranchez d'abord ce constat par une exigence que vous avez validée.",
+        passages:
+          "Deux valeurs de ce constat partagent un même passage : créez la vérification à la main sur l'écran des vérifications.",
+        invalid: "Refusé.",
+      },
+    },
     triage: {
       title: "Tri",
       statuses: {

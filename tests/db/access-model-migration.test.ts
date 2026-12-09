@@ -295,7 +295,7 @@ describe("the catalog (design test 2)", () => {
         'record_note_examined', 'note_coverage', 'record_return_code',
         'record_replies_sent', 'entry_check_states', 'remark_returns', 'file_returns_code',
         'replace_piece', 'unlink_document_work_package', 'kind_exposure', 'correct_piece_kind',
-        'correct_work_package_trade'])
+        'correct_work_package_trade', 'create_check_from_finding'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -490,6 +490,10 @@ describe("the catalog (design test 2)", () => {
         "replace_piece",
         "unlink_document_work_package",
       ],
+      // Audit lot 5: the check of a table finding decided on a validated requirement, for a
+      // producer who reads every work package; create_check and enter_check_input, called as the
+      // caller, test the role and the scope again.
+      findingCheck: ["create_check_from_finding"],
       // The changes of owner, for the accounts that read every work package of the project.
       ownership: ["project_owner_changes", "transfer_project_ownership", "transferable_projects"],
       // R35: an administrator or change manager of ours with every work package; a remark link,

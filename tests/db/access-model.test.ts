@@ -114,6 +114,7 @@ function do1Expected(): Record<string, string[]> {
     // Audit lot 2b: nor a change of owner (ownership-transfer.test.ts).
     "project_owner_change",
     // Audit lot 5: nor a correction of a piece or of a work package (piece-corrections.test.ts).
+    "baseline_finding_check",
     "document_work_package_unlink",
     "piece_kind_correction",
     "work_package_trade_change",

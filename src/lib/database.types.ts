@@ -199,6 +199,38 @@ isOneToOne: false
       referencedColumns: ["id","project_id"]
     }
                   ]
+                },"baseline_finding_check": {
+                  Row: {
+                    "author_id": string,"check_id": string,"created_at": string,"finding_id": string,"finding_key": string,"id": string,"project_id": string,"seq": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id"?: string,"check_id": string,"created_at"?: string,"finding_id": string,"finding_key": string,"id"?: string,"project_id": string,"seq"?: never
+                  }
+                  Update: {
+                    "author_id"?: string,"check_id"?: string,"created_at"?: string,"finding_id"?: string,"finding_key"?: string,"id"?: string,"project_id"?: string,"seq"?: never
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "baseline_finding_check_check_id_project_id_fkey"
+      columns: ["check_id","project_id"]
+isOneToOne: false
+      referencedRelation: "rule_check"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "baseline_finding_check_finding_id_project_id_fkey"
+      columns: ["finding_id","project_id"]
+isOneToOne: false
+      referencedRelation: "baseline_finding"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "baseline_finding_check_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"baseline_finding_source": {
                   Row: {
                     "document_id": string,"finding_id": string,"fragment_id": string | null,"ordinal": number,"passage": string | null,"project_id": string,"tag_occurrence_id": string | null
@@ -6138,6 +6170,9 @@ isOneToOne: false
                            },
 "create_check":
 { Args: { "p_deliverable_id": string,"p_object_label": string,"p_requirement_id": string,"p_rule": Database["public"]['Enums']["check_rule"] }; Returns: string
+                           },
+"create_check_from_finding":
+{ Args: { "p_deliverable_id": string,"p_finding_id": string }; Returns: string
                            },
 "create_checklist_item":
 { Args: { "p_entry_kind"?: Database["public"]['Enums']["register_kind"],"p_text": string,"p_theme_id": string,"p_trade"?: Database["public"]['Enums']["trade"] }; Returns: string

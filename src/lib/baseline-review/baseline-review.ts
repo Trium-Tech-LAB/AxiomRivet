@@ -520,6 +520,54 @@ export const decisionCandidates = createServerFn({ method: "GET" })
     };
   });
 
+const CHECK_REFUSALS = {
+  "42501": "forbidden",
+  "23514": "ruleDoesNotApply",
+  AR001: "notValidated",
+  AR040: "noWorkPackage",
+  AR119: "notDecided",
+  AR120: "passages",
+} as const;
+export type FindingCheckError = (typeof CHECK_REFUSALS)[keyof typeof CHECK_REFUSALS] | "invalid";
+
+/** The deliverables a check created from a finding can go to: those of the project. */
+export const findingCheckDeliverables = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return all((from, to) =>
+      supabase
+        .from("deliverable")
+        .select("id, title")
+        .eq("project_id", data.projectId)
+        .order("created_at")
+        .range(from, to),
+    );
+  });
+
+/**
+ * Audit lot 5 (R82's last link): the check of a table finding a person decided on a requirement
+ * that person validated, created through the existing path. Each value the finding computed on
+ * becomes a proposed input citing its passage: the check has no result until a person validates
+ * them.
+ */
+export const createCheckFromFinding = createServerFn({ method: "POST" })
+  .validator(z.object({ findingId: z.uuid(), deliverableId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { data: checkId, error } = await supabase.rpc("create_check_from_finding", {
+      p_finding_id: data.findingId,
+      p_deliverable_id: data.deliverableId,
+    });
+    return error
+      ? {
+          ok: false as const,
+          error: (CHECK_REFUSALS[error.code as keyof typeof CHECK_REFUSALS] ??
+            "invalid") as FindingCheckError,
+        }
+      : { ok: true as const, checkId };
+  });
+
 /** The findings sorted as questions to the project manager, one sheet, in the active locale. */
 export const exportReviewQuestions = createServerFn({ method: "POST" })
   .validator(z.object({ reviewId: z.uuid() }))
