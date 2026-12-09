@@ -293,7 +293,7 @@ describe("the catalog (design test 2)", () => {
         'attach_review_return', 'import_reply_sheet', 'import_execution_document',
         'transfer_project_ownership', 'transferable_projects', 'project_owner_changes',
         'record_note_examined', 'note_coverage', 'record_return_code',
-        'record_replies_sent', 'entry_check_states',
+        'record_replies_sent', 'entry_check_states', 'remark_returns', 'file_returns_code',
         'tender_projects', 'reads_tender', 'writes_tender', 'names_tender_readers',
         'require_tender_writer', 'grant_tender_reader', 'withdraw_tender_reader',
         'tender_readers', 'import_tender_piece', 'record_tender_standing',
@@ -480,6 +480,9 @@ describe("the catalog (design test 2)", () => {
       // (reads_check), each as shown_result displays it to that caller.
       registerChecks: ["entry_check_states"],
       repliesSent: ["record_replies_sent"],
+      // Audit lot 4b: the return that holds each named remark (identifiers, for a project member), and whether a
+      // named file is the return of a document code (a yes or a no).
+      fileReturns: ["remark_returns", "file_returns_code"],
       // The changes of owner, for the accounts that read every work package of the project.
       ownership: ["project_owner_changes", "transfer_project_ownership", "transferable_projects"],
       // R35: an administrator or change manager of ours with every work package; a remark link,

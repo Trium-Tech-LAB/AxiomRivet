@@ -354,31 +354,24 @@ async function readHours(supabase: Client, projectId: string) {
     ),
     all((from, to) =>
       supabase
-        .from("review_return")
-        .select("submission_id, document_id")
+        .from("return_remark")
+        .select("submission_id")
         .eq("project_id", projectId)
-        .order("id")
+        .eq("about", true)
+        .order("comment_id")
         .range(from, to),
     ),
   ]);
-  const comments = await allIn([...new Set(returns.map((r) => r.document_id))], (chunk, from, to) =>
-    supabase
-      .from("comment")
-      .select("id, document_id")
-      .in("document_id", chunk)
-      .order("id")
-      .range(from, to),
-  );
-  const perDocument = new Map<string, number>();
-  for (const c of comments)
-    perDocument.set(c.document_id, (perDocument.get(c.document_id) ?? 0) + 1);
+  // The remarks of an index are those routed to its return: a sheet returned for several
+  // documents counts each remark once, on the document it is about; a remark naming a document
+  // the file is not attached to is about none of them and counts nowhere.
   const submissionOf = new Map(submissions.map((s) => [s.id, s]));
   const remarksOf = new Map<string, number>();
   for (const r of returns) {
-    const s = submissionOf.get(r.submission_id);
+    const s = submissionOf.get(r.submission_id ?? "");
     if (!s) continue;
     const key = `${s.document_code}\u0000${s.revision}`;
-    remarksOf.set(key, (remarksOf.get(key) ?? 0) + (perDocument.get(r.document_id) ?? 0));
+    remarksOf.set(key, (remarksOf.get(key) ?? 0) + 1);
   }
   const codeOf = new Map(entries.map((e) => [e.id, e.code]));
   const indices: HoursIndexIn[] = files.map((f) => ({
