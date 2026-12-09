@@ -77,12 +77,12 @@ export async function findSavedMapping(
         dueDate: columns.dueDate?.column ?? null,
       },
       codeCell: row.code_cell,
-      reviewerId: row.reviewer_id,
+      ...(row.reviewer_id && { reviewerId: row.reviewer_id }),
     };
   }
   // The latest fitting mapping is used; its reviewer is proposed only when no other reviewer's
   // mapping fits the same file.
-  if (found) found.reviewerId = reviewers.size === 1 ? (found.reviewerId ?? null) : null;
+  if (found && reviewers.size > 1) delete found.reviewerId;
   return found;
 }
 

@@ -40,7 +40,8 @@ for (const locale of ["en", "fr"] as const) {
     await signIn(page, locale, owner);
     await page.goto(`/projects/${projectId}/reviewers`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("reviewers.title"));
-    await expect(page.getByLabel(t("reviewers.label"))).toBeEnabled();
+    // The button is enabled once the page is hydrated: a submit before would be lost.
+    await expect(page.getByRole("button", { name: t("reviewers.add") })).toBeEnabled();
     for (const [label, kind] of [
       ["MOE Exemple", "project_manager"],
       ["Contrôle Exemple", "technical_inspector"],
@@ -82,9 +83,11 @@ for (const locale of ["en", "fr"] as const) {
 
     await page.goto(`/projects/${projectId}/register`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("register.title"));
+    // Hydrated: a choice made before would change the select without filtering.
+    await expect(page.getByLabel(t("language.label"))).toBeEnabled();
     const filter = page.getByLabel(t("reviewers.filter"));
-    await expect(filter).toBeEnabled();
     await filter.selectOption(idOf("Contrôle Exemple"));
+    await expect(page).toHaveURL(/reviewer=/);
     await expect(page.getByText("PLN-RV-2", { exact: true })).toBeVisible();
     await expect(page.getByText("PLN-RV-1", { exact: true })).toHaveCount(0);
     await filter.selectOption("none");
@@ -96,6 +99,7 @@ for (const locale of ["en", "fr"] as const) {
     );
     const first = entries.find((e) => e.code === "PLN-RV-1")?.id ?? "";
     await page.goto(`/projects/${projectId}/register?entry=${first}`);
+    await expect(page.getByLabel(t("language.label"))).toBeEnabled();
     const file = page.getByTestId("index-return");
     await expect(file).toHaveCount(1);
     await expect(file.getByLabel(t("reviewers.ofFile"))).toHaveValue(idOf("MOE Exemple"));
