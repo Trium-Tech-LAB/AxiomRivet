@@ -3,13 +3,11 @@
 // reading and stratum; a rate only once every drawn finding of a stratum is reviewed.
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { Side } from "@/components/tender/TenderComparison";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useLocale, useT } from "@/i18n";
 import type { Counts, Estimate } from "@/lib/sampled-audit/estimate";
 import type { TenderPass } from "@/lib/tender/reading.server";
@@ -88,68 +86,45 @@ export function TenderAudit({
 
 function DrawForm({ projectId }: { projectId: string }) {
   const t = useT();
-  const id = useId();
   const navigate = useNavigate();
   const draw = useServerFn(createTenderAuditFn);
   const [error, setError] = useState<"invalid" | "forbidden" | null>(null);
   const [pending, setPending] = useState(false);
-  const today = new Date().toISOString().slice(0, 10);
   return (
-    <form
-      aria-label={t("sampledAudit.draw")}
-      className="flex flex-wrap items-end gap-3 rounded-md border p-4 text-sm"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        const from = String(form.get("from") ?? "");
-        const to = new Date(`${form.get("to")}T00:00:00Z`);
-        to.setUTCDate(to.getUTCDate() + 1);
-        setPending(true);
-        setError(null);
-        try {
-          const result = await draw({
-            data: {
-              projectId,
-              // Empty: from the end of the previous campaign, chosen by the database.
-              ...(from && { periodStart: new Date(`${from}T00:00:00Z`).toISOString() }),
-              // The whole last day; the database cuts a period ending in the future at now.
-              periodEnd: to.toISOString(),
-            },
-          });
-          if (!result.ok) setError(result.error);
-          else
-            await navigate({
-              to: "/projects/$projectId/tender-audit",
-              params: { projectId },
-              search: { audit: result.id },
-            });
-        } catch {
-          setError("invalid");
-        } finally {
-          setPending(false);
-        }
-      }}
-    >
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={`${id}-from`}>{t("sampledAudit.from")}</Label>
-        <Input id={`${id}-from`} name="from" type="date" aria-describedby={`${id}-from-hint`} />
+    <div className="flex flex-col gap-2 rounded-md border p-4 text-sm">
+      <div>
+        <Button
+          type="button"
+          disabled={pending}
+          onClick={async () => {
+            setPending(true);
+            setError(null);
+            try {
+              const result = await draw({ data: { projectId } });
+              if (!result.ok) setError(result.error);
+              else
+                await navigate({
+                  to: "/projects/$projectId/tender-audit",
+                  params: { projectId },
+                  search: { audit: result.id },
+                });
+            } catch {
+              setError("invalid");
+            } finally {
+              setPending(false);
+            }
+          }}
+        >
+          {t("sampledAudit.draw")}
+        </Button>
       </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={`${id}-to`}>{t("sampledAudit.to")}</Label>
-        <Input id={`${id}-to`} name="to" type="date" required defaultValue={today} />
-      </div>
-      <Button type="submit" disabled={pending}>
-        {t("sampledAudit.draw")}
-      </Button>
-      <p id={`${id}-from-hint`} className="w-full text-xs text-muted-foreground">
-        {t("sampledAudit.fromHint")}
-      </p>
+      <p className="text-xs text-muted-foreground">{t("tender.audit.drawHint")}</p>
       {error && (
-        <Alert variant="destructive" className="w-full">
+        <Alert variant="destructive">
           <AlertDescription>{t(`sampledAudit.errors.${error}`)}</AlertDescription>
         </Alert>
       )}
-    </form>
+    </div>
   );
 }
 
@@ -165,7 +140,13 @@ function CampaignView({ campaign }: { campaign: Campaign }) {
       ? t("sampledAudit.incomplete", { reviewed: e.reviewed, drawn: e.drawn })
       : e.rate === null
         ? t("sampledAudit.notAvailable")
-        : `${t(`sampledAudit.measures.${e.measure}`)} ${percent(e.rate)}`;
+        : `${
+            // On the gaps, false alarms. On the lines listed for information, the share that
+            // should have been gaps: not a rate of what a reading missed.
+            e.measure === "false_alarm"
+              ? t("sampledAudit.measures.false_alarm")
+              : t("tender.audit.shouldBeGaps")
+          } ${percent(e.rate)}`;
   const interval = (e: Estimate) =>
     e.interval
       ? t("sampledAudit.range", { low: percent(e.interval[0]), high: percent(e.interval[1]) })

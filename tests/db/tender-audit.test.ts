@@ -21,6 +21,7 @@ import { must } from "./register-setup";
 
 let t: AccessProject;
 let officer: Account;
+let signedDpgf: string;
 
 const TODAY = new Date().toISOString().slice(0, 10);
 const TABLES = [
@@ -117,6 +118,7 @@ beforeAll(async () => {
     expect(await recordTenderPair(t.owner.db, pieceId, decision, documentId)).toEqual({
       ok: true,
     });
+  signedDpgf = signed.dpgf;
   // Two readings of the same file: every finding is recorded twice, on the same key.
   await run();
   await run();
@@ -136,7 +138,7 @@ describe("a campaign of the tender file", () => {
     expect(distinct).toBeGreaterThan(6);
     expect(recorded).toBe(2 * distinct);
 
-    const drawn = await createTenderAudit(t.owner.db, { projectId: t.projectId });
+    const drawn = await createTenderAudit(t.owner.db, t.projectId);
     if (!drawn.ok) throw new Error(drawn.error);
     first = drawn.id;
     const audit = await campaign();
@@ -197,7 +199,7 @@ describe("a campaign of the tender file", () => {
   it("starts the next campaign where the last one ended, and draws no finding a second time", async () => {
     // A third reading finds the same findings again: nothing first appears after the first draw.
     await run();
-    const drawn = await createTenderAudit(t.owner.db, { projectId: t.projectId });
+    const drawn = await createTenderAudit(t.owner.db, t.projectId);
     if (!drawn.ok) throw new Error(drawn.error);
     expect(
       ownerSql(
@@ -213,19 +215,106 @@ describe("a campaign of the tender file", () => {
     expect((await campaign(t.owner.db, first)).items.length).toBeGreaterThan(6);
   });
 
-  it("takes no seed and no size from its caller", async () => {
-    const given = await t.owner.db.rpc("create_tender_sampled_audit", {
-      p_project_id: t.projectId,
-      p_seed: 1,
-    } as never);
-    expect(given.error?.code).toMatch(/^PGRST20[23]$/);
-    // An empty period is refused.
-    const empty = await createTenderAudit(t.owner.db, {
-      projectId: t.projectId,
-      periodStart: new Date().toISOString(),
-      periodEnd: "2000-01-01T00:00:00.000Z",
-    });
-    expect(empty).toEqual({ ok: false, error: "invalid" });
+  it("takes no period, no seed and no size from its caller", async () => {
+    // A period or a seed of one's own would let the same findings be drawn again until a
+    // convenient sample comes up: the function has no such argument.
+    for (const given of [
+      { p_seed: 1 },
+      { p_sizes: { finding: 1 } },
+      { p_period_start: "2000-01-01T00:00:00Z" },
+      { p_period_end: "2100-01-01T00:00:00Z" },
+    ]) {
+      const refused = await t.owner.db.rpc("create_tender_sampled_audit", {
+        p_project_id: t.projectId,
+        ...given,
+      } as never);
+      expect(refused.error?.code).toMatch(/^PGRST20[23]$/);
+    }
+  });
+
+  it("cuts each stratum at its size, takes the first of the seed's order, and leaves every finding in one campaign only", async () => {
+    // A reading with more than a campaign draws: 40 gaps and 12 lines listed for information,
+    // written as the database owner. Their rows are dated long ago: the period of a campaign
+    // follows the instant of the reading, taken under the lock a draw takes too.
+    ownerSql(`with r as (
+        insert into public.tender_reading (project_id, pass, effective_on, recorded_at, counts,
+          content_digest, created_by)
+        values ('${t.projectId}', 'pricing_coverage', current_date, clock_timestamp(), '{}',
+          repeat('a', 64), '${t.owner.userId}')
+        returning id)
+      insert into public.tender_finding (reading_id, project_id, pass, kind, informative,
+        document_id, object_key, finding_key, created_by, created_at)
+      select r.id, '${t.projectId}', 'pricing_coverage', k.kind,
+        public.tender_finding_informative(k.kind), '${signedDpgf}',
+        'line:fabricated:' || k.kind::text || ':' || n,
+        encode(sha256(convert_to(k.kind::text || n, 'UTF8')), 'hex'), '${t.owner.userId}',
+        '2000-01-01T00:00:00Z'
+      from r, (values ('quantity_differs'::public.tender_finding_kind, 40),
+        ('pricing_line_with_mention', 12)) k(kind, many), generate_series(1, k.many) n`);
+    const drawn = await createTenderAudit(t.owner.db, t.projectId);
+    if (!drawn.ok) throw new Error(drawn.error);
+    const audit = await campaign();
+    expect(audit.id).toBe(drawn.id);
+    const of = (stratum: string) => audit.items.filter((i) => i.stratum === stratum);
+    expect([of("finding").length, of("other").length]).toEqual([15, 5]);
+    expect(audit.items.every((i) => i.subjectKey === "tender_pricing_coverage")).toBe(true);
+    expect(
+      ownerSql(
+        `select string_agg(stratum || ':' || population, ' ' order by stratum)
+         from public.tender_sampled_audit_stratum where audit_id = '${drawn.id}'`,
+      ),
+    ).toBe("finding:40 other:12");
+    // Worked out again here from the recorded period and seed: the drawn findings are the first
+    // of each stratum in the order of the seed, and their order on the screen is that order.
+    const expected = ownerSql(
+      `with a as (select * from public.tender_sampled_audit where id = '${drawn.id}'),
+       first as (
+         select distinct on (f.kind, f.object_key, f.finding_key) f.id, f.informative, f.reading_id
+         from public.tender_finding f where f.project_id = '${t.projectId}'
+         order by f.kind, f.object_key, f.finding_key, f.seq),
+       ranked as (
+         select x.id, k.draw_key, x.informative,
+           row_number() over (partition by x.informative order by k.draw_key) as rank
+         from first x join public.tender_reading r on r.id = x.reading_id, a,
+           lateral (select sha256(convert_to(a.seed::text || ':' || x.id::text, 'UTF8'))
+             as draw_key) k
+         where r.recorded_at >= a.period_start and r.recorded_at < a.period_end)
+       select string_agg(id::text, ',' order by draw_key) from ranked
+       where rank <= case when informative then 5 else 15 end`,
+    );
+    expect(audit.items.map((i) => i.finding.id).join(",")).toBe(expected);
+    // Over every campaign of the project: no finding drawn twice, and the populations add up to
+    // the findings of the project, each counted once.
+    expect(
+      count(
+        `(select finding_id from public.tender_sampled_audit_item
+          where project_id = '${t.projectId}' group by finding_id having count(*) > 1) twice`,
+      ),
+    ).toBe(0);
+    expect(
+      Number(
+        ownerSql(
+          `select sum(population) from public.tender_sampled_audit_stratum
+           where project_id = '${t.projectId}'`,
+        ),
+      ),
+    ).toBe(
+      Number(
+        ownerSql(
+          `select count(distinct (kind, object_key, finding_key)) from public.tender_finding
+           where project_id = '${t.projectId}'`,
+        ),
+      ),
+    );
+    // The campaigns follow one another: each starts where the one before ended.
+    expect(
+      ownerSql(
+        `select bool_and(period_start = previous) from (
+           select period_start, lag(period_end) over (order by seq) as previous
+           from public.tender_sampled_audit where project_id = '${t.projectId}') c
+         where previous is not null`,
+      ),
+    ).toBe("t");
   });
 
   describe("a verdict", () => {
@@ -311,7 +400,7 @@ describe("a campaign of the tender file", () => {
       }
       expect(await readTenderAudits(who.db, t.projectId)).toEqual({ allowed: false });
       expect(await readTenderAudits(who.db, t.projectId, first)).toEqual({ allowed: false });
-      expect(await createTenderAudit(who.db, { projectId: t.projectId })).toEqual({
+      expect(await createTenderAudit(who.db, t.projectId)).toEqual({
         ok: false,
         error: "forbidden",
       });
@@ -331,7 +420,11 @@ describe("a campaign of the tender file", () => {
         told(await who.db.rpc("create_tender_sampled_audit", { p_project_id: projectId })),
       ];
       const existing = await refusals(item, first, t.projectId);
-      expect(existing.map((e) => e.code)).toEqual(["42501", "42501", "42501"]);
+      expect(existing.map((e) => [e.code, e.message])).toEqual([
+        ["42501", "item not found"],
+        ["42501", "campaign not found"],
+        ["42501", "campaign not found"],
+      ]);
       expect(existing).toEqual(await refusals(unknown, unknown, unknown));
     };
 
@@ -360,13 +453,40 @@ describe("a campaign of the tender file", () => {
            and subject_key like 'tender\\_%'`,
         ),
       ).toBe(0);
-      // Nor does the audit trail tell the officer that a campaign of the tender file exists.
+      // Nor does the audit trail tell the officer, who reads the rest of it, that a campaign of
+      // the tender file exists. For who reads the tender file it holds one row per campaign,
+      // with the digest that covers its sample, and one per verdict: no row per drawn finding.
       const trail = async (db: Db) =>
-        (await must(db.from("audit_event").select("table_name").eq("project_id", t.projectId)))
-          .map((r) => r.table_name)
-          .filter((name) => name.startsWith("tender_sampled_audit"));
-      expect(await trail(officer.db)).toEqual([]);
-      expect((await trail(t.owner.db)).length).toBe(before.reduce((sum, n) => sum + n, 0));
+        await must(
+          db
+            .from("audit_event")
+            .select("table_name, row_id, snapshot_digest")
+            .eq("project_id", t.projectId),
+        );
+      const mine = (rows: Awaited<ReturnType<typeof trail>>) =>
+        rows.filter((r) => r.table_name.startsWith("tender_"));
+      const officers = await trail(officer.db);
+      expect(officers.length).toBeGreaterThan(0);
+      expect(mine(officers)).toEqual([]);
+      const owners = mine(await trail(t.owner.db)).filter((r) =>
+        r.table_name.startsWith("tender_sampled_audit"),
+      );
+      expect(owners.map((r) => r.table_name).sort()).toEqual([
+        ...Array(before[0]).fill("tender_sampled_audit"),
+        ...Array(before[3]).fill("tender_sampled_audit_verdict"),
+      ]);
+      expect(
+        owners
+          .filter((r) => r.table_name === "tender_sampled_audit")
+          .map((r) => `${r.row_id}:${r.snapshot_digest}`)
+          .sort()
+          .join(" "),
+      ).toBe(
+        ownerSql(
+          `select string_agg(id || ':' || content_digest, ' ' order by id::text)
+           from public.tender_sampled_audit where project_id = '${t.projectId}'`,
+        ),
+      );
     });
 
     it("is kept from a reader of the tender file who holds no audit role", async () => {
@@ -394,8 +514,10 @@ describe("a campaign of the tender file", () => {
 
     it("is closed to the server's own key", async () => {
       const service = serviceClient();
-      for (const table of TABLES)
+      for (const table of TABLES) {
         expect((await service.from(table).select("id").limit(1)).error?.code).toBe("42501");
+        expect((await service.from(table).insert({} as never)).error?.code).toBe("42501");
+      }
       const item = ownerSql(
         `select id from public.tender_sampled_audit_item where audit_id = '${first}' limit 1`,
       );
@@ -445,7 +567,7 @@ describe("a campaign of the tender file", () => {
            where item_id = '${item.id}' order by seq desc limit 1`,
         ),
       ).toBe(officer.userId);
-      expect((await createTenderAudit(officer.db, { projectId: t.projectId })).ok).toBe(true);
+      expect((await createTenderAudit(officer.db, t.projectId)).ok).toBe(true);
       await ok(
         t.owner.db.rpc("withdraw_tender_reader", {
           p_project_id: t.projectId,

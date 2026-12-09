@@ -4973,9 +4973,12 @@ export const en = {
       intro:
         "A random sample of the findings of the tender file, drawn with a seed the database draws and records, so that a competent person can count the false alarms. A finding that later readings find again on the same text is drawn once, where it first appeared.",
       noMisses:
-        "This audit does not measure what a reading missed: a reading keeps only counts of what it found nothing on, and a count cannot be drawn. A “missed” verdict on a finding is counted and enters no rate.",
+        "This audit does not measure what a reading missed: a reading keeps only counts of what it found nothing on, and a count cannot be drawn. On a gap, the rate is the share of false alarms; a “missed” verdict there is counted and enters no rate. On a line listed for information, the rate is the share that should have been reported as gaps.",
       apart:
-        "These campaigns are kept apart from the project's sampled audit: only the administrators and regulatory officers who read the tender file draw them, see them and record a verdict. Only counts leave this deployment.",
+        "These campaigns are kept apart from the project's sampled audit: only the administrators and regulatory officers who read the tender file draw them, see them and record a verdict.",
+      drawHint:
+        "A campaign takes the findings that first appeared since the previous campaign, up to now. Its period and its seed are the database's: nobody chooses them, so no finding is drawn from twice.",
+      shouldBeGaps: "should have been gaps",
       forbidden:
         "Only the project's administrators and regulatory officers who read the tender file run this audit.",
       empty: "No finding of the tender file first appeared in this period.",

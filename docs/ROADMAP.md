@@ -1932,13 +1932,21 @@ As built (2026-12-09), the points this section left open:
   audit of R5b, which a regulatory officer who does not read the tender file reads, and which the
   server's own key draws and reports: they live in tables of the tender file
   (`tender_sampled_audit` and its strata, items and verdicts), closed to the server's own key,
-  their rows of the audit trail read by readers of the tender file only. A campaign of R5b never
-  draws a finding of the tender file, and `pnpm audit:sample` cannot draw or report one of
-  these: the counts are read on the screen `tender-audit`.
+  their rows of the audit trail hidden from the accounts that do not read the tender file. A
+  campaign of R5b never draws a finding of the tender file, and `pnpm audit:sample` cannot draw
+  or report one of these: the counts are read on the screen `tender-audit`.
   - *What is drawn.* The findings of the two passes, each once: a later reading that finds the
     same object on the same text records the finding again, and it is the same result, drawn
     where it first appeared. Fifteen gaps and five lines listed for information per pass and
-    campaign, by a seed the database draws and nobody gives.
+    campaign.
+  - *Nobody chooses the period or the seed.* A campaign runs from the end of the previous one to
+    the instant of the draw, and the database draws its seed: the campaigns follow one another
+    without a hole or an overlap, and the same findings cannot be drawn again until a
+    convenient sample comes up.
+  - *What the audit trail keeps.* One row per campaign, with a digest that covers its period,
+    seed, populations and drawn findings, and one row per verdict. The server's own key reads
+    the trail (R86): it learns that a campaign was drawn and that verdicts were recorded, when
+    and by whom, never which finding or which verdict.
   - *What it does not measure.* A reading keeps only counts of what it found nothing on (pairs
     recorded identical, articles matched), not a row per article, so no seed can draw them:
     this audit gives a rate of false alarms and **no rate of misses**. The guideline of

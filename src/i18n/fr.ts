@@ -5035,9 +5035,12 @@ export const fr: Messages = {
       intro:
         "Un échantillon aléatoire des constats du dossier d'offre, tiré avec une graine que la base tire et enregistre, pour qu'une personne compétente compte les fausses alertes. Un constat que les lectures suivantes retrouvent sur le même texte est tiré une seule fois, là où il est apparu.",
       noMisses:
-        "Cet audit ne mesure pas ce qu'une lecture a manqué : une lecture ne garde que des comptes de ce sur quoi elle n'a rien trouvé, et un compte ne se tire pas. Un verdict « Oubli » sur un constat est compté et n'entre dans aucun taux.",
+        "Cet audit ne mesure pas ce qu'une lecture a manqué : une lecture ne garde que des comptes de ce sur quoi elle n'a rien trouvé, et un compte ne se tire pas. Sur un écart, le taux est la part de fausses alertes ; un verdict « Oubli » y est compté et n'entre dans aucun taux. Sur une ligne listée pour information, le taux est la part qui aurait dû être signalée comme écart.",
       apart:
-        "Ces campagnes sont tenues à part de l'audit par échantillon du projet : seuls les administrateurs et les responsables réglementaires qui lisent le dossier d'offre les tirent, les voient et rendent un verdict. Seuls des comptes sortent de ce déploiement.",
+        "Ces campagnes sont tenues à part de l'audit par échantillon du projet : seuls les administrateurs et les responsables réglementaires qui lisent le dossier d'offre les tirent, les voient et rendent un verdict.",
+      drawHint:
+        "Une campagne prend les constats apparus depuis la campagne précédente, jusqu'à maintenant. Sa période et sa graine sont celles de la base : personne ne les choisit, et aucun constat n'entre deux fois dans un tirage.",
+      shouldBeGaps: "auraient dû être des écarts",
       forbidden:
         "Seuls les administrateurs et les responsables réglementaires du projet qui lisent le dossier d'offre mènent cet audit.",
       empty: "Aucun constat du dossier d'offre n'est apparu sur cette période.",

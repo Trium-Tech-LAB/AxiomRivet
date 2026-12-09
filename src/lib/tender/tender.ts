@@ -311,16 +311,10 @@ export const getTenderAudits = createServerFn({ method: "GET" })
     return readTenderAudits(supabase, data.projectId, data.auditId);
   });
 
+/** Draws a campaign: neither its period nor its seed is the caller's. */
 export const createTenderAuditFn = createServerFn({ method: "POST" })
-  .validator(
-    z.object({
-      projectId: z.uuid(),
-      // Absent: from the end of the previous campaign. The seed is never the caller's.
-      periodStart: z.iso.datetime().optional(),
-      periodEnd: z.iso.datetime(),
-    }),
-  )
-  .handler(async ({ data }) => createTenderAudit((await requireUser()).supabase, data));
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => createTenderAudit((await requireUser()).supabase, data.projectId));
 
 export const recordTenderVerdictFn = createServerFn({ method: "POST" })
   .validator(z.object({ itemId: z.uuid(), verdict: z.enum(TENDER_AUDIT_VERDICTS) }))

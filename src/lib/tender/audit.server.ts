@@ -20,17 +20,12 @@ const fail = (what: string, error: { code?: string } | null) => {
 };
 
 /**
- * Draws a campaign. The database draws the seed and nobody gives one. A missing start is the end
- * of the project's previous campaign of the tender file.
+ * Draws a campaign. Its period and its seed are the database's: from the end of the project's
+ * previous campaign of the tender file to now, so that no finding is drawn from twice.
  */
-export async function createTenderAudit(
-  supabase: Client,
-  input: { projectId: string; periodStart?: string; periodEnd?: string },
-) {
+export async function createTenderAudit(supabase: Client, projectId: string) {
   const { data, error } = await supabase.rpc("create_tender_sampled_audit", {
-    p_project_id: input.projectId,
-    ...(input.periodStart && { p_period_start: input.periodStart }),
-    ...(input.periodEnd && { p_period_end: input.periodEnd }),
+    p_project_id: projectId,
   });
   return error ? refusal(error) : { ok: true as const, id: data };
 }

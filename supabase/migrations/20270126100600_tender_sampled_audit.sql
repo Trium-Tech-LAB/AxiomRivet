@@ -7,17 +7,22 @@
 -- unless named, and the server's own key never does. So these campaigns do not go into the
 -- tables of R5b: they have tables of their own, prefixed like every table of the tender file, so
 -- that the rules of R86 hold for them without a word more: closed to the server's own key, their
--- rows of the audit trail read by readers of the tender file only. A campaign of R5b never draws
--- a finding of the tender file (audit_population does not name them), and a campaign of the
--- tender file draws nothing else.
+-- rows of the audit trail hidden from the accounts that do not read the tender file. A campaign
+-- of R5b never draws a finding of the tender file (audit_population does not name them), and a
+-- campaign of the tender file draws nothing else.
+--
+-- What the audit trail holds, and so what the server's own key, which reads the trail, learns:
+-- one row per campaign (that it was drawn, when, by whom, and a digest of its period, seed,
+-- populations and drawn findings) and one row per verdict (when, by whom). Never which finding
+-- was drawn, how many were, or what a verdict says: the strata and the items are not chained
+-- row by row, the campaign's digest commits to them (as a reading's does to its findings, R87).
 --
 -- What is drawn: the findings of the two passes (R87, R88), each once. A later reading that
 -- finds the same object on the same text records the finding again; it is the same result, drawn
 -- where it first appeared. What a pass found nothing on is kept as counts, not as rows, so no
 -- seed can draw it: this audit measures false alarms, never misses, and says so.
 --
--- Error codes: 42501 not allowed or not found (one answer, in the same words), 23514 an empty
--- period.
+-- Error codes: 42501 not allowed or not found (one answer, in the same words), 22023 no verdict.
 
 -- 1. Who -------------------------------------------------------------------------------------------
 
@@ -46,6 +51,9 @@ create table public.tender_sampled_audit (
   -- Drawn by the database, never given: a JavaScript safe integer, so that it reads back exactly.
   seed bigint not null check (seed between 0 and 9007199254740991),
   sizes jsonb not null check (jsonb_typeof(sizes) = 'object'),
+  -- Of the period, the seed, the populations and the drawn findings in their order: what the
+  -- audit trail keeps of the sample.
+  content_digest text not null check (content_digest ~ '^[0-9a-f]{64}$'),
   created_by uuid not null references auth.users (id) on delete cascade,
   created_at timestamptz not null default now(),
   check (period_end > period_start),
@@ -109,9 +117,9 @@ create table public.tender_sampled_audit_verdict (
 create index tender_sampled_audit_verdict_item_idx
   on public.tender_sampled_audit_verdict (item_id, seq desc);
 
--- Insert-only, in the audit trail (whose rows of a tender table only readers of the tender file
--- read, R86), read by who runs this audit, written through the functions below, closed to the
--- server's own key.
+-- Insert-only, read by who runs this audit, written through the functions below, closed to the
+-- server's own key. A campaign and a verdict are in the audit trail; the strata and the items are
+-- covered by the campaign's digest.
 do $$
 declare
   v_table text;
@@ -126,8 +134,10 @@ begin
     execute format('create trigger %I before truncate on public.%I
       for each statement execute function public.refuse_truncate()',
       v_table || '_refuse_truncate', v_table);
-    execute format('create trigger audit after insert on public.%I
-      for each row execute function public.audit_row()', v_table);
+    if v_table in ('tender_sampled_audit', 'tender_sampled_audit_verdict') then
+      execute format('create trigger audit after insert on public.%I
+        for each row execute function public.audit_row()', v_table);
+    end if;
     execute format('alter table public.%I enable row level security', v_table);
     execute format('create policy second_factor on public.%I as restrictive for all
       to authenticated
@@ -149,9 +159,13 @@ revoke all on sequence public.tender_sampled_audit_seq_seq,
 /**
  * The findings of the project's enabled passes that first appeared in [start, end): of the
  * findings that share a kind, an object and a key (the same object on the same text, found again
- * by each later reading), the first one recorded. A gap is in the stratum `finding`, a line
- * listed for information in `other`. The findings are insert-only, so the recorded period
- * always gives the same population.
+ * by each later reading), the first one recorded, dated by the instant of its reading. A reading
+ * takes that instant under the lock of the readings, and so does a draw: a reading is wholly
+ * before a draw or wholly after it, and the recorded period always gives the same population.
+ * A gap is in the stratum `finding`, a line listed for information in `other`.
+ *
+ * The subject is version 1 of the pass: the readings do not record a version of their own yet.
+ * A second version of a pass has to be recorded on its readings before it can be drawn apart.
  */
 create function public.tender_audit_population(
   p_project_id uuid, p_period_start timestamptz, p_period_end timestamptz
@@ -164,14 +178,15 @@ language sql stable security definer set search_path = '' as $$
     (case when x.informative then 'other' else 'finding' end)::public.audit_stratum
   from (
     select distinct on (f.kind, f.object_key, f.finding_key)
-      f.id, f.pass, f.informative, f.created_at
+      f.id, f.pass, f.informative, f.reading_id
     from public.tender_finding f
     where f.project_id = p_project_id
     order by f.kind, f.object_key, f.finding_key, f.seq
   ) x
+  join public.tender_reading r on r.id = x.reading_id
   join public.validation_subject s on s.kind = 'feature'
     and s.key = 'tender_' || x.pass::text and s.version = 1 and s.enabled
-  where x.created_at >= p_period_start and x.created_at < p_period_end;
+  where r.recorded_at >= p_period_start and r.recorded_at < p_period_end;
 $$;
 revoke execute on function public.tender_audit_population
   from public, anon, authenticated, service_role;
@@ -179,66 +194,82 @@ revoke execute on function public.tender_audit_population
 -- 4. Drawing a campaign ------------------------------------------------------------------------------
 
 /**
- * Draws a campaign over the tender file's findings. The start defaults to the end of the
- * project's previous campaign of the tender file (the project's creation for the first one), the
- * end to now; an end in the future is cut at now. The seed is drawn by the database and nobody
- * gives one. Within each (subject, stratum), findings are ranked by SHA-256 of the seed and the
- * finding's identifier and the first ones are drawn: 15 gaps and 5 lines listed for information
- * per pass (evals/AUDIT.md).
+ * Draws a campaign over the tender file's findings. Its period is never the caller's: it starts
+ * where the project's previous campaign of the tender file ended (at the project's creation for
+ * the first one) and ends at the instant of the draw, so the campaigns of a project follow one
+ * another without a hole or an overlap, and a finding is in the population of one campaign only.
+ * The seed is drawn by the database and nobody gives one: with the period, that leaves no way to
+ * draw the same findings again until a convenient sample comes up. Within each (subject,
+ * stratum), findings are ranked by SHA-256 of the seed and the finding's identifier and the
+ * first ones are drawn: 15 gaps and 5 lines listed for information per pass (evals/AUDIT.md).
+ * The campaign's digest covers its period, its seed, the populations and the drawn findings in
+ * their order.
  */
-create function public.create_tender_sampled_audit(
-  p_project_id uuid,
-  p_period_start timestamptz default null,
-  p_period_end timestamptz default null
-) returns uuid
+create function public.create_tender_sampled_audit(p_project_id uuid) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare
   v_sizes constant jsonb := '{"finding": 15, "other": 5}';
   v_seed bigint;
   v_start timestamptz;
   v_end timestamptz;
+  v_strata jsonb;
+  v_items jsonb;
   v_id uuid;
 begin
   perform public.require_aal2();
   if p_project_id is null or not public.audits_tender(p_project_id) then
     raise exception 'campaign not found' using errcode = 'insufficient_privilege';
   end if;
-  -- With the lock of the readings: no reading is recorded while the sample is drawn.
+  -- With the lock of the readings, and the instant taken under it like a reading's: no reading
+  -- is recorded while the sample is drawn, and none is dated inside a period already drawn.
   perform pg_advisory_xact_lock(hashtextextended('tender_pair:' || p_project_id::text, 0));
-  v_end := least(coalesce(p_period_end, now()), now());
+  v_end := clock_timestamp();
   -- 52 random bits of a version 4 UUID (its last 13 hex digits).
   v_seed := ('x' || substr(replace(gen_random_uuid()::text, '-', ''), 20, 13))::bit(52)::bigint;
-  v_start := coalesce(p_period_start,
+  v_start := coalesce(
     (select a.period_end from public.tender_sampled_audit a where a.project_id = p_project_id
      order by a.seq desc limit 1),
     (select p.created_at from public.project p where p.id = p_project_id));
-  insert into public.tender_sampled_audit (project_id, period_start, period_end, seed, sizes,
-    created_by)
-  values (p_project_id, v_start, v_end, v_seed, v_sizes, auth.uid())
-  returning id into v_id;
   with population as (
     select p.*, sha256(convert_to(v_seed::text || ':' || p.finding_id::text, 'UTF8')) as draw_key
     from public.tender_audit_population(p_project_id, v_start, v_end) p
-  ), strata as (
-    insert into public.tender_sampled_audit_stratum (project_id, audit_id, subject_kind,
-      subject_key, subject_version, stratum, population)
-    select p_project_id, v_id, x.subject_kind, x.subject_key, x.subject_version, x.stratum,
-      count(*)
-    from population x
-    group by x.subject_kind, x.subject_key, x.subject_version, x.stratum
-  )
-  insert into public.tender_sampled_audit_item (project_id, audit_id, finding_id, subject_kind,
-    subject_key, subject_version, stratum, drawn_order)
-  select p_project_id, v_id, d.finding_id, d.subject_kind, d.subject_key, d.subject_version,
-    d.stratum, row_number() over (order by d.draw_key)
-  from (
+  ), ranked as (
     select x.*, row_number() over (
         partition by x.subject_kind, x.subject_key, x.subject_version, x.stratum
         order by x.draw_key
       ) as rank
     from population x
-  ) d
-  where d.rank <= (v_sizes ->> d.stratum::text)::integer;
+  )
+  select
+    (select coalesce(jsonb_agg(jsonb_build_object('key', g.subject_key,
+        'version', g.subject_version, 'stratum', g.stratum, 'population', g.n)
+        order by g.subject_key, g.subject_version, g.stratum), '[]'::jsonb)
+     from (select x.subject_key, x.subject_version, x.stratum, count(*) as n
+           from population x group by 1, 2, 3) g),
+    (select coalesce(jsonb_agg(jsonb_build_object('finding_id', d.finding_id,
+        'key', d.subject_key, 'version', d.subject_version, 'stratum', d.stratum)
+        order by d.draw_key), '[]'::jsonb)
+     from ranked d where d.rank <= (v_sizes ->> d.stratum::text)::integer)
+  into v_strata, v_items;
+  insert into public.tender_sampled_audit (project_id, period_start, period_end, seed, sizes,
+    content_digest, created_by)
+  values (p_project_id, v_start, v_end, v_seed, v_sizes,
+    encode(sha256(convert_to(concat_ws('|',
+      to_char(v_start at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+      to_char(v_end at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+      v_seed::text, v_sizes::text, v_strata::text, v_items::text), 'UTF8')), 'hex'),
+    auth.uid())
+  returning id into v_id;
+  insert into public.tender_sampled_audit_stratum (project_id, audit_id, subject_kind,
+    subject_key, subject_version, stratum, population)
+  select p_project_id, v_id, 'feature', e ->> 'key', (e ->> 'version')::integer,
+    (e ->> 'stratum')::public.audit_stratum, (e ->> 'population')::integer
+  from jsonb_array_elements(v_strata) e;
+  insert into public.tender_sampled_audit_item (project_id, audit_id, finding_id, subject_kind,
+    subject_key, subject_version, stratum, drawn_order)
+  select p_project_id, v_id, (e.value ->> 'finding_id')::uuid, 'feature', e.value ->> 'key',
+    (e.value ->> 'version')::integer, (e.value ->> 'stratum')::public.audit_stratum, e.ordinality
+  from jsonb_array_elements(v_items) with ordinality e;
   return v_id;
 end;
 $$;

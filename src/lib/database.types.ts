@@ -5165,14 +5165,14 @@ isOneToOne: false
                   ]
                 },"tender_sampled_audit": {
                   Row: {
-                    "created_at": string,"created_by": string,"id": string,"period_end": string,"period_start": string,"project_id": string,"seed": number,"seq": number,"sizes": NonNullable<Json>
+                    "content_digest": string,"created_at": string,"created_by": string,"id": string,"period_end": string,"period_start": string,"project_id": string,"seed": number,"seq": number,"sizes": NonNullable<Json>
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by": string,"id"?: string,"period_end": string,"period_start": string,"project_id": string,"seed": number,"seq"?: never,"sizes": NonNullable<Json>
+                    "content_digest": string,"created_at"?: string,"created_by": string,"id"?: string,"period_end": string,"period_start": string,"project_id": string,"seed": number,"seq"?: never,"sizes": NonNullable<Json>
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string,"id"?: string,"period_end"?: string,"period_start"?: string,"project_id"?: string,"seed"?: number,"seq"?: never,"sizes"?: NonNullable<Json>
+                    "content_digest"?: string,"created_at"?: string,"created_by"?: string,"id"?: string,"period_end"?: string,"period_start"?: string,"project_id"?: string,"seed"?: number,"seq"?: never,"sizes"?: NonNullable<Json>
                   }
                   Relationships: [
                     {
@@ -6345,7 +6345,7 @@ isOneToOne: false
 { Args: { "p_period_end"?: string,"p_period_start"?: string,"p_project_id": string,"p_seed"?: number,"p_sizes"?: Json }; Returns: string
                            },
 "create_tender_sampled_audit":
-{ Args: { "p_period_end"?: string,"p_period_start"?: string,"p_project_id": string }; Returns: string
+{ Args: { "p_project_id": string }; Returns: string
                            },
 "create_work_package":
 { Args: { "p_code": string,"p_name": string,"p_project_id": string,"p_trade": Database["public"]['Enums']["trade"] }; Returns: string
