@@ -466,13 +466,15 @@ export const ReviewersContext = createContext<{ reviewers: Reviewer[]; keeps: bo
  * R102: the form check of the indices deposited from this screen. Kept above the rows: a row's
  * action is mounted again when its step changes, which the deposit does.
  */
+/** The check of a deposited index; `check` null when it could not run. */
+type KeptCheck = { index: string; check: FormCheck | null };
 const FormChecksContext = createContext<{
-  checks: Record<string, FormCheck>;
-  keep: (entryId: string, check: FormCheck) => void;
+  checks: Record<string, KeptCheck>;
+  keep: (entryId: string, check: KeptCheck) => void;
 }>({ checks: {}, keep: () => {} });
 
 export function FormChecks({ children }: { children: React.ReactNode }) {
-  const [checks, setChecks] = useState<Record<string, FormCheck>>({});
+  const [checks, setChecks] = useState<Record<string, KeptCheck>>({});
   return (
     <FormChecksContext.Provider
       value={{ checks, keep: (entryId, check) => setChecks((c) => ({ ...c, [entryId]: check })) }}
@@ -792,11 +794,12 @@ export function RowAction({
           e.preventDefault();
           const deposited = row.index;
           void act("deposited", { occurredOn: date }).then(async (ok) => {
-            const check =
-              ok && deposited
-                ? await checkForm({ data: { entryId: row.entryId, index: deposited } })
-                : null;
-            if (check) formChecks.keep(row.entryId, check);
+            if (!ok || !deposited) return;
+            // A check that cannot run is said so, never left silent (read as "nothing found").
+            const check = await checkForm({
+              data: { entryId: row.entryId, index: deposited },
+            }).catch(() => null);
+            formChecks.keep(row.entryId, { index: deposited, check });
           });
         }}
       >
@@ -867,7 +870,14 @@ export function RowAction({
         </span>
       )}
       <Refusal error={error} />
-      {formCheck?.index === row.index && <FormCheckList check={formCheck} />}
+      {formCheck?.index === row.index &&
+        (formCheck.check ? (
+          <FormCheckList check={formCheck.check} />
+        ) : (
+          <p className="text-sm" role="status">
+            {t("depositCheck.failed")}
+          </p>
+        ))}
     </div>
   );
 }

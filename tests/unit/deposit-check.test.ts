@@ -68,6 +68,38 @@ describe("formFindings", () => {
     ]);
   });
 
+  it("lists a title block at a newer index than the register, its history aside", () => {
+    expect(
+      formFindings(expected, [file("CVC-PLN-101_IndB.pdf", "CVC-PLN-101 IND A IND B IND C")]),
+    ).toEqual([
+      expect.objectContaining({ source: "titleBlock", kind: "indexDiffers", found: "C" }),
+    ]);
+    expect(
+      formFindings({ code: "NDC-01", index: "2" }, [
+        file("NDC-01 Rev 2.docx", "NDC-01 Rev 10 Rev 2"),
+      ]),
+    ).toEqual([
+      expect.objectContaining({ source: "titleBlock", kind: "indexDiffers", found: "10" }),
+    ]);
+  });
+
+  it("reads the register's own label, and no index inside the code or a word", () => {
+    expect(
+      formFindings({ code: "CVC-PLN-101", index: "A1" }, [
+        file("CVC-PLN-101 IND A1.pdf", "CVC-PLN-101 Indice A1"),
+      ]),
+    ).toEqual([]);
+    expect(
+      formFindings({ code: "CVC-IND-01", index: "B" }, [
+        file("CVC-IND-01 IND B.pdf", "CVC-IND-01 Ind B"),
+      ]),
+    ).toEqual([]);
+    // "Revu par" is no index U in a title block; a file name may join "IndB".
+    expect(
+      formFindings(expected, [file("CVC-PLN-101_IndB.pdf", "CVC-PLN-101 Revu par J. D.")]),
+    ).toEqual([expect.objectContaining({ source: "titleBlock", kind: "indexMissing" })]);
+  });
+
   it("lists a file without text as not read, and an index without files", async () => {
     // A scan has no text layer: the title block the intake reads is empty.
     expect((await readSample("scan.pdf", fixtureBytes("scan.pdf"))).text.trim()).toBe("");

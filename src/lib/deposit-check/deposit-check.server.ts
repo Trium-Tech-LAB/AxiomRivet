@@ -73,13 +73,14 @@ export async function readFormCheck(
           .order("imported_at"),
       );
   const checked = documents.slice(0, MAX_CHECKED_FILES);
-  const files = await Promise.all(
-    checked.map(async (d) => ({
+  // One file at a time: each reading holds a whole file and its parser in memory.
+  const files: { documentId: string; fileName: string; titleBlock: string | null }[] = [];
+  for (const d of checked)
+    files.push({
       documentId: d.id,
       fileName: d.file_name,
       titleBlock: d.storage_path ? await titleBlockOf(supabase, d.storage_path, d.file_name) : null,
-    })),
-  );
+    });
   return {
     code: entry.code,
     index,

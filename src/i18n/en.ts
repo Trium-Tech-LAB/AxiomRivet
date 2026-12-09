@@ -3862,7 +3862,9 @@ export const en = {
     },
     noFile: "No file is attached to this index.",
     notRead:
-      "{file}: its text could not be read (scan or protected file), check its title block yourself.",
+      "{file}: its text could not be read (scan, protected file or a format without text), check its title block yourself.",
+    failed:
+      "The deposit is recorded; its files could not be checked. Check their names and title blocks yourself.",
     fileName: {
       codeMissing: "{file}: the file name does not show the code {code}.",
       indexMissing: "{file}: the file name shows no index (expected {index}).",
@@ -3885,6 +3887,8 @@ export const en = {
     intro:
       "Select the deposited indices to list on a slip. You send the slip and the files yourself: the tool sends nothing.",
     empty: "No index has been deposited yet.",
+    failed: "The deposited indices or the slip could not be read. Try again.",
+    tooMany: "At most 500 indices on one slip: select fewer.",
     line: "{code} {title}, index {index}, deposited on {date}, files: {files}",
     button: {
       one: "Download the slip ({count} index)",

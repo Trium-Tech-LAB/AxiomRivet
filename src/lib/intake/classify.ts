@@ -76,8 +76,7 @@ function earliestKind(text: string, rules: [PieceKind, RegExp][]): PieceKind | n
 
 const INDEX = / (?:IND(?:ICE)?|REV(?:ISION)?) ?([A-Z]|\d{1,2}) /;
 
-/** The index a name or a title block states ("IND B", "Indice 2", "Rev C"), from `words()`. */
-export function indexIn(text: string): string | null {
+function indexIn(text: string): string | null {
   return INDEX.exec(text)?.[1] ?? null;
 }
 

@@ -3920,7 +3920,9 @@ export const fr: Messages = {
     },
     noFile: "Aucun fichier n'est joint à cet indice.",
     notRead:
-      "{file} : son texte n'a pas pu être lu (scan ou fichier protégé), vérifiez vous-même son cartouche.",
+      "{file} : son texte n'a pas pu être lu (scan, fichier protégé ou format sans texte), vérifiez vous-même son cartouche.",
+    failed:
+      "Le dépôt est enregistré ; ses fichiers n'ont pas pu être vérifiés. Vérifiez vous-même leurs noms et leurs cartouches.",
     fileName: {
       codeMissing: "{file} : le nom du fichier ne contient pas le code {code}.",
       indexMissing: "{file} : le nom du fichier ne contient aucun indice ({index} attendu).",
@@ -3945,6 +3947,8 @@ export const fr: Messages = {
     intro:
       "Cochez les indices déposés à lister sur un bordereau. Vous envoyez vous-même le bordereau et les fichiers : l'outil n'envoie rien.",
     empty: "Aucun indice n'a encore été déposé.",
+    failed: "Les indices déposés ou le bordereau n'ont pas pu être lus. Réessayez.",
+    tooMany: "500 indices au plus sur un bordereau : cochez-en moins.",
     line: "{code} {title}, indice {index}, déposé le {date}, fichiers : {files}",
     button: {
       one: "Télécharger le bordereau ({count} indice)",

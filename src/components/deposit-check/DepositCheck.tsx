@@ -1,4 +1,4 @@
-import { useHydrated } from "@tanstack/react-router";
+import { useHydrated, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -17,6 +17,8 @@ import type { DepositedIndex, FormCheck } from "@/lib/deposit-check/deposit-chec
 // nothing).
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+/** Indices on one slip, at most: the server refuses more. */
+const MAX_SLIP = 500;
 
 export function FormCheckList({ check }: { check: FormCheck }) {
   const t = useT();
@@ -57,14 +59,23 @@ export function TransmittalPanel({ projectId }: { projectId: string }) {
   const date = useDateFormat({ dateStyle: "short", timeZone: "UTC" });
   const read = useServerFn(getDepositedIndices);
   const run = useServerFn(exportTransmittalSlip);
+  const router = useRouter();
   const [rows, setRows] = useState<DepositedIndex[] | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<"notDeposited" | "failed" | null>(null);
+  const [pending, setPending] = useState(false);
+  // Read again each time the page's data is: a deposit made on this screen joins the list.
   useEffect(() => {
-    void read({ data: { projectId } }).then(setRows);
-  }, [projectId, read]);
+    const load = () =>
+      read({ data: { projectId } }).then(
+        (r) => setRows(r),
+        () => setError("failed"),
+      );
+    void load();
+    return router.subscribe("onResolved", () => void load());
+  }, [projectId, read, router]);
   const key = (r: DepositedIndex) => `${r.entryId}\n${r.index}`;
-  if (rows === null) return null;
+  const tooMany = selected.size > MAX_SLIP;
   return (
     <section
       className="flex flex-col gap-2 rounded-md border p-4"
@@ -72,7 +83,7 @@ export function TransmittalPanel({ projectId }: { projectId: string }) {
     >
       <h2 className="text-lg font-semibold">{t("transmittal.title")}</h2>
       <p className="text-sm text-muted-foreground">{t("transmittal.intro")}</p>
-      {rows.length === 0 ? (
+      {rows === null ? null : rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("transmittal.empty")}</p>
       ) : (
         <ul className="flex max-h-80 flex-col gap-1 overflow-y-auto text-sm">
@@ -103,23 +114,33 @@ export function TransmittalPanel({ projectId }: { projectId: string }) {
           ))}
         </ul>
       )}
-      {error && (
+      {(error || tooMany) && (
         <Alert variant="destructive">
-          <AlertDescription>{t("transmittal.errors.notDeposited")}</AlertDescription>
+          <AlertDescription>
+            {tooMany
+              ? t("transmittal.tooMany")
+              : error === "notDeposited"
+                ? t("transmittal.errors.notDeposited")
+                : t("transmittal.failed")}
+          </AlertDescription>
         </Alert>
       )}
       <div>
         <Button
           type="button"
-          disabled={!hydrated || selected.size === 0}
+          disabled={!hydrated || pending || selected.size === 0 || tooMany}
           onClick={async () => {
             setError(null);
-            const indices = rows
+            const indices = (rows ?? [])
               .filter((r) => selected.has(key(r)))
               .map((r) => ({ entryId: r.entryId, index: r.index }));
-            const result: Awaited<ReturnType<typeof ExportFn>> = await run({
+            setPending(true);
+            const result: Awaited<ReturnType<typeof ExportFn>> | null = await run({
               data: { projectId, indices },
-            });
+            })
+              .catch(() => null)
+              .finally(() => setPending(false));
+            if (!result) return setError("failed");
             if (!result.ok) return setError(result.error);
             const url = URL.createObjectURL(
               new Blob([Uint8Array.from(atob(result.base64), (c) => c.charCodeAt(0))], {
