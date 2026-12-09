@@ -1,0 +1,229 @@
+// A fabricated tender file (R86): the file an offer was priced from, built in memory. Fictional
+// ("Résidence des Tilleuls", lot CVC); every name, price and reference is invented. Nothing is
+// written to disk: the two pieces taken from `files/` are existing fabricated fixtures.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Document, Packer, Paragraph } from "docx";
+import ExcelJS from "exceljs";
+import { zipSync } from "fflate";
+import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
+
+const FILES = join(import.meta.dirname, "files");
+const FIXED_DATE = new Date("2026-01-15T00:00:00Z");
+
+/** A string no feature may ever send to a model while the tender setting is off. */
+export const TENDER_CANARY = "CANARI-OFFRE-7Q4Z";
+
+/**
+ * The amounts planted in the price column of the pricing study, in each written form a table,
+ * a log line or a prompt could hold them. None may be found anywhere outside the stored file.
+ */
+export const PLANTED_AMOUNTS = [
+  /98[\s  .,]?765/,
+  /87[\s  .,]?654/,
+  /76[\s  .,]?543/,
+] as const;
+
+export const PRICING_STUDY = {
+  path: "Chiffrage/Etude de prix CVC.xlsx",
+  sheet: "Etude",
+  header: ["N°", "Désignation", "Unité", "Quantité", "Prix unitaire", "Montant"],
+  mapping: { designation: "B", article: "A", unit: "C", quantity: "D", price: "E" },
+  /** Row, and what its price cell holds. Row 11 has no designation and is skipped. */
+  rows: [
+    { row: 2, article: "3", state: "empty" },
+    { row: 3, article: "3.1", state: "filled" }, // a number
+    { row: 4, article: "3.2", state: "filled" }, // an amount written as text
+    { row: 5, article: "3.3", state: "filled" }, // a formula with its stored result
+    { row: 6, article: "3.4", state: "unread" }, // a formula saved without a result
+    { row: 7, article: "3.5", state: "mention", mention: "PM" },
+    { row: 8, article: "3.6", state: "empty" },
+    { row: 9, article: "3.7", state: "unread" }, // an error cell
+    { row: 10, article: "3.8", state: "filled" }, // zero is a price
+  ],
+  sourceEntries: 10,
+  skipped: 1,
+} as const;
+
+export const TAKEOFF = {
+  path: "Chiffrage/Métré CVC.xlsx",
+  sheet: "Métré",
+  mapping: { designation: "A", unit: "B", quantity: "C" },
+  rows: 3,
+} as const;
+
+/** The piece whose bytes are those of a piece of the contract baseline. */
+export const SAME_AS_BASELINE = { path: "DCE/CCAP.docx", file: "ccap-precedence.docx" } as const;
+
+/** Every importable file with what the rules propose; `notes.txt` is listed and refused. */
+export const TENDER_FILES = [
+  { path: "DCE/CCTP CVC indice A.docx", kind: "tender_document", pieceKind: "cctp", index: "A" },
+  { path: SAME_AS_BASELINE.path, kind: "tender_document", pieceKind: "ccap", index: null },
+  { path: "DCE/DPGF CVC.xlsx", kind: "tender_document", pieceKind: "dpgf", index: null },
+  { path: "DCE/Plan CTA.pdf", kind: "tender_document", pieceKind: "drawing", index: null },
+  { path: PRICING_STUDY.path, kind: "pricing_study", pieceKind: null, index: null },
+  { path: TAKEOFF.path, kind: "takeoff", pieceKind: null, index: null },
+  { path: "Devis/Devis fournisseur CTA.pdf", kind: "supplier_quote", pieceKind: null, index: null },
+  {
+    path: "Devis/Devis fournisseur ventilateurs.pdf",
+    kind: "supplier_quote",
+    pieceKind: null,
+    index: null,
+  },
+  {
+    path: "Devis/Devis sous-traitant calorifuge.pdf",
+    kind: "subcontractor_quote",
+    pieceKind: null,
+    index: null,
+  },
+  { path: "Mémoire technique.docx", kind: "technical_memo", pieceKind: null, index: null },
+  {
+    path: "Questions réponses consultation.docx",
+    kind: "consultation_qa",
+    pieceKind: null,
+    index: null,
+  },
+  { path: "Lettre d'offre.docx", kind: "offer_letter", pieceKind: null, index: null },
+] as const;
+
+export const UNSUPPORTED_FILE = "notes.txt";
+/** The quote whose second page is a scan: stored, and that page listed as not read. */
+export const SCANNED_PAGE = { path: "Devis/Devis fournisseur ventilateurs.pdf", pages: 2 } as const;
+
+async function docx(title: string, lines: string[]) {
+  const doc = new Document({
+    creator: "AxiomRivet fixtures",
+    lastModifiedBy: "AxiomRivet fixtures",
+    title,
+    sections: [{ children: lines.map((line) => new Paragraph(line)) }],
+  });
+  return new Uint8Array(await Packer.toBuffer(doc));
+}
+
+function workbook() {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "AxiomRivet fixtures";
+  wb.lastModifiedBy = "AxiomRivet fixtures";
+  wb.created = FIXED_DATE;
+  wb.modified = FIXED_DATE;
+  return wb;
+}
+
+async function pricingStudy() {
+  const wb = workbook();
+  const sheet = wb.addWorksheet(PRICING_STUDY.sheet);
+  sheet.addRow([...PRICING_STUDY.header]);
+  sheet.addRow(["3", "VENTILATION"]);
+  sheet.addRow(["3.1", "Centrale de traitement d'air double flux 4 000 m³/h", "u", 1, 98765.43]);
+  sheet.getCell("F3").value = { formula: "D3*E3", result: 98765.43 };
+  sheet.addRow(["3.2", "Gaine acier galvanisé Ø250", "ml", 85, "87 654,32 €"]);
+  sheet.addRow(["3.3", "Clapet coupe-feu circulaire Ø200", "u", 12]);
+  sheet.getCell("E5").value = { formula: "76543.21/1", result: 76543.21 };
+  sheet.addRow(["3.4", "Bouche autoréglable 30 m³/h", "u", 24]);
+  // Saved without a stored result, as a generated workbook is.
+  sheet.getCell("E6").value = { formula: "E3*2" } as ExcelJS.CellFormulaValue;
+  sheet.addRow(["3.5", "Calorifuge des réseaux en chaufferie", "ens", 1, "PM"]);
+  sheet.addRow(["3.6", `Essais et mise en service ${TENDER_CANARY}`, "ens", 1]);
+  sheet.addRow(["3.7", "Registre motorisé", "u", 2]);
+  sheet.getCell("E9").value = { error: "#REF!" };
+  sheet.addRow(["3.8", "Piège à son", "u", 2, 0]);
+  // A price without a designation: counted, skipped.
+  sheet.getCell("E11").value = 99;
+  return new Uint8Array(await wb.xlsx.writeBuffer());
+}
+
+async function takeoff() {
+  const wb = workbook();
+  const sheet = wb.addWorksheet(TAKEOFF.sheet);
+  sheet.addRow(["Désignation", "Unité", "Quantité"]);
+  sheet.addRow(["Gaine acier galvanisé Ø250", "ml", 92]);
+  sheet.addRow(["Clapet coupe-feu circulaire Ø200", "u", 12]);
+  sheet.addRow(["Bouche autoréglable 30 m³/h", "u", 24]);
+  return new Uint8Array(await wb.xlsx.writeBuffer());
+}
+
+/** One page per list of lines; an empty list is a page of shapes, without a text layer. */
+async function pdf(title: string, pages: string[][]) {
+  const doc = await PDFDocument.create({ updateMetadata: false });
+  doc.setTitle(title);
+  doc.setCreator("AxiomRivet fixtures");
+  doc.setProducer("pdf-lib");
+  doc.setCreationDate(FIXED_DATE);
+  doc.setModificationDate(FIXED_DATE);
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  for (const lines of pages) {
+    const page = doc.addPage([595.28, 841.89]);
+    if (lines.length === 0)
+      page.drawRectangle({ x: 80, y: 500, width: 300, height: 120, color: rgb(0.8, 0.8, 0.8) });
+    lines.forEach((line, i) => {
+      page.drawText(line, { x: 56, y: 780 - i * 22, size: 11, font });
+    });
+  }
+  return doc.save({ useObjectStreams: false });
+}
+
+/** The files of the fabricated tender file, by path, and the same files as one `.zip`. */
+export async function buildTenderFile() {
+  const files: Record<string, Uint8Array> = {
+    "DCE/CCTP CVC indice A.docx": await docx("CCTP lot CVC indice A (fixture)", [
+      "1 Objet",
+      "Le présent document décrit les ouvrages du lot CVC de la Résidence des Tilleuls (fictive).",
+      "2 Ventilation",
+      "2.1 Gaines principales",
+      "La vitesse de l'air dans les gaines principales ne dépasse pas 4 m/s.",
+      "2.2 Clapets coupe-feu",
+      "Un clapet coupe-feu est posé à chaque traversée de paroi.",
+    ]),
+    [SAME_AS_BASELINE.path]: new Uint8Array(readFileSync(join(FILES, SAME_AS_BASELINE.file))),
+    "DCE/DPGF CVC.xlsx": new Uint8Array(readFileSync(join(FILES, "dpgf-cvc.xlsx"))),
+    "DCE/Plan CTA.pdf": new Uint8Array(readFileSync(join(FILES, "plan-vectorise.pdf"))),
+    [PRICING_STUDY.path]: await pricingStudy(),
+    [TAKEOFF.path]: await takeoff(),
+    "Devis/Devis fournisseur CTA.pdf": await pdf("Devis FAB-2031 (fixture)", [
+      [
+        "DEVIS N° FAB-2031 - Fournisseur fictif Aéraulique des Tilleuls",
+        "Centrale de traitement d'air double flux 4 000 m3/h, rendement 80 %",
+        "Prix net HT : 65 432,10 EUR",
+        "Validité de l'offre : 90 jours",
+      ],
+    ]),
+    [SCANNED_PAGE.path]: await pdf("Devis FAB-2044 (fixture)", [
+      [
+        "DEVIS N° FAB-2044 - Fournisseur fictif Ventilation du Parc",
+        "Ventilateur d'extraction 2 500 m3/h, 250 Pa",
+        "Prix net HT : 4 321,00 EUR",
+      ],
+      [],
+    ]),
+    "Devis/Devis sous-traitant calorifuge.pdf": await pdf("Devis FAB-2050 (fixture)", [
+      [
+        "DEVIS N° FAB-2050 - Sous-traitant fictif Isolation des Tilleuls",
+        "Calorifuge des réseaux en chaufferie, épaisseur 30 mm",
+        "Forfait HT : 12 345,00 EUR",
+      ],
+    ]),
+    "Mémoire technique.docx": await docx("Mémoire technique (fixture)", [
+      "1 Organisation du chantier",
+      "L'entreprise prévoit une équipe de quatre monteurs pour le lot CVC.",
+      "2 Hypothèses de l'offre",
+      `L'offre suppose un accès par la façade nord ${TENDER_CANARY}.`,
+      "Les percements dans les voiles béton sont exclus de l'offre.",
+    ]),
+    "Questions réponses consultation.docx": await docx("Questions et réponses (fixture)", [
+      "1 Question",
+      "Le calorifuge des réseaux en chaufferie est-il dû au titre du lot CVC ?",
+      "2 Réponse",
+      "Oui, le calorifuge des réseaux en chaufferie est dû au titre du lot CVC.",
+    ]),
+    "Lettre d'offre.docx": await docx("Lettre d'offre (fixture)", [
+      "Objet : offre pour le lot CVC de la Résidence des Tilleuls (fictive).",
+      "Nous vous prions de trouver ci-joint notre offre, établie selon le dossier de consultation.",
+    ]),
+    [UNSUPPORTED_FILE]: new TextEncoder().encode("Notes de chiffrage (fixture)."),
+  };
+  const zip = zipSync(
+    { ...files, ".DS_Store": new Uint8Array([0, 1, 2]) },
+    { mtime: FIXED_DATE.getTime() },
+  );
+  return { files, zip };
+}

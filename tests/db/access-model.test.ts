@@ -267,6 +267,12 @@ function do1Expected(): Record<string, string[]> {
     "tag_occurrence",
     "tag_pattern",
     "tag_reading",
+    // R86: the tender file, never read by an external account (tender-file.test.ts).
+    "tender_fragment",
+    "tender_piece",
+    "tender_piece_standing",
+    "tender_piece_work_package",
+    "tender_reader",
     "thread_link",
     "totp_code_use",
     "validation_decision",
