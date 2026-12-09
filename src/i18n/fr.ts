@@ -1694,7 +1694,7 @@ export const fr: Messages = {
       friction_loss_consistency:
         "Perte de charge linéaire annoncée, recalculée (Colebrook, ou 64 / Re en régime laminaire)",
       heat_loss_consistency:
-        "Déperditions annoncées d'un local, recalculées ((Σ U A + Σ ψ L + débit d'air × capacité thermique) × Δt)",
+        "Déperditions annoncées d'un local, recalculées (Σ U A × Δt + Σ ψ L × Δt + débit d'air × capacité thermique × Δt, un Δt par paroi quand son autre côté est indiqué)",
       power_budget:
         "Budget de puissance d'un switch PoE ou d'une alimentation face aux consommations de ses équipements",
       battery_autonomy:
@@ -1718,11 +1718,25 @@ export const fr: Messages = {
       expansion_vessel:
         "Volume du vase d'expansion face au volume nécessaire (V × e × Pf / (Pf − Pi), pressions absolues)",
       domestic_simultaneity:
-        "Débit de calcul d'un réseau d'eau sanitaire face au débit probable (c × Σ débits / √(n − 1)), tranché par élévation au carré",
+        "Débit de calcul d'un réseau d'eau sanitaire face au débit probable (c × Σ débits / √(n − 1), points de puisage un par un ou par groupes), tranché par élévation au carré",
       gravity_flow:
         "Débit d'une canalisation gravitaire (Manning-Strickler) face au débit qu'elle doit écouler, tranché par puissances sixièmes",
       insulation_heat_loss_consistency:
-        "Déperdition linéique indiquée d'une canalisation calorifugée, recalculée (2π λ Δt / ln(De / Di), encadrée par des rationnels)",
+        "Déperdition linéique indiquée d'une canalisation calorifugée, recalculée (π Δt / (ln(De / Di) / 2λ + 1 / (h De)), h s'il est indiqué, encadrée par des rationnels)",
+      coil_enthalpy_consistency:
+        "Puissance indiquée d'une batterie, recalculée à partir des enthalpies de l'air (ρ × Q × |h entrée − h sortie|)",
+      cumulated_voltage_drop:
+        "Chute de tension cumulée depuis l'origine : somme des chutes validées de chaque tronçon, face au maximum",
+      valve_pressure_drop_consistency:
+        "Perte de charge indiquée d'une vanne, recalculée à partir de son Kv ((Q / Kv)² bar, Kv le débit sous un bar)",
+      sprinkler_heads_flow:
+        "Débit de calcul sprinkler face aux têtes en fonctionnement (débit d'une tête × leur nombre, par groupe) plus les ajouts",
+      nr_band_limit:
+        "Niveau sonore bande par bande face aux limites d'une courbe NR de la table du déploiement (plus grand dépassement, en dB)",
+      conductor_thermal_withstand:
+        "Contrainte thermique d'un conducteur : k² S² face à I² t, ou à l'énergie traversante du dispositif de protection",
+      conductor_section_vs_table:
+        "Section du neutre ou du conducteur de protection face au minimum de la table du déploiement",
       fire_safety_threshold: "Sécurité incendie : valeur face au seuil",
       fire_safety_ratio_min: "Sécurité incendie : rapport au moins égal à un minimum",
       fire_safety_ratio_max: "Sécurité incendie : rapport au plus égal à un maximum",
@@ -1768,7 +1782,7 @@ export const fr: Messages = {
       fire_safety_friction_loss_consistency:
         "Sécurité incendie : perte de charge linéaire annoncée, recalculée (Colebrook, ou 64 / Re en régime laminaire)",
       fire_safety_heat_loss_consistency:
-        "Sécurité incendie : déperditions annoncées d'un local, recalculées ((Σ U A + Σ ψ L + débit d'air × capacité thermique) × Δt)",
+        "Sécurité incendie : déperditions annoncées d'un local, recalculées (Σ U A × Δt + Σ ψ L × Δt + débit d'air × capacité thermique × Δt, un Δt par paroi quand son autre côté est indiqué)",
       fire_safety_transported_power_vs_emitters:
         "Sécurité incendie : puissance transportée par le débit d'eau (ρ × c × Q × Δt) face à la puissance des émetteurs alimentés",
       fire_safety_pump_pressure_vs_network:
@@ -1776,11 +1790,23 @@ export const fr: Messages = {
       fire_safety_expansion_vessel:
         "Sécurité incendie : volume du vase d'expansion face au volume nécessaire (V × e × Pf / (Pf − Pi), pressions absolues)",
       fire_safety_domestic_simultaneity:
-        "Sécurité incendie : débit de calcul d'un réseau d'eau sanitaire face au débit probable (c × Σ débits / √(n − 1)), tranché par élévation au carré",
+        "Sécurité incendie : débit de calcul d'un réseau d'eau sanitaire face au débit probable (c × Σ débits / √(n − 1), points de puisage un par un ou par groupes), tranché par élévation au carré",
       fire_safety_gravity_flow:
         "Sécurité incendie : débit d'une canalisation gravitaire (Manning-Strickler) face au débit qu'elle doit écouler, tranché par puissances sixièmes",
       fire_safety_insulation_heat_loss_consistency:
-        "Sécurité incendie : déperdition linéique indiquée d'une canalisation calorifugée, recalculée (2π λ Δt / ln(De / Di), encadrée par des rationnels)",
+        "Sécurité incendie : déperdition linéique indiquée d'une canalisation calorifugée, recalculée (π Δt / (ln(De / Di) / 2λ + 1 / (h De)), h s'il est indiqué, encadrée par des rationnels)",
+      fire_safety_coil_enthalpy_consistency:
+        "Sécurité incendie : puissance indiquée d'une batterie, recalculée à partir des enthalpies de l'air (ρ × Q × |h entrée − h sortie|)",
+      fire_safety_cumulated_voltage_drop:
+        "Sécurité incendie : chute de tension cumulée depuis l'origine : somme des chutes validées de chaque tronçon, face au maximum",
+      fire_safety_valve_pressure_drop_consistency:
+        "Sécurité incendie : perte de charge indiquée d'une vanne, recalculée à partir de son Kv ((Q / Kv)² bar, Kv le débit sous un bar)",
+      fire_safety_nr_band_limit:
+        "Sécurité incendie : niveau sonore bande par bande face aux limites d'une courbe NR de la table du déploiement (plus grand dépassement, en dB)",
+      fire_safety_conductor_thermal_withstand:
+        "Sécurité incendie : contrainte thermique d'un conducteur : k² S² face à I² t, ou à l'énergie traversante du dispositif de protection",
+      fire_safety_conductor_section_vs_table:
+        "Sécurité incendie : section du neutre ou du conducteur de protection face au minimum de la table du déploiement",
     },
     ruleGroups: {
       general: "Général",
@@ -1932,6 +1958,25 @@ export const fr: Messages = {
       conductivity: "Conductivité thermique du calorifuge (W/(m.K))",
       outer_diameter: "Diamètre extérieur, calorifuge compris",
       inner_diameter: "Diamètre intérieur du calorifuge (extérieur de la canalisation)",
+      surface_coefficient:
+        "Coefficient d'échange superficiel extérieur h (W/(m².K)), si la note en utilise un",
+      temperature_beyond:
+        "Température de l'autre côté (local non chauffé, sol, voisin), si ce n'est pas l'extérieure",
+      group: "Groupe de points de puisage identiques",
+      outlets: "Nombre de points de puisage",
+      enthalpy_in: "Enthalpie de l'air à l'entrée de la batterie (kJ/kg)",
+      enthalpy_out: "Enthalpie de l'air à la sortie de la batterie (kJ/kg)",
+      kv: "Kv de la vanne (débit sous une perte de charge d'un bar, m³/h)",
+      head_group: "Groupe de têtes en fonctionnement",
+      heads: "Nombre de têtes",
+      limit: "Limite de la courbe pour cette bande (dB)",
+      adiabatic_factor: "Facteur k du conducteur (A.s^0,5/mm²), de la table du déploiement",
+      fault_current:
+        "Courant de défaut (avec le temps de coupure, ou indiquer l'énergie traversante)",
+      breaking_time: "Temps de coupure du dispositif de protection",
+      let_through_energy:
+        "Énergie traversante I²t du dispositif de protection (A²s), à la place du courant et du temps",
+      minimum_section: "Section minimale de la table du déploiement",
     },
     item: "{name} {n}",
     optional: "facultatif",
@@ -2098,6 +2143,10 @@ export const fr: Messages = {
       k_factor: "Facteur K d'une tête sprinkler",
       volume: "Volume",
       power_per_length: "Puissance linéique (déperdition par mètre de canalisation)",
+      specific_fan_power: "Puissance spécifique de ventilateur (W/(m³/s))",
+      specific_enthalpy: "Enthalpie massique (kJ/kg)",
+      adiabatic_factor: "Facteur k d'un conducteur",
+      let_through_energy: "Énergie traversante (A²s)",
     },
     classTitle: "Classe exigée",
     classHint:
