@@ -5469,6 +5469,8 @@ export const en = {
           settingOff: "The deployment's setting is off: nothing is sent to a model.",
           noProvider: "No model provider is configured.",
           nothingLeft: "Nothing is left to examine.",
+          modelChanged:
+            "The configured model changed since the estimate: nothing was started. Estimate the calls again.",
           cap: "The cap is between one call and the calls the estimate shows.",
           failed: "The run could not go on.",
         },

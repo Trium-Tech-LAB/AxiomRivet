@@ -477,7 +477,14 @@ export async function recordOfferFate(
 
 // --- The model, behind the setting ---------------------------------------------------------------
 
-export type RunError = "forbidden" | "settingOff" | "noProvider" | "nothingLeft" | "cap" | "failed";
+export type RunError =
+  | "forbidden"
+  | "settingOff"
+  | "noProvider"
+  | "nothingLeft"
+  | "modelChanged"
+  | "cap"
+  | "failed";
 
 type RunFragment = {
   id: string;
@@ -605,9 +612,14 @@ export async function startOfferRun(
   pieceIds: string[],
   callCap: number,
   resolve: Resolver = defaultResolver,
+  quotedModel?: string,
 ): Promise<{ ok: true; runId: string } | { ok: false; error: RunError }> {
   const model = await modelName(resolve);
   if (!model) return { ok: false, error: "noProvider" };
+  // The run starts under the model the person saw estimated, or not at all (the screen always
+  // says which one it was).
+  if (quotedModel !== undefined && model !== quotedModel)
+    return { ok: false, error: "modelChanged" };
   const { data, error } = await supabase.rpc("start_tender_item_run", {
     p_project_id: projectId,
     p_piece_ids: pieceIds,

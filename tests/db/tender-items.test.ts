@@ -293,6 +293,11 @@ describe("a run of the model", () => {
     expect(first.sent).toEqual([]);
     for (const table of ["tender_item_run", "tender_item_call", "tender_item_scan"])
       expect(count(`public.${table} where project_id = '${t.projectId}'`)).toBe(0);
+    // A model other than the one estimated starts nothing.
+    expect(
+      await startOfferRun(t.owner.db, t.projectId, [memo, quote, qa], 1, first.resolve, "other"),
+    ).toEqual({ ok: false, error: "modelChanged" });
+    expect(count(`public.tender_item_run where project_id = '${t.projectId}'`)).toBe(0);
     // A cap above what is left, or below one call, is refused.
     for (const cap of [fragments + 1, 0])
       expect(

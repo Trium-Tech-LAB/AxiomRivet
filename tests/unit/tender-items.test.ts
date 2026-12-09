@@ -107,6 +107,9 @@ describe("an amount", () => {
     expect(maskPassageIn("€ 100 x 200 unités; 100 x 200 €", "100 x 200")).toBe(
       `${AMOUNT_MASK} x ${AMOUNT_MASK}`,
     );
+    expect(
+      maskPassageIn("$ 12 500 kg et 300 unités.\n12 500 kg et 300 € HT.", "12 500 kg et 300"),
+    ).toBe(`${AMOUNT_MASK} kg et ${AMOUNT_MASK}`);
   });
 
   it("leaves no number in a whole fragment shown to be read", () => {

@@ -575,7 +575,8 @@ function ModelPanel({ projectId, view }: { projectId: string; view: OfferItemsVi
   const advanceFn = useServerFn(advanceOfferRunFn);
   const stopFn = useServerFn(stopOfferRunFn);
   const [chosen, setChosen] = useState<string[]>([]);
-  const [quote, setQuote] = useState<OfferQuote | null>(null);
+  // The quote, with the pieces it was asked for: the run starts on those pieces and model.
+  const [quote, setQuote] = useState<(OfferQuote & { pieceIds: string[] }) | null>(null);
   const [cap, setCap] = useState(0);
   const [error, setError] = useState<RunError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -715,9 +716,10 @@ function ModelPanel({ projectId, view }: { projectId: string; view: OfferItemsVi
             event.preventDefault();
             void guarded(async () => {
               setQuote(null);
-              const answer = await quoteFn({ data: { projectId, pieceIds: chosen } });
+              const pieceIds = chosen;
+              const answer = await quoteFn({ data: { projectId, pieceIds } });
               if (!answer.ok) return setError(answer.error);
-              setQuote(answer);
+              setQuote({ ...answer, pieceIds });
               setCap(answer.calls);
             });
           }}
@@ -729,6 +731,8 @@ function ModelPanel({ projectId, view }: { projectId: string; view: OfferItemsVi
                 <input
                   type="checkbox"
                   checked={chosen.includes(p.id)}
+                  // No other choice while an estimate is asked: it would answer for the old one.
+                  disabled={busy}
                   onChange={(event) => {
                     // The quote is of the pieces it was asked for: another choice asks again.
                     setQuote(null);
@@ -805,7 +809,12 @@ function ModelPanel({ projectId, view }: { projectId: string; view: OfferItemsVi
                   event.preventDefault();
                   void guarded(async () => {
                     const started = await startFn({
-                      data: { projectId, pieceIds: chosen, callCap: cap },
+                      data: {
+                        projectId,
+                        pieceIds: quote.pieceIds,
+                        callCap: cap,
+                        model: quote.model,
+                      },
                     });
                     if (!started.ok) return setError(started.error);
                     setQuote(null);

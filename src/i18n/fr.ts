@@ -5538,6 +5538,8 @@ export const fr: Messages = {
           settingOff: "Le réglage du déploiement est désactivé : rien n'est envoyé à un modèle.",
           noProvider: "Aucun fournisseur de modèle n'est configuré.",
           nothingLeft: "Il ne reste rien à examiner.",
+          modelChanged:
+            "Le modèle configuré a changé depuis l'estimation : rien n'a été lancé. Estimez de nouveau les appels.",
           cap: "Le plafond est compris entre un appel et le nombre d'appels de l'estimation.",
           failed: "Le lancement n'a pas pu continuer.",
         },

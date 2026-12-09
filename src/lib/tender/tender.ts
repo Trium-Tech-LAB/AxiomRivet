@@ -413,10 +413,22 @@ export const quoteOfferItemsFn = createServerFn({ method: "POST" })
   });
 
 export const startOfferRunFn = createServerFn({ method: "POST" })
-  .validator(runPieces.extend({ callCap: z.number().int().min(1).max(100000) }))
+  .validator(
+    runPieces.extend({
+      callCap: z.number().int().min(1).max(100000),
+      model: z.string().min(1).max(200),
+    }),
+  )
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    return startOfferRun(supabase, data.projectId, data.pieceIds, data.callCap);
+    return startOfferRun(
+      supabase,
+      data.projectId,
+      data.pieceIds,
+      data.callCap,
+      undefined,
+      data.model,
+    );
   });
 
 /** A bounded batch of calls of an open run; the screen asks again while it stays open. */
