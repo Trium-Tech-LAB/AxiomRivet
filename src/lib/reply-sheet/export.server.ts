@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { type Locale, translate } from "../../i18n";
-import { findBannedWords } from "../../i18n/banned-words";
+import { verdictWordsOf } from "../assessment/verdict-words";
 import type { Anchor } from "../comments/types";
 import { loadWorkbook } from "../comments/xlsx";
 import type { Database } from "../database.types";
@@ -22,6 +22,7 @@ export type FillErrorCode = "noTemplate" | "notReviewSheet" | "layoutChanged" | 
 export type FillResult =
   | {
       ok: true;
+      projectId: string;
       bytes: Uint8Array;
       fileName: string;
       /** Rows whose validated reply was written. */
@@ -30,6 +31,8 @@ export type FillResult =
       unvalidated: number;
       /** Cells not written: a formula, a merged cell, the remark's own cell, a banned word. */
       notWritten: string[];
+      /** The remarks whose validated reply was written, in the order of the sheet. */
+      writtenComments: string[];
     }
   | { ok: false; error: FillErrorCode; column?: string };
 
@@ -102,7 +105,7 @@ async function fill(supabase: Client, documentId: string, locale: Locale): Promi
     supabase
       .from("comment")
       .select(
-        "anchor, current_assessment(status, proposed_reply, technical_merit, contract_status, created_at, citation(ordinal, fragment(article, page)))",
+        "id, anchor, current_assessment(status, proposed_reply, technical_merit, contract_status, created_at, citation(ordinal, passage, fragment(article, page)))",
       )
       .eq("document_id", documentId)
       .order("ordinal"),
@@ -134,6 +137,7 @@ async function fill(supabase: Client, documentId: string, locale: Locale): Promi
   const writes: CellWrite[] = [];
   const notWritten: string[] = [];
   const replies: string[] = [];
+  const repliedComments: string[] = [];
   let unvalidated = 0;
   for (const [i, comment] of comments.data.entries()) {
     const anchor = anchors[i];
@@ -153,7 +157,13 @@ async function fill(supabase: Client, documentId: string, locale: Locale): Promi
         });
       continue;
     }
-    if (own || findBannedWords(reply).length > 0) {
+    // A reply validated before the validation refused verdict words, or recorded around the
+    // screen: still never written, and listed as such.
+    const verdict = verdictWordsOf(
+      reply,
+      assessment.citation.map((c) => c.passage),
+    );
+    if (own || verdict.length > 0) {
       notWritten.push(at(template.columns.reply.column));
       continue;
     }
@@ -180,6 +190,7 @@ async function fill(supabase: Client, documentId: string, locale: Locale): Promi
     for (const f of fields)
       if (values[f.field]) writes.push({ cell: at(f.column), text: values[f.field] });
     replies.push(at(template.columns.reply.column));
+    repliedComments.push(comment.id);
   }
 
   let filled = sheetName ? fillCells(bytes, sheetName, writes) : { bytes, blocked: [] };
@@ -199,10 +210,12 @@ async function fill(supabase: Client, documentId: string, locale: Locale): Promi
   const stem = document.data.file_name.replace(/\.xlsx$/i, "");
   return {
     ok: true,
+    projectId: document.data.project_id,
     bytes: filled.bytes,
     fileName: `${stem}-${t("replySheet.fileSuffix")}.xlsx`,
     written: replies.filter((cell) => !filled.blocked.includes(cell)).length,
     unvalidated,
     notWritten: [...notWritten, ...filled.blocked],
+    writtenComments: repliedComments.filter((_, i) => !filled.blocked.includes(replies[i] ?? "")),
   };
 }

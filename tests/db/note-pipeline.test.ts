@@ -805,6 +805,18 @@ describe("every rule from a calculation note to a proof (R19a)", () => {
         // Left to a person: the engine decides nothing, so there is nothing to prove.
         expect([result.displayed_state, result.reason]).toEqual([c.expected, c.reason]);
         expect(result.assurance).not.toBe("formal_proof");
+      } else if (c.expected === "not_shown_fire_safety") {
+        // No assurance level beside a result that is not shown (audit lot 3): the proof is
+        // stored, and read by the server alone.
+        expect([result.displayed_state, result.assurance]).toEqual([c.expected, null]);
+        const stored = ok(
+          await serviceClient()
+            .from("check_result")
+            .select("assurance")
+            .eq("id", result.id as string)
+            .single(),
+        );
+        expect(stored.assurance).toBe("formal_proof");
       } else {
         expect([result.displayed_state, result.assurance]).toEqual([c.expected, "formal_proof"]);
       }

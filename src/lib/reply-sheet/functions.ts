@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getCookie, getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { LOCALE_COOKIE, negotiateLocale } from "@/i18n";
+import { repliesToRecord } from "../follow-up/follow-up.server";
 import { ImportError } from "../import-error";
 import { readUpload, type UploadErrorCode } from "../specification/import.server";
 import { requireUser } from "../supabase.server";
@@ -75,6 +76,13 @@ export const exportIntoReviewSheet = createServerFn({ method: "POST" })
     const locale = negotiateLocale(getCookie(LOCALE_COOKIE), getRequestHeader("accept-language"));
     const filled = await fillReviewSheet(supabase, data.documentId, locale);
     if (!filled.ok) return filled as { ok: false; error: FillErrorCode; column?: string };
-    const { bytes, ...rest } = filled;
-    return { ...rest, base64: Buffer.from(bytes).toString("base64") };
+    const { bytes, writtenComments, projectId, ...rest } = filled;
+    // Of the remarks this export wrote a reply for, those still open in the follow-up: proposed
+    // to the person as answered, to confirm once the sheet is sent (audit lot 4).
+    const open = new Set(await repliesToRecord(supabase, projectId, data.documentId));
+    return {
+      ...rest,
+      base64: Buffer.from(bytes).toString("base64"),
+      toRecord: writtenComments.filter((id) => open.has(id)),
+    };
   });

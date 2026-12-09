@@ -104,11 +104,21 @@ describe("lifecycle of a deliverable, index by index", () => {
     expect(seen.at(-1)?.index).toBe("B");
   });
 
-  it("ends the cycle on a visa without remarks", async () => {
+  it("ends the cycle on a visa without remarks, once its code reads as accepted", async () => {
     const entryId = await newEntry(t.owner.db, t.projectId, "CVC-PLN-010", { kind: "drawing" });
     await deposit(t, entryId, "A");
     await importReturn(t.owner.db, t.projectId, "CVC-PLN-010", "A", null, []);
-    const s = await stateOf(t.owner.db, entryId);
+    // A return without its code waits for a person to enter it (audit lot 4, J9).
+    let s = await stateOf(t.owner.db, entryId);
+    expect([s.step, s.holder]).toEqual(["code", "us"]);
+    await must(
+      t.owner.db
+        .from("review_code_meaning")
+        .insert({ project_id: t.projectId, code: "PLN-OK", meaning: "accepted" })
+        .select("id"),
+    );
+    await must(t.owner.db.rpc("record_return_code", { p_entry_id: entryId, p_code: "PLN-OK" }));
+    s = await stateOf(t.owner.db, entryId);
     expect([s.step, s.holder]).toEqual(["done", null]);
   });
 

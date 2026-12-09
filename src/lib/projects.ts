@@ -18,7 +18,7 @@ export const getProject = createServerFn({ method: "GET" })
     const { supabase } = await requireUser();
     const { data: project, error } = await supabase
       .from("project")
-      .select("id, name")
+      .select("id, name, owner_id")
       .eq("id", data.projectId)
       .maybeSingle();
     if (error) throw new Error(error.message);

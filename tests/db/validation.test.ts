@@ -336,7 +336,8 @@ describe("a fire safety rule that is not validated", () => {
     const counts = ok(await checker.db.rpc("dashboard_counts", { p_project_id: setup.projectId }));
     const checks = counts.filter((c) => c.metric === "checks_by_state").map((c) => c.key);
     expect(checks.sort()).toEqual([
-      "not_shown_fire_safety/calculation",
+      // No assurance level beside a result that is not shown (audit lot 3).
+      "not_shown_fire_safety/none",
       "possible_gap/calculation",
     ]);
 

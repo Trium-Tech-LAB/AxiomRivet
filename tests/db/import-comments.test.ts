@@ -1,8 +1,11 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import { type CommentSource, importCommentFile } from "@/lib/comments/import.server";
+import { findSavedMapping } from "@/lib/comments/mapping.server";
 import type { SkippedEntry } from "@/lib/comments/types";
+import { previewSheets } from "@/lib/comments/xlsx";
 import { ANNOTATED_PDF, BCF_21, BCF_30, BCF_TRAVERSAL, VISA_XLSX } from "../fixtures/expected";
 import { type Db, newUser, storedAt } from "./helpers";
 
@@ -209,5 +212,51 @@ describe("comment import", () => {
     expect(result.ok).toBe(true);
     const stored = await db.from("document").select("file_name").eq("project_id", projectId);
     expect(stored.data).toEqual([{ file_name: "plan.pdf" }]);
+  });
+
+  it("reads a sheet under the header row a person chose, and finds that row again on the next file", async () => {
+    /** A title block of two lines above the headers; `remarks` rows under them. */
+    const titled = async (remarks: string[]) => {
+      const workbook = new ExcelJS.Workbook();
+      const sheet = workbook.addWorksheet("Visa");
+      sheet.addRow(["Fiche d'observations"]);
+      sheet.addRow(["Projet", "Tour fabriquée"]);
+      sheet.addRow(["N°", "Document", "Observation du MOE"]);
+      for (const [i, text] of remarks.entries()) sheet.addRow([i + 1, "CVC-PLN-001", text]);
+      return {
+        name: "visa.xlsx",
+        type: xlsx.type,
+        bytes: new Uint8Array(await workbook.xlsx.writeBuffer()),
+      };
+    };
+    const { db } = await newUser();
+    const projectId = await newProject(db);
+    const first = await titled(["Débit à justifier.", "Trappe d'accès à prévoir."]);
+    const sheets = await previewSheets(first.bytes);
+    // Nothing saved yet, and the detected row is a line of the title block.
+    expect(sheets[0]?.headerRow).toBe(1);
+    expect(await findSavedMapping(db, projectId, sheets)).toBeNull();
+    const imported = await importCommentFile(db, projectId, first, {
+      type: "review_sheet",
+      sheet: "Visa",
+      mapping: { comment: "C", reviewedDocument: "B" },
+      headerRow: 3,
+    });
+    expect(imported).toMatchObject({ ok: true, sourceEntries: 2, created: 2, skipped: [] });
+    // The mapping is saved with the headers of the chosen row, and fits the next file on it.
+    const next = await titled(["Calorifuge à compléter."]);
+    expect(await findSavedMapping(db, projectId, await previewSheets(next.bytes))).toEqual({
+      sheet: "Visa",
+      headerRow: 3,
+      mapping: {
+        comment: "C",
+        reviewedDocument: "B",
+        itemMark: null,
+        author: null,
+        workPackage: null,
+        dueDate: null,
+      },
+      codeCell: null,
+    });
   });
 });

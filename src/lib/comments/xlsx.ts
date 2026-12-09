@@ -14,11 +14,22 @@ export type ColumnMapping = {
   dueDate?: string | null;
 };
 
+export type SheetColumn = { letter: string; header: string };
+
 export type SheetPreview = {
   name: string;
+  /** The header row as detected: the first row with values that is not a title. */
   headerRow: number;
-  columns: { letter: string; header: string }[];
+  columns: SheetColumn[];
+  /**
+   * The first rows with values, the title block included, each as a header row would read: a
+   * person picks another one when the detection took a line of the title block for the headers.
+   */
+  rows?: { row: number; columns: SheetColumn[] }[];
 };
+
+/** How many of the first rows with values a person may pick the header row from. */
+const HEADER_CANDIDATES = 15;
 
 export async function loadWorkbook(bytes: Uint8Array) {
   requireZip(bytes);
@@ -63,34 +74,64 @@ function rawCellText(cell: Cell): string | null {
   return null;
 }
 
-/** The first non-empty row is the header row. */
+/** A title row: several cells of the row under one horizontal merge, above the header. */
+export function isTitleRow(sheet: ExcelJS.Worksheet, row: number): boolean {
+  const masters = new Set<string>();
+  let cells = 0;
+  sheet.getRow(row).eachCell((cell) => {
+    cells++;
+    masters.add(cell.isMerged ? cell.master.address : cell.address);
+  });
+  return cells > 1 && masters.size === 1;
+}
+
+/** The header row: the first row with values that is not a title, as the reply sheet reads it. */
 export function headerRowOf(sheet: ExcelJS.Worksheet): number {
-  for (let row = 1; row <= sheet.rowCount; row++) {
-    if (sheet.getRow(row).hasValues) return row;
-  }
-  return 1;
+  let first = 1;
+  while (first < sheet.rowCount && (!sheet.getRow(first).hasValues || isTitleRow(sheet, first)))
+    first++;
+  return first;
+}
+
+function columnsAt(sheet: ExcelJS.Worksheet, row: number): SheetColumn[] {
+  const columns: SheetColumn[] = [];
+  sheet.getRow(row).eachCell((cell) => {
+    columns.push({ letter: cell.address.replace(/\d+$/, ""), header: cellText(cell) ?? "" });
+  });
+  return columns;
 }
 
 export async function previewSheets(bytes: Uint8Array): Promise<SheetPreview[]> {
   const workbook = await loadWorkbook(bytes);
   return workbook.worksheets.map((sheet) => {
     const headerRow = headerRowOf(sheet);
-    const columns: SheetPreview["columns"] = [];
-    sheet.getRow(headerRow).eachCell((cell) => {
-      columns.push({ letter: cell.address.replace(/\d+$/, ""), header: cellText(cell) ?? "" });
-    });
-    return { name: sheet.name, headerRow, columns };
+    const rows: NonNullable<SheetPreview["rows"]> = [];
+    for (let row = 1; row <= sheet.rowCount && rows.length < HEADER_CANDIDATES; row++)
+      if (sheet.getRow(row).hasValues) rows.push({ row, columns: columnsAt(sheet, row) });
+    return { name: sheet.name, headerRow, columns: columnsAt(sheet, headerRow), rows };
   });
+}
+
+/** The sheet as it reads with the header row a person chose, or as detected without a choice. */
+export function withHeaderRow(sheet: SheetPreview, headerRow?: number | null): SheetPreview {
+  if (!headerRow || headerRow === sheet.headerRow) return sheet;
+  return {
+    ...sheet,
+    headerRow,
+    columns: sheet.rows?.find((r) => r.row === headerRow)?.columns ?? [],
+  };
 }
 
 /**
  * One row after the header with any non-empty cell is one source entry. It becomes a comment,
- * or a skipped entry when its comment cell is empty, unreadable or merged.
+ * or a skipped entry when its comment cell is empty, unreadable or merged. `headerRow` is the
+ * row a person chose in place of the detected one.
  */
 export async function parseReviewSheet(
   bytes: Uint8Array,
   sheetName: string,
   mapping: ColumnMapping,
+  headerRow?: number | null,
 ): Promise<Reconciliation> {
   const workbook = await loadWorkbook(bytes);
   const sheet = workbook.getWorksheet(sheetName);
@@ -103,7 +144,7 @@ export async function parseReviewSheet(
     return text ? text : null;
   };
 
-  const first = headerRowOf(sheet) + 1;
+  const first = (headerRow ?? headerRowOf(sheet)) + 1;
   // Counted on the sheet itself, apart from the classification below.
   let sourceEntries = 0;
   for (let row = first; row <= sheet.rowCount; row++)

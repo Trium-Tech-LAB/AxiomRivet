@@ -169,6 +169,18 @@ export const mapReviewCode = createServerFn({ method: "POST" })
     return outcome(error);
   });
 
+/** Enters the code of a return that came without one, or with one the project does not map. */
+export const recordReturnCode = createServerFn({ method: "POST" })
+  .validator(z.object({ entryId: z.uuid(), code: z.string().trim().min(1).max(50) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("record_return_code", {
+      p_entry_id: data.entryId,
+      p_code: data.code.normalize("NFC"),
+    });
+    return outcome(error);
+  });
+
 export const recordIndexEvent = createServerFn({ method: "POST" })
   .validator(
     z.object({
