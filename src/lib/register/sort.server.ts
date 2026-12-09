@@ -3,6 +3,7 @@ import type { Database } from "../database.types";
 import { LlmError, NoProviderError, type SortModel } from "../llm";
 import { resolveModel } from "../model-settings/settings.server";
 import { serviceClient } from "../service.server";
+import { all } from "../tags/tags.server";
 import { buildSortPrompt, SORT_PROMPT_VERSION } from "./sort-prompt";
 
 type Client = SupabaseClient<Database>;
@@ -30,25 +31,47 @@ export type SortRun = { proposed: number; unsure: number; failed: number };
  * version already proposed, in their order, at most MAX_SORTED_REMARKS.
  */
 async function remarksToSort(db: Client, projectId: string, documentId: string, returnId?: string) {
-  // A file may be the return of several documents: one return's remarks are those routed to it.
+  // A file may be the return of several documents: one return's remarks are those it holds,
+  // wherever they sit in a long sheet. The cap applies to them, not to the file's first rows.
   let routed: Set<string> | null = null;
   if (returnId) {
-    const rows = await db
-      .from("return_remark")
-      .select("comment_id")
-      .eq("return_id", returnId)
-      .limit(MAX_SORTED_REMARKS * 10);
-    if (rows.error) throw new Error(rows.error.message);
-    routed = new Set(rows.data.map((r) => r.comment_id ?? ""));
+    const rows = await all((from, to) =>
+      db
+        .from("return_remark")
+        .select("comment_id")
+        .eq("return_id", returnId)
+        .order("comment_id")
+        .range(from, to),
+    );
+    routed = new Set(rows.map((r) => r.comment_id ?? ""));
   }
-  const comments = await db
-    .from("comment")
-    .select("id, ordinal, original_text")
-    .eq("project_id", projectId)
-    .eq("document_id", documentId)
-    .order("ordinal")
-    .limit(MAX_SORTED_REMARKS);
-  if (comments.error) throw new Error(comments.error.message);
+  const listed = routed
+    ? await all((from, to) =>
+        db
+          .from("comment")
+          .select("id, ordinal, original_text")
+          .eq("project_id", projectId)
+          .eq("document_id", documentId)
+          .order("ordinal")
+          .order("id")
+          .range(from, to),
+      )
+    : null;
+  const first = listed
+    ? null
+    : await db
+        .from("comment")
+        .select("id, ordinal, original_text")
+        .eq("project_id", projectId)
+        .eq("document_id", documentId)
+        .order("ordinal")
+        .limit(MAX_SORTED_REMARKS);
+  if (first?.error) throw new Error(first.error.message);
+  const comments = {
+    data: listed
+      ? listed.filter((c) => routed?.has(c.id)).slice(0, MAX_SORTED_REMARKS)
+      : (first?.data ?? []),
+  };
   if (comments.data.length === 0) return [];
   // Read by document, not by a list of ids: a long return stays one short request.
   const sorts = await db
@@ -62,9 +85,7 @@ async function remarksToSort(db: Client, projectId: string, documentId: string, 
       .filter((s) => s.action !== "to_sort" || s.proposal_prompt_version === SORT_PROMPT_VERSION)
       .map((s) => s.comment_id),
   );
-  return comments.data.filter(
-    (c) => !done.has(c.id) && c.original_text.trim() && (!routed || routed.has(c.id)),
-  );
+  return comments.data.filter((c) => !done.has(c.id) && c.original_text.trim());
 }
 
 /**

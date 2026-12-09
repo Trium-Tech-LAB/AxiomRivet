@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { readChains } from "../chains/import.server";
+import { remarkRoutes } from "../chains/routes.server";
 import { readChainView } from "../chains/view.server";
 import type { Anchor } from "../comments/types";
 import type { Database, Json } from "../database.types";
@@ -189,15 +190,14 @@ export async function compareReturns(
           .select("id, ordinal, anchor, original_text, reviewed_document")
           .eq("document_id", ret.documentId)
           .order("ordinal"),
-        supabase.rpc("document_remark_routes", { p_document_id: ret.documentId }),
+        remarkRoutes(supabase, ret.documentId),
       ]);
       if (anchors.error) throw new Error(anchors.error.message);
-      if (routes.error) throw new Error(routes.error.message);
-      // The remarks of this return are those routed to it: the file may return other documents,
-      // and a remark naming a document it does not return is no remark of this one.
-      const routeOf = new Map(routes.data.map((r) => [r.comment_id, r.return_id]));
+      // The remarks about this return's document: the file may return other documents, and a
+      // remark naming a document it does not return is held by a return without being about it.
       for (const c of anchors.data) {
-        if (routeOf.get(c.id) !== ret.id) {
+        const route = routes.get(c.id);
+        if (route?.returnId !== ret.id || !route.about) {
           base.counts.otherDocument++;
           continue;
         }

@@ -43,6 +43,8 @@ export type ChainFileResult =
 const UNIQUE_VIOLATION = "23505";
 /** SQLSTATE of a check violation: the file is in the project as another kind of document. */
 const CHECK_VIOLATION = "23514";
+/** The file is already the return of another index of this document (audit lot 4b). */
+const OTHER_INDEX = "AR116";
 
 /**
  * Imports one returned PDF as an annotated document (same parser and reconciliation as any
@@ -76,7 +78,8 @@ export async function importChainFile(
     p_review_code: fields.reviewCode ?? undefined,
     p_returned_on: fields.returnedOn ?? undefined,
   });
-  if (attached.error?.code === UNIQUE_VIOLATION) return { ok: false, error: "alreadyInChain" };
+  if (attached.error?.code === UNIQUE_VIOLATION || attached.error?.code === OTHER_INDEX)
+    return { ok: false, error: "alreadyInChain" };
   if (attached.error?.code === CHECK_VIOLATION) return { ok: false, error: "unsupportedFormat" };
   if (attached.error) throw new Error(attached.error.message);
   return imported;
@@ -103,18 +106,16 @@ export async function readChains(supabase: Client, projectId: string): Promise<C
     )
     .eq("project_id", projectId);
   if (result.error) throw new Error(result.error.message);
-  // The remarks routed to each return: its file may be the return of other documents too.
-  const routed = await all((from, to) =>
+  // The remarks each return holds: its file may be the return of other documents too.
+  const counts = await all((from, to) =>
     supabase
-      .from("return_remark")
-      .select("return_id")
+      .from("return_remark_count")
+      .select("return_id, remarks")
       .eq("project_id", projectId)
-      .order("comment_id")
+      .order("return_id")
       .range(from, to),
   );
-  const remarksOf = new Map<string, number>();
-  for (const r of routed)
-    if (r.return_id) remarksOf.set(r.return_id, (remarksOf.get(r.return_id) ?? 0) + 1);
+  const remarksOf = new Map(counts.map((r) => [r.return_id ?? "", r.remarks ?? 0]));
   const chains = new Map<string, ChainReturn[]>();
   for (const row of result.data) {
     if (!row.submission) continue;

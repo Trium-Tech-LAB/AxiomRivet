@@ -4087,6 +4087,12 @@ isOneToOne: false
       foreignKeyName: "reply_review_return_id_project_id_fkey"
       columns: ["review_return_id","project_id"]
 isOneToOne: false
+      referencedRelation: "return_remark_count"
+      referencedColumns: ["return_id","project_id"]
+    },{
+      foreignKeyName: "reply_review_return_id_project_id_fkey"
+      columns: ["review_return_id","project_id"]
+isOneToOne: false
       referencedRelation: "review_return"
       referencedColumns: ["id","project_id"]
     }
@@ -4434,6 +4440,12 @@ isOneToOne: false
       columns: ["return_id","project_id"]
 isOneToOne: false
       referencedRelation: "return_remark"
+      referencedColumns: ["return_id","project_id"]
+    },{
+      foreignKeyName: "review_return_code_return_id_project_id_fkey"
+      columns: ["return_id","project_id"]
+isOneToOne: false
+      referencedRelation: "return_remark_count"
       referencedColumns: ["return_id","project_id"]
     },{
       foreignKeyName: "review_return_code_return_id_project_id_fkey"
@@ -5766,7 +5778,7 @@ isOneToOne: false
                   ]
                 },"return_remark": {
                   Row: {
-                    "comment_id": string,"document_code": string,"document_id": string,"project_id": string,"return_id": string,"revision": string,"submission_id": string
+                    "about": boolean | null,"comment_id": string,"document_code": string,"document_id": string,"project_id": string,"return_id": string,"revision": string,"submission_id": string
                   }
                   ComputedFields: never
                   Relationships: [
@@ -5783,6 +5795,14 @@ isOneToOne: false
       referencedRelation: "submission"
       referencedColumns: ["id","project_id"]
     }
+                  ]
+                },"return_remark_count": {
+                  Row: {
+                    "project_id": string,"remarks": number | null,"return_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    
                   ]
                 },"revision_stage": {
                   Row: {
@@ -6011,6 +6031,9 @@ isOneToOne: false
 "close_question":
 { Args: { "p_question_id": string }; Returns: string
                            },
+"code_key":
+{ Args: { "p_code": string }; Returns: string
+                           },
 "confirm_remark_due":
 { Args: { "p_comment_id": string }; Returns: string
                            },
@@ -6146,7 +6169,7 @@ isOneToOne: false
                            },
 "document_remark_routes":
 { Args: { "p_document_id": string }; Returns: {
-              "comment_id": string,"return_id": string
+              "about": boolean,"comment_id": string,"return_id": string
             }[]
                            },
 "domain_limited":
@@ -6243,6 +6266,9 @@ isOneToOne: false
                            },
 "feedback_export":
 { Args: { "p_project_id": string,"p_reviewed_comments"?: boolean }; Returns: Json
+                           },
+"file_returns_code":
+{ Args: { "p_code": string,"p_document_id": string }; Returns: boolean
                            },
 "finding_pass":
 { Args: { "p_kind": Database["public"]['Enums']["review_finding_kind"] }; Returns: Database["public"]['Enums']["review_pass"]
@@ -6784,7 +6810,7 @@ isOneToOne: false
                            },
 "remark_returns":
 { Args: { "p_comment_ids": (string)[] }; Returns: {
-              "comment_id": string,"return_id": string
+              "about": boolean,"comment_id": string,"return_id": string
             }[]
                            },
 "remark_rule_due":

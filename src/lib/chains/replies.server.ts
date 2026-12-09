@@ -6,6 +6,7 @@ import type { Database } from "../database.types";
 import { ImportError } from "../import-error";
 import { importerOf } from "../imports/importer.server";
 import { sha256, type UploadErrorCode } from "../specification/import.server";
+import { remarkRoutes } from "./routes.server";
 import { attachReplies, type Remark } from "./threads";
 
 type Client = SupabaseClient<Database>;
@@ -123,12 +124,13 @@ export async function importReplySheet(
 async function attachByReference(supabase: Client, projectId: string, documentId: string) {
   const replies = await supabase
     .from("reply")
-    .select("id, reference, remark_text, review_return(document_id)")
+    .select("id, reference, remark_text, review_return(id, document_id)")
     .eq("document_id", documentId);
   if (replies.error) throw new Error(replies.error.message);
-  const returnDocument = replies.data[0]?.review_return?.document_id;
-  if (!returnDocument) return 0;
-  const remarks = await remarksOf(supabase, returnDocument);
+  const answered = replies.data[0]?.review_return;
+  if (!answered) return 0;
+  // The remarks of the return the sheet answers, not those of another document of its file.
+  const remarks = await remarksOf(supabase, answered.document_id, answered.id);
   const links = attachReplies(
     replies.data.map((r) => ({ id: r.id, reference: r.reference, remarkText: r.remark_text })),
     remarks,
@@ -160,12 +162,11 @@ export async function remarksOf(
     .eq("document_id", documentId)
     .order("ordinal");
   if (rows.error) throw new Error(rows.error.message);
-  // The remarks of one return of the file: those routed to it.
+  // The remarks of one return of the file: those it holds.
   let routed: Set<string> | null = null;
   if (returnId) {
-    const routes = await supabase.rpc("document_remark_routes", { p_document_id: documentId });
-    if (routes.error) throw new Error(routes.error.message);
-    routed = new Set(routes.data.filter((r) => r.return_id === returnId).map((r) => r.comment_id));
+    const routes = await remarkRoutes(supabase, documentId);
+    routed = new Set([...routes].filter(([, r]) => r.returnId === returnId).map(([id]) => id));
   }
   return rows.data
     .filter((c) => !routed || routed.has(c.id))

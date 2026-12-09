@@ -1,19 +1,21 @@
 import { createHash, randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { readChains } from "@/lib/chains/import.server";
+import { remarkRoutes } from "@/lib/chains/routes.server";
 import { readEntry } from "@/lib/register/register.server";
 import { addExternal } from "./access-setup";
 import { type Db, newUser, ownerSql, serviceClient, storedAt } from "./helpers";
 import { event, must, newEntry, registerTeam, stateOf, TODAY } from "./register-setup";
 
 // Audit lot 4b (J11): one returned file may answer several documents. Each (file, index of a
-// document) is a return; a remark goes to the return of the document it names, a remark that names
-// none stays with the file's first return, and a remark naming a document the file does not return
-// is routed nowhere and counted apart.
+// document) is a return, and one return of the file holds each remark: the return of the document
+// the remark names, else the file's first return. A remark naming a document the file does not
+// return is held there without being about it: it is never sent to a design office.
 
 const UNIQUE_VIOLATION = "23505";
 const CHECK_VIOLATION = "23514";
 const OTHER_INDEX = "AR116";
+const WRONG_STEP = "AR005";
 
 type Team = Awaited<ReturnType<typeof registerTeam>>;
 type Account = Awaited<ReturnType<typeof newUser>>;
@@ -108,10 +110,10 @@ const attach = (db: Db, documentId: string, code: string, index: string) =>
     p_returned_on: TODAY,
   });
 
-/** The remarks of a file each with the return it is routed to, as the caller reads them. */
+/** The remarks of a file, each with the return that holds it, as the caller reads them. */
 async function routes(db: Db, documentId: string) {
   const rows = await must(db.rpc("document_remark_routes", { p_document_id: documentId }));
-  return new Map(rows.map((r) => [r.comment_id, r.return_id]));
+  return new Map(rows.map((r) => [r.comment_id, `${r.return_id}${r.about ? "" : " (held)"}`]));
 }
 
 async function returnOf(code: string, documentId: string) {
@@ -184,7 +186,7 @@ beforeAll(async () => {
   const sheet = await importSheet("P-1", "A", [
     ["Compléter le cartouche de tous les documents.", null],
     ["Reprendre le phasage du niveau 1.", "P-1"],
-    ["Préciser le mode de levage.", " P-2 "],
+    ["Préciser le mode de levage.", " p-2 "],
     ["Document non reçu.", "P-9"],
   ]);
   const [general, onP1, onP2, onUnknown] = sheet.comments as [string, string, string, string];
@@ -192,29 +194,35 @@ beforeAll(async () => {
 }, 300_000);
 
 describe("a returned file answering several documents", () => {
-  it("leaves a remark naming a document the file does not return routed nowhere", async () => {
+  it("keeps every remark with the file's only return, as before", async () => {
     const first = await returnOf("P-1", t.sheet);
     expect(first.first_of_file).toBe(true);
     expect(await routes(t.owner.db, t.sheet)).toEqual(
       new Map([
         [t.general, first.id],
         [t.onP1, first.id],
-        [t.onP2, null],
-        [t.onUnknown, null],
+        [t.onP2, `${first.id} (held)`],
+        [t.onUnknown, `${first.id} (held)`],
       ]),
     );
-    // The entry counts the remarks routed to it, not every row of the file.
     expect(await stateOf(t.owner.db, t.p1)).toMatchObject({
       step: "sort",
-      to_sort: 2,
+      to_sort: 4,
       return_id: first.id,
       return_document_id: t.sheet,
     });
     expect(await stateOf(t.owner.db, t.p2)).toMatchObject({ step: "visa", return_id: null });
+    // Held by the return of P-1, the remark naming P-2 is not about P-1: not its office's.
     expect(entryOf(t.onP2)).toBeNull();
+    expect(await readable(t.do1.db, [t.general, t.onP1, t.onP2, t.onUnknown])).toEqual(
+      [t.general, t.onP1].sort(),
+    );
   });
 
-  it("attaches the file to an index of each document it reviews, never to two of one", async () => {
+  it("attaches the file to an index of each document it names, never to two of one", async () => {
+    // No remark of the sheet names P-8: attached there, the file would be an empty return for
+    // ever, and would close the visa of P-8.
+    expect((await attach(t.owner.db, t.sheet, "P-8", "A")).error?.code).toBe(UNIQUE_VIOLATION);
     await must(attach(t.owner.db, t.sheet, "P-2", "A"));
     expect((await attach(t.owner.db, t.sheet, "P-2", "A")).error?.code).toBe(UNIQUE_VIOLATION);
     // A file states one index of a document: it is not the return of another one.
@@ -224,25 +232,25 @@ describe("a returned file answering several documents", () => {
     const second = await returnOf("P-2", t.sheet);
     expect([first.first_of_file, second.first_of_file]).toEqual([true, false]);
     // Whatever a caller writes, the first return of a file stays the first.
+    const other = await importSheet("Q-1", "A", [["Voir aussi ce document.", "Q-2"]]);
+    const submission = await must(
+      t.owner.db
+        .from("submission")
+        .insert({ project_id: t.projectId, document_code: "Q-2", revision: "A" })
+        .select("id")
+        .single(),
+    );
     const forged = await t.owner.db.from("review_return").insert({
       project_id: t.projectId,
-      submission_id: (
-        await must(
-          t.owner.db
-            .from("submission")
-            .insert({ project_id: t.projectId, document_code: "P-7", revision: "A" })
-            .select("id")
-            .single(),
-        )
-      ).id,
-      document_id: t.sheet,
+      submission_id: submission.id,
+      document_id: other.documentId,
       first_of_file: true,
     });
     expect(forged.error).toBeNull();
-    expect((await returnOf("P-7", t.sheet)).first_of_file).toBe(false);
+    expect((await returnOf("Q-2", other.documentId)).first_of_file).toBe(false);
   });
 
-  it("routes each remark to the return of the document it names, the others to the first", async () => {
+  it("gives each remark to the return of the document it names, the others to the first", async () => {
     const first = await returnOf("P-1", t.sheet);
     const second = await returnOf("P-2", t.sheet);
     expect(await routes(t.owner.db, t.sheet)).toEqual(
@@ -250,40 +258,43 @@ describe("a returned file answering several documents", () => {
         [t.general, first.id],
         [t.onP1, first.id],
         [t.onP2, second.id],
-        [t.onUnknown, null],
+        [t.onUnknown, `${first.id} (held)`],
       ]),
     );
     const view = await must(
       t.owner.db
         .from("return_remark")
-        .select("comment_id, return_id, document_code, revision")
-        .eq("document_id", t.sheet)
-        .order("document_code"),
+        .select("comment_id, return_id, document_code, revision, about")
+        .eq("document_id", t.sheet),
     );
-    expect(view).toEqual([
-      expect.objectContaining({ document_code: "P-1", revision: "A", return_id: first.id }),
-      expect.objectContaining({ document_code: "P-1", revision: "A", return_id: first.id }),
-      { comment_id: t.onP2, return_id: second.id, document_code: "P-2", revision: "A" },
-    ]);
+    const row = (id: string) => view.find((r) => r.comment_id === id);
+    expect(view).toHaveLength(4);
+    expect(row(t.onP2)).toEqual({
+      comment_id: t.onP2,
+      return_id: second.id,
+      document_code: "P-2",
+      revision: "A",
+      about: true,
+    });
+    expect(row(t.onUnknown)).toMatchObject({ return_id: first.id, about: false });
     expect(entryOf(t.onP2)).toBe(t.p2);
     expect(entryOf(t.general)).toBe(t.p1);
     expect(entryOf(t.onUnknown)).toBeNull();
-    // Each entry lists its own remarks and counts the others of the file apart, none dropped.
+    // Each entry lists the remarks its return holds and counts the others of the file, none
+    // dropped; a remark only held is named as such.
     const [e1, e2] = await Promise.all([readEntry(t.owner.db, t.p1), readEntry(t.owner.db, t.p2)]);
-    expect(e1?.remarks.map((r) => r.id)).toEqual([t.general, t.onP1]);
-    expect(e1?.otherRemarks).toEqual({
-      elsewhere: 1,
-      unrouted: [{ document: "P-9", remarks: 1 }],
-    });
-    expect(e2?.remarks.map((r) => r.id)).toEqual([t.onP2]);
-    expect(e2?.otherRemarks).toEqual({
-      elsewhere: 2,
-      unrouted: [{ document: "P-9", remarks: 1 }],
-    });
+    expect(e1?.remarks.map((r) => [r.id, r.names])).toEqual([
+      [t.general, null],
+      [t.onP1, null],
+      [t.onUnknown, "P-9"],
+    ]);
+    expect(e1?.otherRemarks).toEqual({ elsewhere: 1, withFirst: 0 });
+    expect(e2?.remarks.map((r) => [r.id, r.names])).toEqual([[t.onP2, null]]);
+    expect(e2?.otherRemarks).toEqual({ elsewhere: 1, withFirst: 2 });
     const chains = await readChains(t.owner.db, t.projectId);
     expect(
       Object.fromEntries(chains.map((c) => [c.documentCode, c.returns.map((r) => r.comments)])),
-    ).toEqual({ "P-1": [2], "P-2": [1], "P-7": [0] });
+    ).toEqual({ "P-1": [3], "P-2": [1], "Q-1": [0], "Q-2": [1] });
     // An account outside the project learns no route.
     expect(await routes(t.outsider.db, t.sheet)).toEqual(new Map());
     expect(
@@ -291,25 +302,25 @@ describe("a returned file answering several documents", () => {
     ).toEqual([]);
   });
 
-  it("holds each entry on its own remarks", async () => {
-    expect(await stateOf(t.owner.db, t.p1)).toMatchObject({ step: "sort", to_sort: 2 });
+  it("holds each entry on the remarks of its own return", async () => {
+    expect(await stateOf(t.owner.db, t.p1)).toMatchObject({ step: "sort", to_sort: 3 });
     expect(await stateOf(t.owner.db, t.p2)).toMatchObject({
       step: "sort",
       to_sort: 1,
       return_document_id: t.sheet,
     });
     await must(t.owner.db.rpc("sort_remarks", { p_comment_ids: [t.onP2], p_action: "rework" }));
-    // P-2 is sorted; the remarks of P-1 and the one routed nowhere do not hold it.
+    // P-2 is sorted; the remarks the return of P-1 holds do not hold it.
     expect(await stateOf(t.owner.db, t.p2)).toMatchObject({
       step: "drafting",
       to_sort: 0,
       next_index: true,
       open_rework: 1,
     });
-    expect(await stateOf(t.owner.db, t.p1)).toMatchObject({ step: "sort", to_sort: 2 });
+    expect(await stateOf(t.owner.db, t.p1)).toMatchObject({ step: "sort", to_sort: 3 });
   });
 
-  it("shows each design office the remarks of its own entry, and the file to neither", async () => {
+  it("shows each design office the remarks about its own entry, and the file to neither", async () => {
     const all = [t.general, t.onP1, t.onP2, t.onUnknown];
     expect(await readable(t.do1.db, all)).toEqual([t.general, t.onP1].sort());
     expect(await readable(t.do2.db, all)).toEqual([t.onP2]);
@@ -335,15 +346,23 @@ describe("a returned file answering several documents", () => {
     expect(await list(t.Y)).toEqual([`comment:${t.onP2}`]);
   });
 
-  it("sends an office the remarks to rework of its entry only", async () => {
+  it("sends an office the remarks to rework about its entry only", async () => {
     const packageId = await must(t.owner.db.rpc("send_rework_package", { p_entry_id: t.p2 }));
     const sent = await must(
       t.owner.db.from("rework_package_remark").select("comment_id").eq("package_id", packageId),
     );
     expect(sent.map((r) => r.comment_id)).toEqual([t.onP2]);
-    // The package of P-2 is not the package of P-1, though one file returned both.
+    // The package of P-2 is not the package of P-1, though one file returned both. The remark
+    // naming a document the file does not return is sorted on P-1, and stays with us.
     await must(
       t.owner.db.rpc("sort_remarks", { p_comment_ids: [t.general, t.onP1], p_action: "rework" }),
+    );
+    expect(await stateOf(t.owner.db, t.p1)).toMatchObject({ step: "sort", to_sort: 1 });
+    expect((await t.owner.db.rpc("send_rework_package", { p_entry_id: t.p1 })).error?.code).toBe(
+      WRONG_STEP,
+    );
+    await must(
+      t.owner.db.rpc("sort_remarks", { p_comment_ids: [t.onUnknown], p_action: "rework" }),
     );
     expect(await stateOf(t.owner.db, t.p1)).toMatchObject({ step: "drafting", next_index: true });
     expect(await must(t.do1.db.rpc("design_office_work", { p_project_id: t.projectId }))).toEqual([
@@ -356,18 +375,19 @@ describe("a returned file answering several documents", () => {
     expect(firstSent.map((r) => r.comment_id).sort()).toEqual([t.general, t.onP1].sort());
   });
 
-  it("records a remark not accepted on the entry and index it is routed to", async () => {
+  it("records a remark not accepted on the entry and index it is about", async () => {
     const other = await importSheet("P-5", "C", [
       ["Hors sujet pour ce document.", "P-6"],
       ["Sans document visé.", null],
+      ["Autre document, non retourné.", "P-0"],
     ]);
     const p6 = await newEntry(t.owner.db, t.projectId, "P-6", { kind: "method_statement" });
     await must(attach(t.owner.db, other.documentId, "P-6", "D"));
-    const [named, unnamed] = other.comments as [string, string];
+    const [named, unnamed, elsewhere] = other.comments as [string, string, string];
     await must(
-      t.owner.db.rpc("sort_remarks", { p_comment_ids: [named, unnamed], p_action: "reply_only" }),
+      t.owner.db.rpc("sort_remarks", { p_comment_ids: other.comments, p_action: "reply_only" }),
     );
-    for (const id of [named, unnamed])
+    for (const id of other.comments)
       await must(
         t.owner.db.rpc("refuse_remark", { p_comment_id: id, p_cause: "other", p_note: "Test." }),
       );
@@ -375,17 +395,19 @@ describe("a returned file answering several documents", () => {
       t.owner.db
         .from("refusal")
         .select("comment_id, entry_id, document_code, index_label")
-        .in("comment_id", [named, unnamed]),
+        .in("comment_id", other.comments),
     );
     expect(refusals).toEqual(
       expect.arrayContaining([
         { comment_id: named, entry_id: p6, document_code: "P-6", index_label: "D" },
         { comment_id: unnamed, entry_id: null, document_code: "P-5", index_label: "C" },
+        // The document it names, and no index: the file is not a return of that document.
+        { comment_id: elsewhere, entry_id: null, document_code: "P-0", index_label: null },
       ]),
     );
   });
 
-  it("links two remarks of one chain by the returns they are routed to", async () => {
+  it("links two remarks of one chain by the returns that hold them", async () => {
     await depositByOffice(t.do2.db, t.p2, "B");
     const next = await importSheet("P-2", "B", [["Le mode de levage manque toujours.", null]]);
     const [again] = next.comments as [string];
@@ -396,13 +418,49 @@ describe("a returned file answering several documents", () => {
         to_comment_id: to,
         decision: "confirmed",
       });
-    // The remark of P-1 in the shared file is not of the chain of P-2.
+    // The remarks the return of P-1 holds in the shared file are not of the chain of P-2.
     expect((await link(t.onP1, again)).error?.code).toBe(CHECK_VIOLATION);
     expect((await link(t.onUnknown, again)).error?.code).toBe(CHECK_VIOLATION);
     expect((await link(t.onP2, again)).error).toBeNull();
   });
 
-  it("lets an office read whole a file whose remarks all go to its entries", async () => {
+  it("attaches a reply to a remark of the return its sheet answers, not of another", async () => {
+    const second = await returnOf("P-2", t.sheet);
+    const replySheet = await must(
+      t.owner.db.rpc("import_reply_sheet", {
+        p_review_return_id: second.id,
+        p_file_name: "reponses-P-2.xlsx",
+        ...storedAt(t.projectId),
+        p_source_entry_count: 1,
+        p_skipped_entries: [],
+        p_replies: [
+          {
+            ordinal: 1,
+            anchor: { kind: "cell", sheet: "Visa", cell: "D5" },
+            reference: "3",
+            remark_text: "Préciser le mode de levage.",
+            reply_text: "Mode de levage précisé à l'indice B.",
+          },
+        ],
+      }),
+    );
+    const reply = await must(
+      t.owner.db.from("reply").select("id").eq("document_id", replySheet).single(),
+    );
+    const link = (commentId: string) =>
+      t.owner.db.from("reply_link").insert({
+        project_id: t.projectId,
+        reply_id: reply.id,
+        comment_id: commentId,
+        method: "similarity",
+        decision: "confirmed",
+        author_id: t.owner.userId,
+      });
+    expect((await link(t.onP1)).error?.code).toBe(CHECK_VIOLATION);
+    expect((await link(t.onP2)).error).toBeNull();
+  });
+
+  it("lets an office read whole a file whose remarks are all about its entries", async () => {
     const p3 = await newEntry(t.owner.db, t.projectId, "P-3", {
       work_package_id: t.A,
       kind: "method_statement",
@@ -417,7 +475,7 @@ describe("a returned file answering several documents", () => {
       ["Revoir l'ordre des tâches.", "P-3"],
       ["Ajouter le plan de circulation.", "P-4"],
     ]);
-    // While the remark of P-4 is routed nowhere, the office reads its own remark, not the file.
+    // While the file is not the return of P-4, the office reads its own remark, not the file.
     expect(await readable(t.do1.db, both.comments)).toEqual([both.comments[0]]);
     expect(
       (await must(
@@ -432,5 +490,17 @@ describe("a returned file answering several documents", () => {
       )) as boolean,
     ).toBe(true);
     expect(await readable(t.do2.db, both.comments)).toEqual([]);
+  });
+
+  it("gives a long sheet's routes whole, page by page", async () => {
+    const long = await importSheet(
+      "P-L",
+      "A",
+      Array.from({ length: 1005 }, (_, i) => [`Remarque ${i + 1}.`, null] as [string, null]),
+    );
+    const only = await returnOf("P-L", long.documentId);
+    const all = await remarkRoutes(t.owner.db, long.documentId);
+    expect(all.size).toBe(1005);
+    expect([...all.values()].every((r) => r.returnId === only.id && r.about)).toBe(true);
   });
 });

@@ -8,9 +8,8 @@ import { deposit, must, newEntry, TODAY } from "../db/register-setup";
 import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
 
-// Audit lot 4b (J11): a sheet returned for two documents shows each entry its own remarks, and
-// counts the others apart: those of the other document, and those naming a document the file is
-// not attached to.
+// Audit lot 4b (J11): a sheet returned for two documents shows each entry the remarks its return
+// holds, names the ones kept there without being about it, and counts the others of the file.
 
 async function start(page: Page, locale: "en" | "fr", c: Messages) {
   const owner = await newUser();
@@ -97,23 +96,26 @@ for (const [locale, c] of [
       await expect(detail).toBeVisible();
     };
     await open("MET-001");
-    await expect(detail.getByTestId("remark")).toHaveCount(2);
+    await expect(detail.getByTestId("remark")).toHaveCount(4);
     await expect(detail.getByTestId("remark").first()).toContainText("Compléter le cartouche.");
+    await expect(detail.getByTestId("remark-names")).toHaveText([
+      c.register.otherRemarks.names.replace("{document}", "MET-009"),
+      c.register.otherRemarks.names.replace("{document}", "MET-009"),
+    ]);
     await expect(detail.getByTestId("other-remarks-elsewhere")).toHaveText(
       translatePlural(locale, "register.otherRemarks.elsewhere", 1),
     );
-    await expect(detail.getByTestId("other-remarks-unrouted")).toHaveText(
-      translatePlural(locale, "register.otherRemarks.unrouted", 2, { document: "MET-009" }),
-    );
+    await expect(detail.getByTestId("other-remarks-with-first")).toHaveCount(0);
 
     await open("MET-002");
     await expect(detail.getByTestId("remark")).toHaveCount(1);
     await expect(detail.getByTestId("remark")).toContainText("Préciser le levage.");
+    await expect(detail.getByTestId("remark-names")).toHaveCount(0);
     await expect(detail.getByTestId("other-remarks-elsewhere")).toHaveText(
-      translatePlural(locale, "register.otherRemarks.elsewhere", 2),
+      translatePlural(locale, "register.otherRemarks.elsewhere", 1),
     );
-    await expect(detail.getByTestId("other-remarks-unrouted")).toHaveText(
-      translatePlural(locale, "register.otherRemarks.unrouted", 2, { document: "MET-009" }),
+    await expect(detail.getByTestId("other-remarks-with-first")).toHaveText(
+      translatePlural(locale, "register.otherRemarks.withFirst", 3),
     );
   });
 }

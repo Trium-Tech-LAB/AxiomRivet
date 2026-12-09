@@ -2,16 +2,19 @@
 --
 -- A review sheet often lists the remarks of several documents. Until now a file was the return of
 -- one index of one document (`unique (document_id)`): its remarks about the other documents hung
--- on the wrong entry, counted in its sort and readable by its design office when they named no
--- document. A return is now one (file, index of a document) pair, and each remark is routed:
+-- on that one entry, and could never reach the entry or the design office they were about. A
+-- return is now one (file, index of a document) pair, and each remark of the file is held by
+-- exactly one of the file's returns:
 --
---   - to the return of the document it names (trimmed, exact), when the file returns it;
---   - to the file's first return when it names no document: where it was before a second
---     document was attached, so attaching one never moves a remark already sorted or sent;
---   - nowhere when it names a document the file does not return: it holds no entry, no design
---     office reads it, and the screens count it apart until the file is attached to that document.
+--   - the return of the document it names (trimmed, whatever the case), when the file returns it:
+--     the remark is about that return's document;
+--   - otherwise the file's first return: about its document when the remark names none, and only
+--     held there (never sent to its design office, never read by it) when it names a document
+--     the file does not return. That is where every remark of a file was before this migration,
+--     so a file returned for one document reads exactly as it did.
 --
--- Every reader that joined a return to "the remarks of its file" now reads `return_remark`.
+-- A remark moves in one case only: the file is attached to the document it names. Every reader
+-- that joined a return to "the remarks of its file" now reads `return_remark`.
 
 -- 1. One return per (file, index); a file returns one index of a document code. ------------------
 
@@ -26,17 +29,30 @@ alter table public.review_return add column first_of_file boolean not null defau
 create unique index review_return_first_of_file
   on public.review_return (document_id) where first_of_file;
 
+/**
+ * The key a document code is compared by: trimmed, whatever the case. Built-in functions only and
+ * no `set` clause, so that the planner inlines it.
+ */
+create function public.code_key(p_code text) returns text
+language sql immutable as $$
+  select upper(nullif(btrim(p_code), ''));
+$$;
+revoke execute on function public.code_key from public, anon;
+grant execute on function public.code_key to authenticated;
+
 create function public.review_return_of_one_file() returns trigger
 language plpgsql security definer set search_path = '' as $$
+declare
+  v_code text;
 begin
   -- One attachment of a file at a time: the first one is the first for every reader.
   perform pg_advisory_xact_lock(726192, hashtext(new.document_id::text));
+  select s.document_code into v_code from public.submission s where s.id = new.submission_id;
   if exists (
     select 1 from public.review_return o
     join public.submission so on so.id = o.submission_id
-    join public.submission sn on sn.id = new.submission_id
     where o.document_id = new.document_id and o.submission_id <> new.submission_id
-      and so.document_code = sn.document_code
+      and public.code_key(so.document_code) = public.code_key(v_code)
   ) then
     raise exception 'file % is already the return of another index of this document',
       new.document_id using errcode = 'AR116';
@@ -44,6 +60,21 @@ begin
   new.first_of_file := not exists (
     select 1 from public.review_return o where o.document_id = new.document_id
   );
+  -- A file already attached becomes the return of another document only when one of its remarks
+  -- names that document: otherwise the new return would hold no remark, for ever (the table is
+  -- insert-only), and an annotated PDF uploaded at the wrong entry would close its visa.
+  if not new.first_of_file
+     and not exists (
+       select 1 from public.review_return o
+       where o.document_id = new.document_id and o.submission_id = new.submission_id)
+     and not exists (
+       select 1 from public.comment c
+       where c.document_id = new.document_id
+         and public.code_key(c.reviewed_document) = public.code_key(v_code)
+     ) then
+    raise exception 'file % is already attached, and none of its remarks names this document',
+      new.document_id using errcode = 'unique_violation';
+  end if;
   return new;
 end;
 $$;
@@ -54,58 +85,91 @@ create trigger review_return_of_one_file before insert on public.review_return
 -- 2. The routing. -----------------------------------------------------------------------------
 
 /**
- * Each remark of a returned file with the return it is routed to; a remark routed nowhere has no
- * row. Read under the caller's own rights on returns, submissions and remarks.
+ * Whether a file is the return of a document code, whatever the caller reads of its returns: the
+ * routing of a remark must not depend on the reader (a limited account does not read the
+ * submissions of another work package). A yes or a no about a file the caller names.
+ */
+create function public.file_returns_code(p_document_id uuid, p_code text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.require_aal2();
+  select exists (
+    select 1 from public.review_return o
+    join public.submission so on so.id = o.submission_id
+    where o.document_id = p_document_id
+      and public.code_key(so.document_code) = public.code_key(p_code)
+  );
+$$;
+revoke execute on function public.file_returns_code from public, anon;
+grant execute on function public.file_returns_code to authenticated;
+
+/**
+ * Each remark of a returned file with the one return that holds it. `about` says whether the
+ * remark is about that return's document (it names it, or names none): only those reach the
+ * document's design office. Read under the caller's own rights on returns, submissions and remarks.
  */
 create view public.return_remark with (security_invoker = true) as
 select r.id as return_id, r.project_id, r.submission_id, r.document_id, s.document_code,
-  s.revision, c.id as comment_id
+  s.revision, c.id as comment_id,
+  (n.code is null or n.code = public.code_key(s.document_code)) as about
 from public.review_return r
 join public.submission s on s.id = r.submission_id
 join public.comment c on c.document_id = r.document_id
+cross join lateral (select public.code_key(c.reviewed_document) as code) n
 where case
-    when nullif(btrim(c.reviewed_document), '') is null then r.first_of_file
-    else btrim(c.reviewed_document) = s.document_code
+    when n.code = public.code_key(s.document_code) then true
+    when not r.first_of_file then false
+    else n.code is null or not public.file_returns_code(r.document_id, n.code)
   end;
 grant select on public.return_remark to authenticated;
 
+/** The number of remarks each return holds, as the caller reads them. */
+create view public.return_remark_count with (security_invoker = true) as
+select m.return_id, m.project_id, count(*)::integer as remarks
+from public.return_remark m group by m.return_id, m.project_id;
+grant select on public.return_remark_count to authenticated;
+
 /**
- * The return each of these remarks is routed to, for a member of their project: a limited account
- * does not read the submission of another work package, and must still tell a remark routed to
- * another document from one routed nowhere. Identifiers only, of remarks the caller names; the
+ * The return that holds each of these remarks, for a member of their project: a limited account
+ * does not read the submission of another work package, and must still tell a remark held by
+ * another document's return from its own. Identifiers only, of remarks the caller names; the
  * return's own row stays under its policy.
  */
 create function public.remark_returns(p_comment_ids uuid[])
-returns table (comment_id uuid, return_id uuid)
+returns table (comment_id uuid, return_id uuid, about boolean)
 language sql stable security definer set search_path = '' as $$
   select public.require_aal2();
   with routed as materialized (
-    select m.comment_id, m.return_id, m.project_id
+    select m.comment_id, m.return_id, m.about, m.project_id
     from public.return_remark m where m.comment_id = any (p_comment_ids)
   ), member as materialized (
     select p.project_id from (select distinct r.project_id from routed r) p
     where public.access_level(p.project_id) is not null
   )
-  select r.comment_id, r.return_id from routed r join member m on m.project_id = r.project_id;
+  select r.comment_id, r.return_id, r.about
+  from routed r join member m on m.project_id = r.project_id;
 $$;
 revoke execute on function public.remark_returns from public, anon;
 grant execute on function public.remark_returns to authenticated;
 
-/** The remarks of a file the caller reads, each with the return it is routed to or null. */
+/**
+ * The remarks of a file the caller reads, each with the return that holds it (null for a file
+ * that is no return), in a fixed order: the readers page it.
+ */
 create function public.document_remark_routes(p_document_id uuid)
-returns table (comment_id uuid, return_id uuid)
+returns table (comment_id uuid, return_id uuid, about boolean)
 language sql stable set search_path = '' as $$
-  select c.id, r.return_id
+  select c.id, r.return_id, r.about
   from public.comment c
   left join public.remark_returns(array(
     select x.id from public.comment x where x.document_id = p_document_id
   )) r on r.comment_id = c.id
-  where c.document_id = p_document_id;
+  where c.document_id = p_document_id
+  order by c.id;
 $$;
 revoke execute on function public.document_remark_routes from public, anon;
 grant execute on function public.document_remark_routes to authenticated;
 
--- 3. What an external design office reads: its own returns, and the remarks routed to them. -----
+-- 3. What an external design office reads: its own returns, and the remarks about them. ---------
 
 drop policy review_return_member_select on public.review_return;
 drop function public.external_return_entries();
@@ -138,16 +202,18 @@ $$;
 revoke execute on function public.external_return_entries from public, anon;
 grant execute on function public.external_return_entries to authenticated;
 
--- An external account reads the return of its own entry, not the other returns of the same file:
--- their review codes are another office's.
+-- A file may now be the return of documents of several work packages and offices. An external
+-- account reads the return of its own entry, and a limited account the returns whose submission
+-- it reads: the review code of another return of the same file is not theirs.
 create policy review_return_member_select on public.review_return for select to authenticated
   using (project_id in (select public.full_projects())
     or (project_id in (select public.limited_projects())
-      and document_id in (select public.readable_documents()))
+      and document_id in (select public.readable_documents())
+      and submission_id in (select s.id from public.submission s))
     or (project_id in (select public.external_projects())
       and id in (select r.return_id from public.external_return_entries() r)));
 
--- 4. The register: an entry counts the remarks routed to its return. ----------------------------
+-- 4. The register: an entry counts the remarks its return holds. ------------------------------
 
 create or replace view public.register_entry_state with (security_invoker = true) as
 with cur as (
@@ -290,9 +356,12 @@ create or replace view public.remark_theme_member with (security_invoker = true)
   left join public.project_manager_current m on m.project_id = c.project_id;
 
 -- 5. The readers of "the remarks of a return", each through the routing. ------------------------
+-- Those that send a remark to a design office, or let it read one, keep to the remarks about the
+-- return's document (`about`); the others read every remark the return holds, as before.
 
--- The remarks an external account reads: those routed to a return of an entry its party produces,
--- in its work packages. A remark routed to another document's return, or to none, is not its own.
+-- The remarks an external account reads: those about a return of an entry its party produces, in
+-- its work packages. A remark held by another document's return, or one its own return only holds
+-- because it names a document the file does not return, is not its own.
 create or replace function public.external_remarks()
 returns setof uuid
 language sql
@@ -302,7 +371,7 @@ as $$
   select public.require_aal2();
   select c.id
   from public.external_return_entries() r
-  join public.return_remark m on m.return_id = r.return_id
+  join public.return_remark m on m.return_id = r.return_id and m.about
   join public.comment c on c.id = m.comment_id
   where c.work_package_id is null or c.work_package_id = any (r.packages);
 $$;
@@ -362,10 +431,11 @@ begin
     join public.review_return r on r.submission_id = s.id
     join public.document d on d.id = r.document_id and d.type <> 'specification'
   ), remarks as (
-    -- Every remark of those files, readable when it is routed to one of the party's returns.
+    -- Every remark of those files, readable when it is about one of the party's returns.
     select c.id, c.ordinal, c.document_id, exists (
         select 1 from public.return_remark m
-        where m.comment_id = c.id and m.return_id in (select r.return_id from returns r)
+        where m.comment_id = c.id and m.about
+          and m.return_id in (select r.return_id from returns r)
       ) and (c.work_package_id is null or c.work_package_id = any (v_packages)) as readable
     from public.comment c
     where c.document_id in (select r.id from returns r)
@@ -439,7 +509,7 @@ begin
   select v_entry.project_id, p_entry_id, v_id, c.id
   from public.return_remark m
   join public.comment c on c.id = m.comment_id
-  where m.return_id = v_state.return_id
+  where m.return_id = v_state.return_id and m.about
     and (c.work_package_id is null or c.work_package_id = v_entry.work_package_id)
     and (
       select s.action from public.remark_sort s
@@ -473,7 +543,7 @@ as $$
   select e.id
   from public.return_remark m
   join public.register_entry e on e.project_id = m.project_id and e.code = m.document_code
-  where m.comment_id = p_comment_id;
+  where m.comment_id = p_comment_id and m.about;
 $$;
 
 create or replace function public.flag_equipment_of_remark()
@@ -495,7 +565,7 @@ begin
     from public.return_remark m
     join public.comment c on c.id = m.comment_id
     join public.register_entry e on e.project_id = m.project_id and e.code = m.document_code
-    where m.return_id = new.id
+    where m.return_id = new.id and m.about
     order by c.ordinal
   loop
     perform public.flag_equipment(r.entry_id, 'remark', null, null, r.id, null, auth.uid(),
@@ -548,13 +618,11 @@ as $$
     -- The scope of the reviewed entry (its observations are counted there), else the remark's.
     select c.id, case when e.id is not null then e.work_package_id else c.work_package_id end
         as work_package_id,
-      c.mapped_due_on, coalesce(rr.returned_on, rf.returned_on) as returned_on, e.kind
+      c.mapped_due_on, rr.returned_on, e.kind
     from public.comment c
-    -- The entry of the return the remark is routed to; the date of that return, else of the
-    -- file's first one (a remark routed nowhere came back with the file all the same).
+    -- The return that holds the remark, and its entry.
     left join public.return_remark m on m.comment_id = c.id
     left join public.review_return rr on rr.id = m.return_id
-    left join public.review_return rf on rf.document_id = c.document_id and rf.first_of_file
     left join public.register_entry e on e.project_id = p_project_id
       and e.code = m.document_code
     where c.project_id = p_project_id
@@ -612,7 +680,7 @@ begin
   from public.return_remark s
   join public.review_return rr on rr.id = s.return_id
   join public.register_entry e on e.project_id = s.project_id and e.code = s.document_code
-  where s.comment_id = p_comment_id and e.kind <> 'drawing';
+  where s.comment_id = p_comment_id and s.about and e.kind <> 'drawing';
   if v_entry is null then
     raise exception 'a remark of a return of a document that is not a drawing, about it'
       using errcode = 'check_violation';
@@ -707,7 +775,8 @@ begin
     raise exception 'this remark is already recorded as not accepted' using errcode = 'AR005';
   end if;
   -- The remarked document: the code the sheet names, else the revision the return is attached to.
-  select coalesce(nullif(btrim(v_comment.reviewed_document), ''), m.document_code), m.revision
+  select coalesce(nullif(btrim(v_comment.reviewed_document), ''), m.document_code),
+    case when m.about then m.revision end
   into v_code, v_index
   from (select 1) one
   left join public.return_remark m on m.comment_id = p_comment_id;
@@ -916,3 +985,23 @@ as $$
   limit least(greatest(p_limit, 1), 100);
 $$;
 
+
+-- A reply sheet answers one return: its replies attach to the remarks that return holds, not to
+-- those of another document the same file returns (a limited account reads a reply through the
+-- remark it is attached to).
+create or replace function public.reply_link_same_return() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not exists (
+    select 1
+    from public.reply r
+    join public.return_remark m on m.return_id = r.review_return_id
+    where r.id = new.reply_id and r.project_id = new.project_id
+      and m.comment_id = new.comment_id and m.project_id = new.project_id
+  ) then
+    raise exception 'a reply is attached to a remark of the return it answers'
+      using errcode = 'check_violation';
+  end if;
+  return new;
+end;
+$$;

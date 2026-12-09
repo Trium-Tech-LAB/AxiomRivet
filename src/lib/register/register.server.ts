@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import ExcelJS from "exceljs";
 import { z } from "zod";
 import { type Locale, locales, translate } from "../../i18n";
+import { type RemarkRoute, remarkRoutes } from "../chains/routes.server";
 import {
   AlreadyInChainError,
   type CommentImportResult,
@@ -247,33 +248,22 @@ function contractOf(
 }
 
 /**
- * The remarks of an entry's returned file that are not this entry's: those routed to another
- * document the file returns, and those naming a document the file is not attached to, which no
- * entry holds until the file is attached to it. Counted, never dropped.
+ * The remarks of an entry's returned file that another return of the file holds: those about
+ * another document the file returns (`elsewhere`), and those kept with the first document the
+ * file was returned for because they name no document, or one the file is not attached to
+ * (`withFirst`). Counted here, listed there: none is dropped.
  */
-export type OtherRemarks = {
-  elsewhere: number;
-  unrouted: { document: string; remarks: number }[];
-};
+export type OtherRemarks = { elsewhere: number; withFirst: number };
 
 function otherRemarksOf(
   rows: { id: string; reviewed_document: string | null }[],
-  routeOf: Map<string, string | null>,
+  routeOf: Map<string, RemarkRoute>,
 ): OtherRemarks {
-  const unrouted = new Map<string, number>();
-  let elsewhere = 0;
+  const other: OtherRemarks = { elsewhere: 0, withFirst: 0 };
   for (const r of rows)
-    if (routeOf.get(r.id)) elsewhere++;
-    else {
-      const document = r.reviewed_document?.trim() ?? "";
-      unrouted.set(document, (unrouted.get(document) ?? 0) + 1);
-    }
-  return {
-    elsewhere,
-    unrouted: [...unrouted]
-      .map(([document, remarks]) => ({ document, remarks }))
-      .sort((a, b) => a.document.localeCompare(b.document)),
-  };
+    if (routeOf.get(r.id)?.about && r.reviewed_document?.trim()) other.elsewhere++;
+    else other.withFirst++;
+  return other;
 }
 
 /** One entry: its acts, index by index, and the remarks of its latest return with their sort. */
@@ -343,16 +333,17 @@ export async function readEntry(
           .eq("entry_id", entryId)
           .order("seq")
       : null,
-    // Audit lot 4b: the return each remark of the file is routed to. The file may be the return
-    // of other documents too; only the remarks routed to this entry's return are its own.
-    documentId ? supabase.rpc("document_remark_routes", { p_document_id: documentId }) : null,
+    // Audit lot 4b: the return that holds each remark of the file. The file may be the return
+    // of other documents too; only the remarks this entry's return holds are listed here.
+    documentId ? remarkRoutes(supabase, documentId) : null,
   ]);
-  for (const r of [events, remarks, sorts, refused, links, impacts, routes])
+  for (const r of [events, remarks, sorts, refused, links, impacts])
     if (r?.error) throw new Error(r.error.message);
-  const routeOf = new Map((routes?.data ?? []).map((r) => [r.comment_id, r.return_id]));
-  const own = (remarks?.data ?? []).filter((r) => routeOf.get(r.id) === state.data?.return_id);
+  const routeOf = routes ?? new Map<string, RemarkRoute>();
+  const held = (r: { id: string }) => routeOf.get(r.id)?.returnId === state.data?.return_id;
+  const own = (remarks?.data ?? []).filter(held);
   const otherRemarks = otherRemarksOf(
-    (remarks?.data ?? []).filter((r) => routeOf.get(r.id) !== state.data?.return_id),
+    (remarks?.data ?? []).filter((r) => !held(r)),
     routeOf,
   );
   const sortOf = new Map((sorts?.data ?? []).map((s) => [s.comment_id, s]));
@@ -434,10 +425,14 @@ export async function readEntry(
       // a remark read as possibly outside the contract is not sent for rework unseen. Its own
       // axis, never merged with the sort; `validated` says whether a person decided it.
       contract: contractOf(r.current_assessment[0]),
+      // The document the remark names when it is not this entry's: the file is not the return
+      // of that document, so the remark is held here, never sent to the design office.
+      names: routeOf.get(r.id)?.about ? null : (r.reviewed_document?.trim() ?? ""),
       // Only a remark that can travel to the design office (send_rework_package's filter) has
       // possible impacts through this entry's links.
       impacts:
-        r.work_package_id && r.work_package_id !== state.data?.work_package_id
+        !routeOf.get(r.id)?.about ||
+        (r.work_package_id && r.work_package_id !== state.data?.work_package_id)
           ? []
           : inForce.map((l, i) => ({
               linkId: l.id,
