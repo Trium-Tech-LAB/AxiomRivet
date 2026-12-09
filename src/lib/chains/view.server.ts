@@ -46,6 +46,9 @@ export type ViewReturn = {
   id: string;
   documentId: string;
   revision: string;
+  /** The index, with the place of the file among those returned for it when there are several
+   * ("B (2/3)"): what a column or a choice of this return is headed with. */
+  label: string;
   reviewCode: string | null;
   returnedOn: string | null;
   remarks: ViewRemark[];
@@ -187,8 +190,15 @@ export async function readChainView(
   // A remark that names a document its file is not attached to is only held here: it starts and
   // follows no thread of this chain.
   const about = remarks.map((list, i) => list.filter((c) => routes[i]?.get(c.id)?.about));
-  for (let i = 0; i + 1 < about.length; i++)
-    for (const p of proposeLinks(about[i] ?? [], about[i + 1] ?? [])) {
+  // A remark is raised again at the next index, in any of the files returned for it: an index
+  // may be returned by several files, and two files of one index start no thread.
+  const revisions = [...new Set(chain.returns.map((r) => r.revision))];
+  const nextRevision = (revision: string) => revisions[revisions.indexOf(revision) + 1];
+  const pairs = chain.returns.flatMap((from, i) =>
+    chain.returns.flatMap((to, j) => (to.revision === nextRevision(from.revision) ? [[i, j]] : [])),
+  );
+  for (const [i = 0, j = 0] of pairs)
+    for (const p of proposeLinks(about[i] ?? [], about[j] ?? [])) {
       const key = pairKey(p.fromId, p.toId);
       listed.add(key);
       links.push({ ...p, state: threadDecision.get(key) ?? "proposed" });
@@ -263,12 +273,17 @@ export async function readChainView(
 
   const confirmed = links.filter((l) => l.state === "confirmed");
   const returns: ViewReturn[] = chain.returns.map((ret, index) => {
-    const isLast = index === chain.returns.length - 1;
+    const isLast = ret.revision === revisions.at(-1);
+    const sameIndex = chain.returns.filter((r) => r.revision === ret.revision);
     const sheets = sheetsOf.get(ret.id)?.size ?? 0;
     return {
       id: ret.id,
       documentId: ret.documentId,
       revision: ret.revision,
+      label:
+        sameIndex.length > 1
+          ? `${ret.revision} (${sameIndex.indexOf(ret) + 1}/${sameIndex.length})`
+          : ret.revision,
       reviewCode: ret.reviewCode,
       returnedOn: ret.returnedOn,
       replySheets: sheets,
@@ -315,19 +330,34 @@ function threadRows_(returns: ViewReturn[], confirmed: ThreadLinkView[]): (strin
   returns.forEach((r, i) => {
     for (const m of r.remarks) column.set(m.id, i);
   });
-  const next = new Map(confirmed.map((l) => [l.fromId, l.toId]));
+  // A remark may be raised again in each file of the next index: every successor is kept.
+  const next = new Map<string, string[]>();
+  for (const l of confirmed) next.set(l.fromId, [...(next.get(l.fromId) ?? []), l.toId]);
   const hasPrevious = new Set(confirmed.map((l) => l.toId));
   const rows: (string | null)[][] = [];
+  const walk = (row: (string | null)[], id: string) => {
+    const at = column.get(id);
+    if (at === undefined || row[at] !== null) return;
+    row[at] = id;
+    for (const to of next.get(id) ?? []) {
+      const column_ = column.get(to);
+      if (column_ === undefined) continue;
+      if (row[column_] === null) walk(row, to);
+      else {
+        // Two successors in one file: the second on a row of its own, under its origin.
+        const branch: (string | null)[] = returns.map(() => null);
+        branch[at] = id;
+        rows.push(branch);
+        walk(branch, to);
+      }
+    }
+  };
   for (const ret of returns)
     for (const remark of ret.remarks) {
       if (hasPrevious.has(remark.id)) continue;
       const row: (string | null)[] = returns.map(() => null);
-      for (let id: string | undefined = remark.id; id !== undefined; id = next.get(id)) {
-        const at = column.get(id);
-        if (at === undefined || row[at] !== null) break;
-        row[at] = id;
-      }
       rows.push(row);
+      walk(row, remark.id);
     }
   return rows;
 }

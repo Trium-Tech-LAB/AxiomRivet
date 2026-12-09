@@ -1,4 +1,4 @@
-// Datasheet comparison bench (R22, extended by R28). See evals/DATASHEET.md.
+// Datasheet comparison bench (R22, extended up to R91's quotes). See evals/DATASHEET.md.
 // Usage: pnpm eval:datasheet [observed.json]
 //   no argument: scores the oracle's ideal comparisons (checks the bench itself), then runs the
 //                comparison code with the scripted and simulated readers (NOT EVIDENCE)
@@ -31,7 +31,7 @@ async function main(argv: string[]): Promise<number> {
   }
 
   console.log(
-    "AxiomRivet datasheet comparison bench (R22, R28, R55, R62, R69, R78), fabricated data only",
+    "AxiomRivet datasheet comparison bench (R22, R28, R55, R62, R69, R78, R91), fabricated data only",
   );
   console.log(`  oracle: sha256 ${digest(readFileSync(join(here, "datasheet/cases.ts")))}`);
   console.log(

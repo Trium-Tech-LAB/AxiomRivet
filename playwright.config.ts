@@ -24,8 +24,10 @@ export default defineConfig({
         command: "pnpm dev",
         url: "http://localhost:3000",
         reuseExistingServer: true,
-        // The journey runs on the deterministic stand-in: no key, no provider call.
-        env: { LLM_PROVIDER: "simulated" },
+        // The journey runs on the deterministic stand-in: no key, no provider call. The public
+        // page shows its video block when a video is named; no file is needed, since nothing
+        // loads before play (landing.spec.ts).
+        env: { LLM_PROVIDER: "simulated", AXR_PRESENTATION_VIDEO: "/media/presentation-test.mp4" },
         timeout: 300_000,
       },
 });

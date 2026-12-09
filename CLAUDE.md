@@ -17,8 +17,9 @@ specification and a flag on requests that fall outside the contract. A human val
   review (steps R79 to R85, section "Contract baseline review" of ROADMAP.md), is approved too
   (2026-12-08), R82 included, and so is version 1.8, the tender file without amounts (steps R86
   to R93, section "Tender file" of ROADMAP.md, 2026-12-08), and version 1.9, the daily exchanges
-  (steps R94 to R105, section "Daily exchanges" of ROADMAP.md, 2026-12-09). Nothing beyond 1.9
-  is approved.
+  (steps R94 to R105, section "Daily exchanges" of ROADMAP.md, 2026-12-09), and the calculation
+  models after the 1.7 audit (steps R106 to R114, section "Calculation models after the 1.7
+  audit" of ROADMAP.md, 2026-12-09). Nothing else beyond 1.9 is approved.
 - Earlier plans: [docs/PLAN.md](docs/PLAN.md) (v0) and [docs/PLAN-v1.md](docs/PLAN-v1.md) (v1) are delivered and
   measured in [docs/MEASUREMENT-v0.md](docs/MEASUREMENT-v0.md) and
   [docs/MEASUREMENT-v1.md](docs/MEASUREMENT-v1.md); steps 20 to 27 of v2 are delivered on fabricated
@@ -149,6 +150,17 @@ from lines a person validated (R101); the form check before a deposit and the tr
 handover imported from the project manager's sheet, with no capture on site (R104); and the
 settings taken from an earlier project (R105). The tool still sends nothing to the project
 manager, and document-management connectors stay excluded.
+
+The calculation models after the 1.7 audit add exactly steps R106 to R114 of `docs/ROADMAP.md`
+(maintainer, 2026-12-09): the insulated pipe with its surface coefficient, the heat losses with
+a temperature beyond each wall, certificates of up to 1000 digits and groups of outlets beyond
+100 (R106); the specific fan power (R107); a coil's power by enthalpy (R108); the voltage drop
+cumulated from the origin (R109); a valve's pressure drop from its Kv (R110); the sprinkler
+demand from the heads in operation, a fire safety rule (R111); sound levels band by band against
+an NR curve (R112); the thermal withstand of a conductor (R113); and the sections of the neutral
+and of the protective conductor (R114). The NR curves, the factors k and the minimum sections
+come from tables each deployment imports (R17) and never enter the repository; tests use
+invented tables under invented references.
 
 Rules for building them:
 

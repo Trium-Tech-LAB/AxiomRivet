@@ -2,6 +2,7 @@
 // the baseline in force on a day, by the server. Counts and findings with their sources: no
 // score, no price, and what could not be matched is counted, never listed as missing.
 import { useServerFn } from "@tanstack/react-start";
+import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { Side } from "@/components/tender/TenderComparison";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -83,6 +84,7 @@ function FindingRow({ finding, code }: { finding: Finding; code: string | undefi
               })}
             </span>
           )}
+          <FeedbackButton kind="tender_finding" subjectId={finding.id} />
         </div>
       </td>
       <td className="px-3 py-2">

@@ -28,12 +28,19 @@ export function words(text: string): string {
 
 const stem = (name: string) => name.replace(/^.*\//, "").replace(/\.[^.]{1,5}$/, "");
 
+/** "Nomenclature", "Tableau des équipements", "Liste des matériels", "Equipment schedule". */
+const EQUIPMENT_LIST =
+  / NOMENCLATURES? | (?:TABLEAUX?|LISTES?|BORDEREAUX?) (?:DES |D |DE )?(?:EQUIPEMENTS?|MATERIELS?|APPAREILS?|TERMINAUX|DEBITS?) | EQUIPMENT (?:SCHEDULES?|LISTS?) /;
+
 /** Kind keywords in a file name. The earliest match wins: "Annexe 1 au CCTP" is an annex. */
 const NAME_RULES: [PieceKind, RegExp][] = [
   ["other", / ANNEXES? /],
   ["cctp", / CCTP /],
   ["ccap", / CCAP /],
   ["dpgf", / DPGF | BPU | DQE | DECOMPOSITION DU PRIX | BORDEREAU DES PRIX /],
+  // The list of equipment (a table) is not the works planning: only the first is read for tags
+  // and for its totals.
+  ["equipment_schedule", EQUIPMENT_LIST],
   ["schedule", / PLANNING | CALENDRIER /],
   ["technical_note", / NOTICE | NOTE DE CALCULS? | NOTE TECHNIQUE /],
   ["meeting_minutes", / CR | COMPTE RENDU | PV /],
@@ -47,6 +54,7 @@ const TEXT_RULES: [PieceKind, RegExp][] = [
   ["cctp", / CCTP | CAHIER DES CLAUSES TECHNIQUES /],
   ["ccap", / CCAP | CAHIER DES CLAUSES ADMINISTRATIVES /],
   ["dpgf", / DPGF | BPU | DECOMPOSITION DU PRIX GLOBAL | BORDEREAU DES PRIX | DETAIL QUANTITATIF /],
+  ["equipment_schedule", EQUIPMENT_LIST],
   ["schedule", / PLANNING | CALENDRIER D EXECUTION /],
   ["technical_note", / NOTE DE CALCULS? | NOTICE TECHNIQUE | NOTE TECHNIQUE /],
   ["meeting_minutes", / COMPTE RENDU | PROCES VERBAL /],
@@ -181,8 +189,12 @@ export function pieceKey(kind: string, path: string): string {
   return `${kind}|${name.trim()}`;
 }
 
-/** Read errors that a drawing survives: it is listed, not read. */
-const DRAWING_READ_ERRORS = new Set(["pdfWithoutText"]);
+/**
+ * The read error a piece survives: a PDF whose first page has no text layer. A drawing is listed,
+ * never read; another piece is read where it has text and, when it has none (a scan), received
+ * without being read.
+ */
+const SURVIVABLE_READ_ERROR = "pdfWithoutText";
 
 export type IntakeRow = {
   id: string;
@@ -200,6 +212,8 @@ export type RowState = {
   /** The row of the latest index of the same piece. */
   supersededBy: string | null;
   problem: "unreadable" | "unclassified" | null;
+  /** No text layer on the first page of a piece that is not a drawing: it may be a scan. */
+  mayBeUnread: boolean;
 };
 
 /**
@@ -213,10 +227,14 @@ export function planIntake(rows: IntakeRow[]): Map<string, RowState> {
   for (const row of rows) {
     const duplicateOf = firstOf.get(row.sha256) ?? null;
     if (!duplicateOf) firstOf.set(row.sha256, row.id);
-    const unreadable =
-      row.readError !== null && !(row.kind === "drawing" && DRAWING_READ_ERRORS.has(row.readError));
+    const unreadable = row.readError !== null && row.readError !== SURVIVABLE_READ_ERROR;
     const problem = unreadable ? "unreadable" : row.kind === null ? "unclassified" : null;
-    states.set(row.id, { duplicateOf, supersededBy: null, problem });
+    states.set(row.id, {
+      duplicateOf,
+      supersededBy: null,
+      problem,
+      mayBeUnread: row.readError === SURVIVABLE_READ_ERROR && row.kind !== "drawing",
+    });
     if (!duplicateOf && !problem && row.kind && row.index) {
       const key = pieceKey(row.kind, row.path);
       groups.set(key, [...(groups.get(key) ?? []), row]);
