@@ -3959,6 +3959,67 @@ export const fr: Messages = {
       invalid: "Refusé.",
     },
   },
+  archive: {
+    title: "Archive du projet",
+    intro:
+      "Une archive de tout le projet, à conserver comme preuve : ses fichiers stockés nommés par leur SHA-256, ses lignes et ses registres, ses lignes du journal d'audit et un manifeste. La demande et chaque téléchargement sont inscrits au journal d'audit. Ce n'est pas un format que l'outil réimporte.",
+    request: "Demander une archive",
+    none: "Aucune archive demandée pour l'instant.",
+    requested: "Archive demandée le {date}",
+    rowsPart: "Partie 0 : lignes, registres, journal d'audit et manifeste",
+    filesPart: "Partie {part} : {files} fichiers, {size}, lot {package}",
+    common: "commun au projet",
+    download: "Télécharger la partie {part}",
+    errors: {
+      forbidden:
+        "Seuls le propriétaire du projet et un administrateur du déploiement archivent un projet.",
+      noPart: "Cette archive n'a pas cette partie.",
+      failed: "L'archive n'a pas pu être construite. Réessayez.",
+    },
+    fileName: "archive-projet",
+    adminTitle: "Archiver un projet",
+    adminIntro:
+      "En tant qu'administrateur du déploiement, vous pouvez archiver tout projet du déploiement.",
+    chooseProject: "Projet",
+    manifest: {
+      title: "Archive d'un projet",
+      requested: "Demandée le {date} (UTC). Les fichiers sont ceux stockés à cet instant.",
+      parts:
+        "Parties : {count}. La partie 0 contient ce manifeste ; les autres contiennent les fichiers.",
+      contentTitle: "Contenu",
+      files:
+        "- files/<SHA-256> : chaque fichier stocké du projet, nommé par son empreinte, avec SHA256SUMS dans chaque partie. part.json liste un fichier illisible ou dont l'empreinte diffère.",
+      rows: "- data/<table>.jsonl : toutes les lignes de chaque table du projet, un objet JSON par ligne. Les noms de colonnes sont les identifiants de la base.",
+      registers:
+        "- registers/*.xlsx : les registres, une feuille par table, avec les mêmes lignes ; une cellule de plus de 32 767 caractères y est coupée, les lignes JSON la contiennent entière.",
+      indicative:
+        "- Un résultat d'une règle ou d'une fonction fondée sur le modèle qu'aucun praticien n'a validée est non validé, résultat indicatif : voir les colonnes validation_status, indicative et displayed_state de displayed_check_result, et le statut de chaque proposition.",
+      auditTitle: "Journal d'audit",
+      audit:
+        "audit/events.jsonl contient les lignes du projet dans la chaîne d'audit jusqu'à la tête de la chaîne au moment de la demande (séquence {seq}). L'empreinte de chaque ligne est le SHA-256 de l'empreinte précédente suivie de son contenu, et se vérifie seule. Les rattacher au reste de la chaîne demande la chaîne entière du déploiement (pnpm audit:verify sur le serveur).",
+      anchors:
+        "audit/anchors.jsonl contient les ancres du déploiement inscrites après la première de ces lignes : des têtes de la chaîne entière, que l'archive seule ne prouve pas.",
+      noAnchors:
+        "Aucun fichier d'ancres n'a été trouvé sur le serveur : les ancres sont souvent gardées sur une autre machine.",
+      leftOutTitle: "Laissé hors de toute archive",
+      leftOut: {
+        tender:
+          "le dossier de chiffrage (ses fichiers, ses lignes, et leurs lignes dans le journal d'audit et les retours) ;",
+        standards:
+          "le texte d'une norme détenue sous licence (ses fichiers, ses fragments et les passages qui en sont copiés) ;",
+        feedback: "les commentaires écrits avec les retours ;",
+        secrets: "tout réglage ou jeton qui contient un secret ;",
+        deployment:
+          "ce qui relève du déploiement plutôt que du projet (comptes, réglages, envois d'e-mails).",
+      },
+      listsTitle: "Fichiers listés à part",
+      unlisted:
+        "Stockés sous le projet mais nommés par aucune ligne (un dépôt que personne n'a confirmé, par exemple), non inclus : {count}. Ils sont nommés dans manifest.json.",
+      addedAfter:
+        "Nommés par une ligne lue après la demande mais absents de ses fichiers : {count}. Ils sont nommés dans manifest.json ; demandez une nouvelle archive pour les inclure.",
+      notImported: "Cette archive est une preuve à conserver ; l'outil ne la réimporte pas.",
+    },
+  },
   depositCheck: {
     title:
       "Écarts possibles dans la forme des fichiers de cet indice (seulement listés, le dépôt est fait) :",

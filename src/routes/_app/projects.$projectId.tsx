@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { ProjectArchive } from "@/components/archive/ProjectArchive";
 import { ExportButton } from "@/components/ExportButton";
 import { ChainsPanel } from "@/components/project/ChainsPanel";
 import { CommentsPanel } from "@/components/project/CommentsPanel";
@@ -125,6 +126,8 @@ function ProjectPage() {
           {ownerChanges.length > 0 && <OwnerChanges changes={ownerChanges} />}
         </section>
       )}
+      {/* R103: the owner, or a deployment administrator who is a member, archives the project. */}
+      {ownership && <ProjectArchive projectId={project.id} />}
     </section>
   );
 }
