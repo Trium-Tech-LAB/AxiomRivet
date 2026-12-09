@@ -2690,6 +2690,24 @@ export const en = {
     sourceSaved: "In use: the settings saved here.",
     sourceEnvironment:
       "In use: the server's environment variables (LLM_API, LLM_BASE_URL, LLM_API_KEY, LLM_MODEL).",
+    prices: {
+      title: "Model prices",
+      intro:
+        "The provider's list price of each model, per million tokens. The quote of a contract baseline review multiplies its estimated tokens by it; without a price for a model, the quote gives the calls and no cost. A new price is a new line: the earlier ones are kept.",
+      none: "No price recorded.",
+      model: "Model name, as set above",
+      input: "Input, per million tokens",
+      output: "Output, per million tokens",
+      currency: "Currency",
+      recordedOn: "Recorded on",
+      record: "Record the price",
+      recorded: "Price recorded.",
+      errors: {
+        forbidden: "Only a deployment administrator records a price.",
+        invalid:
+          "Refused: a price is a number with at most six decimals, a currency three letters.",
+      },
+    },
     forbidden: "Only a deployment administrator reads and changes these settings.",
     baseUrl: "Base URL of the API",
     baseUrlHint:

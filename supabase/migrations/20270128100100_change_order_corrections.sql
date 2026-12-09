@@ -390,3 +390,10 @@ as $$
   from judged j, outcome o
   order by j.requirement_id;
 $$;
+
+-- J1. The classification prompt names the new kind and tells it from the works planning
+-- (src/lib/intake/prompt.ts "classify-2"): a new version of the feature, not validated until a
+-- person's recorded review, like every new version. The catalog is insert-only: version 1 keeps
+-- its row and the results it produced stay sampled.
+insert into public.validation_subject (kind, key, version, enabled, rule) values
+  ('feature', 'piece_classification', 2, true, null);

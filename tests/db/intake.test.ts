@@ -189,7 +189,8 @@ describe("bulk intake", () => {
       .filter(([, problem]) => problem);
     expect(problems).toEqual([
       ["divers.docx", "unclassified", null],
-      ["scan.pdf", "unreadable", "pdfWithoutText"],
+      // A scan is received unread once a person gives it a kind (audit J2): no longer a dead end.
+      ["scan.pdf", "unclassified", "pdfWithoutText"],
       ["ancien.doc", "unreadable", "legacyWordFormat"],
       ["dessin.dwg", "unreadable", "unsupportedFormat"],
     ]);

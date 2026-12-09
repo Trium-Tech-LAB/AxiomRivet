@@ -2731,6 +2731,24 @@ export const fr: Messages = {
     sourceSaved: "En usage : les réglages enregistrés ici.",
     sourceEnvironment:
       "En usage : les variables d'environnement du serveur (LLM_API, LLM_BASE_URL, LLM_API_KEY, LLM_MODEL).",
+    prices: {
+      title: "Prix des modèles",
+      intro:
+        "Le prix public de chaque modèle chez le fournisseur, par million de jetons. Le devis d'une revue de la base marché multiplie ses jetons estimés par ce prix ; sans prix pour un modèle, le devis donne les appels et aucun coût. Un nouveau prix est une nouvelle ligne : les précédents sont conservés.",
+      none: "Aucun prix enregistré.",
+      model: "Nom du modèle, tel que saisi ci-dessus",
+      input: "Entrée, par million de jetons",
+      output: "Sortie, par million de jetons",
+      currency: "Devise",
+      recordedOn: "Enregistré le",
+      record: "Enregistrer le prix",
+      recorded: "Prix enregistré.",
+      errors: {
+        forbidden: "Seul un administrateur du déploiement enregistre un prix.",
+        invalid:
+          "Refusé : un prix est un nombre d'au plus six décimales, une devise trois lettres.",
+      },
+    },
     forbidden: "Seul un administrateur du déploiement lit et modifie ces réglages.",
     baseUrl: "URL de base de l'API",
     baseUrlHint:
