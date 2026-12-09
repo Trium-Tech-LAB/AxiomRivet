@@ -238,6 +238,147 @@ export const en = {
         text: "The time it saves has not been measured.",
       },
     },
+    view: {
+      label: "Level of detail",
+      simple: "Simple version",
+      expert: "Expert version",
+      expertHint: "How it works in detail: language model, rule engine and proof.",
+      simpleHint: "Back to the short explanation, with the video.",
+    },
+    simple: {
+      intro:
+        "AxiomRivet reads the documents of your projects and sets them against the signed contract. It shows you the possible gaps, each with its source. You always decide.",
+      nav: {
+        label: "On this page",
+        problem: "The problem",
+        solution: "What it does",
+        how: "How",
+        examples: "Examples",
+        benefits: "What you gain",
+        trades: "Trades",
+        limits: "Limits",
+      },
+      video: {
+        title: "The tool in three minutes",
+        label: "Video presentation of AxiomRivet",
+        note: "Video in French, with French subtitles on screen. The text of this page covers the same ground.",
+        unsupported: "Your browser cannot play this video.",
+      },
+      problem: {
+        title: "The problem: piles of documents, all checked by hand",
+        pile: {
+          title: "Documents pile up",
+          text: "Contract documents, calculation notes, datasheets, drawings, client comments.",
+        },
+        recompute: {
+          title: "Calculations redone by hand",
+          text: "Checking a calculation note often means redoing every calculation.",
+        },
+        article: {
+          title: "The right clause to find",
+          text: "Replying to a client comment means finding the passage of the contract documents it relies on.",
+        },
+        tables: {
+          title: "Tracking sheets to keep up to date",
+          text: "Who holds what, between you, the design office and the project manager.",
+        },
+        rework: {
+          title: "Rework on site",
+          text: "A gap that slips through the review is paid for later, on site.",
+        },
+      },
+      solution: {
+        title: "What AxiomRivet does",
+        source: "It finds each requirement of the contract, with its source.",
+        compute: "It redoes the calculations and flags the possible gaps.",
+        reply: "It prepares the replies to comments and keeps the follow-up up to date.",
+        decide: "And you always decide.",
+      },
+      how: {
+        title: "How it works, in three steps",
+        upload: {
+          title: "You add your documents",
+          text: "Contract documents, calculation notes, datasheets, client comments.",
+        },
+        read: {
+          title: "The tool reads and redoes the calculations",
+          ai: "An artificial intelligence reads them, picks out the requirements and the values, and quotes the exact passage.",
+          program:
+            "A program that guesses nothing redoes the calculations, and they are cross-checked automatically.",
+        },
+        decide: {
+          title: "You review and decide",
+          text: "Approve, correct or reject. Nothing goes out without you.",
+        },
+        safeguard:
+          "The artificial intelligence can be wrong: each passage it quotes is looked up word for word in the document, and you review every line.",
+      },
+      examples: {
+        title: "Three examples",
+        fictional: "On an invented project",
+        note: {
+          title: "A calculation note from the design office",
+          requirement: "The contract documents",
+          requirementText: "Air velocity in the main ducts: 3 m/s at most",
+          values: "The note, duct G3",
+          valuesText: "2,000 m³/h · cross-section 0.18 m²",
+          result: "Calculation redone",
+          resultText: "3.09 m/s",
+          gap: "Above the limit: possible gap",
+          decide: "You decide: ask the design office, or accept it with a justification.",
+        },
+        comment: {
+          title: "A comment from the client",
+          propose:
+            "The tool proposes a reply, and shows the passage of the contract documents it relies on.",
+          remark: "The comment",
+          remarkText: "“State the airtightness class of the ducts.”",
+          reply: "Proposed reply",
+          replyText: "The airtightness class is set in article 3.2 of the technical clauses.",
+          passage: "Quoted passage, article 3.2",
+          passageText: "“The duct networks are of airtightness class C.”",
+          decide: "You approve it, correct it or reject it.",
+        },
+        daily: {
+          title: "The day-to-day follow-up",
+          text: "One screen shows what is with you, with the design office or with the project manager, and what is late.",
+          us: "With you",
+          office: "With the design office",
+          manager: "With the project manager",
+          late: "Late",
+        },
+      },
+      benefits: {
+        title: "What you gain",
+        source: "Each reply quotes its source.",
+        early: "Gaps can be spotted before the review, rather than on site.",
+        trace: "Each decision is traced: who, when and why.",
+      },
+      trades: {
+        title: "The trades covered",
+        hvac: "Ventilation, heating and smoke control",
+        power: "Electrical power",
+        lowCurrent: "Low-current systems",
+        sprinkler: "Sprinkler systems",
+        piping: "Plumbing and piping",
+        fire: "In fire safety, the tool only flags possible gaps, never a safety opinion.",
+      },
+      limits: {
+        title: "In all honesty: a preview, not a certification",
+        certify: {
+          title: "It certifies nothing",
+          text: "It flags possible gaps. You keep the last word.",
+        },
+        rules: {
+          title: "Rules still to be reviewed",
+          text: "Until a practitioner has reviewed them, the results are indicative.",
+        },
+        measured: {
+          title: "Not measured yet",
+          text: "The time it saves has not been measured on real projects yet.",
+        },
+      },
+    },
     ctaTitle: "Every requirement, its source. Every decision, yours.",
   },
   auth: {
