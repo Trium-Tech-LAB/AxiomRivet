@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
+import { readAsBuilt } from "@/lib/as-built/as-built.server";
 import { readChainView } from "@/lib/chains/view.server";
 import { readExchanges } from "@/lib/office/office.server";
 import { readEntry } from "@/lib/register/register.server";
@@ -424,6 +425,16 @@ describe("an index returned by several files", () => {
     );
     expect(observed.filter((o) => o.code === "R-8").map((o) => o.value)).toEqual([20]);
     expect(observed.filter((o) => o.code === "R-8U")).toEqual([]);
+  });
+
+  it("dates an accepted index in the as-built file by the file that decides, not another one", async () => {
+    // A refusal dated three days ago, then an acceptance received undated: the acceptance
+    // decides, and the index shows no return date rather than the refusal's.
+    await ours("R-8V");
+    await returned("R-8V", "A", "VAO", [], "2025-11-17");
+    await returned("R-8V", "A", "VSO", [], null);
+    const line = (await readAsBuilt(t.owner.db, t.projectId)).lines.find((l) => l.code === "R-8V");
+    expect(line).toMatchObject({ revision: "A", reviewCode: "VSO", returnedOn: null });
   });
 
   it("follows a remark from the files of an index to those of the next, never between two of one", async () => {
