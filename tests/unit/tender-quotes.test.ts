@@ -114,6 +114,30 @@ describe("a quote handed to be read", () => {
     // A text with no amount is handed as it is.
     expect(maskForReading("Débit 2 900 m³/h.").text).toBe("Débit 2 900 m³/h.");
   });
+
+  it("masks amounts written in full-width, superscript or another script's digits", () => {
+    const fullWidth = "prix \uff11\uff12 \uff15\uff10\uff10 € HT";
+    const superscript = "Prix \u00b9\u00b2\u2075\u2070 €";
+    const arabicIndic = "prix \u0661\u0662\u0665\u0660 €";
+    const mathBold = "prix \u{1d7cf}\u{1d7d0} €";
+    for (const text of [fullWidth, superscript, arabicIndic, mathBold]) {
+      const read = maskForReading(text);
+      expect(read.text).not.toMatch(/\p{Nd}/u);
+      expect(read.text).toContain(AMOUNT_MASK);
+      expect(text.slice(...read.span(0, read.text.length))).toBe(text);
+    }
+  });
+
+  it("masks an amount split between two fragments on both sides", () => {
+    const first = maskForReading("Centrale double flux, prix unitaire 18 450", {
+      after: "\n€ HT, débit 2 900 m³/h.",
+    });
+    const second = maskForReading("€ HT, débit 2 900 m³/h.", {
+      before: "Centrale double flux, prix unitaire 18 450\n",
+    });
+    expect(first.text).toBe(`Centrale double flux, prix unitaire ${AMOUNT_MASK}`);
+    expect(second.text).toBe(`${AMOUNT_MASK} HT, débit 2 900 m³/h.`);
+  });
 });
 
 const requirement = (over: Partial<Candidate> = {}): Candidate => ({

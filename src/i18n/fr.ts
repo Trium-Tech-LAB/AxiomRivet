@@ -5119,9 +5119,8 @@ export const fr: Messages = {
         nothingFound:
           "Rien de retenu de cette comparaison : aucune caractéristique et aucune exigence n'ont été rapprochées.",
         notShown: {
-          one: "{count} valeur trouvée dans sa borne n'est pas conservée : sécurité incendie, écarts possibles seulement.",
-          other:
-            "{count} valeurs trouvées dans leur borne ne sont pas conservées : sécurité incendie, écarts possibles seulement.",
+          one: "{count} ligne non affichée : sécurité incendie, écarts possibles seulement.",
+          other: "{count} lignes non affichées : sécurité incendie, écarts possibles seulement.",
         },
         stale: "Les lignes liées ont changé depuis cette comparaison : comparez à nouveau.",
         fireSafety:
@@ -5139,6 +5138,8 @@ export const fr: Messages = {
           "Le réglage du déploiement est désactivé : aucun appel n'a été fait et rien n'a été enregistré.",
         noProvider: "Aucun fournisseur de modèle n'est configuré : rien n'a été envoyé.",
         notLinked: "Liez d'abord le devis à une ligne de la liste de matériel.",
+        linesChanged:
+          "Les lignes reliées au devis ont changé pendant la comparaison : rien n'est enregistré. Comparez à nouveau.",
         cap: "Le plafond mensuel d'appels au modèle est atteint : rien n'a été envoyé.",
         modelError:
           "Le modèle n'a pas répondu : le devis garde sa comparaison précédente. Réessayez plus tard.",

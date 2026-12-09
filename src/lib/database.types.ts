@@ -7508,7 +7508,7 @@ isOneToOne: false
 { Args: { "p_equipment_id": string,"p_reference": string }; Returns: string
                            },
 "record_tender_quote_comparison":
-{ Args: { "p_call_id": string,"p_not_shown": number,"p_outcome": Database["public"]['Enums']["datasheet_outcome"],"p_removed": number,"p_requirement_count": number,"p_rows": Json }; Returns: string
+{ Args: { "p_call_id": string,"p_equipment_ids": (string)[],"p_not_shown": number,"p_outcome": Database["public"]['Enums']["datasheet_outcome"],"p_removed": number,"p_requirement_count": number,"p_rows": Json }; Returns: string
                            },
 "record_tender_quote_detail":
 { Args: { "p_piece_id": string,"p_quoted_on"?: string,"p_supplier_reference"?: string,"p_valid_until"?: string }; Returns: string

@@ -2117,15 +2117,21 @@ As built (2026-12-09), the points this section left open:
 - **What the model reads.** R22's call (`compareDatasheet`, model task
   `datasheet_comparison`), with a prompt of its own (`pricedequipment-1`, in the validation
   catalog as the feature `tender_priced_equipment`, version 1, not validated). Before the text
-  leaves, every amount the rule of R90 recognises is replaced by `[…]`, and the passages the
-  model cites are mapped back to the fragment's own words before any check. **Limit**: an
+  leaves, every amount the rule of R90 recognises is replaced by `[…]`, read on a shadow of the
+  text where full-width, superscript and other scripts' digits stand as digits, and with the
+  32 characters of the neighbouring fragments, so that an amount split between two fragments
+  is masked in both; the passages the model cites are mapped back to the fragment's own words
+  before any check. **Limit**: an
   amount the rule does not recognise (a number with no currency and no tax mark beside it, as
   in a price table) goes to the provider as written; the setting's label says that prices may
   be included.
 - **The order of a call.** The call is claimed in the database first
   (`claim_tender_quote_call`): refused while the setting is off (`AR124`, the trigger of R90),
-  for a quote linked to no line (`AR128`) and under a prompt version outside the catalog. Only
-  the account that claimed it records what came back (`record_tender_quote_comparison`), once.
+  for a quote linked to no line (`AR128`) and under a prompt version outside the catalog. The
+  server reads the setting again just before the call. Only the account that claimed it records
+  what came back (`record_tender_quote_comparison`), once, naming the lines it read the
+  requirements from: refused (`AR129`) when the lines linked meanwhile differ, so that a
+  comparison never stands for lines whose requirements it was not given.
   A call that fails records nothing: the quote keeps its earlier comparison and the claim is the
   trace of the call; the database refuses a comparison recorded as failed.
 - **The rows.** `tender_quote_row` takes R22's kinds and flags; a trigger checks every row again
@@ -2136,7 +2142,12 @@ As built (2026-12-09), the points this section left open:
 - **Fire safety.** A quote is fire safety when a linked line belongs to a smoke control or
   sprinkler work package (the database's test) or when its text, its lines or its requirements
   name fire safety equipment or an emergency luminaire (the server's, R22's). Its rows within
-  their bound are counted (`not_shown`) and never stored; the database refuses one.
+  their bound are counted (`not_shown`) and never stored; the database refuses one on a smoke
+  control or sprinkler line. The screen hides them again when it reads (R22's `displayedRows`):
+  a row within its bound stored while the quote was not fire safety is hidden, and counted, as
+  soon as a fire safety line is linked, and so is one paired with an emergency lighting
+  requirement in any quote. The count reads "rows not shown", never that values were found
+  within their bound.
 - **Findings.** After each comparison, and after each change of the links, the database writes
   a reading of the pass `priced_equipment` from the latest comparison of each linked quote:
   `priced_value_differs` (a gap), `priced_value_to_compare` and `priced_requirement_unanswered`
@@ -2158,7 +2169,9 @@ As built (2026-12-09), the points this section left open:
   a seventh export sheet "Priced equipment" on the handover sheet, the deadlines. Nothing of it
   on an equipment line, a datasheet or any screen an account outside the readers opens.
 
-Known limits: amounts are masked before sending only when recognised (above); the sampled audit
+Known limits: amounts are masked before sending only when recognised (above); the counts of a
+comparison (requirements offered, rows removed, rows not shown) are the server's, recorded as it
+states them: the database cannot check them, as it cannot check what a model left out; the sampled audit
 draws the findings of the pass, not the rows within their bound (they are not findings), so a
 `no_gap` stratum is not drawn for this feature; whether the register shows a finding as
 indicative follows the prompt number of the current comparison; simulated model only, no real

@@ -456,7 +456,7 @@ function Comparison({
               {t.plural("tender.quotes.comparison.notShown", comparison.notShown)}
             </p>
           )}
-          {comparison.outcome === "nothing_found" && (
+          {comparison.outcome === "nothing_found" && comparison.notShown === 0 && (
             <p data-testid="tender-quote-nothing">{t("tender.quotes.comparison.nothingFound")}</p>
           )}
           {lists.map(([kind, title]) => {

@@ -577,11 +577,13 @@ $$;
 /**
  * Records what a claimed call gave: the comparison, its rows as the server checked them (each
  * checked again by the trigger of the row), then the reading of the pass. By the account that
- * claimed the call, once; a call that failed is not recorded.
+ * claimed the call, once; a call that failed is not recorded. `p_equipment_ids` are the lines
+ * the server read the requirements from: refused (AR129) when the lines linked now differ, so
+ * that a comparison never stands for lines whose requirements it was not given.
  */
 create function public.record_tender_quote_comparison(
   p_call_id uuid, p_outcome public.datasheet_outcome, p_requirement_count integer,
-  p_removed integer, p_not_shown integer, p_rows jsonb
+  p_removed integer, p_not_shown integer, p_rows jsonb, p_equipment_ids uuid[]
 ) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -614,6 +616,12 @@ begin
   if cardinality(v_equipment) = 0 then
     raise exception 'a quote is compared once it is linked to a line of the equipment list'
       using errcode = 'AR128';
+  end if;
+  if p_equipment_ids is null or array_position(p_equipment_ids, null) is not null
+      or v_equipment is distinct from (
+        select array_agg(distinct x order by x) from unnest(p_equipment_ids) x) then
+    raise exception 'the lines linked to the quote changed during the comparison: compare again'
+      using errcode = 'AR129';
   end if;
   insert into public.tender_quote_comparison (project_id, piece_id, call_id, equipment_ids,
     work_package_ids, outcome, requirement_count, removed, not_shown, model, prompt_version,

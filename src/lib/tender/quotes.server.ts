@@ -6,8 +6,9 @@
 // database's), the quote is read without its amounts, the answer is checked by R22's own code
 // and again by the database, and the findings are written by the database from the rows it kept.
 
-import { selectRequirements } from "../datasheet/compare";
+import { displayedRows, selectRequirements } from "../datasheet/compare";
 import { readRegister } from "../datasheet/compare.server";
+import { emergencyLightingVersion } from "../datasheet/fire-safety";
 import { CallCapError, type DatasheetModel, NoProviderError } from "../llm";
 import { resolveModel } from "../model-settings/settings.server";
 import { featureIndicative, validatedFeatures } from "../validation/features";
@@ -205,7 +206,7 @@ export async function readTenderQuotes(supabase: Client, projectId: string) {
         supabase
           .from("tender_quote_row")
           .select(
-            "id, comparison_id, ordinal, kind, fragment_id, passage, value, unit, requirement_id, requirement_passage, flag",
+            "id, comparison_id, ordinal, kind, fragment_id, passage, value, unit, requirement_id, requirement_passage, flag, requirement_version(text, passage, quantity_kind, unit)",
           )
           .in("comparison_id", chunk)
           .order("comparison_id")
@@ -238,6 +239,28 @@ export async function readTenderQuotes(supabase: Client, projectId: string) {
     const linkedIds = new Set(linked.map((e) => e.id));
     const detail = detailOf.get(piece.id);
     const comparison = comparisonOf.get(piece.id);
+    const fireSafety =
+      quoteFireSafety({
+        workPackageIds: [...new Set(linked.map((e) => e.workPackageId))],
+        smokePackages: smoke,
+        sprinklerPackages: sprinkler,
+        lowCurrentPackages: lowCurrent,
+        text: [piece.file_name, text, ...linked.map((e) => `${e.tag} ${e.designation}`)].join("\n"),
+      }) !== null;
+    // R28 at read time, as R22 does: a value found within its bound is hidden whenever the quote is
+    // fire safety NOW (a smoke line linked after the comparison) or its requirement is emergency
+    // lighting, whatever was stored; counted with the ones never stored.
+    const displayed = comparison
+      ? displayedRows(
+          rows.filter((r) => r.comparison_id === comparison.id),
+          {
+            indicative: true,
+            fireSafety,
+            fireSafetyRow: (r) =>
+              r.requirement_version !== null && emergencyLightingVersion(r.requirement_version),
+          },
+        )
+      : { shown: [], hidden: 0 };
     return {
       id: piece.id,
       fileName: piece.file_name,
@@ -278,16 +301,7 @@ export async function readTenderQuotes(supabase: Client, projectId: string) {
           designation: e.designation,
           workPackageCode: e.workPackageCode,
         })),
-      fireSafety:
-        quoteFireSafety({
-          workPackageIds: [...new Set(linked.map((e) => e.workPackageId))],
-          smokePackages: smoke,
-          sprinklerPackages: sprinkler,
-          lowCurrentPackages: lowCurrent,
-          text: [piece.file_name, text, ...linked.map((e) => `${e.tag} ${e.designation}`)].join(
-            "\n",
-          ),
-        }) !== null,
+      fireSafety,
       comparison: comparison
         ? {
             id: comparison.id,
@@ -296,7 +310,7 @@ export async function readTenderQuotes(supabase: Client, projectId: string) {
             outcome: comparison.outcome,
             requirementCount: comparison.requirement_count,
             removed: comparison.removed,
-            notShown: comparison.not_shown,
+            notShown: comparison.not_shown + displayed.hidden,
             indicative: featureIndicative(
               validated,
               "tender_priced_equipment",
@@ -304,30 +318,28 @@ export async function readTenderQuotes(supabase: Client, projectId: string) {
             ),
             // The lines linked now are not those it was made for: to run again.
             stale: !sameSet(comparison.equipment_ids, [...linkedIds]),
-            rows: rows
-              .filter((r) => r.comparison_id === comparison.id)
-              .map((r) => {
-                const fragment = r.fragment_id ? fragmentOf.get(r.fragment_id) : undefined;
-                return {
-                  id: r.id,
-                  kind: r.kind,
-                  // Shown with its amounts masked, read in the fragment that writes it; a
-                  // passage whose fragment could not be read is not shown at all.
-                  passage:
-                    r.passage === null
-                      ? null
-                      : fragment
-                        ? shownQuotePassage(fragment.text, r.passage)
-                        : "",
-                  page: fragment?.page ?? null,
-                  article: fragment?.article ?? null,
-                  value: r.value,
-                  unit: r.unit,
-                  requirementId: r.requirement_id,
-                  requirementPassage: r.requirement_passage,
-                  flag: r.flag,
-                };
-              }),
+            rows: displayed.shown.map((r) => {
+              const fragment = r.fragment_id ? fragmentOf.get(r.fragment_id) : undefined;
+              return {
+                id: r.id,
+                kind: r.kind,
+                // Shown with its amounts masked, read in the fragment that writes it; a
+                // passage whose fragment could not be read is not shown at all.
+                passage:
+                  r.passage === null
+                    ? null
+                    : fragment
+                      ? shownQuotePassage(fragment.text, r.passage)
+                      : "",
+                page: fragment?.page ?? null,
+                article: fragment?.article ?? null,
+                value: r.value,
+                unit: r.unit,
+                requirementId: r.requirement_id,
+                requirementPassage: r.requirement_passage,
+                flag: r.flag,
+              };
+            }),
           }
         : null,
     };
@@ -425,6 +437,7 @@ export type ComparisonError =
   | "settingOff"
   | "noProvider"
   | "notLinked"
+  | "linesChanged"
   | "cap"
   | "modelError"
   | "failed";
@@ -513,6 +526,9 @@ export async function runQuoteComparison(
       "\n",
     ),
   });
+  // The setting read again just before the call: one turned off since the claim sends nothing.
+  const still = await supabase.rpc("tender_model_enabled");
+  if (still.error || still.data !== true) return { ok: false, error: "settingOff" };
   let result: Awaited<ReturnType<typeof compareQuote>>;
   try {
     result = await compareQuote(
@@ -539,6 +555,8 @@ export async function runQuoteComparison(
     p_requirement_count: requirements.length,
     p_removed: result.removed,
     p_not_shown: result.notShown,
+    // The lines the requirements were read from: refused if the links changed meanwhile.
+    p_equipment_ids: linked.map((e) => e.id),
     p_rows: result.rows.map((r) => ({
       kind: r.kind,
       fragment_id: r.characteristic?.fragmentId ?? null,
@@ -558,9 +576,11 @@ export async function runQuoteComparison(
           ? "settingOff"
           : recorded.error.code === "AR128"
             ? "notLinked"
-            : recorded.error.code === "42501"
-              ? "forbidden"
-              : "failed",
+            : recorded.error.code === "AR129"
+              ? "linesChanged"
+              : recorded.error.code === "42501"
+                ? "forbidden"
+                : "failed",
     };
   return { ok: true, outcome: result.outcome, rows: result.rows.length };
 }

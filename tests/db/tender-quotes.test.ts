@@ -98,6 +98,12 @@ const quotes = async (db: Db = owner.db) => {
   if (!view) throw new Error("the quotes are not read");
   return view;
 };
+/** The lines a quote is linked to now, as the server reads them before recording. */
+const linesOf = async (pieceId: string) =>
+  ((await must(owner.db.rpc("tender_quote_links", { p_project_id: projectId }))) ?? [])
+    .filter((l) => l.piece_id === pieceId)
+    .map((l) => l.equipment_id);
+
 const quoteOf = async (id: string, db: Db = owner.db) => {
   const quote = (await quotes(db)).quotes.find((q) => q.id === id);
   if (!quote) throw new Error("quote not listed");
@@ -716,6 +722,7 @@ describe("the comparison of a quote", () => {
         p_removed: 0,
         p_not_shown: 0,
         p_rows: [],
+        p_equipment_ids: [],
       });
     expect((await record(owner.db, "model_error")).error?.code).toBe("22023");
     expect((await record(reader.db, "nothing_found")).error?.code).toBe("42501");
@@ -760,6 +767,7 @@ describe("the comparison of a quote", () => {
         p_removed: 0,
         p_not_shown: 0,
         p_rows: [row] as unknown as Json,
+        p_equipment_ids: await linesOf(quoteCta),
       });
       return error?.code ?? "ok";
     };
@@ -798,7 +806,8 @@ describe("the comparison of a quote", () => {
         p_prompt_version: "pricedequipment-1",
       }),
     );
-    const record = () =>
+    const lines = await linesOf(quoteCta);
+    const record = (ids = lines) =>
       owner.db.rpc("record_tender_quote_comparison", {
         p_call_id: claim,
         p_outcome: "compared",
@@ -806,7 +815,14 @@ describe("the comparison of a quote", () => {
         p_removed: 0,
         p_not_shown: 0,
         p_rows: [good],
+        p_equipment_ids: ids,
       });
+    // The lines the server read the requirements from are the lines linked when it records.
+    const vex = { pieceId: quoteCta, equipmentId: equipment["VEX-02"] as string };
+    expect(await setQuoteLine(owner.db, { ...vex, linked: false })).toEqual({ ok: true });
+    expect((await record()).error?.code).toBe("AR129");
+    expect(await setQuoteLine(owner.db, { ...vex, linked: true })).toEqual({ ok: true });
+    expect((await record([...lines, crypto.randomUUID()])).error?.code).toBe("AR129");
     expect((await record()).error).toBeNull();
     expect((await record()).error?.code).toBe("23505");
     // Back to the bench's reader.
@@ -863,6 +879,7 @@ describe("the comparison of a quote", () => {
       p_requirement_count: 1,
       p_removed: 0,
       p_not_shown: 0,
+      p_equipment_ids: await linesOf(quoteVed),
       p_rows: [
         {
           kind: "pair",
@@ -885,6 +902,24 @@ describe("the comparison of a quote", () => {
       (f) => f.pieceId === quoteVed && f.kind === "priced_value_differs",
     );
     expect(gaps.map((f) => f.detail.value).sort()).toEqual(["11000", "18"]);
+  });
+
+  it("hides a value within its bound once a fire safety line is linked after the comparison", async () => {
+    const before = await quoteOf(quoteCta);
+    const within = before.comparison?.rows.filter((r) => r.flag === "within").length ?? 0;
+    expect(before.fireSafety).toBe(false);
+    expect(within).toBeGreaterThan(0);
+    const ved = { pieceId: quoteCta, equipmentId: equipment["VED-01"] as string };
+    expect(await setQuoteLine(owner.db, { ...ved, linked: true })).toEqual({ ok: true });
+    const after = await quoteOf(quoteCta);
+    expect(after.fireSafety).toBe(true);
+    expect(after.comparison?.stale).toBe(true);
+    expect(after.comparison?.rows.filter((r) => r.flag === "within")).toEqual([]);
+    expect(after.comparison?.notShown).toBe((before.comparison?.notShown ?? 0) + within);
+    expect(await setQuoteLine(owner.db, { ...ved, linked: false })).toEqual({ ok: true });
+    expect((await quoteOf(quoteCta)).comparison?.rows).toHaveLength(
+      before.comparison?.rows.length ?? -1,
+    );
   });
 
   it("follows the links and the requirements: a finding leaves with what it stood on", async () => {

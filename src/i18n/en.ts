@@ -5056,9 +5056,8 @@ export const en = {
         nothingFound:
           "Nothing kept from this comparison: no characteristic and no requirement were matched.",
         notShown: {
-          one: "{count} value found within its bound is not kept: fire safety, possible gaps only.",
-          other:
-            "{count} values found within their bound are not kept: fire safety, possible gaps only.",
+          one: "{count} row not shown: fire safety, possible gaps only.",
+          other: "{count} rows not shown: fire safety, possible gaps only.",
         },
         stale: "The lines linked changed since this comparison: compare again.",
         fireSafety:
@@ -5075,6 +5074,8 @@ export const en = {
         settingOff: "The deployment's setting is off: no call was made and nothing was recorded.",
         noProvider: "No model provider is configured: nothing was sent.",
         notLinked: "Link the quote to a line of the equipment list first.",
+        linesChanged:
+          "The lines linked to the quote changed during the comparison: nothing was recorded. Compare again.",
         cap: "The monthly cap of model calls is reached: nothing was sent.",
         modelError:
           "The model did not answer: the quote keeps its earlier comparison. Try again later.",

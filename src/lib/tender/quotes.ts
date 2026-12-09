@@ -11,7 +11,7 @@ import {
 } from "../datasheet/fire-safety";
 import type { DatasheetInput, DocumentLanguage } from "../datasheet/values";
 import type { DatasheetModel, Prompt } from "../llm";
-import { holdsAmount, maskForReading, maskPassageIn } from "./amounts";
+import { AMOUNT_CONTEXT, holdsAmount, maskForReading, maskPassageIn } from "./amounts";
 
 /** A cited passage as the database keeps it. */
 const MAX_PASSAGE_CHARS = 4000;
@@ -237,8 +237,19 @@ export async function compareQuote(
   },
   prompt: (input: DatasheetInput) => Prompt,
 ): Promise<QuoteComparison> {
+  // Each fragment masked with what its neighbours write next to it in the prompt: an amount
+  // split between two fragments ("12 500" | "€ HT") is masked in both.
   const read = new Map(
-    input.fragments.map((f) => [f.id, { own: f.text, ...maskForReading(f.text) }]),
+    input.fragments.map((f, i) => [
+      f.id,
+      {
+        own: f.text,
+        ...maskForReading(f.text, {
+          before: `${input.fragments[i - 1]?.text.slice(-AMOUNT_CONTEXT) ?? ""}\n`,
+          after: `\n${input.fragments[i + 1]?.text.slice(0, AMOUNT_CONTEXT) ?? ""}`,
+        }),
+      },
+    ]),
   );
   const result = await compareDatasheet(
     model,
