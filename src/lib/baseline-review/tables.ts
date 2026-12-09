@@ -343,7 +343,7 @@ function supplyExtractRows(values: TableValue[]): { supply: TableValue; extract:
  */
 export function roomRowsNotBalanced(values: TableValue[]): number {
   return supplyExtractRows(values).filter(
-    ({ supply, extract }) => !balancedRow(supply.label ?? extract.label ?? ""),
+    ({ supply, extract }) => !balancedRow(supply.label || extract.label || ""),
   ).length;
 }
 
@@ -356,7 +356,7 @@ export function roomRowsNotBalanced(values: TableValue[]): number {
 function balances(values: TableValue[]): TableCheck[] {
   const out: TableCheck[] = [];
   for (const { supply, extract } of supplyExtractRows(values)) {
-    if (!balancedRow(supply.label ?? extract.label ?? "")) continue;
+    if (!balancedRow(supply.label || extract.label || "")) continue;
     out.push({
       kind: "table_balance",
       object:

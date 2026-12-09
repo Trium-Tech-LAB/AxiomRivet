@@ -149,7 +149,8 @@ export function PieceCorrections({ piece, contract }: { piece: Piece; contract: 
 
   return (
     <div className="flex flex-col gap-3 py-2 text-sm" data-testid="piece-corrections">
-      {errorAlert}
+      {/* A confirmation asked for is no failure: its panel speaks, not an error. */}
+      {common || readers ? null : errorAlert}
       {inBaseline && (
         <CorrectionForm
           name="withdraw"
@@ -368,7 +369,7 @@ export function TradeCorrection({
   };
   return (
     <div className="flex flex-col gap-2 text-sm">
-      {errorAlert}
+      {readers ? null : errorAlert}
       {readers && (
         <div
           role="status"

@@ -102,6 +102,12 @@ describe("specification import", () => {
     if (!result.ok) throw new Error(`import refused: ${result.error}`);
     expect(result).toMatchObject({ unread: true, fragmentCount: 0, duplicate: false });
     expect(await fragmentsOf(db, result.documentId)).toEqual([]);
+    // Dropped again, the same file is a duplicate that still reads as received unread.
+    const again = await importSpecificationFile(db, projectId, pdfFile(SCAN_PDF.file), {
+      kind: "ccap",
+      acceptUnread: true,
+    });
+    expect(again).toMatchObject({ ok: true, duplicate: true, unread: true, fragmentCount: 0 });
     const inForce = await db.rpc("baseline_in_force", {
       p_project_id: projectId,
       p_effective_on: "9999-12-31",

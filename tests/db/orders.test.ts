@@ -377,6 +377,25 @@ describe("sending an order", () => {
     expect(await revised()).toEqual([]);
     for (const db of [t.owner.db, t.do1.db])
       expect(await must(db.rpc("order_input_changes", { p_project_id: t.projectId }))).toEqual([]);
+
+    // Put back, the piece is revised again from the orders screen: a new revision, the one in
+    // effect, read once and dated by its own row.
+    const again = await must(
+      t.owner.db.rpc("record_piece_revision", {
+        p_document_id: t.docs.cctpA,
+        p_revised_by_document_id: t.docs.cctpA2,
+      }),
+    );
+    const row = await must(
+      t.owner.db.from("piece_revision").select("created_at").eq("id", again).single(),
+    );
+    expect(await revised()).toEqual([t.docs.cctpA]);
+    const changes = await must(
+      t.owner.db.rpc("order_input_changes", { p_project_id: t.projectId }),
+    );
+    expect(changes.map((c) => [c.order_id, c.document_id, Date.parse(c.revised_at)])).toEqual([
+      [orderId, t.docs.cctpA, Date.parse(row.created_at)],
+    ]);
   });
 });
 
