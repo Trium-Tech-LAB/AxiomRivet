@@ -3239,7 +3239,7 @@ export const fr: Messages = {
     },
     errors: {
       forbidden: "Seul un compte de l'entreprise ayant un rôle sur ce lot les saisit.",
-      futureOrder: "Une date de commande est aujourd'hui ou antérieure.",
+      futureOrder: "La date de commande doit être aujourd'hui ou antérieure.",
       invalid: "Refusé : vérifiez les dates et le délai (1 à 260 semaines).",
     },
   },
@@ -5036,6 +5036,8 @@ export const fr: Messages = {
       remarks_due_soon: "Remarques à échéance proche (fenêtre de chaque projet)",
       interfaces_overdue: "Éléments d'interface en retard",
       pm_questions_overdue: "Questions au maître d'œuvre en retard",
+      supplies_to_order_soon:
+        "Approvisionnements à commander bientôt, fiche technique non approuvée",
     },
   },
   library: {

@@ -3197,7 +3197,7 @@ export const en = {
     errors: {
       forbidden:
         "Only one of the contractor's accounts with a role on this work package records them.",
-      futureOrder: "An order date is today or earlier.",
+      futureOrder: "The order date must be today or earlier.",
       invalid: "Refused: check the dates and the lead time (1 to 260 weeks).",
     },
   },
@@ -4970,6 +4970,7 @@ export const en = {
       remarks_due_soon: "Remarks due soon (each project's window)",
       interfaces_overdue: "Overdue interface items",
       pm_questions_overdue: "Overdue questions to the project manager",
+      supplies_to_order_soon: "Supplies to order soon, datasheet not approved",
     },
   },
   library: {

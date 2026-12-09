@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { en } from "@/i18n/en";
 import { fr } from "@/i18n/fr";
+import { digestProject, needsAttention } from "@/lib/digest/build";
+import type { SteeringInput } from "@/lib/steering/build";
 import {
   durationSource,
   latestOrderOn,
@@ -109,12 +111,55 @@ describe("R98 lists", () => {
   });
 });
 
+describe("R98 digest", () => {
+  it("counts the supplies to order soon and the late ones, and wakes the digest for either", () => {
+    const today = "2026-12-15";
+    const input = {
+      today,
+      dueSoonDays: 7,
+      outOfScopeDays: 14,
+      documents: [],
+      remarks: [],
+      outOfScope: [],
+      changeOrders: [],
+      checks: [],
+      interfaces: [],
+      pmQuestions: [],
+      lateReturns: [],
+      supplies: [
+        supplyOf({ ...base, equipmentId: "late", neededOn: "2027-02-22" }, false),
+        supplyOf({ ...base, equipmentId: "soon", neededOn: "2027-02-23" }, false),
+      ],
+    } satisfies SteeringInput;
+    const p = digestProject("p", input);
+    expect(p.figures.supplies_order_late).toBe(1);
+    expect(p.figures.supplies_to_order_soon).toBe(1);
+    expect(p.alerts.supply_order_late).toBe(1);
+    // A supply to order soon alone, no alert: the project is still in the digest.
+    const soonOnly = digestProject("p", { ...input, supplies: input.supplies.slice(1) });
+    expect(Object.values(soonOnly.alerts).every((n) => n === 0)).toBe(true);
+    expect(needsAttention(soonOnly)).toBe(true);
+    expect(needsAttention(digestProject("p", { ...input, supplies: [] }))).toBe(false);
+  });
+});
+
 describe("R98 catalog", () => {
-  it("names no amount, price or supplier in either language", () => {
-    for (const catalog of [en.supplies, fr.supplies]) {
-      const text = JSON.stringify(catalog).toLowerCase();
-      for (const word of ["€", "eur ", "amount", "montant", "supplier name", "nom du fournisseur"])
-        expect(text).not.toContain(word);
+  // The texts say "no price, no supplier"; no key of the step names a field that would hold one.
+  const keys = (value: unknown, path = ""): string[] =>
+    value && typeof value === "object"
+      ? Object.entries(value).flatMap(([k, v]) => [`${path}${k}`, ...keys(v, `${path}${k}.`)])
+      : [];
+  it("has no key for an amount, a price, a cost, a supplier or an order number", () => {
+    for (const catalog of [en, fr]) {
+      const step = [
+        ...keys(catalog.supplies, "supplies."),
+        ...keys(catalog.steering.groups, "steering.groups."),
+        ...keys(catalog.steering.figures, "steering.figures."),
+        ...keys(catalog.steering.alerts.kinds, "steering.alerts.kinds."),
+      ];
+      expect(step.filter((k) => /amount|price|cost|supplier|vendor|ordernumber/i.test(k))).toEqual(
+        [],
+      );
     }
   });
 });

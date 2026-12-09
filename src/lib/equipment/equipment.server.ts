@@ -84,7 +84,7 @@ export async function equipmentOverview(db: Client, projectId: string) {
         db
           .from("register_entry_state")
           .select(
-            "entry_id, code, title, kind, work_package_id, index_label, latest_code, derived_status, to_sort, open_rework",
+            "entry_id, code, title, kind, work_package_id, index_label, latest_code, derived_status, recorded_status, to_sort, open_rework",
           )
           .eq("project_id", projectId)
           .order("entry_id")
@@ -168,7 +168,8 @@ export async function equipmentOverview(db: Client, projectId: string) {
       title: s.title ?? "",
       index: s.index_label,
       visaCode: s.latest_code,
-      status: s.derived_status,
+      // As the register states it: a status a person recorded wins over the derived one.
+      status: s.recorded_status ?? s.derived_status,
       openRemarks: (s.to_sort ?? 0) + (s.open_rework ?? 0),
       documentId: currentDocument.get(entryId)?.id ?? null,
       // The values the latest comparison read on the datasheet, each with its passage, to show
