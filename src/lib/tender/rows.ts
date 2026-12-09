@@ -136,8 +136,13 @@ export async function parseTenderRows(
       fragments.push({
         ordinal: fragments.length,
         sectionPath: [],
-        // The mapped column, else a number opening the designation, as R80 reads a DPGF.
-        article: short((written && leadingArticle(written)) ?? leadingArticle(designation), 100),
+        // The column a person mapped for the numbers; without one, a number opening the
+        // designation, as R80 reads a DPGF. A mapped cell that holds no number gives none: the
+        // count that opens "2 ventilateurs" is not an article.
+        article: short(
+          mapping.article ? written && leadingArticle(written) : leadingArticle(designation),
+          100,
+        ),
         page: null,
         text: amount ? `${designation} — ${amount}` : designation,
         sheet: sheet.name,

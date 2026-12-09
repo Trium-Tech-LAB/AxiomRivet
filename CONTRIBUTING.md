@@ -37,6 +37,11 @@ A change is ready when `pnpm check` and `pnpm test` pass and the "Done when" cri
 it belongs to are shown, not assumed (see "Definition of done" in CLAUDE.md). A failing test is
 reported with its output; a test is never skipped, disabled or deleted to get a green run.
 
+A maintainer can ask for an automated review of a pull request by commenting `/opencode` on it,
+or `/opencode` followed by a question; on lines of the diff, a review comment that starts with
+`/opencode` asks about those lines. The reviewer is read-only and its findings are advice for a
+person to weigh, not a gate (`.github/workflows/opencode.yml`).
+
 ## Rules that every contribution follows
 
 - **Language.** The repository is in English: code, identifiers, comments, commit messages,

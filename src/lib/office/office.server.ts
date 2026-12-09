@@ -105,7 +105,9 @@ export async function readExchanges(
         "id, entry_id, return_document_id, index_label, created_at, rework_package_remark(comment_id)",
       )
       .in("entry_id", entryIds)
-      .order("created_at"),
+      // The packages of one act share their time: the id keeps the reading stable.
+      .order("created_at")
+      .order("id"),
     links
       ? supabase
           .from("index_remark_link")

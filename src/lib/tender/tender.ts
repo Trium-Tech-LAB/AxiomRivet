@@ -5,6 +5,7 @@ import { z } from "zod";
 import { INTAKE_LIMITS } from "../intake/archive";
 import { requireUser } from "../supabase.server";
 import { readTenderComparison, recordTenderPair, runTenderComparison } from "./compare.server";
+import { readTenderCoverage, runTenderCoverage } from "./coverage.server";
 import {
   examineTenderDrop,
   importTenderDrop,
@@ -172,5 +173,27 @@ export const runTenderComparisonFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
     const result = await runTenderComparison(supabase, data.projectId, data.effectiveOn);
+    return result.ok ? { ok: true as const } : result;
+  });
+
+/**
+ * R88: the latest reading of the pricing coverage, or null for an account that does not read
+ * the tender file.
+ */
+export const getTenderCoverage = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const reads = await supabase.rpc("reads_tender", { p_project_id: data.projectId });
+    if (reads.error || reads.data !== true) return null;
+    return readTenderCoverage(supabase, data.projectId);
+  });
+
+/** Sets the pricing studies and the take-offs against the baseline at a day, and records it. */
+export const runTenderCoverageFn = createServerFn({ method: "POST" })
+  .validator(z.object({ projectId: z.uuid(), effectiveOn: day }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const result = await runTenderCoverage(supabase, data.projectId, data.effectiveOn);
     return result.ok ? { ok: true as const } : result;
   });
