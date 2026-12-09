@@ -73,6 +73,14 @@ const gravity = (flow: string): Record<string, Q> => ({
   slope: q("12", "mm/m"),
 });
 
+const precise: Record<string, Q> = {
+  flow: q("28,1255", "l/s"),
+  strickler: q("71,5", "1"),
+  wetted_area: q("0,0314", "m2"),
+  hydraulic_radius: q("0,0393", "m"),
+  slope: q("12,55", "mm/m"),
+};
+
 /** 2 pi x 0.037 x 48 / ln(114 / 60.3) = 17.52163 W/m. */
 const insulated = (stated: string): Record<string, Q> => ({
   conductivity: q("0,037", "W/(m.K)"),
@@ -161,6 +169,12 @@ const EXAMPLES: [string, EngineRequest, EngineRequest][] = [
     "gravity flow, relative reserve",
     request("gravity_flow", gravity("25"), q("12", "%")),
     request("gravity_flow", gravity("25"), q("13", "%")),
+  ],
+  [
+    // Sixth powers of values written with four decimals: integers of 82 digits.
+    "gravity flow, values with four decimals",
+    request("gravity_flow", precise, q("0,25", "l/s")),
+    request("gravity_flow", precise, q("50", "l/s")),
   ],
   [
     "insulation loss, absolute threshold",

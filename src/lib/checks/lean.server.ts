@@ -141,8 +141,12 @@ const FORBIDDEN =
 export const LEAN_TIMEOUT_MS = 60_000;
 export const LEAN_MEMORY_MB = 2048;
 const MAX_OUTPUT_BYTES = 256 * 1024;
-/** Digits accepted for an integer of the certificate; larger ones are not formalized. */
-const MAX_CERTIFICATE_DIGITS = 80;
+/**
+ * Digits accepted for an integer of the certificate; larger ones are not formalized. A gravity
+ * flow compares sixth powers: values written with four decimals already take 82 digits, with
+ * twelve decimals about 300, and Lean compares integers of that size in no measurable time.
+ */
+const MAX_CERTIFICATE_DIGITS = 1000;
 
 /** Unit as written (folded) to the constructor of `Check.U`. */
 const UNIT_CONSTRUCTORS: Record<string, string> = {
