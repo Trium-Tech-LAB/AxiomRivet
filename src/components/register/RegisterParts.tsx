@@ -3,7 +3,12 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useId, useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { LinksPanel } from "@/components/links/LinksPanel";
-import { initialMapping, SheetMapping, sheetSource } from "@/components/project/CommentsPanel";
+import {
+  defaultMapping,
+  initialMapping,
+  SheetMapping,
+  sheetSource,
+} from "@/components/project/CommentsPanel";
 import { HolderChip, Lanes, Timeline } from "@/components/register/Lifecycle";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -34,9 +39,11 @@ import {
   pinEntry,
   recordIndexEvent,
   recordIndexWithFileFn,
+  recordReturnCode,
   recordStatus,
   sortRemarks,
 } from "@/lib/register/register";
+import type { NoteChecks as NoteChecksData } from "@/lib/register/register.server";
 import { selectClass } from "@/lib/utils";
 import type { ProjectRole } from "@/lib/workflow/workflow";
 
@@ -550,6 +557,9 @@ export function RowAction({
     row.index && !row.nextIndex ? row.index : nextIndexName(row.nextIndex ? row.index : null),
   );
   const [date, setDate] = useState(today);
+  const [verifyReason, setVerifyReason] = useState("");
+  const enterCode = useServerFn(recordReturnCode);
+  const [reviewCode, setReviewCode] = useState("");
   // An in-house design office records its index with its file, as an external one deposits it:
   // the file is imported as the execution document of that index, so a note is read (R19).
   const [indexFile, setIndexFile] = useState<File | null>(null);
@@ -609,9 +619,26 @@ export function RowAction({
     );
   else if (row.step === "verification" && has(roles, "checker"))
     action = (
-      <Button size="sm" disabled={busy} onClick={() => act("verified")}>
-        {t("register.actions.verify")}
-      </Button>
+      <div className="flex flex-wrap items-center gap-1">
+        {/* Asked once the note's passages left unexamined stopped the verification (lot 4). */}
+        {error === "noteNotExamined" && (
+          <Input
+            aria-label={t("register.actions.verifyReason")}
+            placeholder={t("register.actions.verifyReason")}
+            className="h-8 w-72"
+            maxLength={2000}
+            value={verifyReason}
+            onChange={(e) => setVerifyReason(e.target.value)}
+          />
+        )}
+        <Button
+          size="sm"
+          disabled={busy}
+          onClick={() => act("verified", verifyReason.trim() ? { reason: verifyReason } : {})}
+        >
+          {t("register.actions.verify")}
+        </Button>
+      </div>
     );
   else if (row.step === "approval" && has(roles, "approver"))
     action = (
@@ -651,10 +678,35 @@ export function RowAction({
       </Link>
     );
   else if (row.step === "code")
+    // The return came without a code, or with one the project does not map: a person enters
+    // the code of the visa, or gives the imported one its meaning (audit lot 4).
     action = (
-      <Link to="." search={(s) => ({ ...s, panel: "codes" })} className="underline">
-        {t("register.codes.open")}
-      </Link>
+      <div className="flex flex-col gap-1">
+        <form
+          className="flex gap-1"
+          data-testid="return-code"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(() => enterCode({ data: { entryId: row.entryId, code: reviewCode } }));
+          }}
+        >
+          <Input
+            aria-label={t("register.actions.returnCode")}
+            placeholder={t("register.actions.returnCode")}
+            className="h-8 w-28"
+            required
+            maxLength={50}
+            value={reviewCode}
+            onChange={(e) => setReviewCode(e.target.value)}
+          />
+          <Button size="sm" disabled={busy}>
+            {t("register.actions.recordReturnCode")}
+          </Button>
+        </form>
+        <Link to="." search={(s) => ({ ...s, panel: "codes" })} className="underline">
+          {t("register.codes.open")}
+        </Link>
+      </div>
     );
   // An action the person's roles do not allow is named, with the role it waits for, rather than
   // left as an empty cell (audit of 1.2).
@@ -758,7 +810,10 @@ function ReturnImport({ projectId, entryId }: { projectId: string; entryId: stri
         <SheetMapping
           sheets={sheets}
           sheet={sheet}
-          onSheet={setSheet}
+          onSheet={(name) => {
+            setSheet(name);
+            setMapping(defaultMapping(sheets.find((s) => s.name === name)));
+          }}
           mapping={mapping}
           onMapping={setMapping}
         />
@@ -782,6 +837,82 @@ function ReturnImport({ projectId, entryId }: { projectId: string; entryId: stri
       )}
       <Refusal error={error} />
     </form>
+  );
+}
+
+/** Shown first: what stands in the way of the approval, then what a person weighs. */
+const NOTE_CHECK_STATES = [
+  "violated",
+  "possible_gap",
+  "to_revalidate",
+  "not_verifiable",
+  "not_run",
+  "not_shown_fire_safety",
+  "not_applicable",
+  "satisfied",
+] as const;
+/**
+ * Audit lot 4 (J7): the checks of the calculation note read at the current index, counted by the
+ * state they show, with what the approval of the index waits for, and the checks an earlier index
+ * left with a gap. Counts, never a statement on the note.
+ */
+function NoteChecks({
+  projectId,
+  index,
+  checks,
+}: {
+  projectId: string;
+  index: string | null;
+  checks: NoteChecksData;
+}) {
+  const t = useT();
+  const { counts, blocking, earlier } = checks;
+  const shown = NOTE_CHECK_STATES.filter((state) => (counts[state] ?? 0) > 0);
+  if ((shown.length === 0 && earlier.length === 0) || !index) return null;
+  return (
+    <section
+      aria-label={t("register.noteChecks.title", { index })}
+      className="flex flex-col gap-2 rounded-xl border px-5 py-4 text-sm"
+      data-testid="note-checks"
+    >
+      <h3 className="font-semibold">{t("register.noteChecks.title", { index })}</h3>
+      {shown.length === 0 ? (
+        <p className="text-muted-foreground">{t("register.noteChecks.none")}</p>
+      ) : (
+        <ul className="flex flex-wrap gap-x-4 gap-y-1">
+          {shown.map((state) => (
+            <li key={state} data-testid={`note-checks-${state}`}>
+              {state === "not_run" ? t("checks.noResult") : t(`checks.states.${state}`)}
+              {t("register.noteChecks.count", { count: counts[state] ?? 0 })}
+            </li>
+          ))}
+        </ul>
+      )}
+      {blocking > 0 && (
+        <p className="text-muted-foreground" data-testid="note-checks-blocking">
+          {t.plural("register.noteChecks.blocking", blocking)}
+        </p>
+      )}
+      {earlier.length > 0 && (
+        <div className="text-muted-foreground" data-testid="note-checks-earlier">
+          <ul className="flex flex-wrap gap-x-4 gap-y-1">
+            {earlier.map((e) => (
+              <li key={e.index}>
+                {t.plural("register.noteChecks.earlierIndex", e.blocking, { index: e.index })}
+              </li>
+            ))}
+          </ul>
+          <p>{t("register.noteChecks.earlier")}</p>
+        </div>
+      )}
+      <Link
+        to="/projects/$projectId/checks"
+        params={{ projectId }}
+        className="self-start underline underline-offset-4"
+      >
+        {t("register.noteChecks.open")}
+      </Link>
+    </section>
   );
 }
 
@@ -859,6 +990,7 @@ export function EntryDetail({
         }
       />
       <Refusal error={error} />
+      <NoteChecks projectId={projectId} index={row.index} checks={entry.noteChecks} />
 
       {(row.step === "verification" || row.step === "approval") && entry.checklist.length > 0 && (
         <EntryChecklist
@@ -981,6 +1113,33 @@ export function EntryDetail({
                   </td>
                   <td className="py-2 pr-3">
                     {remark.text}
+                    {remark.contract && (
+                      <div className="mt-1 text-xs" data-testid="remark-contract">
+                        <span className="text-muted-foreground">
+                          {t("register.sort.contract", {
+                            status: t(`assessment.contractStatus.${remark.contract.status}`),
+                            basis: t(
+                              remark.contract.validated
+                                ? "register.sort.contractValidated"
+                                : "register.sort.contractProposed",
+                            ),
+                          })}
+                        </span>
+                        {remark.contract.status !== "in_scope" &&
+                          remark.action !== "reply_only" && (
+                            <span
+                              className="ml-1 font-semibold"
+                              data-testid="remark-contract-alert"
+                            >
+                              {t(
+                                remark.action === "rework"
+                                  ? "register.sort.contractRework"
+                                  : "register.sort.contractBeforeRework",
+                              )}
+                            </span>
+                          )}
+                      </div>
+                    )}
                     {remark.action === "rework" && remark.impacts.length > 0 && (
                       <ul
                         className="mt-1 flex flex-col gap-1 text-xs"

@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { OwnershipTransferChoice } from "@/components/workflow/OwnershipTransfer";
 import { useT } from "@/i18n";
 import {
   type Account,
@@ -12,9 +13,14 @@ import {
   TRADE_DOMAINS,
   type TradeDomain,
 } from "@/lib/accounts";
+import { listTransferable } from "@/lib/workflow/ownership";
 
 export const Route = createFileRoute("/_app/settings/accounts")({
-  loader: () => listAccounts(),
+  loader: async () => {
+    const loaded = await listAccounts();
+    // For a deployment administrator: every project, by name and owner only (audit lot 2b).
+    return loaded.ok ? { ...loaded, projects: await listTransferable() } : loaded;
+  },
   component: AccountsPage,
 });
 
@@ -99,6 +105,17 @@ function AccountsPage() {
               ))}
             </tbody>
           </table>
+          <section aria-labelledby="owners-title" className="flex flex-col gap-3">
+            <h2 id="owners-title" className="text-lg font-semibold">
+              {t("ownership.adminTitle")}
+            </h2>
+            <p className="text-sm text-muted-foreground">{t("ownership.adminIntro")}</p>
+            {loaded.projects.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("ownership.noProject")}</p>
+            ) : (
+              <OwnershipTransferChoice projects={loaded.projects} />
+            )}
+          </section>
         </>
       )}
     </section>

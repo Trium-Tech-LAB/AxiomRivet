@@ -31,6 +31,15 @@ export const done = (r: { error: { message: string; code?: string } | null }): v
 };
 
 /** A project with the fabricated quantified specification and its 2.1 requirement validated. */
+/** The latest result of a check, as the account reads it: masked where the screen masks it. */
+export const currentResult = (db: Db, checkId: string) =>
+  db
+    .from("displayed_check_result")
+    .select("*")
+    .eq("check_id", checkId)
+    .eq("is_current", true)
+    .single();
+
 export async function projectWithAirVelocity(db: Db) {
   const project = ok(await db.from("project").insert({ name: "Checks" }).select().single());
   const imported = await importSpecificationFile(db, project.id, docx);

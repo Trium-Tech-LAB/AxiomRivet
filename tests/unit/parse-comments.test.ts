@@ -1,12 +1,19 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import ExcelJS from "exceljs";
 import { strToU8, unzipSync, zipSync } from "fflate";
 import { PDFDocument, PDFHexString, PDFName } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { BCF_LIMITS, isSafeEntryPath, parseBcf } from "@/lib/comments/bcf";
+import { columnsAt, startingHeaderRow } from "@/lib/comments/header-row";
 import { anchorQuote, MAX_ANCHOR_QUOTE_CHARS, parseAnnotatedPdf } from "@/lib/comments/pdf";
 import { type CommentDraft, reconcile, type SkipReason } from "@/lib/comments/types";
-import { parseReviewSheet, previewSheets } from "@/lib/comments/xlsx";
+import {
+  parseReviewSheet,
+  previewSheets,
+  type SheetPreview,
+  withHeaderRow,
+} from "@/lib/comments/xlsx";
 import { ImportError, ZIP_LIMITS } from "@/lib/import-error";
 import {
   ANNOTATED_PDF,
@@ -488,5 +495,71 @@ describe("anchorQuote", () => {
     expect(anchorQuote(page, [500, 100, 560, 120], false)).toBe("");
     const long = [item("x".repeat(2000), 50, 500)];
     expect(anchorQuote(long, [0, 490, 600, 510], true)).toHaveLength(MAX_ANCHOR_QUOTE_CHARS);
+  });
+});
+
+describe("review sheet with a title block above its headers (audit lot 4)", () => {
+  /** A merged title, a line of the title block in two cells, a blank row, then the headers. */
+  const titled = async (block = true) => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet("Visa");
+    sheet.addRow(["Fiche d'observations"]);
+    sheet.mergeCells("A1:D1");
+    if (block) {
+      sheet.addRow(["Projet", "Tour fabriquée"]);
+      sheet.addRow([]);
+    }
+    sheet.addRow(["N°", "Document", "Observation du MOE", "Auteur"]);
+    sheet.addRow([1, "CVC-PLN-001", "Débit à justifier.", "MOE"]);
+    sheet.addRow([2, "CVC-PLN-001", "Trappe d'accès à prévoir.", "MOE"]);
+    return new Uint8Array(await workbook.xlsx.writeBuffer());
+  };
+
+  it("skips a merged title, as the reply sheet does", async () => {
+    const [sheet] = await previewSheets(await titled(false));
+    expect(sheet?.headerRow).toBe(2);
+    expect(sheet?.columns.map((c) => c.header)).toEqual([
+      "N°",
+      "Document",
+      "Observation du MOE",
+      "Auteur",
+    ]);
+    const read = await parseReviewSheet(await titled(false), "Visa", { comment: "C" });
+    expect([read.sourceEntries, read.comments.length]).toEqual([2, 2]);
+  });
+
+  it("lists the first rows so that a person picks the header row, and starts from the one naming the remarks", async () => {
+    const [sheet] = await previewSheets(await titled());
+    // The detection stops on the line of the title block: two cells, no merge.
+    expect(sheet?.headerRow).toBe(2);
+    expect(sheet?.rows?.map((r) => r.row)).toEqual([1, 2, 4, 5, 6]);
+    expect(startingHeaderRow(sheet)).toBe(4);
+    expect(columnsAt(sheet, 4).map((c) => c.letter)).toEqual(["A", "B", "C", "D"]);
+    expect(withHeaderRow(sheet as SheetPreview, 4).columns[2]?.header).toBe("Observation du MOE");
+    // A title in a single cell, not merged, is detected as the header row and passed over.
+    const workbook = new ExcelJS.Workbook();
+    const single = workbook.addWorksheet("Visa");
+    single.addRow(["Fiche d'observations"]);
+    single.addRow(["N°", "Observation du MOE"]);
+    single.addRow([1, "Débit à justifier."]);
+    const [loose] = await previewSheets(new Uint8Array(await workbook.xlsx.writeBuffer()));
+    expect([loose?.headerRow, startingHeaderRow(loose)]).toEqual([1, 2]);
+    // A sheet whose detected row names the remarks starts from it.
+    const [plain] = await previewSheets(await titled(false));
+    expect(startingHeaderRow(plain)).toBe(2);
+  });
+
+  it("reads the remarks under the chosen header row and counts only those rows", async () => {
+    const bytes = await titled();
+    // Without the choice, the header row itself is counted and read as a remark.
+    const detected = await parseReviewSheet(bytes, "Visa", { comment: "C" });
+    expect(detected.sourceEntries).toBe(3);
+    expect(detected.comments[0]?.originalText).toBe("Observation du MOE");
+    const chosen = await parseReviewSheet(bytes, "Visa", { comment: "C", author: "D" }, 4);
+    expect(chosen.sourceEntries).toBe(2);
+    expect(chosen.comments.map((c) => [c.originalText, c.author, c.anchor])).toEqual([
+      ["Débit à justifier.", "MOE", { kind: "cell", sheet: "Visa", cell: "C5" }],
+      ["Trappe d'accès à prévoir.", "MOE", { kind: "cell", sheet: "Visa", cell: "C6" }],
+    ]);
   });
 });

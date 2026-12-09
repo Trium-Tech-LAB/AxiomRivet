@@ -43,6 +43,13 @@ The domain is French construction practice. Use the English term in code and doc
 | supplier quote (`supplier_quote`) | devis fournisseur | A supplier's or a subcontractor's (`subcontractor_quote`) offer for equipment or works (1.8) |
 | offer assumption (`offer_assumption`) | hypothèse de l'offre | What the offer assumed, excluded, reserved, or proposed as a variant or an option (1.8) |
 | handover sheet | fiche de transfert | Per work package, what the works must know of the offer: counts and lists, no score (1.8) |
+| question to the project manager | fiche question, demande de précision | A question the contractor asks the project manager, exported and never sent by the tool (1.9) |
+| reviewer (`reviewer`) | émetteur du visa ou de l'avis | Who returned a file on an index: project manager, technical inspector (*contrôleur technique*), architect, fire safety system coordinator (1.9) |
+| long-lead supply | approvisionnement à délai long | Equipment made to order, followed by three dates and no amount (1.9) |
+| approval request form | fiche de demande d'agrément | The project manager's form for proposing an equipment, filled from lines a person validated (1.9) |
+| transmittal slip | bordereau d'envoi | The list of documents and indices of one sending (1.9) |
+| snag (`snag`) | réserve | A defect the project manager lists at the handover, to clear by a date (1.9) |
+| control points list | liste de points (GTB) | The points of the building management system, set against the equipment list by tag only (1.9) |
 | technical merit (`technical_merit`) | bien-fondé technique | Whether the comment is technically justified |
 | contract status (`contract_status`) | statut contractuel | Whether the request is inside the contract |
 | assessment (`assessment`) | qualification | The two axes, citations and proposed reply for one comment |

@@ -63,6 +63,8 @@ function ReviewScreen() {
   const [citationIndex, setCitationIndex] = useState(0);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<"noProvider" | "callCap" | "actionFailed" | null>(null);
+  // The verdict words that stopped the validation of the reply being written (invariant 1).
+  const [verdictWords, setVerdictWords] = useState<string[]>([]);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   // Comments of the last run whose hybrid search answered with full text alone.
   const [searchFallback, setSearchFallback] = useState(0);
@@ -150,8 +152,9 @@ function ReviewScreen() {
           };
       setPending(true);
       setError(null);
+      setVerdictWords([]);
       try {
-        await record({
+        const recorded = await record({
           data: {
             commentId: current.id,
             revisesId: assessment.id,
@@ -162,6 +165,8 @@ function ReviewScreen() {
             copiedFrom: decision.copiedFrom,
           },
         });
+        // Nothing was recorded: the person rewords the reply, which stays as typed.
+        if (!recorded.ok) return setVerdictWords(recorded.words);
         await router.invalidate();
         move(1);
       } catch {
@@ -310,6 +315,13 @@ function ReviewScreen() {
       {error && (
         <Alert variant="destructive" className="mx-6 my-2 w-auto">
           <AlertDescription>{t(`review.errors.${error}`)}</AlertDescription>
+        </Alert>
+      )}
+      {verdictWords.length > 0 && (
+        <Alert variant="destructive" className="mx-6 my-2 w-auto" data-testid="verdict-words">
+          <AlertDescription>
+            {t("review.errors.verdictWord", { words: verdictWords.join(", ") })}
+          </AlertDescription>
         </Alert>
       )}
 

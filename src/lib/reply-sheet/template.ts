@@ -1,5 +1,5 @@
 import type ExcelJS from "exceljs";
-import { cellText, loadWorkbook } from "../comments/xlsx";
+import { cellText, headerRowOf, loadWorkbook } from "../comments/xlsx";
 
 export type TemplateSheet = { name: string; columns: { letter: string; header: string }[] };
 
@@ -12,18 +12,7 @@ const MAX_HEADER_DEPTH = 4;
  */
 export function columnHeaders(sheet: ExcelJS.Worksheet): Map<string, string> {
   // Skips empty rows and title rows: one merged cell across the table, above the header.
-  const title = (row: number) => {
-    const masters = new Set<string>();
-    let cells = 0;
-    sheet.getRow(row).eachCell((cell) => {
-      cells++;
-      masters.add(cell.isMerged ? cell.master.address : cell.address);
-    });
-    // Several cells of the row, one master: a horizontal merge.
-    return cells > 1 && masters.size === 1;
-  };
-  let first = 1;
-  while (first < sheet.rowCount && (!sheet.getRow(first).hasValues || title(first))) first++;
+  const first = headerRowOf(sheet);
   let last = first;
   for (let row = first + 1; row <= first + MAX_HEADER_DEPTH; row++) {
     let spanned = false;

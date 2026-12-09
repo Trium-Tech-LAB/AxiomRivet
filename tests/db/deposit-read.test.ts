@@ -5,7 +5,7 @@ import { readSource } from "@/lib/source/read.server";
 import { NOTE_DOCX, NOTE_PDF } from "../fixtures/calc-notes";
 import { addExternal } from "./access-setup";
 import { depositFile, fixtureBytes, readAndSettle } from "./deposit-setup";
-import { newUser } from "./helpers";
+import { newUser, ownerSql } from "./helpers";
 import { event, must, newEntry, registerTeam } from "./register-setup";
 
 // Audit of 1.2, bug 2: a calculation note the design office deposits is verified only once the
@@ -62,8 +62,11 @@ describe("a deposited calculation note", () => {
     // Only the project owner imports: the checker's read is refused before anything is stored.
     expect((await readDepositFile(t.checker.db, first)).ok).toBe(false);
     expect((await exchange(t.note))[0]?.read).toBe(false);
-    await readAndSettle(t.owner.db, t.checker.db, first);
+    const firstNote = await readAndSettle(t.owner.db, t.checker.db, first);
     expect((await exchange(t.note))[0]?.read).toBe(true);
+    // Audit lot 4: the note of an index, for the register's guards, is the file last deposited.
+    const noteOfIndex = () => ownerSql(`select public.index_note_documents('${t.note}', 'A')`);
+    expect(noteOfIndex()).toBe(firstNote);
 
     // Returned, then deposited again under the same index with other bytes: unread again.
     await must(
@@ -77,7 +80,8 @@ describe("a deposited calculation note", () => {
     const second = await deposit(t.note, "A", NOTE_DOCX.file);
     expect((await exchange(t.note)).map((f) => f.read)).toEqual([true, false]);
     expect((await event(t.checker.db, t.note, "verified")).error?.code).toBe(NOTE_UNSETTLED);
-    await readAndSettle(t.owner.db, t.checker.db, second);
+    const secondNote = await readAndSettle(t.owner.db, t.checker.db, second);
+    expect(noteOfIndex()).toBe(secondNote);
     expect((await event(t.checker.db, t.note, "verified")).error).toBeNull();
   });
 

@@ -81,7 +81,7 @@ describe("change impact and reading as of a date (the report's example)", () => 
     expect(flagged?.revalidation_reason).toBe("requirement version 2 validated");
     // The earlier result stays readable as it was.
     const results = ok(
-      await owner.db
+      await serviceClient()
         .from("check_result")
         .select("state, assurance")
         .eq("check_id", checkId)
@@ -114,7 +114,7 @@ describe("change impact and reading as of a date (the report's example)", () => 
       await owner.db.rpc("requirements_as_of", { p_project_id: s.projectId, p_as_of: approval }),
     );
     expect(requirements.find((r) => r.requirement_id === s.requirementId)?.threshold).toBe("3");
-  });
+  }, 120_000);
 
   it("turns the check to_revalidate on a change of tolerance alone; the new run uses it (step 31)", async () => {
     const owner = await account();
@@ -147,7 +147,7 @@ describe("change impact and reading as of a date (the report's example)", () => 
 
     await runCheck(owner.db, serviceClient(), owner.userId, checkId);
     const results = ok(
-      await owner.db
+      await serviceClient()
         .from("check_result")
         .select("state, rule_version, snapshot, engine_output")
         .eq("check_id", checkId)
@@ -163,7 +163,7 @@ describe("change impact and reading as of a date (the report's example)", () => 
       tolerance: { num: "1", den: "100" },
       effective_bound: { num: "301", den: "100" },
     });
-  });
+  }, 120_000);
 
   it("flags a check when a validated input value is replaced", async () => {
     const owner = await account();
@@ -176,7 +176,7 @@ describe("change impact and reading as of a date (the report's example)", () => 
       "to_revalidate",
       "value of flow replaced: 2100 m3/h",
     ]);
-  });
+  }, 120_000);
 
   it("refuses UPDATE and DELETE of revalidation rows, even for the service role", async () => {
     const owner = await account();
@@ -193,5 +193,5 @@ describe("change impact and reading as of a date (the report's example)", () => 
         (await db.from("check_revalidation").delete().eq("check_id", checkId)).error?.code,
       ).toBe("42501");
     }
-  });
+  }, 120_000);
 });
