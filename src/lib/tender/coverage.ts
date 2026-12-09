@@ -88,6 +88,8 @@ export type CoverageCounts = {
   pricingRowsWithoutNumber: number;
   /** Numbered rows of a pricing study that follows the numbering of no piece: not reported. */
   pricingRowsOtherNumbering: number;
+  /** Priced rows whose number found its contract article or row (R93 measures their share). */
+  pricingRowsMatched: number;
   takeoffRows: number;
   pricesUnread: number;
   quantitiesCompared: number;
@@ -267,6 +269,7 @@ export function compareCoverage(input: {
     pricingRows: pricing.length,
     pricingRowsWithoutNumber: priced.length - pricedNumbers.length,
     pricingRowsOtherNumbering: 0,
+    pricingRowsMatched: 0,
     takeoffRows: takeoff.length,
     pricesUnread: 0,
     quantitiesCompared: 0,
@@ -389,6 +392,7 @@ export function compareCoverage(input: {
             });
           continue;
         }
+        counts.pricingRowsMatched++;
         if (p.row.priceState === "empty")
           findings.push({
             kind: "pricing_line_without_price",

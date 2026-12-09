@@ -241,6 +241,7 @@ pnpm measure <project id> --repeat N [--sample K --seed S] [--max-calls M]   # r
 pnpm measure <project id> --search-compare                                # step 28, 0 LLM call
 pnpm measure <project id> --contract-counts                               # R34, 0 LLM call
 pnpm measure <project id> --baseline-review                               # R85, 0 LLM call
+pnpm measure <project id> --tender-file                                   # R93, 0 LLM call
 ```
 
 - **Row sets.** `current`: the LLM rows of `current_assessment`. `legacy`: the untagged LLM rows
@@ -313,6 +314,29 @@ key of the project, how many are triaged, dismissed (the false-alarm proxy, with
 triaged ones), sent as questions and decided; the median hours from a finding's first appearance
 to its first triage. Pure counting in `lib/baseline-counts.ts`, tested in
 `tests/unit/baseline-counts.test.ts`.
+
+### Tender file (`--tender-file`, R93)
+
+A report of its own (no `--rows`, no `--repeat`, no model call), M-tender of version 1.8, read
+under the owner's own rights like every screen of the tender file; it stops with a message for
+an account that does not read the tender file. Counts only, never a file name, a passage, an
+article number, a tag, a designation or an amount:
+
+| Line | Content |
+|---|---|
+| `pieces <kind>` | pieces, pages, pages without a text layer, entries of the source and entries skipped, the price cells of their rows by state (`filled`, `empty`, `mention`, `unread`: whether a price is written, never what) |
+| `readings` | readings per pass |
+| `pairs` | the pairs of the latest reading of the documents as priced (R87), per state |
+| `counts <pass>` | the counts the pass stored with its latest reading, by name (whole numbers only) |
+| `pricing_rows` | of the latest coverage reading (R88): rows of the pricing studies, without a number, in a study that follows the numbering of no piece, reported without an article, and matched by number: the rows whose number found its contract article or row, with their share of all rows. It tells whether R88 is of use on that organisation's pricing studies. A reading recorded before R93 did not store the matched count: `-`, read the coverage again |
+| `findings <pass>/<kind>` | over every finding key of the project: findings, informative ones, those of the latest reading, triaged, dismissed (the false-alarm proxy, with its share of the triaged ones and the reasons), watch points, questions |
+| `median_hours_to_triage` | from a finding's first appearance to the first status a person set |
+| `offer_items <origin>` | items of R90 by their latest status (`proposed`, `validated`, `rejected`) |
+| `offer_item_runs`, `offer_item_calls` | model runs by how they ended; calls, scans by outcome, items the model proposed and the ones refused, input and output tokens |
+| `quote_calls`, `assistant_exchanges` | counted; the database records no tokens for them |
+
+Pure counting in `lib/tender-counts.ts`, tested in `tests/unit/tender-counts.test.ts`; the read
+and the absence of any name or passage in `tests/db/tender-measure.test.ts`.
 
 ### Full text against hybrid (`--search-compare`, step 28)
 

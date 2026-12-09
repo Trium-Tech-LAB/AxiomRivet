@@ -5,6 +5,7 @@
 //   pnpm measure <project id> --ocr-gate   (step 15 gate: local rendering and OCR, no model call)
 //   pnpm measure <project id> --contract-counts   (R34: baseline pieces and citations, no model call)
 //   pnpm measure <project id> --baseline-review   (R85: baseline review runs and triage, no model call)
+//   pnpm measure <project id> --tender-file   (R93: tender file readings, triage and calls, no model call)
 // Only counts, ratios and durations are printed: never a file name, a comment, a passage, an e-mail.
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -38,6 +39,7 @@ import { formatGate, ocrGate } from "./lib/ocr-gate.ts";
 import { assertLocalStack, MeasureInputError, ownerSession } from "./lib/owner-session.ts";
 import type { Rate } from "./lib/score.ts";
 import { type Cells, type CompareFigures, searchCompare } from "./lib/search-compare.ts";
+import { formatTender, tenderCounts } from "./lib/tender-counts.ts";
 import { wilson } from "./lib/wilson.ts";
 
 const IN_FLIGHT = 4;
@@ -197,6 +199,7 @@ function parse(argv: string[]) {
         "search-compare": { type: "boolean" },
         "contract-counts": { type: "boolean" },
         "baseline-review": { type: "boolean" },
+        "tender-file": { type: "boolean" },
       },
     });
   } catch (error) {
@@ -219,15 +222,17 @@ function parse(argv: string[]) {
   const searchCompare = values["search-compare"] === true;
   const contract = values["contract-counts"] === true;
   const baseline = values["baseline-review"] === true;
-  if ([ocrGate, searchCompare, contract, baseline].filter(Boolean).length > 1)
+  const tender = values["tender-file"] === true;
+  if ([ocrGate, searchCompare, contract, baseline, tender].filter(Boolean).length > 1)
     throw new MeasureInputError(
-      "--ocr-gate, --search-compare, --contract-counts and --baseline-review are separate reports",
+      "--ocr-gate, --search-compare, --contract-counts, --baseline-review and --tender-file are separate reports",
     );
   for (const [flag, on] of [
     ["--ocr-gate", ocrGate],
     ["--search-compare", searchCompare],
     ["--contract-counts", contract],
     ["--baseline-review", baseline],
+    ["--tender-file", tender],
   ] as const)
     if (on && (repeat !== undefined || values.rows !== undefined))
       throw new MeasureInputError(`${flag} is a report of its own: no --rows, no --repeat`);
@@ -249,6 +254,7 @@ function parse(argv: string[]) {
     searchCompare,
     contract,
     baseline,
+    tender,
   };
 }
 
@@ -421,6 +427,11 @@ export async function main(argv: string[], deps: Deps = {}): Promise<number> {
     if (args.baseline) {
       // No model call: counts of the reviews already run and of their triage (R85).
       for (const line of formatBaseline(await baselineCounts(db, args.projectId))) io.out(line);
+      return 0;
+    }
+    if (args.tender) {
+      // No model call: counts of what the tender file holds and of what people made of it (R93).
+      for (const line of formatTender(await tenderCounts(db, args.projectId))) io.out(line);
       return 0;
     }
     if (args.searchCompare) {
