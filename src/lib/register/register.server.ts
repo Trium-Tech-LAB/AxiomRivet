@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import ExcelJS from "exceljs";
 import { z } from "zod";
 import { type Locale, locales, translate } from "../../i18n";
+import { type RemarkRoute, remarkRoutes } from "../chains/routes.server";
 import {
   AlreadyInChainError,
   type CommentImportResult,
@@ -43,6 +44,11 @@ import {
   statusOf,
 } from "./rank";
 import { pendingSorts } from "./sort.server";
+
+/** Every row of a paged read, in the shape of one answer of the API. */
+const paged = async <T>(
+  page: Parameters<typeof all<T>>[0],
+): Promise<{ data: T[]; error: null }> => ({ data: await all(page), error: null });
 
 type Client = SupabaseClient<Database>;
 type StateRow = Database["public"]["Views"]["register_entry_state"]["Row"];
@@ -246,6 +252,25 @@ function contractOf(
   return { status, validated: assessment.status === "validated" };
 }
 
+/**
+ * The remarks of an entry's returned file that another return of the file holds: those about
+ * another document the file returns (`elsewhere`), and those kept with the first document the
+ * file was returned for because they name no document, or one the file is not attached to
+ * (`withFirst`). Counted here, listed there: none is dropped.
+ */
+export type OtherRemarks = { elsewhere: number; withFirst: number };
+
+function otherRemarksOf(
+  rows: { id: string; reviewed_document: string | null }[],
+  routeOf: Map<string, RemarkRoute>,
+): OtherRemarks {
+  const other: OtherRemarks = { elsewhere: 0, withFirst: 0 };
+  for (const r of rows)
+    if (routeOf.get(r.id)?.about && r.reviewed_document?.trim()) other.elsewhere++;
+    else other.withFirst++;
+  return other;
+}
+
 /** One entry: its acts, index by index, and the remarks of its latest return with their sort. */
 /** The checks of a calculation note's entry: counts per displayed state, never a statement. */
 export type NoteChecks = {
@@ -269,34 +294,48 @@ export async function readEntry(
   if (state.error) throw new Error(state.error.message);
   if (!state.data) return null;
   const documentId = state.data.return_document_id;
-  const [events, remarks, sorts, refused, links, impacts] = await Promise.all([
+  const [events, remarks, sorts, refused, links, impacts, routes] = await Promise.all([
     supabase
       .from("register_index_event")
       .select("id, index_label, kind, occurred_on, reason, created_at")
       .eq("entry_id", entryId)
       .order("seq"),
+    // Read page by page: a file returned for several documents is partitioned below by the
+    // return that holds each remark, so a truncated read would hide a document's remarks.
     documentId
-      ? supabase
-          .from("comment")
-          .select(
-            "id, ordinal, original_text, reviewed_document, work_package_id, current_assessment(status, contract_status)",
-          )
-          .eq("document_id", documentId)
-          .order("ordinal")
+      ? paged((from, to) =>
+          supabase
+            .from("comment")
+            .select(
+              "id, ordinal, original_text, reviewed_document, work_package_id, current_assessment(status, contract_status)",
+            )
+            .eq("document_id", documentId)
+            .order("ordinal")
+            .order("id")
+            .range(from, to),
+        )
       : null,
     documentId
-      ? supabase
-          .from("remark_sort_state")
-          .select("comment_id, action, proposed_action, proposal_id, proposal_prompt_version")
-          .eq("document_id", documentId)
+      ? paged((from, to) =>
+          supabase
+            .from("remark_sort_state")
+            .select("comment_id, action, proposed_action, proposal_id, proposal_prompt_version")
+            .eq("document_id", documentId)
+            .order("comment_id")
+            .range(from, to),
+        )
       : null,
     // R12b: the remarks of that return we do not accept, refusals in force only.
     documentId
-      ? supabase
-          .from("refusal")
-          .select("comment_id, cause, refusal_withdrawal(id), comment!inner(document_id)")
-          .eq("kind", "remark_not_accepted")
-          .eq("comment.document_id", documentId)
+      ? paged((from, to) =>
+          supabase
+            .from("refusal")
+            .select("id, comment_id, cause, refusal_withdrawal(id), comment!inner(document_id)")
+            .eq("kind", "remark_not_accepted")
+            .eq("comment.document_id", documentId)
+            .order("id")
+            .range(from, to),
+        )
       : null,
     // R12a: the links in force of the entry are the possible impacts of each of its remarks.
     documentId
@@ -313,9 +352,19 @@ export async function readEntry(
           .eq("entry_id", entryId)
           .order("seq")
       : null,
+    // Audit lot 4b: the return that holds each remark of the file. The file may be the return
+    // of other documents too; only the remarks this entry's return holds are listed here.
+    documentId ? remarkRoutes(supabase, documentId) : null,
   ]);
   for (const r of [events, remarks, sorts, refused, links, impacts])
     if (r?.error) throw new Error(r.error.message);
+  const routeOf = routes ?? new Map<string, RemarkRoute>();
+  const held = (r: { id: string }) => routeOf.get(r.id)?.returnId === state.data?.return_id;
+  const own = (remarks?.data ?? []).filter(held);
+  const otherRemarks = otherRemarksOf(
+    (remarks?.data ?? []).filter((r) => !held(r)),
+    routeOf,
+  );
   const sortOf = new Map((sorts?.data ?? []).map((s) => [s.comment_id, s]));
   const validated = sorts?.data?.some((s) => s.proposal_id)
     ? await validatedFeatures(supabase)
@@ -370,7 +419,8 @@ export async function readEntry(
     checklist,
     noteChecks,
     exchange,
-    remarks: (remarks?.data ?? []).map((r) => ({
+    otherRemarks,
+    remarks: own.map((r) => ({
       id: r.id,
       text: r.original_text,
       action: (sortOf.get(r.id)?.action ?? "to_sort") as "to_sort" | "reply_only" | "rework",
@@ -394,10 +444,13 @@ export async function readEntry(
       // a remark read as possibly outside the contract is not sent for rework unseen. Its own
       // axis, never merged with the sort; `validated` says whether a person decided it.
       contract: contractOf(r.current_assessment[0]),
+      // The document the remark names when it is not this entry's: the file is not the return
+      // of that document, so the remark is held here, never sent to the design office.
+      names: routeOf.get(r.id)?.about ? null : (r.reviewed_document?.trim() ?? ""),
       // Only a remark that can travel to the design office (send_rework_package's filter) has
       // possible impacts through this entry's links.
       impacts:
-        (r.reviewed_document && r.reviewed_document !== state.data?.code) ||
+        !routeOf.get(r.id)?.about ||
         (r.work_package_id && r.work_package_id !== state.data?.work_package_id)
           ? []
           : inForce.map((l, i) => ({
