@@ -413,6 +413,17 @@ describe("an index returned by several files", () => {
     expect(await stateOf(t.owner.db, entry)).toMatchObject({ returns_to_send: 0 });
   });
 
+  it("lists every remark of the files of an index, past one answer of the API", async () => {
+    const entry = await ours("R-80");
+    const many = (n: number, who: string) =>
+      Array.from({ length: n }, (_, i) => `Remarque ${i + 1} de ${who}.`);
+    await returned("R-80", "A", "VAO", many(600, "MOE"));
+    await returned("R-80", "A", "VAO", many(600, "BC"));
+    const read = await readEntry(t.owner.db, entry);
+    expect(read?.remarks).toHaveLength(1200);
+    expect(await stateOf(t.owner.db, entry)).toMatchObject({ to_sort: 1200 });
+  });
+
   it("measures one review per index, ended by its last file", async () => {
     const day = (after: number) =>
       new Date(Date.parse(TODAY) + after * 86_400_000).toISOString().slice(0, 10);

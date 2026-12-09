@@ -713,6 +713,42 @@ describe("a returned file answering several documents", () => {
     expect(await readable(t.do2.db, both.comments)).toEqual([]);
   });
 
+  it("lists a document's remarks at the end of a long shared sheet", async () => {
+    const [p5, p6] = [
+      await newEntry(t.owner.db, t.projectId, "P-50", {
+        work_package_id: t.A,
+        kind: "method_statement",
+      }),
+      await newEntry(t.owner.db, t.projectId, "P-51", {
+        work_package_id: t.A,
+        kind: "method_statement",
+      }),
+    ];
+    for (const id of [p5, p6]) {
+      await must(t.owner.db.rpc("assign_register_entry", { p_entry_id: id, p_party_id: t.X }));
+      await depositByOffice(t.do1.db, id, "A");
+    }
+    // More remarks than one answer of the API carries, the last one about the other document.
+    const long = await importSheet("P-50", "A", [
+      ...Array.from({ length: 1004 }, (_, i) => [`Remarque ${i + 1}.`, null] as [string, null]),
+      ["Le phasage de P-51 manque.", "P-51"],
+    ]);
+    await must(attach(t.owner.db, long.documentId, "P-51", "A"));
+    const { id: last } = await must(
+      t.owner.db
+        .from("comment")
+        .select("id")
+        .eq("document_id", long.documentId)
+        .eq("ordinal", 1005)
+        .single(),
+    );
+    const entry = await readEntry(t.owner.db, p6);
+    expect(entry?.remarks.map((r) => r.id)).toEqual([last]);
+    expect((await readEntry(t.owner.db, p5))?.remarks).toHaveLength(1004);
+    const view = await readChainView(t.owner.db, t.projectId, "P-51");
+    expect(view?.returns.flatMap((r) => r.remarks.map((c) => c.id))).toEqual([last]);
+  });
+
   it("gives a long sheet's routes whole, page by page", async () => {
     const long = await importSheet(
       "P-L",
