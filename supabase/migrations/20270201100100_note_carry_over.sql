@@ -134,6 +134,8 @@ create trigger note_carry_setting_refuse_delete before delete on public.note_car
 create trigger note_carry_setting_refuse_truncate before truncate on public.note_carry_setting
   for each statement execute function public.refuse_truncate();
 alter table public.note_carry_setting enable row level security;
+create policy second_factor on public.note_carry_setting as restrictive for all to authenticated
+  using ((select public.require_aal2())) with check ((select public.require_aal2()));
 revoke all on public.note_carry_setting from anon, authenticated, service_role;
 
 -- The sampled audit draws each carried line under a feature of its own (R5b).

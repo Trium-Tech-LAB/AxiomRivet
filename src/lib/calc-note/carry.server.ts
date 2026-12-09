@@ -98,7 +98,7 @@ export async function readNoteCarry(
     carried: carriedItems.has(i.item_id),
   }));
   return {
-    earlierIndex: rows[0].earlier_index,
+    earlierIndex: rows[0]?.earlier_index ?? "",
     lists: matchCarry(earlier, readingA.values, readingB.values, fragments.data ?? [], later),
     checks: (checks.data ?? []).map((c) => ({
       earlierCheckId: c.earlier_check_id,

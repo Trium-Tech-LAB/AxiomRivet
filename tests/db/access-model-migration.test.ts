@@ -654,6 +654,16 @@ describe("the catalog (design test 2)", () => {
         "record_pm_question_state",
         "save_pm_question_sheet_template",
       ],
+      // 1.9, R96: a note's inventory carried over to its next index. Each starts from
+      // require_note_checker of the new note (our producer or checker, in scope) and
+      // require_scope_of on the previous note; setting a check up again also requires a producer.
+      noteCarry: [
+        "carry_note_items",
+        "note_carry_checks",
+        "note_carry_sources",
+        "record_note_carry_word",
+        "set_up_carried_check",
+      ],
       // Deployment-wide, or no project data.
       deployment: [
         "claim_totp_code",

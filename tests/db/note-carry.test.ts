@@ -23,13 +23,19 @@ let entryId: string;
 let docA: string;
 let docB: string;
 const itemA = new Map<number, string>();
-const checkA: Record<string, string> = {};
+const checkA = { k1: "", k2: "", k3: "", k4: "" };
 
 const code = (r: { error: { code?: string } | null }) => r.error?.code;
 const items = async (db: Db, documentId: string) =>
   ok(await db.rpc("note_items", { p_document_id: documentId }));
 const sources = async (documentId: string) =>
   ok(await checker.db.rpc("note_carry_sources", { p_document_id: documentId }));
+/** The source row of one item of A, or a failure. */
+const sourceOf = async (documentId: string, itemId: string) => {
+  const found = (await sources(documentId)).find((s) => s.item_id === itemId);
+  if (!found) throw new Error("no source row");
+  return found;
+};
 const checksOf = async (documentId: string) =>
   ok(await owner.db.rpc("note_carry_checks", { p_document_id: documentId }));
 
@@ -163,6 +169,7 @@ beforeAll(async () => {
   );
   for (const id of Object.values(checkA))
     expect((await runCheck(owner.db, serviceClient(), owner.userId, id)).ok).toBe(true);
+  done(await event(checker.db, entryId, "verification_returned", { reason: "Revise G2" }));
   done(await event(owner.db, entryId, "drafted", { index: "B" }));
   docB = await imported("B", CARRY_B);
 }, 180_000);
@@ -190,7 +197,7 @@ describe("a note's inventory carried over to its next index (R96)", () => {
         .eq("ordinal", 2)
         .single(),
     );
-    const [row2] = (await sources(docB)).filter((s) => s.item_id === item(2));
+    const row2 = await sourceOf(docB, item(2));
     const line = (rowId: string) => ({
       earlier_item_id: item(2),
       earlier_row_id: rowId,
@@ -312,7 +319,7 @@ describe("a note's inventory carried over to its next index (R96)", () => {
         .eq("ordinal", 9)
         .single(),
     );
-    const [source] = (await sources(docB)).filter((s) => s.item_id === item(9));
+    const source = await sourceOf(docB, item(9));
     const propose = async (quantity: string) =>
       ok(
         await checker.db.rpc("propose_note_item", {
@@ -352,7 +359,7 @@ describe("a note's inventory carried over to its next index (R96)", () => {
       }),
     ]);
     // A line a person already validated on that passage is never overridden.
-    const [row6] = (await sources(docB)).filter((s) => s.item_id === item(6));
+    const row6 = await sourceOf(docB, item(6));
     expect(row6.carried_item_id).not.toBeNull();
   });
 
@@ -474,6 +481,7 @@ describe("a check computed again on the next index (R96)", () => {
     );
     for (const id of [k, kStale])
       expect((await runCheck(owner.db, serviceClient(), owner.userId, id)).ok).toBe(true);
+    done(await event(checker.db, entry, "verification_returned", { reason: "Revise G2" }));
     done(await event(owner.db, entry, "drafted", { index: "B" }));
     b = await imported("B", CARRY_B);
     entryId = save;
@@ -489,7 +497,7 @@ describe("a check computed again on the next index (R96)", () => {
   }, 120_000);
 
   it("sets the check up on B and the engine computes a new result, never a copy", async () => {
-    const before = ok(await owner.db.from("check_result").select("id").eq("check_id", k));
+    const before = ok(await owner.db.from("displayed_check_result").select("id").eq("check_id", k));
     expect((await checksOf(b)).find((c) => c.earlier_check_id === k)?.reason).toBeNull();
     // Only a producer sets a check up.
     expect(
@@ -503,11 +511,14 @@ describe("a check computed again on the next index (R96)", () => {
     expect(created).not.toBe(k);
     expect((await runCheck(owner.db, serviceClient(), owner.userId, created)).ok).toBe(true);
     const results = ok(
-      await owner.db.from("check_result").select("id, state, rule_version").eq("check_id", created),
+      await owner.db
+        .from("displayed_check_result")
+        .select("id, rule_version")
+        .eq("check_id", created),
     );
     expect(results).toHaveLength(1);
-    expect(results[0].rule_version).not.toBeNull();
-    expect(before.map((r) => r.id)).not.toContain(results[0].id);
+    expect(results[0]?.rule_version).not.toBeNull();
+    expect(before.map((r) => r.id)).not.toContain(results[0]?.id);
     const line = (await items(checker.db, b)).find((i) => i.item_id && i.check_id === created);
     expect(line).toMatchObject({ state: "checked", carried_from_index: "A" });
     expect((await checksOf(b)).find((c) => c.earlier_check_id === k)).toMatchObject({

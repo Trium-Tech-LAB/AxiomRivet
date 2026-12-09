@@ -140,11 +140,12 @@ export function matchCarry(
           labelKey(v) === labelKey(own) &&
           (own.kind ? v.kind === own.kind : (v.unit ?? null) === (own.unit ?? null)),
       );
-    if (found.length === 0) lists.gone.push(item);
-    else if (found.length > 1) lists.repeated.push(item);
+    const [only, ...more] = found;
+    if (!only) lists.gone.push(item);
+    else if (more.length > 0) lists.repeated.push(item);
     else {
-      target.set(item, found[0]);
-      claims.set(found[0], (claims.get(found[0]) ?? 0) + 1);
+      target.set(item, only);
+      claims.set(only, (claims.get(only) ?? 0) + 1);
     }
   }
   // Second pass: one value of B answers one item of A at most.
@@ -160,7 +161,7 @@ export function matchCarry(
       (l) => l.fragmentId === fragment?.id && l.value === b.value && overlap(l.passage, b.passage),
     );
     const same = onValue.filter((l) => l.passage === item.passage);
-    const proposal = same.length === 1 && same[0].status === "proposed" ? same[0] : null;
+    const proposal = same.length === 1 && same[0]?.status === "proposed" ? same[0] : null;
     if (
       fragment?.text.includes(item.passage) &&
       b.value === item.value &&
