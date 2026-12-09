@@ -171,9 +171,11 @@ export function ChainsPanel({ projectId, chains }: { projectId: string; chains: 
                     })
                   : result.error === "alreadyInChain"
                     ? t("chains.alreadyInChain")
-                    : result.error === "failed"
-                      ? t("chains.importFailed")
-                      : t(`import.errors.${result.error}`)}
+                    : result.error === "indexNotOpen"
+                      ? t("chains.indexNotOpen")
+                      : result.error === "failed"
+                        ? t("chains.importFailed")
+                        : t(`import.errors.${result.error}`)}
               </li>
             ))}
           </ul>

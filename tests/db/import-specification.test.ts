@@ -72,6 +72,7 @@ describe("specification import", () => {
       duplicate: true,
       fragmentCount: expectedPairs.length,
       pendingLinks: [],
+      unread: false,
     });
     expect(await fragmentsOf(db, first.documentId)).toHaveLength(expectedPairs.length);
     const documents = await db.from("document").select("id").eq("project_id", projectId);
@@ -88,6 +89,43 @@ describe("specification import", () => {
     const documents = await db.from("document").select("id").eq("project_id", projectId);
     expect(documents.error).toBeNull();
     expect(documents.data).toEqual([]);
+  });
+
+  it("receives a PDF without a text layer unread only when a person asks for it (audit J2)", async () => {
+    const { db } = await newUser();
+    const projectId = await newProject(db);
+    // A scanned piece that is not a drawing: received, in the baseline, with no fragment to cite.
+    const result = await importSpecificationFile(db, projectId, pdfFile(SCAN_PDF.file), {
+      kind: "ccap",
+      acceptUnread: true,
+    });
+    if (!result.ok) throw new Error(`import refused: ${result.error}`);
+    expect(result).toMatchObject({ unread: true, fragmentCount: 0, duplicate: false });
+    expect(await fragmentsOf(db, result.documentId)).toEqual([]);
+    // Dropped again, the same file is a duplicate that still reads as received unread.
+    const again = await importSpecificationFile(db, projectId, pdfFile(SCAN_PDF.file), {
+      kind: "ccap",
+      acceptUnread: true,
+    });
+    expect(again).toMatchObject({ ok: true, duplicate: true, unread: true, fragmentCount: 0 });
+    const inForce = await db.rpc("baseline_in_force", {
+      p_project_id: projectId,
+      p_effective_on: "9999-12-31",
+    });
+    expect(inForce.data?.map((r) => r.document_id)).toEqual([result.documentId]);
+    // Asked for a file that reads: it is read as usual, and not marked unread.
+    const read = await importSpecificationFile(db, projectId, pdfFile(CCTP_NUMBERED.file), {
+      acceptUnread: true,
+    });
+    expect(read).toMatchObject({ ok: true, unread: false });
+    // A price schedule that came as a scan has no workbook to map: received unread the same way.
+    const scannedDpgf = await importSpecificationFile(
+      db,
+      await newProject(db),
+      pdfFile(SCAN_PDF.file),
+      { kind: "dpgf", acceptUnread: true },
+    );
+    expect(scannedDpgf).toMatchObject({ ok: true, unread: true, fragmentCount: 0 });
   });
 
   it("imports a .docx with null pages", async () => {

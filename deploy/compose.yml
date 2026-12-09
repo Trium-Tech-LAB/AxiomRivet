@@ -243,6 +243,8 @@ services:
     volumes:
       - ./caddy/proxy.Caddyfile:/etc/caddy/Caddyfile:ro
       - ${AXR_DATA}/caddy:/data
+      # The public page's presentation video, if the operator put one there.
+      - ${AXR_DATA}/media:/srv/media:ro
 
 networks:
   internal:

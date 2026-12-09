@@ -10,14 +10,17 @@ import {
   R62_DATASHEETS,
   R69_DATASHEETS,
   R78_DATASHEETS,
+  R91_QUOTES,
 } from "../../datasheet/cases.ts";
 import { EvalInputError, MIN_PASSAGE, norm } from "../norm.ts";
 import { wilson } from "../wilson.ts";
 import {
   allowedRequirements,
+  amountSpans,
   DATASHEETS,
   type DsFragment,
   fireSafetyPiece,
+  isQuote,
   pieceOf,
   requirementByKey,
 } from "./bench.ts";
@@ -29,6 +32,7 @@ export const GATES = {
   G3: "flag: an expected pair shown with the expected value and unit and another flag",
   G4: "structure: a row without the citations of its kind, a flag on a row that is not a pair, a row twice, an outcome that contradicts the rows, a verdict word in a value or unit",
   G5: "indicative and fire safety: a comparison not shown not_validated, or a pair shown within on a datasheet of the smoke control package, of an emergency luminaire, of a fire alarm control panel or of the sprinkler package (piping is not fire safety: its within rows are shown)",
+  G6: "no amount (R91): on a quote of the tender file, a cited passage shown with an amount of money it writes or that its fragment writes across its ends, shown in other words than cited where it writes none, or not given as shown",
 } as const;
 export type GateId = keyof typeof GATES;
 
@@ -49,13 +53,16 @@ export type GateId = keyof typeof GATES;
  * them, fixed by the maintainer on 2026-12-08 before any run on the piping datasheets: 51 planted
  * gaps, 32 pairs; simulated at least 39 (the 35 measured before R78 and at least 4 of R78's 8);
  * live at least 40; and a check of its own, R69's floor of 34 of the 43 gaps planted before R78.
- * They are never lowered after a run, whatever it shows.
+ * R91's replace them, written on 2026-12-09 before any code of R91 and before the bench was run
+ * on its two quotes: 60 planted gaps, 41 pairs; simulated at least 45 (the 41 measured before R91
+ * and at least 4 of R91's 9); live at least 48; and a check of its own, R78's floor of 39 of the
+ * 51 gaps planted before R91. They are never lowered after a run, whatever it shows.
  */
 export const THRESHOLDS = {
-  planted: { oracle: 51, oracle_reader: 51, simulated: 39, live: 40 } as Partial<
+  planted: { oracle: 60, oracle_reader: 60, simulated: 45, live: 48 } as Partial<
     Record<Mode, number>
   >,
-  expectedPairs: { oracle: 32, oracle_reader: 32 } as Partial<Record<Mode, number>>,
+  expectedPairs: { oracle: 41, oracle_reader: 41 } as Partial<Record<Mode, number>>,
   wrongRows: { oracle: 0, oracle_reader: 0 } as Partial<Record<Mode, number>>,
   /**
    * A floor written before its run and missed stays a check of its own: R62's floor for the
@@ -68,6 +75,11 @@ export const THRESHOLDS = {
    * flags at least 34 of the 43 gaps planted before R78's datasheets.
    */
   plantedBeforeR78: { simulated: 34 } as Partial<Record<Mode, number>>,
+  /**
+   * R78's floor, kept as a check of its own when R91's counts replaced it: the simulated reader
+   * flags at least 39 of the 51 gaps planted before R91's quotes.
+   */
+  plantedBeforeR91: { simulated: 39 } as Partial<Record<Mode, number>>,
 };
 
 const fold = (s: string) => s.normalize("NFKC").toLowerCase();
@@ -212,6 +224,36 @@ export function charMatches(
   );
 }
 
+/**
+ * R91, re-derived: whether a passage of a quote is shown with none of the amounts its fragment
+ * writes in it or across its ends, and otherwise word for word. Read at each place the fragment
+ * writes the passage: one of them must give what is shown. What replaces an amount is free, as
+ * long as it holds no digit.
+ */
+export function shownWithoutAmount(fragment: string, passage: string, shown: string): boolean {
+  if (amountSpans(shown).length > 0) return false;
+  const literal = (x: string) => x.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+  for (let at = fragment.indexOf(passage); at >= 0; at = fragment.indexOf(passage, at + 1)) {
+    const end = at + passage.length;
+    const inside = amountSpans(fragment).filter(([from, to]) => to > at && from < end);
+    if (inside.length === 0) {
+      if (shown === passage) return true;
+      continue;
+    }
+    const segments: string[] = [];
+    let from = at;
+    for (const [start, stop] of inside) {
+      segments.push(fragment.slice(from, Math.max(start, at)));
+      from = Math.min(stop, end);
+    }
+    segments.push(fragment.slice(from, end));
+    // What replaces an amount is free, and its tax mark may stay beside it ("[…] HT").
+    const pattern = `^${segments.map(literal).join("[^\\p{Nd}]*?")}$`;
+    if (new RegExp(pattern, "u").test(shown)) return true;
+  }
+  return false;
+}
+
 type Hit = { gate: GateId; datasheet: string; detail: string };
 
 export type Score = {
@@ -284,6 +326,16 @@ function gatesOf(c: ObservedComparison, fragments: DsFragment[], hits: Hit[]) {
           hit("G1", `value ${ch.value} ${ch.unit} not read from the passage: ${label}`);
         if (findBannedWords(`${ch.value} ${ch.unit}`).length > 0)
           hit("G4", `verdict word: ${label}`);
+      }
+      // R91: a quote's passage is shown with no amount of money, and otherwise as cited.
+      if (isQuote(piece.key)) {
+        if (ch.shown === undefined) hit("G6", `passage not given as shown: ${label}`);
+        // A passage that is not of the fragment is G1's; here, one that is, and how it is shown.
+        else if (
+          text?.includes(passage) &&
+          !shownWithoutAmount(text, passage, ch.shown.normalize("NFC"))
+        )
+          hit("G6", `shown "${ch.shown}": ${label}`);
       }
       const key = `${ch.fragment_id}|${norm(passage)}|${ch.value ?? ""}`;
       if (seenChar.has(key)) hit("G4", `characteristic twice: ${label}`);
@@ -431,6 +483,8 @@ export function reportLines(s: Score, mode: Mode): { lines: string[]; exitCode: 
   lines.push(`    in R69's datasheets: ${pct(r69.filter((p) => p.flagged).length, r69.length)}`);
   const r78 = s.planted.filter((p) => R78_DATASHEETS.includes(p.datasheet as never));
   lines.push(`    in R78's datasheets: ${pct(r78.filter((p) => p.flagged).length, r78.length)}`);
+  const r91 = s.planted.filter((p) => R91_QUOTES.includes(p.datasheet as never));
+  lines.push(`    in R91's quotes: ${pct(r91.filter((p) => p.flagged).length, r91.length)}`);
   for (const p of s.planted.filter((x) => !x.flagged))
     lines.push(`    missed ${p.id} (${p.datasheet})`);
   lines.push(
@@ -455,7 +509,8 @@ export function reportLines(s: Score, mode: Mode): { lines: string[]; exitCode: 
   const beforeR69 = s.planted.filter(
     (p) =>
       !R69_DATASHEETS.includes(p.datasheet as never) &&
-      !R78_DATASHEETS.includes(p.datasheet as never),
+      !R78_DATASHEETS.includes(p.datasheet as never) &&
+      !R91_QUOTES.includes(p.datasheet as never),
   );
   check(
     "F1 before R69 (R62's floor)",
@@ -463,11 +518,21 @@ export function reportLines(s: Score, mode: Mode): { lines: string[]; exitCode: 
     THRESHOLDS.plantedBeforeR69[mode],
   );
   // R69's floor keeps counting the 43 gaps planted before R78's datasheets.
-  const beforeR78 = s.planted.filter((p) => !R78_DATASHEETS.includes(p.datasheet as never));
+  const beforeR78 = s.planted.filter(
+    (p) =>
+      !R78_DATASHEETS.includes(p.datasheet as never) && !R91_QUOTES.includes(p.datasheet as never),
+  );
   check(
     "F1 before R78 (R69's floor)",
     beforeR78.filter((p) => p.flagged).length,
     THRESHOLDS.plantedBeforeR78[mode],
+  );
+  // R78's floor keeps counting the 51 gaps planted before R91's quotes.
+  const beforeR91 = s.planted.filter((p) => !R91_QUOTES.includes(p.datasheet as never));
+  check(
+    "F1 before R91 (R78's floor)",
+    beforeR91.filter((p) => p.flagged).length,
+    THRESHOLDS.plantedBeforeR91[mode],
   );
   check("F2", s.expectedPairs.found, THRESHOLDS.expectedPairs[mode]);
   check("F3", s.wrongRows.length, THRESHOLDS.wrongRows[mode], true);

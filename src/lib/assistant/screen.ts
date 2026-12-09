@@ -23,6 +23,7 @@ export const ASSISTANT_PIECE_KINDS = [
   "ccap",
   "dpgf",
   "schedule",
+  "equipment_schedule",
   "technical_note",
   "meeting_minutes",
   "change_order",

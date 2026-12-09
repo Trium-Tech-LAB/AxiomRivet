@@ -294,10 +294,20 @@ describe("the catalog (design test 2)", () => {
         'transfer_project_ownership', 'transferable_projects', 'project_owner_changes',
         'record_note_examined', 'note_coverage', 'record_return_code',
         'record_replies_sent', 'entry_check_states', 'remark_returns', 'file_returns_code',
+        'replace_piece', 'unlink_document_work_package', 'kind_exposure', 'correct_piece_kind',
+        'correct_work_package_trade', 'create_check_from_finding',
         'tender_projects', 'reads_tender', 'writes_tender', 'names_tender_readers',
         'require_tender_writer', 'grant_tender_reader', 'withdraw_tender_reader',
         'tender_readers', 'import_tender_piece', 'record_tender_standing',
-        'record_tender_pair', 'record_tender_reading', 'record_tender_coverage'])
+        'record_tender_pair', 'record_tender_reading', 'record_tender_coverage',
+        'triage_tender_finding', 'audits_tender', 'create_tender_sampled_audit',
+        'record_tender_sampled_audit_verdict', 'tender_sampled_audit_report',
+        'tender_model_enabled', 'set_tender_model_setting', 'start_tender_item_run',
+        'claim_tender_item_call', 'record_tender_item_scan', 'end_tender_item_run',
+        'record_tender_item', 'decide_tender_item', 'record_tender_item_fate',
+        'tender_item_people', 'record_tender_quote_detail', 'set_tender_quote_line',
+        'record_tender_priced_reference', 'claim_tender_quote_call',
+        'record_tender_quote_comparison'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -390,12 +400,14 @@ describe("the catalog (design test 2)", () => {
         "send_rework_package",
       ],
       // R13: our role and every work package, or an account of the order's party; the alert reads
-      // the caller's level and party.
+      // the caller's level and party. Audit lot 5: the pieces a later index replaces today, among
+      // the revisions the caller reads (the reading of piece_revision itself).
       orders: [
         "acknowledge_order",
         "decide_hours_clause",
         "order_input_changes",
         "record_piece_revision",
+        "revised_pieces",
         "send_order",
       ],
       // R14: an account of the question's party, or one of ours with every work package and a role.
@@ -489,6 +501,20 @@ describe("the catalog (design test 2)", () => {
       // Audit lot 4b: the return that holds each named remark (identifiers, for a project member), and whether a
       // named file is the return of a document code (a yes or a no).
       fileReturns: ["remark_returns", "file_returns_code"],
+      // Audit lot 5: corrections of a contract piece or of a work package, by an administrator or
+      // a change manager who reads every work package (require_role, require_full_access); the
+      // parties a corrected kind would newly show the piece to, told to those same accounts.
+      pieceCorrections: [
+        "correct_piece_kind",
+        "correct_work_package_trade",
+        "kind_exposure",
+        "replace_piece",
+        "unlink_document_work_package",
+      ],
+      // Audit lot 5: the check of a table finding decided on a validated requirement, for a
+      // producer who reads every work package; create_check and enter_check_input, called as the
+      // caller, test the role and the scope again.
+      findingCheck: ["create_check_from_finding"],
       // The changes of owner, for the accounts that read every work package of the project.
       ownership: ["project_owner_changes", "transfer_project_ownership", "transferable_projects"],
       // R35: an administrator or change manager of ours with every work package; a remark link,
@@ -632,6 +658,21 @@ describe("the catalog (design test 2)", () => {
       // member with full access named one by one (account_reads_tender); a writer is one of
       // them with a role that imports; the owner or an administrator names the readers.
       tenderFile: [
+        // R89b: the sampled audit of the tender file's findings, by an administrator or a
+        // regulatory officer who reads the tender file (audits_tender); every refusal is told in
+        // the words of an identifier that does not exist.
+        "audits_tender",
+        // R90: a call of a run of the offer items proposal, claimed by a writer of the tender
+        // file; the setting, the run, its model and its cap are checked here, under a lock.
+        "claim_tender_item_call",
+        // R91: a call of the comparison of a quote, claimed by a writer of the tender file for
+        // a quote linked to an equipment line, under a prompt version of the catalog; the
+        // insert is refused by the setting's trigger while the setting is off.
+        "claim_tender_quote_call",
+        "create_tender_sampled_audit",
+        // R90: a person validates or rejects an item (require_tender_writer); the row is theirs.
+        "decide_tender_item",
+        "end_tender_item_run",
         "grant_tender_reader",
         "import_tender_piece",
         "names_tender_readers",
@@ -639,13 +680,40 @@ describe("the catalog (design test 2)", () => {
         // R88: a reading of the pricing coverage, by a writer of the tender file; each finding
         // is checked against the rows and the pieces in force it cites.
         "record_tender_coverage",
+        // R90: an item a writer of the tender file enters, its fate, and what a model call
+        // returned: the passage is looked for in the fragment the call was claimed for.
+        "record_tender_item",
+        "record_tender_item_fate",
+        "record_tender_item_scan",
         // R87: a decision on a pair and a reading of the comparison, by a writer of the tender
         // file (require_tender_writer); the reading works out the state of each pair itself.
         "record_tender_pair",
+        // R91: the reference priced for an equipment line, by a writer of the tender file of
+        // the line's project; a line of another project is refused as one that does not exist.
+        "record_tender_priced_reference",
+        // R91: what a claimed call returned, by the account that claimed it, once; every row is
+        // checked again by a trigger, and the reading of the pass is written by the database.
+        "record_tender_quote_comparison",
+        // R91: the reference and the dates of a quote, by a writer of the tender file; a
+        // reference that holds an amount is refused.
+        "record_tender_quote_detail",
         "record_tender_reading",
+        "record_tender_sampled_audit_verdict",
         "record_tender_standing",
+        // R91: a quote linked to an equipment line of its project, or the link taken away, by a
+        // writer of the tender file.
+        "set_tender_quote_line",
+        // R90: a run starts only while the deployment's setting is on, by a writer, with a cap
+        // no higher than what the database counts as left to examine.
+        "start_tender_item_run",
+        // R90: who entered or decided an item, for the accounts that read the tender file.
+        "tender_item_people",
         "tender_projects",
         "tender_readers",
+        "tender_sampled_audit_report",
+        // R89: the status of a finding, by a writer of the tender file, on a finding of the
+        // latest reading of its pass; a question only on a finding that cites the contract side.
+        "triage_tender_finding",
         "withdraw_tender_reader",
         "writes_tender",
       ],
@@ -694,13 +762,23 @@ describe("the catalog (design test 2)", () => {
         // The operator's second-factor setting: a boolean, the same for everyone.
         "second_factor_required",
         "set_reference_settings",
+        // R90: whether the text of a tender piece may go to the model: set by a deployment
+        // administrator, a boolean the same for everyone.
+        "set_tender_model_setting",
         "subject_status",
+        "tender_model_enabled",
       ],
     };
     const exposed = sql(`select p.proname from pg_proc p join pg_namespace n
       on n.oid = p.pronamespace where n.nspname = 'public' and p.prosecdef
       and has_function_privilege('authenticated', p.oid, 'execute') order by 1`).split("\n");
     expect(exposed).toEqual(Object.values(reviewed).flat().sort());
+  });
+
+  it("leaves the text of the tender file out of every model call until a setting says otherwise", () => {
+    // R90: the migrations insert no row of the setting, and no row reads as off.
+    expect(sql("select count(*) from public.tender_model_setting")).toBe("0");
+    expect(sql("select public.tender_model_on()")).toBe("f");
   });
 
   it("reads every table through its policies and every view as the caller", () => {

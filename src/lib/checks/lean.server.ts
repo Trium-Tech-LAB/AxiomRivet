@@ -58,6 +58,11 @@ export const LEAN_METHODS = [
   "gravityFlow",
   "insulationUpper",
   "insulationLower",
+  "coilEnthalpy",
+  "valveDrop",
+  "dropSum",
+  "bandExcess",
+  "thermal",
 ] as const;
 export type LeanMethod = (typeof LEAN_METHODS)[number];
 
@@ -72,7 +77,9 @@ export type LeanTerm =
   | { kind: "linear"; r: Written; l: Written }
   | { kind: "fitting"; zeta: Written; v: Written }
   | { kind: "weighted"; p: Written; u: Written; s: Written }
-  | { kind: "band"; l: Written; c: Written };
+  | { kind: "band"; l: Written; c: Written }
+  /** R106: a conductance (U A or psi L) and the temperature on its far side. */
+  | { kind: "linearAt"; r: Written; l: Written; t: Written };
 
 export type LeanInput = {
   method: LeanMethod;
@@ -129,7 +136,7 @@ export const ALLOWED_AXIOMS = ["propext", "Classical.choice", "Quot.sound"] as c
  */
 export const PINNED_TOOLCHAIN = "leanprover/lean4:v4.36.0";
 export const PINNED_SOURCES: Record<string, string> = {
-  "Check/Rules.lean": "441ab4fa7a74bb211663ff530c3cf9af0d6612d8ff2f75e02e42173370fcd83f",
+  "Check/Rules.lean": "e40c834bbbb253a8c472c438113f1b0798b1118be15cf8ca42d09f40fd11b8da",
   "templates/Holds.lean": "2a2e0f1a658345ec1a932a5916f5a9bdc53a2d9dc0cef2ce4766825d31c4b5b7",
   "templates/Refutes.lean": "3282505ddf713bde570b3545f11988fd276c8aefaeacddc5321eab2119080e06",
 };
@@ -141,8 +148,12 @@ const FORBIDDEN =
 export const LEAN_TIMEOUT_MS = 60_000;
 export const LEAN_MEMORY_MB = 2048;
 const MAX_OUTPUT_BYTES = 256 * 1024;
-/** Digits accepted for an integer of the certificate; larger ones are not formalized. */
-const MAX_CERTIFICATE_DIGITS = 80;
+/**
+ * Digits accepted for an integer of the certificate; larger ones are not formalized. A gravity
+ * flow compares sixth powers: values written with four decimals already take 82 digits, with
+ * twelve decimals about 300, and Lean compares integers of that size in no measurable time.
+ */
+export const MAX_CERTIFICATE_DIGITS = 1000;
 
 /** Unit as written (folded) to the constructor of `Check.U`. */
 const UNIT_CONSTRUCTORS: Record<string, string> = {
@@ -257,6 +268,8 @@ const UNIT_CONSTRUCTORS: Record<string, string> = {
   h: "hour",
   min: "minute",
   s: "sec",
+  // R113: a breaking time in milliseconds.
+  ms: "msec",
   ah: "ah",
   mah: "mah",
   // R64: litres per minute, a density in mm/min or l/min/m2, the K factor of a head. The folded
@@ -286,6 +299,32 @@ const UNIT_CONSTRUCTORS: Record<string, string> = {
   "mm/m": "mm_m",
   "cm/m": "cm_m",
   "w/m": "w_m",
+  // R107: a specific fan power.
+  "w/(m3/s)": "w_m3s",
+  "w.s/m3": "w_m3s",
+  "ws/m3": "w_m3s",
+  "kw/(m3/s)": "kw_m3s",
+  "w/(m3/h)": "w_m3h",
+  "w/(l/s)": "w_ls",
+  // R108: a specific enthalpy.
+  "j/kg": "j_kg",
+  "kj/kg": "kj_kg",
+  // R113: the factor k of a conductor and a let-through energy.
+  "a.s^0.5/mm2": "k_mm2",
+  "a.s0.5/mm2": "k_mm2",
+  "a.s0,5/mm2": "k_mm2",
+  "as^0.5/mm2": "k_mm2",
+  "a\u221as/mm2": "k_mm2",
+  "a.\u221as/mm2": "k_mm2",
+  "a\u00b7s^0.5/mm2": "k_mm2",
+  "a.s^0.5/m2": "k_m2",
+  "as^0.5/m2": "k_m2",
+  "a\u221as/m2": "k_m2",
+  "a.\u221as/m2": "k_m2",
+  a2s: "a2s",
+  "a2.s": "a2s",
+  ka2s: "ka2s",
+  "ka2.s": "ka2s",
 };
 
 /** A minus sign before a temperature in degrees Celsius or a correction in decibels. */
@@ -401,7 +440,7 @@ function qty(q: Written): string | null {
 const ZERO = "{ num := 0, scale := 0, unit := .m }";
 const RANK_LIMIT = 1000;
 
-const TERM_KINDS = ["q", "linear", "fitting", "weighted", "band"] as const;
+const TERM_KINDS = ["q", "linear", "fitting", "weighted", "band", "linearAt"] as const;
 
 function term(t: LeanTerm): string | null {
   if (!(TERM_KINDS as readonly string[]).includes(t.kind)) return null;
@@ -414,7 +453,9 @@ function term(t: LeanTerm): string | null {
           ? [t.zeta, t.v]
           : t.kind === "band"
             ? [t.l, t.c]
-            : [t.p, t.u, t.s];
+            : t.kind === "linearAt"
+              ? [t.r, t.l, t.t]
+              : [t.p, t.u, t.s];
   const written = parts.map(qty);
   if (written.some((w) => w === null)) return null;
   return `.${t.kind} ${written.map((w) => `(${w})`).join(" ")}`;
@@ -1019,7 +1060,14 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
         method: "simultaneity",
         a: null,
         b: null,
-        xs: plain("outlet"),
+        // R106: the single outlets, then each group as its base flow times its number.
+        xs: [
+          ...plain("outlet"),
+          ...listItems<LeanTerm>((i) => {
+            const [r, l] = [input(`group.${i}.flow`), input(`group.${i}.outlets`)];
+            return r && l ? { kind: "linear", r, l } : null;
+          }),
+        ],
         ins: [design, coefficient, count, { value: probable, unit: "m3/s" }],
       };
     }
@@ -1040,7 +1088,12 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
     // R77 with R25b: the bracket of ln(De / Di) the engine found, checked with integer powers of
     // e; the largest deviation proves a maximum holds, the smallest that it fails.
     case "insulation_heat_loss_consistency": {
-      const ins = fixed();
+      // R106: the outer surface coefficient, when given, is the sixth fixed input.
+      const names = ["conductivity", "temperature_difference", "outer_diameter", "inner_diameter"];
+      const values = [...names, "stated"].map(input);
+      const surface = input("surface_coefficient");
+      const fixedIns = values.every((v) => v !== null) ? (values as Written[]) : null;
+      const ins = fixedIns && (surface ? [...fixedIns, surface] : fixedIns);
       const wit = outcome.witnesses;
       if (!ins || !wit) return null;
       return {
@@ -1078,6 +1131,75 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
         b: null,
         xs: [{ kind: "q", x: fan }],
         ys: [...sections, ...fittings, ...plain("component")],
+      };
+    }
+    // R108, R110: a result recomputed from the note's own inputs.
+    case "coil_enthalpy_consistency":
+    case "valve_pressure_drop_consistency": {
+      const ins = fixed();
+      if (!ins) return null;
+      const method = request.rule === "coil_enthalpy_consistency" ? "coilEnthalpy" : "valveDrop";
+      return { ...base, method, a: null, b: null, ins };
+    }
+    // R109: the drops of the sections from the origin.
+    case "cumulated_voltage_drop":
+      return { ...base, method: "dropSum", a: null, b: null, xs: plain("section") };
+    // R111: each group's flow of one head times their number, and the allowances.
+    case "sprinkler_heads_flow": {
+      const demand = input("design_flow");
+      if (!demand) return null;
+      const groups = listItems<LeanTerm>((i) => {
+        const [r, l] = [input(`head_group.${i}.flow`), input(`head_group.${i}.heads`)];
+        return r && l ? { kind: "linear", r, l } : null;
+      });
+      return {
+        ...base,
+        method: "covers",
+        a: null,
+        b: null,
+        xs: [{ kind: "q", x: demand }],
+        ys: [...groups, ...plain("allowance")],
+      };
+    }
+    // R112: the levels against the curve's limits, band by band.
+    case "nr_band_limit": {
+      const pairs = listItems((i) => {
+        const [level, limit] = [input(`band.${i}.level`), input(`band.${i}.limit`)];
+        return level && limit ? { level, limit } : null;
+      });
+      return {
+        ...base,
+        method: "bandExcess",
+        a: null,
+        b: null,
+        xs: pairs.map((x) => ({ kind: "q" as const, x: x.level })),
+        ys: pairs.map((x) => ({ kind: "q" as const, x: x.limit })),
+      };
+    }
+    // R113: k, S, then the fault current and the breaking time, or the let-through energy.
+    case "conductor_thermal_withstand": {
+      const [k, section] = [input("adiabatic_factor"), input("cross_section")];
+      const [current, time, energy] = [
+        input("fault_current"),
+        input("breaking_time"),
+        input("let_through_energy"),
+      ];
+      if (!k || !section) return null;
+      const rest = energy ? [energy] : current && time ? [current, time] : null;
+      if (!rest) return null;
+      return { ...base, method: "thermal", a: null, b: null, ins: [k, section, ...rest] };
+    }
+    // R114: the section against the table's minimum, as `covers`.
+    case "conductor_section_vs_table": {
+      const [section, minimum] = [input("cross_section"), input("minimum_section")];
+      if (!section || !minimum) return null;
+      return {
+        ...base,
+        method: "covers",
+        a: null,
+        b: null,
+        xs: [{ kind: "q", x: section }],
+        ys: [{ kind: "q", x: minimum }],
       };
     }
     case "power_balance": {
@@ -1231,10 +1353,13 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
       ];
       const [flow, capacity] = [input("air_flow"), input("air_heat_capacity")];
       if (!inside || !outside || !stated || (flow === null) !== (capacity === null)) return null;
+      // R106: a wall or a bridge with the temperature on its far side is a `linearAt` term.
       const terms = (prefix: string, field: string) =>
         listItems<LeanTerm>((i) => {
           const [r, l] = [input(`${prefix}.${i}.transmittance`), input(`${prefix}.${i}.${field}`)];
-          return r && l ? { kind: "linear", r, l } : null;
+          const t = input(`${prefix}.${i}.temperature_beyond`);
+          if (!r || !l) return null;
+          return t ? { kind: "linearAt", r, l, t } : { kind: "linear", r, l };
         });
       return {
         ...base,

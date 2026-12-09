@@ -77,6 +77,7 @@ describe("M-sprinkler thresholds (R70)", () => {
       "hazen_williams_consistency",
       "water_supply_vs_demand",
       "tank_volume",
+      "sprinkler_heads_flow",
     ]);
     for (const key of [...RULE_GROUPS.sprinkler, "threshold", "classification_match"])
       expect(has("rule", key), key).toBe(true);

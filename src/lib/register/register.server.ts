@@ -7,6 +7,7 @@ import {
   AlreadyInChainError,
   type CommentImportResult,
   type CommentSource,
+  IndexNotOpenError,
   importCommentFile,
 } from "../comments/import.server";
 import { readCodeCell } from "../comments/mapping.server";
@@ -79,6 +80,7 @@ const toRow = (
   pinReason: s.pin_reason,
   openRework: s.open_rework ?? 0,
   returnDocumentId: s.return_document_id,
+  returnsToSend: s.returns_to_send ?? 0,
 });
 
 /** The project's durations as R40 resolves them, and each entry's own overrides. */
@@ -294,15 +296,34 @@ export async function readEntry(
     .maybeSingle();
   if (state.error) throw new Error(state.error.message);
   if (!state.data) return null;
-  const documentId = state.data.return_document_id;
-  const [events, remarks, sorts, refused, links, impacts, routes] = await Promise.all([
+  // The files returned for the current index: one per reviewer, each with its own code. The
+  // state names the one that decides; the remarks of all of them are this entry's.
+  const indexReturns =
+    state.data.return_id && state.data.code && state.data.index_label
+      ? await supabase
+          .from("review_return")
+          .select(
+            "id, document_id, review_code, returned_on, created_at, document(file_name), review_return_code(code, seq), submission!inner(document_code, revision)",
+          )
+          .eq("project_id", state.data.project_id ?? "")
+          .eq("submission.document_code", state.data.code)
+          .eq("submission.revision", state.data.index_label)
+          .order("created_at")
+          .order("id")
+      : null;
+  if (indexReturns?.error) throw new Error(indexReturns.error.message);
+  const files = indexReturns?.data ?? [];
+  const documentIds = files.map((f) => f.document_id);
+  const documentId = documentIds.length > 0 ? documentIds : null;
+  const [events, remarks, sorts, refused, links, impacts, routeLists] = await Promise.all([
     supabase
       .from("register_index_event")
       .select("id, index_label, kind, occurred_on, reason, created_at")
       .eq("entry_id", entryId)
       .order("seq"),
-    // Read page by page: a file returned for several documents is partitioned below by the
-    // return that holds each remark, so a truncated read would hide a document's remarks.
+    // Read page by page: the files of the index together may hold more remarks than one answer
+    // carries, and a file returned for several documents is partitioned below by the return
+    // that holds each remark, so a truncated read would hide remarks.
     documentId
       ? paged((from, to) =>
           supabase
@@ -310,7 +331,8 @@ export async function readEntry(
             .select(
               "id, ordinal, original_text, reviewed_document, work_package_id, current_assessment(status, contract_status)",
             )
-            .eq("document_id", documentId)
+            .in("document_id", documentId)
+            .order("document_id")
             .order("ordinal")
             .order("id")
             .range(from, to),
@@ -321,7 +343,7 @@ export async function readEntry(
           supabase
             .from("remark_sort_state")
             .select("comment_id, action, proposed_action, proposal_id, proposal_prompt_version")
-            .eq("document_id", documentId)
+            .in("document_id", documentId)
             .order("comment_id")
             .range(from, to),
         )
@@ -333,7 +355,7 @@ export async function readEntry(
             .from("refusal")
             .select("id, comment_id, cause, refusal_withdrawal(id), comment!inner(document_id)")
             .eq("kind", "remark_not_accepted")
-            .eq("comment.document_id", documentId)
+            .in("comment.document_id", documentId)
             .order("id")
             .range(from, to),
         )
@@ -355,13 +377,19 @@ export async function readEntry(
       : null,
     // Audit lot 4b: the return that holds each remark of the file. The file may be the return
     // of other documents too; only the remarks this entry's return holds are listed here.
-    documentId ? remarkRoutes(supabase, documentId) : null,
+    Promise.all(documentIds.map((id) => remarkRoutes(supabase, id))),
   ]);
   for (const r of [events, remarks, sorts, refused, links, impacts])
     if (r?.error) throw new Error(r.error.message);
-  const routeOf = routes ?? new Map<string, RemarkRoute>();
-  const held = (r: { id: string }) => routeOf.get(r.id)?.returnId === state.data?.return_id;
-  const own = (remarks?.data ?? []).filter(held);
+  const routeOf = new Map<string, RemarkRoute>(routeLists.flatMap((m) => [...m]));
+  const returnIds = new Set(files.map((f) => f.id));
+  const held = (r: { id: string }) => returnIds.has(routeOf.get(r.id)?.returnId ?? "");
+  // In the order the files came, each file's remarks in their own order.
+  const fileRank = new Map(files.map((f, i) => [f.id, i]));
+  const rankOf = (r: { id: string }) => fileRank.get(routeOf.get(r.id)?.returnId ?? "") ?? 0;
+  const own = (remarks?.data ?? [])
+    .filter(held)
+    .sort((a, b) => rankOf(a) - rankOf(b) || a.ordinal - b.ordinal);
   const otherRemarks = otherRemarksOf(
     (remarks?.data ?? []).filter((r) => !held(r)),
     routeOf,
@@ -421,8 +449,21 @@ export async function readEntry(
     noteChecks,
     exchange,
     otherRemarks,
+    /** The files returned for the current index, in the order they came. */
+    returns: files.map((f) => ({
+      id: f.id,
+      documentId: f.document_id,
+      fileName: f.document?.file_name ?? "",
+      returnedOn: f.returned_on,
+      // The latest code a person entered for it, else the import's.
+      code: [...f.review_return_code].sort((a, b) => b.seq - a.seq)[0]?.code ?? f.review_code,
+      /** The file whose code decides for the index, or keeps it waiting for a code. */
+      deciding: f.id === state.data?.return_id,
+    })),
     remarks: own.map((r) => ({
       id: r.id,
+      /** The file of the index that brought the remark. */
+      returnId: routeOf.get(r.id)?.returnId ?? "",
       text: r.original_text,
       action: (sortOf.get(r.id)?.action ?? "to_sort") as "to_sort" | "reply_only" | "rework",
       proposed: sortOf.get(r.id)?.proposed_action ?? null,
@@ -466,7 +507,7 @@ export async function readEntry(
     // Our sort is ours: an external party is never told that a model is sorting the return.
     sortPending:
       documentId && (await sortReader(supabase, state.data.project_id))
-        ? pendingSorts(documentId)
+        ? documentId.reduce((sum, id) => sum + pendingSorts(id), 0)
         : 0,
   };
 }
@@ -624,12 +665,18 @@ export async function importIndexReturn(
 ): Promise<IndexReturnResult> {
   const state = await supabase
     .from("register_entry_state")
-    .select("code, index_label, step")
+    .select("code, index_label, step, return_id")
     .eq("entry_id", entryId)
     .eq("project_id", projectId)
     .maybeSingle();
   if (state.error) throw new Error(state.error.message);
-  if (state.data?.step !== "visa" || !state.data.index_label || !state.data.code)
+  // The index awaits its return, or already has one: each reviewer returns its own file, and a
+  // late one comes after the others (audit lot 4b, part 2).
+  if (
+    !(state.data?.step === "visa" || state.data?.return_id) ||
+    !state.data.index_label ||
+    !state.data.code
+  )
     return { ok: false, error: "notAwaitingReturn" };
   if (source.type === "bcf") return { ok: false, error: "unsupportedFormat" };
   let reviewCode = typedCode;
@@ -652,7 +699,8 @@ export async function importIndexReturn(
   try {
     imported = await importCommentFile(supabase, projectId, file, source, chain);
   } catch (error) {
-    if (error instanceof AlreadyInChainError) return { ok: false, error: "notAwaitingReturn" };
+    if (error instanceof AlreadyInChainError || error instanceof IndexNotOpenError)
+      return { ok: false, error: "notAwaitingReturn" };
     throw error;
   }
   // A file imported earlier outside the register is attached as it is: nothing is duplicated.

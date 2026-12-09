@@ -12,6 +12,7 @@ type Account = Awaited<ReturnType<typeof newUser>>;
 
 const PERMISSION_DENIED = "42501";
 const PARTY_RULE = "AR030";
+const CONFIRM_READERS = "AR121";
 
 let admin: Account;
 let owner: Account;
@@ -254,6 +255,36 @@ describe("account trade domains", () => {
     expect(again.error?.code).toBe(PARTY_RULE);
     // Withdrawing nothing stays possible.
     await ok(admin.db.rpc("set_account_domains", { p_user_id: drifter.userId, p_domains: [] }));
+  });
+
+  it("are told before the trade of a work package is corrected into one of them", async () => {
+    // A work package entered as electrical power, with its piece: not read by the narrowed
+    // account, whose domain is ventilation and smoke control.
+    const packageId = await must(
+      owner.db.rpc("create_work_package", {
+        p_project_id: projectId,
+        p_code: "CFO9",
+        p_name: "Lot CFO9",
+        p_trade: "electrical_power",
+      }),
+    );
+    const document = await piece(owner.db, projectId, "cctp", [packageId], "Lot mal saisi");
+    const correct = (trade: "hvac" | "piping", confirm?: boolean) =>
+      owner.db.rpc("correct_work_package_trade", {
+        p_work_package_id: packageId,
+        p_trade: trade,
+        p_reason: "Erreur de saisie",
+        ...(confirm !== undefined && { p_confirm_readers: confirm }),
+      });
+    expect(await readDocuments(cvcd.db)).not.toContain(document);
+    // Into the domain of a narrowed account: it would read the work package. Confirmed first.
+    expect((await correct("hvac")).error?.code).toBe(CONFIRM_READERS);
+    expect(await readDocuments(cvcd.db)).not.toContain(document);
+    await ok(correct("hvac", true));
+    expect(await readDocuments(cvcd.db)).toContain(document);
+    // Out of it, no account gains a reading: nothing to confirm.
+    await ok(correct("piping"));
+    expect(await readDocuments(cvcd.db)).not.toContain(document);
   });
 
   it("show the project's administrators each member's domains", async () => {

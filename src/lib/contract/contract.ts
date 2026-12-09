@@ -61,7 +61,7 @@ export const getContract = createServerFn({ method: "GET" })
       .in("phase", CONTRACT_PHASES)
       .order("imported_at");
     if (data.recordedAt) pieceQuery = pieceQuery.lte("imported_at", data.recordedAt);
-    const [roles, workPackages, pieces, current, atDate, precedence, references, external] =
+    const [roles, workPackages, pieces, current, atDate, precedence, references, external, rows] =
       await Promise.all([
         supabase.rpc("my_roles", { p_project_id: data.projectId }),
         supabase
@@ -92,7 +92,20 @@ export const getContract = createServerFn({ method: "GET" })
             .range(from, to),
         ),
         supabase.rpc("is_external_account"),
+        // Every baseline row, latest first: the latest one of a piece says why it is out.
+        all((from, to) =>
+          supabase
+            .from("baseline_entry")
+            .select("document_id, in_baseline, reason, superseded_by_document_id")
+            .eq("project_id", data.projectId)
+            .lte("recorded_at", data.recordedAt ?? new Date().toISOString())
+            .order("seq", { ascending: false })
+            .range(from, to),
+        ),
       ]);
+    const latestRow = new Map<string, (typeof rows)[number]>();
+    for (const r of rows) if (!latestRow.has(r.document_id)) latestRow.set(r.document_id, r);
+    const fileName = new Map((pieces.data ?? []).map((d) => [d.id, d.file_name]));
     const referenceOf = new Map<string, { number: string; index: string | null }>();
     for (const r of references)
       if (!referenceOf.has(r.document_id))
@@ -119,6 +132,18 @@ export const getContract = createServerFn({ method: "GET" })
         inForce: inForce.has(d.id),
         workPackageIds: d.document_work_package.map((l) => l.work_package_id),
         reference: referenceOf.get(d.id) ?? null,
+        // Out of the baseline: the reason a person gave, or the piece that replaced it. Not told
+        // to a design office, which reads the baseline as it stands.
+        withdrawn: ((row) =>
+          row && !row.in_baseline && external.data !== true
+            ? {
+                reason: row.reason,
+                replacedBy: row.superseded_by_document_id
+                  ? (fileName.get(row.superseded_by_document_id) ?? null)
+                  : null,
+                replaced: row.superseded_by_document_id !== null,
+              }
+            : null)(latestRow.get(d.id)),
       })),
     };
   });

@@ -256,6 +256,48 @@ describe("piping rules through the database, the engine and Lean", { timeout: 12
     120_000,
   );
 
+  it("runs the models of R106 at version 2: a surface coefficient, groups of outlets", async () => {
+    // The audit's pipe: 14.5577 W/m with h = 9 W/(m2.K), 15.9205 W/m without; 14.56 W/m stated.
+    const fivePercent = await requirement(R("ratio", "le", "5", "%"));
+    const pipe: Inputs = {
+      conductivity: ["0,035", "W/(m.K)"],
+      temperature_difference: ["50", "K"],
+      outer_diameter: ["120,3", "mm"],
+      inner_diameter: ["60,3", "mm"],
+      stated: ["14,56", "W/m"],
+    };
+    const withH = await check("insulation_heat_loss_consistency", fivePercent);
+    await enterAll(withH, { ...pipe, surface_coefficient: ["9", "W/(m2.K)"] });
+    const first = await run(withH);
+    expect([first.displayed_state, first.assurance, first.rule_version]).toEqual([
+      "satisfied",
+      "formal_proof",
+      2,
+    ]);
+    const withoutH = await check("insulation_heat_loss_consistency", fivePercent);
+    await enterAll(withoutH, pipe);
+    expect((await run(withoutH)).displayed_state).toBe("violated");
+    // 151 outlets, 150 of them in two groups: 0.7 x 20.15 / sqrt(150) = 1.15167 l/s.
+    const flow = await requirement(R("volume_flow", "ge", "0", "l/s"));
+    const main = await check("domestic_simultaneity", flow);
+    await enterAll(main, {
+      design_flow: ["1,16", "l/s"],
+      coefficient: ["0,7", "1"],
+      count: ["151", "u"],
+      "outlet.1": ["0,15", "l/s"],
+      "group.1.flow": ["0,1", "l/s"],
+      "group.1.outlets": ["100", "u"],
+      "group.2.flow": ["0,2", "l/s"],
+      "group.2.outlets": ["50", "u"],
+    });
+    const grouped = await run(main);
+    expect([grouped.displayed_state, grouped.assurance, grouped.rule_version]).toEqual([
+      "satisfied",
+      "formal_proof",
+      2,
+    ]);
+  });
+
   it("takes a reserve as a ratio on the capacity or the demand", async () => {
     // 10 % on the power carried: 151 500 x 1.1 = 166 650 W <= 167 644.752 W; 11 % is 168 165 W.
     const ten = await requirement(R("ratio", "ge", "10", "%"));
@@ -404,7 +446,7 @@ describe("what each piping rule binds, and the inputs it reads", () => {
       domestic_simultaneity: {
         required: "design_flow,coefficient,count",
         optional: "",
-        lists: "outlet",
+        lists: "outlet,group.flow,group.outlets",
       },
       gravity_flow: {
         required: "flow,strickler,wetted_area,hydraulic_radius,slope",
@@ -413,7 +455,7 @@ describe("what each piping rule binds, and the inputs it reads", () => {
       },
       insulation_heat_loss_consistency: {
         required: "conductivity,temperature_difference,outer_diameter,inner_diameter,stated",
-        optional: "",
+        optional: "surface_coefficient",
         lists: "",
       },
     };

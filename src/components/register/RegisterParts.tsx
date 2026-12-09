@@ -1088,6 +1088,43 @@ export function EntryDetail({
       <ExchangeView exchange={entry.exchange} office={office} roles={roles} />
       {links && <LinksPanel projectId={projectId} links={links} roles={roles} />}
 
+      {entry.returns.length > 0 && (
+        <section className="flex flex-col gap-2 text-sm" data-testid="index-returns">
+          <h3 className="font-medium">
+            {t.plural("register.indexReturns.title", entry.returns.length)}
+          </h3>
+          <ul className="flex flex-col gap-1">
+            {entry.returns.map((r) => (
+              <li key={r.id} data-testid="index-return">
+                <span className="font-mono text-xs">{r.fileName}</span>
+                {" · "}
+                {r.code
+                  ? t("register.indexReturns.code", { code: r.code })
+                  : t("register.indexReturns.noCode")}
+                {entry.returns.length > 1 && r.deciding && (
+                  <Badge variant="outline" className="ml-2" data-testid="index-return-deciding">
+                    {t("register.indexReturns.deciding")}
+                  </Badge>
+                )}
+              </li>
+            ))}
+          </ul>
+          {entry.returns.length > 1 && (
+            <p className="max-w-[75ch] text-xs text-muted-foreground">
+              {t("register.indexReturns.rule")}
+            </p>
+          )}
+          <details>
+            <summary className="cursor-pointer text-xs underline">
+              {t("register.indexReturns.add")}
+            </summary>
+            <div className="mt-2">
+              <ReturnImport projectId={projectId} entryId={entry.row.entryId} />
+            </div>
+          </details>
+        </section>
+      )}
+
       {(entry.otherRemarks.elsewhere > 0 || entry.otherRemarks.withFirst > 0) && (
         <ul className="space-y-1 text-sm text-muted-foreground" data-testid="other-remarks">
           {entry.otherRemarks.elsewhere > 0 && (
@@ -1144,6 +1181,13 @@ export function EntryDetail({
                   </td>
                   <td className="py-2 pr-3">
                     {remark.text}
+                    {entry.returns.length > 1 && (
+                      <div className="mt-1 text-xs text-muted-foreground" data-testid="remark-file">
+                        {t("register.indexReturns.from", {
+                          file: entry.returns.find((r) => r.id === remark.returnId)?.fileName ?? "",
+                        })}
+                      </div>
+                    )}
                     {remark.names !== null && (
                       <div className="mt-1 text-xs font-semibold" data-testid="remark-names">
                         {t("register.otherRemarks.names", { document: remark.names })}
