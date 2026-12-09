@@ -1,0 +1,98 @@
+# Pull request review by opencode (https://opencode.ai/docs/github/) with GLM-5.3, through the
+# maintainer's OpenCode Go subscription. Go may only be used through opencode's own agent: this
+# workflow runs opencode itself and nothing else reads the key.
+#
+# Triggered on demand, to spare the shared Go allowance (the 5-hour window is 20 % of the month):
+#   - a pull request comment that starts with `/opencode` (or `/oc`): the rest of the comment is
+#     the request; `/opencode` alone asks for a full review;
+#   - a review comment on lines of the diff that starts with `/opencode` (or `/oc`);
+#   - optionally, a pull request marked ready for review, only when the repository variable
+#     OPENCODE_AUTO_REVIEW is `true` (off by default).
+# opencode itself refuses anyone without write access to the repository. Pull requests from forks
+# are refused here: their code is never checked out next to the key.
+#
+# The agent is read-only (.github/opencode/opencode.json): it reads files and runs `git diff`,
+# `git log`, `git show` and `git merge-base`, nothing else, and answers in a comment posted with
+# this workflow's own token (read the code, write comments). It never commits or pushes.
+#
+# Secret: OPENCODE_API_KEY, an OpenCode Go key, set for the organisation or the repository.
+name: opencode
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  pull_request:
+    types: [ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: opencode-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  review:
+    if: >-
+      (github.event_name == 'pull_request'
+        && vars.OPENCODE_AUTO_REVIEW == 'true'
+        && github.event.pull_request.head.repo.full_name == github.repository)
+      || (github.event_name == 'pull_request_review_comment'
+        && (startsWith(github.event.comment.body, '/opencode')
+          || startsWith(github.event.comment.body, '/oc ')
+          || github.event.comment.body == '/oc'))
+      || (github.event_name == 'issue_comment'
+        && github.event.issue.pull_request
+        && (startsWith(github.event.comment.body, '/opencode')
+          || startsWith(github.event.comment.body, '/oc ')
+          || github.event.comment.body == '/oc'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
+    steps:
+      - name: Refuse pull requests from forks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq .head.repo.full_name)
+          if [ "$head" != "$GITHUB_REPOSITORY" ]; then
+            echo "::error::Pull request #$NUMBER comes from a fork ($head); opencode does not review it."
+            exit 1
+          fi
+
+      # The whole history, so that the agent can diff against the base branch.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # opencode checks out the pull request branch in this workspace: the configuration is copied
+      # first, so that a branch cannot change the agent that reviews it.
+      - name: Copy the opencode configuration out of the workspace
+        run: cp .github/opencode/opencode.json .github/opencode/review-prompt.md "$RUNNER_TEMP/"
+
+      # The action at the commit of its `latest` tag. It installs opencode 1 at VERSION and caches
+      # it under a key that does not hold VERSION: after changing VERSION, delete that cache.
+      - uses: anomalyco/opencode/github@77fc88c8ade8e5a620ebbe1197f3a572d29ae91a
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          OPENCODE_CONFIG: ${{ runner.temp }}/opencode.json
+          # No opencode.json, .opencode/ agent or plugin from the checked-out branch is loaded.
+          OPENCODE_DISABLE_PROJECT_CONFIG: "true"
+          VERSION: 1.19.6
+        with:
+          model: opencode-go/glm-5.3
+          variant: high
+          use_github_token: true
+          mentions: /opencode,/oc
+          # A bare `/opencode` would otherwise ask for a summary of the thread.
+          prompt: >-
+            ${{ github.event_name == 'issue_comment'
+            && (github.event.comment.body == '/opencode' || github.event.comment.body == '/oc')
+            && 'Review this pull request.' || '' }}
