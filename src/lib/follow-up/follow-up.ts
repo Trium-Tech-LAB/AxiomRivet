@@ -14,6 +14,11 @@ export const STATUS_SOURCES = [
   "note",
 ] as const;
 export type StatusSource = (typeof STATUS_SOURCES)[number];
+/**
+ * The sources a recorded status may show: those a person picks, and `reply_sent`, written when a
+ * person confirms after an export that the validated replies were sent (audit lot 4).
+ */
+export type RecordedSource = StatusSource | "reply_sent";
 export const DUE_SOURCES = ["manual", "sheet", "delay", "calibrated", "frozen"] as const;
 /** How a frozen due date came to be (R40): communicated by an export, confirmed, or accepted. */
 export const DUE_ORIGINS = ["exported", "confirmed", "accepted"] as const;
@@ -170,4 +175,29 @@ export const acceptDueProposalFn = createServerFn({ method: "POST" })
       p_expected_on: data.expectedOn,
     });
     return outcome(error);
+  });
+
+/** What one call of record_replies_sent takes: its locks are held no longer than that. */
+const REPLIES_SENT_BATCH = 500;
+
+/**
+ * Records as answered the remarks an export wrote a validated reply for, once a person says the
+ * sheet was sent. Returns how many were recorded: a remark answered or closed meanwhile is left.
+ */
+
+export const recordRepliesSentFn = createServerFn({ method: "POST" })
+  .validator(z.object({ commentIds: z.array(z.uuid()).min(1).max(20_000) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const ids = [...new Set(data.commentIds)].sort();
+    let recorded = 0;
+    for (let from = 0; from < ids.length; from += REPLIES_SENT_BATCH) {
+      const batch = await supabase.rpc("record_replies_sent", {
+        p_comment_ids: ids.slice(from, from + REPLIES_SENT_BATCH),
+      });
+      // What the earlier batches recorded stays recorded, and is said.
+      if (batch.error) return { ...outcome(batch.error), recorded };
+      recorded += batch.data;
+    }
+    return { ok: true as const, recorded };
   });

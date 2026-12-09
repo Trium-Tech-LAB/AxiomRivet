@@ -121,7 +121,7 @@ export async function stateOf(db: Db, entryId: string) {
  * is read and its inventory settled (note_verification_guard).
  */
 export async function deposit(
-  t: Awaited<ReturnType<typeof registerTeam>>,
+  t: Pick<Awaited<ReturnType<typeof registerTeam>>, "owner" | "checker" | "approver">,
   entryId: string,
   index: string,
   on = TODAY,

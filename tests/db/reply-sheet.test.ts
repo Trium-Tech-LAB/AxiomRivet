@@ -4,6 +4,7 @@ import { translate } from "@/i18n";
 import { importCommentFile } from "@/lib/comments/import.server";
 import type { Anchor } from "@/lib/comments/types";
 import { parseReviewSheet } from "@/lib/comments/xlsx";
+import { repliesToRecord } from "@/lib/follow-up/follow-up.server";
 import { fillReviewSheet } from "@/lib/reply-sheet/export.server";
 import { buildTemplate, diffWorkbooks, TEMPLATE } from "../fixtures/reply-sheet";
 import { type Db, newUser, storedAt } from "./helpers";
@@ -243,5 +244,73 @@ describe("replies written into the project manager's sheet", () => {
       p_author_name: "",
     });
     expect(malformed.error?.code).toBe("23514");
+  });
+  it("proposes as answered the remarks it wrote a reply for, recorded once a person confirms", async () => {
+    const { db, projectId, documentId } = await setUp();
+    expect((await saveTemplate(db, projectId, "empty")).error).toBeNull();
+    const filled = await fillReviewSheet(db, documentId, "en");
+    if (!filled.ok) throw new Error(filled.error);
+    // Rows 3 and 5 were written; row 4 holds a validated reply the export never writes.
+    const [row3, row5] = filled.writtenComments as [string, string];
+    expect(filled.writtenComments).toHaveLength(2);
+    const open = await repliesToRecord(db, projectId, documentId);
+    expect(open).toHaveLength(3);
+    expect(open).toEqual(expect.arrayContaining([row3, row5]));
+    expect(await repliesToRecord(db, projectId)).toHaveLength(3);
+    const row4 = open.find((id) => id !== row3 && id !== row5) as string;
+    const unvalidated = (await must(db.from("comment").select("id").eq("document_id", documentId)))
+      .map((c) => c.id)
+      .filter((id) => !open.includes(id));
+    const send = (who: Db, ids: string[]) => who.rpc("record_replies_sent", { p_comment_ids: ids });
+
+    // Another account follows none of these remarks and reads none: the whole call is refused.
+    const other = await newUser();
+    expect((await send(other.db, [row3, row5])).error?.code).toBe("42501");
+    expect(await repliesToRecord(other.db, projectId, documentId)).toEqual([]);
+    expect((await send(db, [])).error?.code).toBe("22023");
+    // One call takes 500 remarks at most (the server function sends the rest in further calls),
+    // and the source is written by this function only, which reads the validated reply.
+    expect(
+      (await send(db, [row3, ...Array.from({ length: 500 }, () => crypto.randomUUID())])).error
+        ?.code,
+    ).toBe("22023");
+    expect(
+      (
+        await db.rpc("record_remark_status", {
+          p_comment_id: unvalidated[0] ?? "",
+          p_status: "answered",
+          p_source: "reply_sent",
+        })
+      ).error?.code,
+    ).toBe("23514");
+    // Closed by hand meanwhile: left as it is. Not validated: not recorded.
+    await must(
+      db.rpc("record_remark_status", {
+        p_comment_id: row5,
+        p_status: "closed",
+        p_source: "note",
+        p_note: "Fabricated note.",
+      }),
+    );
+    expect((await send(db, [row3, row5, row3, ...unvalidated])).data).toBe(1);
+    expect((await send(db, [row3, row5])).data).toBe(0);
+    const statuses = await must(
+      db
+        .from("remark_status")
+        .select("comment_id, status, source, note")
+        .eq("project_id", projectId)
+        .order("seq"),
+    );
+    expect(statuses).toEqual([
+      { comment_id: row5, status: "closed", source: "note", note: "Fabricated note." },
+      { comment_id: row3, status: "answered", source: "reply_sent", note: null },
+    ]);
+    // What is left to propose: the validated reply that was not written.
+    expect(await repliesToRecord(db, projectId, documentId)).toEqual([row4]);
+    const followed = await must(db.rpc("remark_follow_up", { p_project_id: projectId }));
+    expect(followed.find((f) => f.comment_id === row3)).toMatchObject({
+      status: "answered",
+      status_source: "reply_sent",
+    });
   });
 });

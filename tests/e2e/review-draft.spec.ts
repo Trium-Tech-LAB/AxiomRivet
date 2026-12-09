@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { bannedVerdictWords, findBannedWords } from "../../src/i18n/banned-words";
 import { en } from "../../src/i18n/en";
 import { fr } from "../../src/i18n/fr";
 import { piece } from "../db/access-setup";
@@ -15,8 +16,13 @@ test.skip(process.env.E2E_BASE_URL !== undefined, "seeds accounts and reads the 
 const TEXT = "Le debit d'air neuf de la CTA est de 3000 m3/h en occupation.";
 const REMARK = "Preciser le debit d'air neuf de la CTA en occupation.";
 const TYPED = "Reponse en cours de saisie, pas encore validee.";
+// The verdict word comes from the list itself: this file states none.
+const VERDICT = `Le debit d'air neuf est ${bannedVerdictWords.fr[0]} au CCTP.`;
+const REWORDED = "Le debit d'air neuf est celui de l'article cite : 3000 m3/h en occupation.";
 
-test("a reply being written is kept when the screen reloads", async ({ page }) => {
+test("a reply being written is kept when the screen reloads, and one stating a verdict is not validated", async ({
+  page,
+}) => {
   test.setTimeout(120_000);
   const me = await newUser();
   const projectId = (
@@ -72,4 +78,28 @@ test("a reply being written is kept when the screen reloads", async ({ page }) =
       .getByRole("complementary", { name: fr.review.proposalLabel })
       .getByLabel(fr.review.reply, { exact: true }),
   ).toHaveValue(TYPED);
+
+  // A reply that states a verdict is not validated: the words found are named, nothing is
+  // recorded and the text stays for the person to reword (audit lot 4).
+  const proposal = page.getByRole("complementary", { name: fr.review.proposalLabel });
+  const replyFr = proposal.getByLabel(fr.review.reply, { exact: true });
+  const validated = async () =>
+    (
+      await must(
+        me.db
+          .from("assessment")
+          .select("id")
+          .eq("comment_id", comment?.id as string)
+          .eq("status", "validated"),
+      )
+    ).length;
+  await replyFr.fill(VERDICT);
+  await proposal.getByRole("button", { name: fr.review.correctAndValidate, exact: true }).click();
+  await expect(page.getByTestId("verdict-words")).toContainText(findBannedWords(VERDICT)[0] ?? "");
+  await expect(replyFr).toHaveValue(VERDICT);
+  expect(await validated()).toBe(0);
+  await replyFr.fill(REWORDED);
+  await proposal.getByRole("button", { name: fr.review.correctAndValidate, exact: true }).click();
+  await expect(page.getByTestId("verdict-words")).toHaveCount(0);
+  await expect.poll(validated).toBe(1);
 });
