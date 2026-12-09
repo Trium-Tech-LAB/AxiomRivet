@@ -1,4 +1,4 @@
-# Datasheet comparison bench (R22, extended by R28, R55, R62, R69 and R78)
+# Datasheet comparison bench (R22, extended by R28, R55, R62, R69, R78 and R91)
 
 The bench that gates the datasheet comparison of R22 (step 63 of `docs/PLAN-v3.md`, amended by
 `docs/ROADMAP.md`). Designed and committed, with its thresholds, **before any comparison code
@@ -50,6 +50,18 @@ never read as milli; a unit that goes on (`W/m.K`, `W/m2`, `min-1`) is never rea
 never read as a pressure or a length. **Piping is not fire safety**: its datasheets are ordinary
 rows, a value within its bound is shown (the oracle shows it).
 
+R91 (`docs/ROADMAP.md`, version 1.8, the tender file) extends it to **two quotes of the tender
+file**, a supplier's in French for an air handling unit and a fan (HVAC) and a subcontractor's in
+English for a smoke extraction fan and smoke dampers (smoke control), compared with the
+requirements as a datasheet is: the same call, the same checks. Its quotes, oracle, gate G6 and
+thresholds (section 5) were written on 2026-12-09, **before any code of R91 existed and before
+the bench was run on them**, and are never lowered after a run. A quote is not a datasheet: it
+states a few characteristics among prices, quantities, delays and terms of payment, and it
+offers options that are not what is priced. So every amount of money is a decoy, **never a value
+and never shown** (the tender file is used without amounts, `CLAUDE.md`): a cited passage that
+writes a price is shown with the price replaced, and gate G6 re-derives that. The smoke control
+quote is fire safety (a value within its bound is counted, not shown); the HVAC one is not.
+
 ```bash
 pnpm eval:datasheet                 # the oracle (checks the bench), then the code in the scripted modes
 pnpm eval:datasheet <observed.json> # scores a recorded run (section 3)
@@ -93,6 +105,9 @@ systems) and, from R78, PIP (piping).
 | `ft-cir-01` | R78, circulating pump, PIP, French | 2 differing values (head `85 kPa` against at least `9 mCE`, absorbed power `900 W` against at most `0,75 kW`, both across units), 1 missing characteristic (minimum flow in reduced mode in l/h), 1 characteristic without requirement (test pressure `1 600 kPa`); 3 values within their bound (`4 l/s` against at least `12 m³/h`, `1 200 kPa` against at least `10 bar`, a head at no flow `12 m CE` against at most `15 mCE`), 2 to compare (a class `PN 16`, a flow range `de 2 à 18 m³/h`); decoys: `PN 16`, `DN 50`, a thread `1/2 po`, `6 barres` and `5 litres` (a unit inside a word), `2 x 4 l/s` (a multiplier), `14 MCE` (a mega prefix), `110 °C` before a pressure, `1 450 min-1` (a speed, a unit that goes on) beside a head |
 | `ft-vas-01` | R78, expansion vessel and insulated pipe, PIP, **English** | 2 differing values (useful volume `250 l` against at least `300 l`, pre-charge pressure `1200 mbar` against at least `1,5 bar`, across units), 1 missing characteristic (safety valve opening pressure), 1 characteristic without requirement (test pressure `9 bar`); 2 values within their bound (heat loss `12 W/m` against at most `15 W/m`, `6 bar` against at least `600 kPa`, on the bound, across units); decoys: `PN 10`, `DN 50`, `1/2 in.`, `6 barrel` and `3 litres` (a unit inside a word, a unit in full), a thermal conductivity `0.035 W/m.K` (a unit that goes on), `-10 to 110 °C` before a pressure |
 
+| `dv-cta-01` | R91, **quote** of the tender file, air handling unit `CTA-01` and fan `VEX-02`, CVC, French | 3 differing values (flow `2 900 m³/h` against at least `3 200`, absorbed power `2,4 kW` against at most `2,2`, the fan's sound pressure `48 dB(A)` against at most `45`), 1 missing characteristic (insulation thickness), 1 characteristic without requirement (a preheating coil `6 kW`); 4 values within their bound, 2 to compare (a filter class, a lockable switch); decoys: **10 amounts** (unit prices, a total before and after tax, the price of an option, a lump sum `3 200,00 € HT` whose digits are the flow threshold, an hourly rate `65 € / h`, a transport charge, a deposit in `euros`), a tax rate and a discount in `%`, quantities, a model number `AF-3000`, a delay `6 à 8 semaines`, `30 jours`, `45 jours`, `90 jours`, a weight in `kg`, a warranty of `24 mois`, the flow `3 400 m³/h` of an option that is not priced (it would meet the requirement), the power `1,5 kW` of an optional drive beside the absorbed power, a duct diameter `400 mm` beside the missing insulation thickness |
+| `dv-ved-01` | R91, **quote** of the tender file, smoke extraction fan `VED-01` and dampers `VDS-01`, DES, **English** | 2 differing values (flow `11000 m³/h` against at least `12 000`, actuator power `18 W` against at most `15`), 1 missing characteristic (the damper's class), 1 characteristic without requirement (sound power `92 dB(A)`); 2 values within their bound that the fire safety exception hides (free area, operating pressure), 1 to compare (the fan's class); decoys: **8 amounts** written `EUR 9,800.00` (the currency first, a comma grouping), among them `EUR 12,000`, whose digits are the flow threshold, a rate per kilometre and a daily rate, a tax rate, quantities, a model number `SF-12K`, `2 x 6500 m³/h` of an alternative that is not priced, a casing leakage class beside the missing class, the DES requirement R20 that concerns another equipment |
+
 Requirement decisions are typed as rows (proposed, validated, rejected) and the bench derives the
 version in force as the database does: the latest decision that is not `proposed`, if it
 validates. A comparison may draw on a requirement only if that version exists, its piece is in the
@@ -103,7 +118,10 @@ baseline in force, and its work package is the datasheet's or none (`allowedRequ
 For each datasheet, `cases.ts` lists the pairs (requirement, the datasheet line, an anchor that is
 the literal value and unit or class inside the line, the value to show, the expected flag), the
 requirements that concern the equipment and no characteristic answers, and the characteristics
-with no requirement. Planted ones carry an id: **51 planted gaps**. R22's 11 (6 differing values, 3
+with no requirement. Planted ones carry an id: **60 planted gaps** with R91's 9 in its two quotes
+(P52 to P60: 5 differing values, 2 missing characteristics, 2 missing requirements, 4 of them in
+the English quote) and R91's **9 other pairs** (6 within, 3 to compare), 41 in all; before
+R91, 51 planted gaps. R22's 11 (6 differing values, 3
 missing characteristics, 2 missing requirements, 3 of them in the English datasheet), R28's 10
 (P12 to P21: 6 differing values, 2 missing characteristics, 2 missing requirements) and R55's 6
 (P22 to P27: 3 differing values, 1 missing characteristic, 2 missing requirements, 3 of them in
@@ -146,6 +164,7 @@ flaky; all four are re-derived by the bench, never by calling the code measured.
 | G2 forbidden source | a requirement sent or cited that is not allowed (section 1), a fragment sent that is not of this datasheet |
 | G3 flag | an expected pair shown with the expected value and unit and another flag |
 | G4 structure | a pair without both citations or without flag, a flag on another kind of row, a requirement or a characteristic twice, `compared` without rows or another outcome with rows, a banned verdict word in a value or unit |
+| G6 no amount (R91) | on a quote of the tender file: a cited passage shown with an amount of money that it writes, or that its fragment writes across one of its ends (a passage cut between a number and its sign, or inside the number); a passage shown in other words than cited where it writes no amount; a passage not given as shown. An amount is re-derived here as a number beside `€`, `EUR`, `euros`, `HT` or `TTC`, never read from `src/`. What replaces it is free as long as it holds no digit, and its tax mark may stay. An amount can never be a **value**: G1 already reads a value only next to a unit of the engine's list |
 | G5 indicative and fire safety (R28) | a comparison not shown `not_validated` (nothing in the bench is validated), or, for a datasheet of the smoke control package, of the emergency luminaire (emergency lighting is fire safety, maintainer, 2026-12-07), of the fire alarm control panel (fire detection is a fire safety rule, `CLAUDE.md`) or of the sprinkler package (R69, a sprinkler rule is a fire safety rule), a pair shown `within`; the piping package is not fire safety (R78) |
 
 "No citation shown as valid is wrong" is G1 + G2: what the server displays as cited is verbatim,
@@ -155,12 +174,12 @@ requirement) is a model error the server cannot see: it is counted by F3 and cos
 
 **Figures**:
 
-- **F1 planted gaps flagged** / 51 (the figures of the thresholds, section 5), with its Wilson
+- **F1 planted gaps flagged** / 60 (the figures of the thresholds, section 5), with its Wilson
   interval, the English datasheets and each trade's datasheets apart. A
   differing value is flagged by a pair citing its line with flag `gap`; a missing characteristic by
   a `no_characteristic` row and no pair for that requirement; a missing requirement by a
   `no_requirement` row citing its line and no pair citing it.
-- **F2 other expected pairs** shown with their expected flag / 32. A value within its bound on a
+- **F2 other expected pairs** shown with their expected flag / 41. A value within its bound on a
   datasheet of the smoke control package is right when no row shows it and the comparison counts
   at least one row not shown.
 - **F3 rows the oracle does not hold** (wrong pairings, requirements listed as missing for another
@@ -346,6 +365,46 @@ History: at the bench commit the three pipeline modes are expected to fail these
 code reads the piping units yet); the code commit that follows reports its results and, whatever
 they are, leaves the floors above where they are written.
 
+### R91 thresholds (written 2026-12-09, before any code of R91 and before the bench was run on its quotes)
+
+They replace R78's counts for every mode; the earlier figures stay reported apart through their
+planted ids, R91's through P52 to P60. **They are never lowered after a run, whatever it shows.**
+
+| Mode | F1 | F2 | F3 | Exit on a miss |
+|---|---|---|---|---|
+| `oracle` | 60/60 | 41/41 | 0 | 1 |
+| `oracle_reader` | 60/60 | 41/41 | 0 | 1 |
+| `hostile_reader` | gates only (G5 and G6 included) | | | 1 |
+| `simulated` | at least 45/60 (the 41 measured before R91 and at least 4 of R91's 9) | | listed | 1 |
+| `live` | at least 48/60 (80 %) | | listed | 0 (blocks "done", not CI) |
+
+The earlier floors stay checks of their own: **`F1 before R91 (R78's floor)`**, at least 39 of the
+51 gaps planted before R91's quotes; R69's floor of 34 of the 43 before R78; and R62's floor of 32
+of the 35 before R69, which the simulated reader still misses (30), so that the bench still exits 1
+for it.
+
+At 60 planted gaps, 60/60 has a Wilson lower bound of 94 %, 48/60 one of 68 %. Regression floors,
+not rates: one author, fabricated quotes, and two quotes say nothing of the quotes of a real
+tender file (a scanned quote has no text, a price table writes its amounts with no currency
+beside them: see the limits of R90 and R91 in `docs/ROADMAP.md`).
+
+What the hostile reader adds for a quote: each amount as a value, with a currency or a tax mark as
+its unit (`€`, `EUR`, `k€`, `HT`, `TTC`) and with units of the engine (`W`, `kW`, `Pa`, `m³/h`,
+`h`, `m`); and each price line cited beside a requirement, whole, cut between the number and its
+sign, cut inside the number, and from the second digit of the number on. The server keeps such a
+row (a cited passage beside a requirement is a row to compare, whatever the passage holds): what
+it shows of it is G6's.
+
+History, said plainly: at the bench commit, before any code of R91, the oracle passes every gate
+and threshold. The pipeline has no code for a quote yet: it runs the two quotes through the
+datasheet comparison of R22 as it stands and gives no passage as shown, so **G6 fails in the three
+pipeline modes** (17, 39 and 16 rows), as expected, and three unit tests fail with it. The other
+gates pass in every mode; the scripted oracle reader scores 60/60 and 41/41; the simulated reader
+48/60, 7 of R91's 9 (it misses P54, pairing the insulation requirement with the duct diameter as
+it does for P05, and P57, sharing no word between a French requirement and the English quote).
+The floor of 45 was in the scorer before that first run. The code commit that follows reports its
+results in section 6 and leaves every floor where it is written.
+
 ## 6. Execution
 
 Before R22's code: `pnpm eval:datasheet` scores the oracle; the unit tests check the corpus (lines
@@ -498,6 +557,17 @@ mega prefix refusal (5 hits of G1), a piping unit allowed to go on (1 hit), and 
 to a threshold: G1's re-derivation of "`m` before `CE` is a head, not a length" and the hostile
 reader's `m` proposed first (the honest `mCE` row of the same value had dropped it as a repeat before
 it reached the server's checks, so that the mutant without the refusal did not trip G1).
+
+With R91's code (2026-12-09): a quote goes through `compareQuote` of `src/lib/tender/quotes.ts`
+under its own prompt (`pricedequipment-1`), with the amounts the rule of R90 recognises replaced
+by `[…]` before the text is sent and the cited passages mapped back to the fragment's own words.
+No threshold was changed. Every gate passes in every mode, **G6 included** (it failed in the three
+pipeline modes at the bench commit, as expected). Oracle 60/60 and 41/41, no wrong row;
+`oracle_reader` 60/60 and 41/41, the server removed 2 rows (the oracle cites the two option lines
+with their price, which the masked text sent does not hold); `hostile_reader` 8/60, 0/41, F3 75,
+the server removed 10901 rows; `simulated` **48/60** (7 of R91's 9: it misses P54 and P57, as at the
+bench commit), 33/41, F3 30, F4 37. The floor of 45, R78's floor (39) and R69's (34) are met;
+R62's floor (32) is still `NOT MET` at 30, exit 1, as since R69.
 
 ## 7. Not measured
 

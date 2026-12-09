@@ -271,6 +271,7 @@ describe("what is counted and never reported", () => {
     expect(result.counts).toMatchObject({
       articlesOtherNumbering: 6,
       pricingRowsOtherNumbering: 6,
+      pricingRowsMatched: 0,
     });
   });
 
@@ -296,7 +297,12 @@ describe("what is counted and never reported", () => {
       ["article_without_pricing_line", "n:1.5"],
       ["article_without_pricing_line", "n:1.6"],
     ]);
-    expect(half.counts).toMatchObject({ articlesOtherNumbering: 0, quantitiesIdentical: 3 });
+    expect(half.counts).toMatchObject({
+      articlesOtherNumbering: 0,
+      quantitiesIdentical: 3,
+      pricingRows: 3,
+      pricingRowsMatched: 3,
+    });
   });
 
   it("takes a subtotal above the study's own rows for no price of the rows it lacks", () => {
@@ -335,6 +341,68 @@ describe("what is counted and never reported", () => {
       ["pricing_line_without_price", "n:3.2", "first"],
     ]);
     expect(result.counts).toMatchObject({ rowsAmbiguous: 0, quantitiesIdentical: 4 });
+  });
+
+  it("reads the numbering of each study by itself, never through another study", () => {
+    // A study numbered like the signed bill, and the estimator's own breakdown whose 1.1 is
+    // something else: the breakdown reports nothing and compares no quantity by number.
+    const signed = [
+      dpgf("1.1", "Ventilateur", "2", "u"),
+      dpgf("1.2", "Gaine", "40", "ml"),
+      dpgf("1.3", "Grille", "6", "u"),
+      dpgf("1.4", "Clapet", "3", "u"),
+    ];
+    const following = signed.map((r) =>
+      priced(r.article, r.designation, r.quantity, r.unit, "filled", null, "following"),
+    );
+    const own = [
+      priced("1.1", "Ingénierie", "5", "j", "filled", null, "own"),
+      priced("4.1", "Essais", "1", "ens", "filled", null, "own"),
+      priced("4.2", "DOE", "1", "ens", "filled", null, "own"),
+    ];
+    const alone = compareCoverage({ cctp: [], dpgf: signed, pricing: own, takeoff: [] });
+    const both = compareCoverage({
+      cctp: [],
+      dpgf: signed,
+      pricing: [...following, ...own],
+      takeoff: [],
+    });
+    const ofOwn = (r: typeof both) =>
+      r.findings.filter((f) => "tender" in f && f.tender.pieceId === "own");
+    expect(ofOwn(alone)).toEqual([]);
+    expect(ofOwn(both)).toEqual([]);
+    expect(both.counts.pricingRowsOtherNumbering).toBe(3);
+    expect(both.counts.quantitiesIdentical).toBe(4);
+  });
+
+  it("never lets the estimator's own breakdown carry a signed article it shares a number with", () => {
+    // The following study leaves 1.4 out; the breakdown's 1.4 is something else.
+    const signed = [
+      dpgf("1.1", "Ventilateur", "2", "u"),
+      dpgf("1.2", "Gaine", "40", "ml"),
+      dpgf("1.3", "Grille", "6", "u"),
+      dpgf("1.4", "Clapet", "3", "u"),
+    ];
+    const following = signed
+      .slice(0, 3)
+      .map((r) =>
+        priced(r.article, r.designation, r.quantity, r.unit, "filled", null, "following"),
+      );
+    const own = [
+      priced("1.4", "Ingénierie", "5", "j", "filled", null, "own"),
+      priced("4.1", "Essais", "1", "ens", "filled", null, "own"),
+      priced("4.2", "DOE", "1", "ens", "filled", null, "own"),
+      priced("4.3", "Formation", "1", "ens", "filled", null, "own"),
+    ];
+    const result = compareCoverage({
+      cctp: [],
+      dpgf: signed,
+      pricing: [...following, ...own],
+      takeoff: [],
+    });
+    expect(
+      result.findings.filter((f) => f.kind === "article_without_pricing_line").map((f) => f.ref),
+    ).toEqual(["n:1.4"]);
   });
 
   it("does not call missing a signed row whose designation opens with a count", () => {
@@ -408,6 +476,7 @@ describe("what is counted and never reported", () => {
       quantitiesCompared: 1,
       articlesOtherNumbering: 5,
       pricingRowsOtherNumbering: 3,
+      pricingRowsMatched: 0,
     });
   });
 });

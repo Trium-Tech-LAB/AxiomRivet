@@ -9,8 +9,11 @@ import { type DrawingRead, type Listing, reconcile } from "./reconcile";
 
 type Client = SupabaseClient<Database>;
 
-/** Contract pieces whose rows list equipment: works schedules and bills of quantities (DPGF). */
-export const LISTING_KINDS = ["schedule", "dpgf"] as const;
+/**
+ * Contract pieces whose rows list equipment: equipment schedules (lists, tables) and bills of
+ * quantities (DPGF). The works planning, kind `schedule`, is not one of them.
+ */
+export const LISTING_KINDS = ["equipment_schedule", "dpgf"] as const;
 
 const PAGE = 1000;
 /** Every row of a query, page by page (the API returns 1,000 rows at most). */
@@ -187,7 +190,7 @@ export async function listings(
     for (const tag of tagsOf(f.text))
       out.push({
         tag,
-        source: piece.get(f.document_id)?.piece_kind === "schedule" ? "schedule" : "dpgf",
+        source: piece.get(f.document_id)?.piece_kind === "equipment_schedule" ? "schedule" : "dpgf",
         documentId: f.document_id,
         label: piece.get(f.document_id)?.file_name ?? "",
         page: f.page,

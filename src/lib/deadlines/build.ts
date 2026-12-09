@@ -16,31 +16,47 @@ export const DEADLINE_FIGURES = [
 ] as const satisfies readonly Figure[];
 export type DeadlineFigure = (typeof DEADLINE_FIGURES)[number];
 
-/** What a line comes from: one of those figures, an alert of its kind, or an overdue question. */
+/**
+ * What a line comes from: one of those figures, an alert of its kind, an overdue question, or,
+ * for an account that reads the tender file, the end of a quote's validity (R91).
+ */
 export type DeadlineSource =
   | { figure: DeadlineFigure }
   | { alert: Alert["alert"] }
-  | { question: "overdue" };
+  | { question: "overdue" }
+  | { quote: "validity" };
 
 export type DeadlineLine = {
   projectId: string;
   projectName: string;
   source: DeadlineSource;
-  kind: ItemKind | "question";
+  kind: ItemKind | "question" | "tender_quote";
   id: string;
   label: string;
   on: string | null;
   detail: string | null;
 };
 
+/** A quote whose validity ends: its file name, and the supplier's reference a person recorded. */
+export type QuoteIn = {
+  pieceId: string;
+  fileName: string;
+  supplierReference: string | null;
+  validUntil: string;
+};
+
 export type QuestionIn = { id: string; number: number; partyName: string; dueOn: string };
 
-/** The lines of one project, in the order of the figures, then the alerts, then the questions. */
+/**
+ * The lines of one project, in the order of the figures, then the alerts, then the questions,
+ * then the quotes of the tender file whose validity ends.
+ */
 export function projectDeadlines(
   project: { id: string; name: string },
   lists: Record<DeadlineFigure, Item[]> | null,
   alerts: Alert[],
   overdueQuestions: QuestionIn[],
+  quotes: QuoteIn[] = [],
 ): DeadlineLine[] {
   const base = { projectId: project.id, projectName: project.name };
   const of = (i: Item) => ({ kind: i.kind, id: i.id, label: i.label, on: i.on, detail: i.detail });
@@ -60,6 +76,17 @@ export function projectDeadlines(
         label: `#${q.number} ${q.partyName}`,
         on: q.dueOn,
         detail: null,
+      }),
+    ),
+    ...quotes.map(
+      (q): DeadlineLine => ({
+        ...base,
+        source: { quote: "validity" },
+        kind: "tender_quote",
+        id: q.pieceId,
+        label: q.fileName,
+        on: q.validUntil,
+        detail: q.supplierReference,
       }),
     ),
   ];

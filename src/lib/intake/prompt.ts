@@ -2,13 +2,14 @@ import type { Prompt } from "../llm";
 import { TEXT_SAMPLE_CHARS } from "./classify";
 
 /** Version of the classification prompt; its number is the validation subject's version. */
-export const CLASSIFY_PROMPT_VERSION = "classify-1";
+export const CLASSIFY_PROMPT_VERSION = "classify-2";
 
 const SYSTEM = `You classify one file of the contract documents of a French construction work package
 (HVAC, smoke control). You get its file name, the work package codes of the project and the start
 of its text (title block, first page, or first rows of a workbook). Return:
 - kind: cctp (technical clauses), ccap (administrative clauses), dpgf (price breakdown, bill of
-  quantities, unit price schedule), drawing, schedule (works schedule), technical_note
+  quantities, unit price schedule), drawing, schedule (works planning: dates and durations),
+  equipment_schedule (list or table of equipment, of terminals or of flows), technical_note
   (calculation note, technical notice), meeting_minutes, document_list (list of the contract
   documents), or unknown when the name and the text do not show the kind;
 - work_package: one of the given codes when the file names it, else "";

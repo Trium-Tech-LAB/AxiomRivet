@@ -11,6 +11,7 @@ export const MODEL_TASKS = [
   "assistant",
   "datasheet_comparison",
   "remark_sort",
+  "offer_item_proposal",
 ] as const satisfies readonly Database["public"]["Enums"]["model_task"][];
 export type ModelTask = (typeof MODEL_TASKS)[number];
 export const OVERRIDE_TASKS = MODEL_TASKS.filter(

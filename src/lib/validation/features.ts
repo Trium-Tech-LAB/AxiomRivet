@@ -28,7 +28,10 @@ export function featureIndicative(
     | "interface_proposal"
     | "assistant"
     | "assistant_preset"
-    | "remark_sort",
+    | "remark_sort"
+    | "tender_offer_items"
+    | "tender_priced_equipment"
+    | "tender_assistant",
   promptVersion: string | null,
 ): boolean {
   const number = /^[a-z]+-([0-9]{1,6})$/.exec(promptVersion ?? "")?.[1];

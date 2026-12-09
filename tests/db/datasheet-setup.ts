@@ -48,7 +48,9 @@ export async function writeRequirement(
       ...quantity(first?.quantity ?? null),
     }),
   );
-  for (const v of rest)
+  // The database proposes no revision of a decided requirement: a revision the bench leaves
+  // pending has no row here, and the version validated before it stays the one in force.
+  for (const v of rest.filter((x) => x.status !== "proposed"))
     version = await must(
       db.rpc("decide_requirement", {
         p_revises_id: version,

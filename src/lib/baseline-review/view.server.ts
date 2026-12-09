@@ -88,6 +88,8 @@ export type FindingView = {
   triage: TriageView | null;
   /** A changed finding: the triage its earlier form had. */
   earlier: TriageView | null;
+  /** The checks of the studies a person created from this finding (audit lot 5), oldest first. */
+  checks: string[];
 };
 
 export type StepView = {
@@ -296,6 +298,15 @@ export async function readRun(user: Client, reviewId: string): Promise<RunView |
       .order("seq")
       .range(from, to),
   );
+  const created = await allIn(keys, (chunk, from, to) =>
+    user
+      .from("baseline_finding_check")
+      .select("finding_key, check_id")
+      .eq("project_id", r.project_id)
+      .in("finding_key", chunk)
+      .order("seq")
+      .range(from, to),
+  );
   // A changed finding shows the triage of its earlier form: the rows of the same kind and object.
   // Matched here, never in a filter: an object key is text read from a piece.
   const objects = new Set(findings.map((f) => `${f.kind}|${f.object_key}`));
@@ -393,6 +404,7 @@ export async function readRun(user: Client, reviewId: string): Promise<RunView |
       change: comparison.changes.get(f.id) ?? "new",
       triage: row(current),
       earlier: row(earlier),
+      checks: created.filter((c) => c.finding_key === f.finding_key).map((c) => c.check_id),
     };
   });
   const passes = r.passes as ReviewPass[];

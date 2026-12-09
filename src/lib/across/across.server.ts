@@ -156,7 +156,11 @@ export async function compareReturns(
     // A remark linked from the previous return (proposed or confirmed) has an earlier occurrence.
     const linkedTo = new Set(view.links.filter((l) => l.state !== "rejected").map((l) => l.toId));
     for (const [index, ret] of view.returns.entries()) {
-      const previous = index > 0 ? view.returns[index - 1] : undefined;
+      // The previous index: an index may be returned by several files.
+      const previous = view.returns
+        .slice(0, index)
+        .reverse()
+        .find((r) => r.revision !== ret.revision);
       const base: ReturnComparison = {
         returnId: ret.id,
         documentCode: chain.documentCode,

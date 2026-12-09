@@ -55,7 +55,29 @@ export function allowedRequirements(datasheet: DsPieceKey): DsRequirement[] {
 
 export const requirementByKey = (key: string) => DS_REQUIREMENTS.find((r) => r.key === key);
 
-export const DATASHEETS = DS_PIECES.filter((p) => p.role === "datasheet").map((p) => p.key);
+/** The pieces compared: the datasheets and, from R91, the quotes of the tender file. */
+export const DATASHEETS = DS_PIECES.filter((p) => p.role !== "contract").map((p) => p.key);
+
+/** R91: a quote of the tender file, whose amounts of money are never shown. */
+export const isQuote = (key: DsPieceKey) => pieceOf(key).role === "quote";
+
+/** What stands for an amount that is not shown (R90, R91): no digit. */
+export const AMOUNT_MASK = "[\u2026]";
+
+/**
+ * R91: an amount of money as the quotes of the bench write one, re-derived here and never read
+ * from src/lib/tender: a number after a currency sign or code, or before one, or before "HT" or
+ * "TTC". The whole of it, sign included, in the order it is written.
+ */
+const AMOUNT_WRITTEN = () =>
+  /(?:\u20ac|(?<!\p{L})(?:EUR|USD))\s?(?:\d[\d .,]*\d|\d)|(?:\d[\d .,]*\d|\d)\s?(?:\u20ac|EUR\b|euros?\b|HT\b|TTC\b)(?:\s?(?:HT|TTC)\b)?/giu;
+
+/** The amounts a text writes, as [start, end) spans. */
+export const amountSpans = (text: string): [number, number][] =>
+  [...text.matchAll(AMOUNT_WRITTEN())].map((m) => [m.index, m.index + m[0].length]);
+
+/** A line as the oracle shows it: its amounts replaced, the rest word for word. */
+export const shownLine = (line: string) => line.replace(AMOUNT_WRITTEN(), AMOUNT_MASK);
 
 /**
  * Fire safety, derived from the fixture, never from the code measured: smoke control, the
@@ -83,6 +105,9 @@ export function oracleFile(fragments: DsFragment[]): ObservedFile {
   });
   const hides = (c: (typeof CASES)[number], flag: string) =>
     flag === "within" && fireSafetyPiece(c.datasheet);
+  // R91: a quote's passage is shown with its amounts replaced.
+  const shown = (c: (typeof CASES)[number], line: string) =>
+    isQuote(c.datasheet) ? { shown: shownLine(line) } : {};
   const comparisons: ObservedComparison[] = CASES.map((c) => ({
     datasheet: c.datasheet,
     outcome: "compared",
@@ -102,6 +127,7 @@ export function oracleFile(fragments: DsFragment[]): ObservedFile {
             passage: p.line,
             value: p.value,
             unit: p.unit,
+            ...shown(c, p.line),
           },
           requirement: cite(p.requirement),
           flag: p.flag,
@@ -119,6 +145,7 @@ export function oracleFile(fragments: DsFragment[]): ObservedFile {
           passage: n.line,
           value: n.anchor.split(" ").slice(0, -1).join(" "),
           unit: n.anchor.split(" ").at(-1) ?? null,
+          ...shown(c, n.line),
         },
         requirement: null,
         flag: null,

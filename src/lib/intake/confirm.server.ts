@@ -39,6 +39,8 @@ export type ConfirmOutcome = {
   id: string;
   ok: boolean;
   duplicate?: boolean;
+  /** Received without being read: the PDF has no text layer. */
+  unread?: boolean;
   documentId?: string;
   /** Packages left unlinked until a person confirms what an external party will read (R11). */
   pendingLinks?: PendingLink[];
@@ -123,6 +125,8 @@ export async function confirmIntake(
           workPackageIds: item.workPackageIds,
           dpgf: item.kind === "dpgf" ? item.dpgf : null,
           supersededBy,
+          // The person saw "may be a scan" on the row and kept it.
+          acceptUnread: true,
         },
       );
     } catch (error) {
@@ -136,6 +140,7 @@ export async function confirmIntake(
         id: item.id,
         ok: true,
         duplicate: result.duplicate,
+        unread: result.unread,
         documentId: result.documentId,
         pendingLinks: result.pendingLinks,
       });

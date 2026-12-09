@@ -2,7 +2,7 @@
 // may be compared with, one bounded model call, and the checks the server applies to what comes
 // back. Pure: the database access lives in compare.server.ts; the bench calls this directly.
 import { locatePassage, MIN_PASSAGE_CHARS, norm } from "../assessment/verify";
-import { type DatasheetModel, LlmError, type TokenUsage } from "../llm";
+import { type DatasheetModel, LlmError, type Prompt, type TokenUsage } from "../llm";
 import {
   datasheetUnitKind,
   foldUnit,
@@ -21,6 +21,7 @@ import { buildDatasheetPrompt } from "./prompt";
 import type {
   ComparisonOutcome,
   DatasheetFlag,
+  DatasheetInput,
   DatasheetRowKind,
   DocumentLanguage,
   RequirementQuantity,
@@ -32,7 +33,7 @@ export const MAX_REQUIREMENTS = 60;
 /** One decision on a requirement, in `seq` order. */
 export type RegisterVersion = {
   id: string;
-  status: "proposed" | "validated" | "rejected";
+  status: "proposed" | "validated" | "rejected" | "withdrawn";
   text: string;
   passage: string | null;
   /** The document of the fragment the version cites; null when it cites a clause of a standard. */
@@ -74,7 +75,13 @@ const wordsOf = (text: string) =>
  */
 export function selectRequirements(
   register: RegisterRequirement[],
-  scope: { inBaseline: ReadonlySet<string>; workPackageId: string | null; datasheetText: string },
+  scope: {
+    inBaseline: ReadonlySet<string>;
+    workPackageId: string | null;
+    /** R91: a quote prices equipment of several work packages; theirs are compared too. */
+    workPackageIds?: ReadonlySet<string>;
+    datasheetText: string;
+  },
 ): Candidate[] {
   const candidates = register.flatMap((r) => {
     const decided =
@@ -83,7 +90,12 @@ export function selectRequirements(
         : r.versions.filter((v) => v.status !== "proposed").at(-1);
     if (decided?.status !== "validated" || !decided.passage || !decided.documentId) return [];
     if (!scope.inBaseline.has(decided.documentId)) return [];
-    if (r.workPackageId !== null && r.workPackageId !== scope.workPackageId) return [];
+    if (
+      r.workPackageId !== null &&
+      r.workPackageId !== scope.workPackageId &&
+      !scope.workPackageIds?.has(r.workPackageId)
+    )
+      return [];
     const { id: versionId, text, passage, quantity } = decided;
     return [{ requirementId: r.id, versionId, text, passage, quantity }];
   });
@@ -377,6 +389,8 @@ export async function compareDatasheet(
     fragments: { id: string; text: string }[];
     requirements: Candidate[];
   },
+  /** R91: a quote of the tender file is read under a prompt of its own; the checks are these. */
+  prompt: (input: DatasheetInput) => Prompt = buildDatasheetPrompt,
 ): Promise<Comparison> {
   const sent = {
     fragments: input.fragments.map((f) => f.id),
@@ -392,7 +406,7 @@ export async function compareDatasheet(
   };
   let answer: Awaited<ReturnType<DatasheetModel["compareDatasheet"]>>;
   try {
-    answer = await model.compareDatasheet(buildDatasheetPrompt(aliased), aliased);
+    answer = await model.compareDatasheet(prompt(aliased), aliased);
   } catch (error) {
     if (error instanceof LlmError) return { outcome: "model_error", rows: [], removed: 0, sent };
     throw error;

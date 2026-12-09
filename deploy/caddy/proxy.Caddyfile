@@ -30,6 +30,12 @@ https://{$AXR_SITE_NAME}:{$AXR_HTTPS_PORT} {
 	handle @signed_download {
 		reverse_proxy {$AXR_SUPABASE_UPSTREAM}
 	}
+	# The public page's presentation video (docs/DEPLOY.md, "Presentation video"): the files the
+	# operator put in AXR_DATA/media, read-only, served as they are, never listed.
+	handle_path /media/* {
+		root * /srv/media
+		file_server
+	}
 	handle {
 		reverse_proxy {$AXR_APP_UPSTREAM}
 	}
