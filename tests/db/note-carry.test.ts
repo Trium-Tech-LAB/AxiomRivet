@@ -1,12 +1,16 @@
+import ExcelJS from "exceljs";
 import { beforeAll, describe, expect, it } from "vitest";
+import { translate } from "@/i18n";
+import { findBannedWords } from "@/i18n/banned-words";
 import { carryLines, readNoteCarry } from "@/lib/calc-note/carry.server";
 import { readCalculationNote } from "@/lib/calc-note/read";
 import { runCheck } from "@/lib/checks/run.server";
 import { importExecutionFile } from "@/lib/execution/import.server";
+import { buildResponseSheet } from "@/lib/export.server";
 import { CARRY_A, CARRY_B, carryNote } from "../fixtures/carry-notes";
 import { addExternal } from "./access-setup";
 import { done, ok, projectWithAirVelocity } from "./checks-setup";
-import { type Db, newUser, serviceClient } from "./helpers";
+import { type Db, newUser, ownerSql, serviceClient } from "./helpers";
 import { event, must, newEntry } from "./register-setup";
 
 // R96: a note's inventory carried over to its next index. Nothing of B exists before a person
@@ -528,6 +532,52 @@ describe("a check computed again on the next index (R96)", () => {
     expect(
       code(await owner.db.rpc("set_up_carried_check", { p_document_id: b, p_earlier_check_id: k })),
     ).toBe("AR215");
+  });
+
+  it("says in the checks export which index a check's inputs were carried from", async () => {
+    for (const locale of ["en", "fr"] as const) {
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load((await buildResponseSheet(owner.db, projectId, locale)) as never);
+      const sheet = workbook.getWorksheet(translate(locale, "export.checksSheet"));
+      if (!sheet) throw new Error("no sheet of checks");
+      const inputs: string[] = [];
+      sheet.eachRow((row) => inputs.push(String((row.values as unknown[])[7] ?? "")));
+      const label = translate(locale, "export.carriedInputs", { index: "A" });
+      expect(label).not.toBe("");
+      expect(inputs.filter((cell) => cell.startsWith(label))).toHaveLength(1);
+      for (const cell of inputs) expect(findBannedWords(cell), cell).toEqual([]);
+    }
+  });
+
+  it("puts the carried lines in the sampled audit's population", async () => {
+    const population = ok(
+      await serviceClient().rpc("audit_population", {
+        p_project_id: projectId,
+        p_period_start: new Date(Date.now() - 3_600_000).toISOString(),
+        p_period_end: new Date(Date.now() + 3_600_000).toISOString(),
+      }),
+    );
+    const carried = ok(
+      await owner.db.from("note_item_carry").select("row_id").eq("document_id", b),
+    ).map((c) => c.row_id);
+    expect(carried).toHaveLength(2);
+    for (const rowId of carried)
+      expect(population.find((p) => p.result_id === rowId)).toMatchObject({
+        result_kind: "note_item",
+        subject_key: "note_carry_over",
+      });
+  });
+
+  it("blocks the set-up once a later version of the rule runs", () => {
+    // In a transaction rolled back, so that no other test sees the rule revised.
+    const out = ownerSql(`begin;
+      insert into public.validation_subject (kind, key, version, fire_safety, enabled, rule)
+        select 'rule', 'threshold', max(version) + 1, false, true, 'threshold'
+        from public.validation_subject where kind = 'rule' and rule = 'threshold';
+      select public.note_carry_check_reason('${b}', '${kStale}');
+      rollback;`).split("\n");
+    expect(out).toContain("stale");
+    expect(ownerSql(`select public.note_carry_check_reason('${b}', '${kStale}')`)).toBe("");
   });
 
   it("refuses a result on a note a later index superseded", async () => {

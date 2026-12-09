@@ -41,10 +41,19 @@ for (const locale of ["en", "fr"] as const) {
 
     const owner = await newUser();
     const { projectId, requirementId } = await projectWithAirVelocity(owner.db);
+    // Returning a note for revision is a checker's action.
+    const checker = await newUser();
+    ok(
+      await owner.db.rpc("grant_role", {
+        p_project_id: projectId,
+        p_email: checker.email,
+        p_role: "checker",
+      }),
+    );
     const entryId = await newEntry(owner.db, projectId, "NDC-CR", { kind: "calculation_note" });
     const imported = async (index: string, rows: typeof CARRY_A) => {
       if (index !== "A")
-        done(await event(owner.db, entryId, "verification_returned", { reason: "Revise G2" }));
+        done(await event(checker.db, entryId, "verification_returned", { reason: "Revise G2" }));
       done(await event(owner.db, entryId, "drafted", { index }));
       const r = await importExecutionFile(
         owner.db,
