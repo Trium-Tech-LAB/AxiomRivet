@@ -132,7 +132,7 @@ export async function readExchanges(
   const packageIds = must(packages).map((p) => p.id);
   const [comments, impacts] = await Promise.all([
     commentIds.length
-      ? supabase.from("comment").select("id, original_text").in("id", commentIds)
+      ? supabase.from("comment").select("id, original_text, ordinal").in("id", commentIds)
       : { data: [], error: null },
     packageIds.length
       ? supabase
@@ -147,6 +147,11 @@ export async function readExchanges(
     : [];
   const entryOf = new Map(impacted.map((e) => [e.id, e]));
   const textOf = new Map(must(comments).map((c) => [c.id, c.original_text]));
+  // The remarks of a package in the order of their sheet: the embedded rows come in no set order.
+  const ordinalOf = new Map(must(comments).map((c) => [c.id, c.ordinal]));
+  const bySheet = (a: { comment_id: string }, b: { comment_id: string }) =>
+    (ordinalOf.get(a.comment_id) ?? 0) - (ordinalOf.get(b.comment_id) ?? 0) ||
+    a.comment_id.localeCompare(b.comment_id);
 
   // An execution document of the entry at that index holding these very bytes: a later deposit
   // under the same index is unread until its own bytes are imported.
@@ -235,7 +240,7 @@ export async function readExchanges(
         returnDocumentId: p.return_document_id,
         at: p.created_at,
         remarks: together.concat(
-          p.rework_package_remark.map((r) => ({
+          [...p.rework_package_remark].sort(bySheet).map((r) => ({
             id: r.comment_id,
             text: textOf.get(r.comment_id) ?? "",
             impacts: must(impacts)
