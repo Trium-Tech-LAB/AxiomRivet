@@ -53,6 +53,7 @@ import { Route as AppProjectsProjectIdOfficeRouteImport } from './routes/_app/pr
 import { Route as AppProjectsProjectIdOrdersRouteImport } from './routes/_app/projects.$projectId_.orders'
 import { Route as AppProjectsProjectIdPartiesRouteImport } from './routes/_app/projects.$projectId_.parties'
 import { Route as AppProjectsProjectIdPmQuestionsRouteImport } from './routes/_app/projects.$projectId_.pm-questions'
+import { Route as AppProjectsProjectIdPointsRouteImport } from './routes/_app/projects.$projectId_.points'
 import { Route as AppProjectsProjectIdPrecedenceRouteImport } from './routes/_app/projects.$projectId_.precedence'
 import { Route as AppProjectsProjectIdQuestionsRouteImport } from './routes/_app/projects.$projectId_.questions'
 import { Route as AppProjectsProjectIdReferencesRouteImport } from './routes/_app/projects.$projectId_.references'
@@ -313,6 +314,12 @@ const AppProjectsProjectIdPmQuestionsRoute =
     path: '/projects/$projectId/pm-questions',
     getParentRoute: () => AppRoute,
   } as any)
+const AppProjectsProjectIdPointsRoute =
+  AppProjectsProjectIdPointsRouteImport.update({
+    id: '/projects/$projectId_/points',
+    path: '/projects/$projectId/points',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjectsProjectIdPrecedenceRoute =
   AppProjectsProjectIdPrecedenceRouteImport.update({
     id: '/projects/$projectId_/precedence',
@@ -442,6 +449,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/orders': typeof AppProjectsProjectIdOrdersRoute
   '/projects/$projectId/parties': typeof AppProjectsProjectIdPartiesRoute
   '/projects/$projectId/pm-questions': typeof AppProjectsProjectIdPmQuestionsRoute
+  '/projects/$projectId/points': typeof AppProjectsProjectIdPointsRoute
   '/projects/$projectId/precedence': typeof AppProjectsProjectIdPrecedenceRoute
   '/projects/$projectId/questions': typeof AppProjectsProjectIdQuestionsRoute
   '/projects/$projectId/references': typeof AppProjectsProjectIdReferencesRoute
@@ -501,6 +509,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId/orders': typeof AppProjectsProjectIdOrdersRoute
   '/projects/$projectId/parties': typeof AppProjectsProjectIdPartiesRoute
   '/projects/$projectId/pm-questions': typeof AppProjectsProjectIdPmQuestionsRoute
+  '/projects/$projectId/points': typeof AppProjectsProjectIdPointsRoute
   '/projects/$projectId/precedence': typeof AppProjectsProjectIdPrecedenceRoute
   '/projects/$projectId/questions': typeof AppProjectsProjectIdQuestionsRoute
   '/projects/$projectId/references': typeof AppProjectsProjectIdReferencesRoute
@@ -562,6 +571,7 @@ export interface FileRoutesById {
   '/_app/projects/$projectId_/orders': typeof AppProjectsProjectIdOrdersRoute
   '/_app/projects/$projectId_/parties': typeof AppProjectsProjectIdPartiesRoute
   '/_app/projects/$projectId_/pm-questions': typeof AppProjectsProjectIdPmQuestionsRoute
+  '/_app/projects/$projectId_/points': typeof AppProjectsProjectIdPointsRoute
   '/_app/projects/$projectId_/precedence': typeof AppProjectsProjectIdPrecedenceRoute
   '/_app/projects/$projectId_/questions': typeof AppProjectsProjectIdQuestionsRoute
   '/_app/projects/$projectId_/references': typeof AppProjectsProjectIdReferencesRoute
@@ -623,6 +633,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/orders'
     | '/projects/$projectId/parties'
     | '/projects/$projectId/pm-questions'
+    | '/projects/$projectId/points'
     | '/projects/$projectId/precedence'
     | '/projects/$projectId/questions'
     | '/projects/$projectId/references'
@@ -682,6 +693,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/orders'
     | '/projects/$projectId/parties'
     | '/projects/$projectId/pm-questions'
+    | '/projects/$projectId/points'
     | '/projects/$projectId/precedence'
     | '/projects/$projectId/questions'
     | '/projects/$projectId/references'
@@ -742,6 +754,7 @@ export interface FileRouteTypes {
     | '/_app/projects/$projectId_/orders'
     | '/_app/projects/$projectId_/parties'
     | '/_app/projects/$projectId_/pm-questions'
+    | '/_app/projects/$projectId_/points'
     | '/_app/projects/$projectId_/precedence'
     | '/_app/projects/$projectId_/questions'
     | '/_app/projects/$projectId_/references'
@@ -1079,6 +1092,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsProjectIdPmQuestionsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/$projectId_/points': {
+      id: '/_app/projects/$projectId_/points'
+      path: '/projects/$projectId/points'
+      fullPath: '/projects/$projectId/points'
+      preLoaderRoute: typeof AppProjectsProjectIdPointsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projects/$projectId_/precedence': {
       id: '/_app/projects/$projectId_/precedence'
       path: '/projects/$projectId/precedence'
@@ -1217,6 +1237,7 @@ interface AppRouteChildren {
   AppProjectsProjectIdOrdersRoute: typeof AppProjectsProjectIdOrdersRoute
   AppProjectsProjectIdPartiesRoute: typeof AppProjectsProjectIdPartiesRoute
   AppProjectsProjectIdPmQuestionsRoute: typeof AppProjectsProjectIdPmQuestionsRoute
+  AppProjectsProjectIdPointsRoute: typeof AppProjectsProjectIdPointsRoute
   AppProjectsProjectIdPrecedenceRoute: typeof AppProjectsProjectIdPrecedenceRoute
   AppProjectsProjectIdQuestionsRoute: typeof AppProjectsProjectIdQuestionsRoute
   AppProjectsProjectIdReferencesRoute: typeof AppProjectsProjectIdReferencesRoute
@@ -1272,6 +1293,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProjectsProjectIdOrdersRoute: AppProjectsProjectIdOrdersRoute,
   AppProjectsProjectIdPartiesRoute: AppProjectsProjectIdPartiesRoute,
   AppProjectsProjectIdPmQuestionsRoute: AppProjectsProjectIdPmQuestionsRoute,
+  AppProjectsProjectIdPointsRoute: AppProjectsProjectIdPointsRoute,
   AppProjectsProjectIdPrecedenceRoute: AppProjectsProjectIdPrecedenceRoute,
   AppProjectsProjectIdQuestionsRoute: AppProjectsProjectIdQuestionsRoute,
   AppProjectsProjectIdReferencesRoute: AppProjectsProjectIdReferencesRoute,

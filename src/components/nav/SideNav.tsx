@@ -9,6 +9,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   Compass,
+  Cpu,
   Droplets,
   Fan,
   FilePen,
@@ -144,6 +145,7 @@ const PROJECT_GROUPS: ProjectGroup[] = [
       p("fire-detection", "fireDetection.open", Siren, { trades: ["low_current"] }),
       p("sprinkler", "sprinklerInstallations.open", Droplets, { trades: ["sprinkler"] }),
       p("loads", "loads.open", PlugZap, { trades: ["electrical_power"] }),
+      p("points", "points.open", Cpu),
     ],
   },
   {

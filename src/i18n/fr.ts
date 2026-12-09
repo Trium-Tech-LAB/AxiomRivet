@@ -2020,6 +2020,7 @@ export const fr: Messages = {
       fire_detection_reconciliation_item: "Élément du rapprochement du SSI",
       sprinkler_reconciliation_item: "Élément du rapprochement des installations sprinkler",
       load_reconciliation_item: "Élément du rapprochement des puissances électriques",
+      points_reconciliation_item: "Élément du rapprochement de la liste de points",
       baseline_finding: "Constat d'une revue de la base marché",
       remark_sort: "Tri proposé d'une remarque",
     },
@@ -2815,6 +2816,7 @@ export const fr: Messages = {
       calculation_note: "Note de calcul",
       datasheet: "Fiche technique",
       method_statement: "Procédure d'exécution",
+      points_list: "Liste de points",
       other: "Autre",
     },
     events: {
@@ -3280,6 +3282,69 @@ export const fr: Messages = {
       not_sought: "Repère illisible par le modèle du projet : non cherché",
     },
   },
+  points: {
+    open: "Liste de points",
+    title: "Liste de points face à la liste des équipements",
+    intro:
+      "Chaque liste de points en vigueur (gestion technique du bâtiment) est lue par la colonne des repères qu'une personne a choisie, puis rapprochée de la liste des équipements dans les deux sens, pour la seule présence de chaque repère : une ligne des lots que la liste couvre qu'aucune ligne de la liste ne nomme, et un repère qu'une ligne nomme et qui n'est sur aucune ligne que vous lisez. Un repère n'est lu que dans la colonne des repères. Seuls les écarts possibles sont listés, chacun avec ses sources ; ce qui est trouvé est compté, jamais listé ; rien ici n'est un résultat de vérification.",
+    indicative: "Non validé, résultat indicatif : une personne revoit chaque ligne.",
+    fireSafety:
+      "Les équipements d'un lot désenfumage, détection incendie ou sprinklage sont listés de la même façon : écarts possibles seulement.",
+    external:
+      "Le rapprochement de la liste de points est lu par les comptes de l'entreprise sur ce projet.",
+    noPattern:
+      "Aucun modèle de repère n'est défini pour ce projet : aucun repère n'est lu, chaque ligne de la liste est non lue et chaque équipement non cherché.",
+    noReading:
+      "Vous ne lisez aucune liste de points en vigueur dont la colonne des repères est choisie : rien n'est cherché dans une liste de points.",
+    source: "{document}, cellule {cell}",
+    lists: {
+      title: "Listes de points lues",
+      none: "Aucun document en vigueur du registre que vous lisez n'est une liste de points.",
+      notMapped: "Sa colonne des repères n'est pas encore choisie : la liste n'est pas lue.",
+      reading:
+        "Lue sur la feuille {sheet}, repères en colonne {column}, en-tête en ligne {header} ; doit nommer les équipements de {packages}.",
+    },
+    form: {
+      title: "Lire {document}",
+      sheet: "Feuille",
+      headerRow: "Ligne d'en-tête (0 : aucune)",
+      tagColumn: "Colonne des repères",
+      scope: "Équipements qu'elle doit nommer",
+      record: "Lire la liste",
+    },
+    errors: {
+      forbidden:
+        "Vous ne pouvez pas lire cette liste : une personne de l'entreprise ayant un rôle sur son lot le peut.",
+      unreadableFile: "Le fichier conservé n'a pas pu être lu.",
+      unknownSheet: "Le fichier n'a pas de feuille de ce nom contenant une valeur.",
+      rowsDiffer:
+        "Les lignes lues ne sont pas celles de la feuille telle qu'importée : la lecture est refusée.",
+      noRows: "Aucune ligne sous la ligne d'en-tête ne contient de valeur.",
+    },
+    counts: {
+      title: "Comptés",
+      inScope: "{count} lignes d'équipement des lots que les listes couvrent",
+      found: "{count} nommées dans une liste",
+      outOfScope: "{count} lignes d'autres lots, non cherchées",
+      rows: "{count} lignes de liste lues, {tagged} avec un repère",
+      tags: "{count} repères nommés, {onList} sur une ligne que vous lisez",
+    },
+    gaps: {
+      empty: "Rien de listé par ce rapprochement, ce qui ne veut pas dire qu'il n'y a aucun écart.",
+      line_not_in_points: "Sur la liste des équipements, dans aucune liste de points",
+      points_not_on_list:
+        "Dans une liste de points, sur aucune ligne de la liste des équipements que vous lisez",
+      shared_tag: "Nommé dans une liste de points, repère commun à des lignes de plusieurs lots",
+      row_not_read: "Lignes de liste dont la cellule du repère n'est pas lue",
+      not_sought: "Repère illisible par le modèle du projet : non cherché",
+    },
+    reasons: {
+      no_tag: "Aucun repère lisible par le modèle du projet dans la cellule",
+      empty: "Cellule du repère vide",
+      merged: "Cellule du repère fusionnée avec une autre",
+      unreadable: "Cellule du repère illisible (valeur d'erreur, ou trop longue)",
+    },
+  },
   lateReturns: {
     open: "Retours de visa en retard",
     title: "Les retours de visa en retard du maître d'œuvre",
@@ -3687,6 +3752,7 @@ export const fr: Messages = {
       fire_detection_reconciliation: "Rapprochement du SSI",
       sprinkler_reconciliation: "Rapprochement des installations sprinkler",
       trade_loads_reconciliation: "Puissances électriques rapprochées entre lots",
+      trade_points_reconciliation: "Liste de points rapprochée de la liste des équipements",
       tag_reading: "Repères lus sur un plan",
       remark_sort: "Tri proposé des remarques retournées",
     },

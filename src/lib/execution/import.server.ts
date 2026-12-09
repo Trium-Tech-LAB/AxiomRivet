@@ -10,6 +10,7 @@ import { parseAnnotatedPdf } from "../comments/pdf";
 import type { Reconciliation } from "../comments/types";
 import type { Database } from "../database.types";
 import { type Importer, importerOf } from "../imports/importer.server";
+import { readPointsList } from "../points/sheet";
 import { sha256, type UploadErrorCode } from "../specification/import.server";
 import { detectLanguage } from "../specification/language";
 import {
@@ -76,6 +77,12 @@ async function readExecution(bytes: Uint8Array, kind: RegisterKind): Promise<Rea
   if (kind === "calculation_note") {
     const note = await readCalculationNote(bytes);
     return { fragments: note.fragments, sourceEntries: null, notRead: note.unreadable };
+  }
+  // R100, part 2: an .xlsx only, one fragment per row; its tag column is mapped afterwards.
+  if (kind === "points_list") {
+    const list = await readPointsList(bytes);
+    if (list.fragments.length === 0) throw new ImportError("emptyDocument");
+    return { fragments: list.fragments, sourceEntries: null, notRead: list.notRead };
   }
   return { fragments: await splitSpecification(bytes), sourceEntries: null, notRead: [] };
 }

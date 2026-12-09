@@ -19,6 +19,7 @@ export const RESULT_KINDS = [
   "sprinkler_reconciliation_item",
   "baseline_finding",
   "load_reconciliation_item",
+  "points_reconciliation_item",
 ] as const;
 /** Results computed when read, reported through send_item_feedback with what was displayed. */
 export const COMPUTED_KINDS = [
@@ -28,6 +29,7 @@ export const COMPUTED_KINDS = [
   "fire_detection_reconciliation_item",
   "sprinkler_reconciliation_item",
   "load_reconciliation_item",
+  "points_reconciliation_item",
 ] as const;
 /**
  * The lists of the smoke control reconciliation (R27) whose items may be reported; the emergency
@@ -72,6 +74,17 @@ export const LOAD_LISTS = [
   "stated_not_in_balance",
   "balance_not_on_list",
   "powers_differ",
+  "not_sought",
+] as const;
+/**
+ * The lists of the control points list set against the equipment list (R100, part 2;
+ * public.send_points_feedback). Kept in step with POINTS_LISTS of src/lib/points/reconcile.ts.
+ */
+export const POINTS_LISTS = [
+  "line_not_in_points",
+  "points_not_on_list",
+  "shared_tag",
+  "row_not_read",
   "not_sought",
 ] as const;
 export const FEEDBACK_CATEGORIES = ["wrong", "missed", "unclear"] as const;
