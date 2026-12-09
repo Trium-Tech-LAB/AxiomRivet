@@ -43,6 +43,33 @@ The population of each (subject, stratum) is counted at the draw and stored with
 (`sampled_audit_stratum`): the report never reads the live population, so it stays the same once a
 subject is disabled or results are added.
 
+## The tender file (R89b)
+
+The findings of the tender file (R87, R88) are **not** in this population. A regulatory officer
+reads the campaigns above and may not read the tender file, and the operator's key, which draws
+and reports them, never does. They have campaigns of their own (`create_tender_sampled_audit`),
+in tables of the tender file, drawn and reviewed on the screen `tender-audit` only by the
+administrators and regulatory officers who read the tender file. `pnpm audit:sample` neither
+draws nor reports them.
+
+| Result | Subject | Stratum |
+|---|---|---|
+| Finding of the comparison with the signed baseline (R87) | `tender_documents_as_priced`, version 1 | `finding`: a gap; `other`: a line listed for information |
+| Finding of the pricing coverage (R88) | `tender_pricing_coverage`, version 1 | the same |
+
+- A reading records its findings again each time it runs. Findings of the same kind, object and
+  key (the same object on the same text) are one result, drawn once: the first one recorded, in
+  the campaign whose period holds it.
+- Sizes: 15 `finding`, 5 `other`, per pass and campaign. The seed is drawn by the database;
+  nobody gives one, the operator included, so every campaign counts.
+- **No `no_gap` stratum, so no miss rate.** A reading keeps counts of what it found nothing on
+  (pairs recorded identical, articles matched to a priced row), not one row per article, and a
+  count cannot be drawn. This audit estimates the false-alarm rate of the gaps, and on the lines
+  listed for information the share that should have been gaps. A `missed` verdict on a gap is
+  counted and enters no rate, as above. The guideline for the validator below cannot be met by
+  this audit: the maintainer decides whether a pass can be considered on false alarms alone, or
+  whether the readings must first keep a row per matched article.
+
 ## Sample sizes, per subject and stratum
 
 | Stratum | Default | Why |

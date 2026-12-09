@@ -1926,10 +1926,26 @@ As built (2026-12-09), the points this section left open:
   the tender file. Its row is read like every feedback row, by the administrators, who all read
   the tender file, and by the server's own key: a comment holds what a person typed, and nothing
   is copied into it from the finding.
-- **Not built in this step: the sampled audit of R5b for these findings**, drawn and reviewed
-  only by accounts that read the tender file. It needs a campaign that the audit's own readers
-  (administrators and compliance officers, who may not read the tender file) do not see; it
-  comes as a step of its own (R89b), built next, before R90.
+- **The sampled audit of R5b for these findings (R89b, 2026-12-09)** is drawn and reviewed only
+  by the administrators and regulatory officers of the project who read the tender file: the
+  roles of every audit of R5b, less those who do not read it. Its campaigns are not rows of the
+  audit of R5b, which a regulatory officer who does not read the tender file reads, and which the
+  server's own key draws and reports: they live in tables of the tender file
+  (`tender_sampled_audit` and its strata, items and verdicts), closed to the server's own key,
+  their rows of the audit trail read by readers of the tender file only. A campaign of R5b never
+  draws a finding of the tender file, and `pnpm audit:sample` cannot draw or report one of
+  these: the counts are read on the screen `tender-audit`.
+  - *What is drawn.* The findings of the two passes, each once: a later reading that finds the
+    same object on the same text records the finding again, and it is the same result, drawn
+    where it first appeared. Fifteen gaps and five lines listed for information per pass and
+    campaign, by a seed the database draws and nobody gives.
+  - *What it does not measure.* A reading keeps only counts of what it found nothing on (pairs
+    recorded identical, articles matched), not a row per article, so no seed can draw them:
+    this audit gives a rate of false alarms and **no rate of misses**. The guideline of
+    `evals/AUDIT.md` for considering a feature for `validated` (sixty results without a gap
+    reviewed, none missed) cannot be met by it. Whether a pass may be validated on false alarms
+    alone, or whether the readings should keep a row per matched article so that they can be
+    drawn, is the maintainer's decision; nothing is validated meanwhile.
 - **Refusals that tell nothing.** An account that does not read the tender file is refused a
   status or a feedback on a finding in the same words whether the identifier it gave is a
   finding or not.

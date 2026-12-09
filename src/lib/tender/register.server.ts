@@ -147,11 +147,11 @@ async function standings(supabase: Client, projectId: string) {
 }
 
 /** The sources of some findings, each under the name of its piece. */
-async function withSources(
+export async function withSources<T extends { id: string }>(
   supabase: Client,
   projectId: string,
-  rows: Row[],
-): Promise<RegisterFinding[]> {
+  rows: T[],
+): Promise<(T & { sources: RegisterSource[] })[]> {
   const sources = await allIn(
     rows.map((r) => r.id),
     (chunk, from, to) =>

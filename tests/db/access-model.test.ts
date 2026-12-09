@@ -277,6 +277,11 @@ function do1Expected(): Record<string, string[]> {
     "tender_reader",
     "tender_reading",
     "tender_reading_pair",
+    // R89b: the sampled audit of the tender file's findings (tender-audit.test.ts).
+    "tender_sampled_audit",
+    "tender_sampled_audit_item",
+    "tender_sampled_audit_stratum",
+    "tender_sampled_audit_verdict",
     "thread_link",
     "totp_code_use",
     "validation_decision",

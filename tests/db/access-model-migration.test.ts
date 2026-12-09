@@ -295,7 +295,8 @@ describe("the catalog (design test 2)", () => {
         'require_tender_writer', 'grant_tender_reader', 'withdraw_tender_reader',
         'tender_readers', 'import_tender_piece', 'record_tender_standing',
         'record_tender_pair', 'record_tender_reading', 'record_tender_coverage',
-        'triage_tender_finding'])
+        'triage_tender_finding', 'audits_tender', 'create_tender_sampled_audit',
+        'record_tender_sampled_audit_verdict', 'tender_sampled_audit_report'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -577,6 +578,11 @@ describe("the catalog (design test 2)", () => {
       // member with full access named one by one (account_reads_tender); a writer is one of
       // them with a role that imports; the owner or an administrator names the readers.
       tenderFile: [
+        // R89b: the sampled audit of the tender file's findings, by an administrator or a
+        // regulatory officer who reads the tender file (audits_tender); every refusal is told in
+        // the words of an identifier that does not exist.
+        "audits_tender",
+        "create_tender_sampled_audit",
         "grant_tender_reader",
         "import_tender_piece",
         "names_tender_readers",
@@ -588,9 +594,11 @@ describe("the catalog (design test 2)", () => {
         // file (require_tender_writer); the reading works out the state of each pair itself.
         "record_tender_pair",
         "record_tender_reading",
+        "record_tender_sampled_audit_verdict",
         "record_tender_standing",
         "tender_projects",
         "tender_readers",
+        "tender_sampled_audit_report",
         // R89: the status of a finding, by a writer of the tender file, on a finding of the
         // latest reading of its pass; a question only on a finding that cites the contract side.
         "triage_tender_finding",
