@@ -1805,6 +1805,30 @@ numbering therefore gives counts of unmatched rows and few findings: the screen 
 line, from the catalogs, rather than show an empty list as good news. A difference of quantities
 is two stated values set side by side, never a check result (invariant 1).
 
+As built (2026-12-09), the points this section left open:
+
+- The pieces are read work package by work package: the DPGF and the CCTP of the baseline by the
+  work packages they are linked to, the pricing studies and the take-offs by those a person gave
+  them at import, the pieces without any as one group of their own. A pricing study or a take-off
+  without a work package is read against the baseline's only group when it has one, and is
+  otherwise counted as left out. A work package without a pricing study says nothing of its
+  articles: it is counted.
+- A row of the pricing study carries an article when it bears its number or a finer one
+  ("5.2.1" for "5.2"); a coarser row ("5" for "5.2") carries it only when its own price cell is
+  not empty, so a chapter title prices nothing of what it heads. A row with an empty price or a
+  mention is reported at the lowest level of the pricing study only.
+- A piece of the baseline none of whose numbers the pricing study shares is numbered otherwise:
+  its rows and articles are counted, never reported missing.
+- Quantities are matched by the number when one row of each side bears it, else by the exact
+  designation (never two rows that bear different numbers); rows that share their number or
+  their designation with another are counted and not matched. Units of one kind (lengths,
+  areas, volumes, counts, lump sums, masses, durations) are compared exactly through the
+  factors of a fixed table; any other pair of units is compared only when written the same.
+- Known limit, to lift with the contract import and not here: the contract DPGF import (R8)
+  maps no number column, so a row of the signed DPGF is known by the number that opens its
+  designation. A DPGF whose numbers sit in a column of their own is read without numbers; its
+  rows are then matched by designation only, and the screen says so.
+
 **Done when**: on the fabricated tender file with planted gaps (an article without a pricing
 line, a row with an empty price, a row marked "PM", a quantity that differs, a quantity in
 another unit kind, a pricing row without an article), each is found or listed as specified with

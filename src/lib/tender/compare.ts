@@ -252,6 +252,15 @@ export function splitRowText(text: string): Pick<Row, "designation" | "quantity"
   return { designation: text, quantity: null, unit: null };
 }
 
+/**
+ * The designation of a row of the tender file, whose stored text is "designation — quantity
+ * unit" built from its own columns (R86): the text without that tail.
+ */
+export function tenderDesignation(text: string, quantity: string | null, unit: string | null) {
+  const amount = [quantity, unit].filter(Boolean).join(" ");
+  return amount && text.endsWith(` — ${amount}`) ? text.slice(0, -(amount.length + 3)) : text;
+}
+
 export type RowDifference =
   | { kind: "row_only_in_tender"; ref: string; tender: Row }
   | { kind: "row_only_in_baseline"; ref: string; baseline: Row }
@@ -281,16 +290,21 @@ export type RowComparison = {
   };
 };
 
-const designationKey = (row: Row) => digest(normalText(row.designation)).slice(0, 32);
+/** A designation as a key of 32 hexadecimal digits: what a row without a number is known by. */
+export const designationDigest = (designation: string) =>
+  digest(normalText(designation)).slice(0, 32);
+const designationKey = (row: Row) => designationDigest(row.designation);
 /** A designation without its row's own number, which some workbooks repeat in front of it. */
-function bareDesignation(row: Row, number: string) {
-  const lead = /^\s*([0-9A-Za-z]{1,12}(?:\.[0-9A-Za-z]{1,12})*)[\s.)\-–:]+/u.exec(row.designation);
+export function designationWithoutNumber(designation: string, number: string | null) {
+  const lead = /^\s*([0-9A-Za-z]{1,12}(?:\.[0-9A-Za-z]{1,12})*)[\s.)\-–:]+/u.exec(designation);
   return normalText(
-    lead?.[1] && articleKey(lead[1]) === number
-      ? row.designation.slice(lead[0].length)
-      : row.designation,
+    number !== null && lead?.[1] && articleKey(lead[1]) === number
+      ? designation.slice(lead[0].length)
+      : designation,
   );
 }
+const bareDesignation = (row: Row, number: string) =>
+  designationWithoutNumber(row.designation, number);
 
 function group<T>(rows: T[], key: (row: T) => string | null) {
   const groups = new Map<string, T[]>();

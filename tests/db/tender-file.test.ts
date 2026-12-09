@@ -637,6 +637,8 @@ describe("the first separation: the offer and the contract", () => {
       "account_reads_tender",
       "grant_tender_reader",
       "import_tender_piece",
+      // R88: the readings of the pricing coverage.
+      "record_tender_coverage",
       // R87: the pairs and the readings of the comparison with the signed baseline.
       "record_tender_pair",
       "record_tender_reading",
