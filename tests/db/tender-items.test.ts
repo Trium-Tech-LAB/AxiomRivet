@@ -599,31 +599,30 @@ describe("what a model may not do", () => {
       calls: 0,
       failed: 0,
     });
-    // A run started under another version of the prompt, past the server: the server holds the
-    // current one, sends nothing for it and ends it. A version that is not the feature's is
-    // refused when the run starts.
-    const foreign = await must(
-      t.owner.db.rpc("start_tender_item_run", {
-        p_project_id: t.projectId,
-        p_piece_ids: [quote],
-        p_call_cap: 1,
+    // A claim under another version of the prompt than the run's ends the run and gives no
+    // fragment: a server that moved to another prompt sends nothing for a run of the old one.
+    const foreign = await startOfferRun(t.owner.db, t.projectId, [quote], 1, other.resolve);
+    if (!foreign.ok) throw new Error(foreign.error);
+    const claimed = await must(
+      t.owner.db.rpc("claim_tender_item_call", {
+        p_run_id: foreign.runId,
         p_model: "stub-offer-5",
         p_prompt_version: "offeritems-999",
       }),
     );
-    expect(await drive(foreign, other.resolve)).toEqual({
-      ended: "model_changed",
-      calls: 0,
-      failed: 0,
-    });
-    const invented = await t.owner.db.rpc("start_tender_item_run", {
-      p_project_id: t.projectId,
-      p_piece_ids: [quote],
-      p_call_cap: 1,
-      p_model: "stub-offer-5",
-      p_prompt_version: "zz-1",
-    });
-    expect(invented.error?.code).toBe("22023");
+    expect(claimed).toMatchObject([{ state: "ended", reason: "model_changed", call_id: null }]);
+    // A run starts only under a version of the feature that the validation catalog holds
+    // (R90b): what it records can then be drawn by the sampled audit.
+    for (const version of ["zz-1", "offeritems-999"]) {
+      const invented = await t.owner.db.rpc("start_tender_item_run", {
+        p_project_id: t.projectId,
+        p_piece_ids: [quote],
+        p_call_cap: 1,
+        p_model: "stub-offer-5",
+        p_prompt_version: version,
+      });
+      expect(invented.error?.code).toBe("22023");
+    }
     // Starting a run ends the one left open; a person stops a run.
     const fourth = await startOfferRun(t.owner.db, t.projectId, [quote], 1, other.resolve);
     const fifth = await startOfferRun(t.owner.db, t.projectId, [quote], 1, other.resolve);

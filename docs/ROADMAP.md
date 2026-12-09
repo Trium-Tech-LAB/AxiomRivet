@@ -2034,18 +2034,24 @@ As built (2026-12-09), the points this section left open:
   followed or preceded by a currency sign, code or word, or followed by a tax mark (HT, TTC),
   whatever blank separates them. A cited passage is the piece's own text and is stored as
   written; wherever a passage is shown or exported its amounts are masked, read with the
-  thirty-two characters around it so that a passage cut between a number and its sign is masked
-  too. **Limit**: a number with no currency and no tax mark is not recognised as an amount.
+  thirty-two characters around it, at every place its fragment writes it, so that a passage cut
+  between a number and its sign is masked too. **Limit**: a number with no currency and no tax
+  mark is not recognised as an amount. Where a whole fragment is shown (the audit of R90b),
+  every number is masked instead.
 - **Continuous improvement.** The feature is the subject `tender_offer_items` of the validation
   catalog, version 1, `not_validated`: every item a model proposed carries the indicative label
   and the model's name on the screen, the handover sheet and its export, validated or not, and
   has a feedback button, open to the accounts that read the tender file.
-  **Not built: its sampled audit.** The audit of R89b draws findings, not proposed items, and a
-  fragment the model found nothing in is a scan with the outcome `none`, which no campaign
-  draws yet. Extending that audit to the proposed items and to those scans (which would give
-  this feature the rate of misses the findings lack) is a step to add; until then the rule of
-  the section "Continuous improvement" is not fully met for this feature and nothing can move
-  it to `validated`.
+  **Its sampled audit (R90b)** is the audit of R89b, extended: a campaign of the tender file
+  also draws the items a model proposed, as the model wrote them (15), the fragments it was
+  sent and whose answer held nothing (30), and those whose answer held only refused items (5).
+  Same accounts, same period and seed that nobody chooses; the draw also takes the lock of the
+  register's writes, so a scan is wholly before a draw or wholly after it. On a fragment the
+  verdict is whether it writes an item or not. The rate on the empty-answer fragments is the
+  share of them that write an item, which is not a recall: `evals/AUDIT.md` ("The offer
+  assumptions a model proposes") says what the counts bound and what they do not. A fragment
+  is shown as it was sent, every number masked. A run now starts only under a prompt version
+  the validation catalog holds, so that what it records can be drawn.
 - **The handover sheet** (R89) lists, per work package, the validated items with their source
   or "stated by", the fate of a variant or an option, and says when proposed items wait for a
   decision. Its export has a sheet of its own for them.

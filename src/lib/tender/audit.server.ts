@@ -6,7 +6,7 @@
 import type { Database } from "../database.types";
 import { estimateBySubject, type ReportRow } from "../sampled-audit/estimate";
 import { validatedFeatures } from "../validation/features";
-import { AMOUNT_CONTEXT, maskAmounts, maskPassage } from "./amounts";
+import { maskNumbers, maskPassageIn } from "./amounts";
 import { SENT_FRAGMENT_CHARS } from "./kinds";
 import { allIn, type Client } from "./reading.server";
 import type { Detail } from "./register";
@@ -265,7 +265,6 @@ export async function readTenderAudits(supabase: Client, projectId: string, audi
           const w = writtenOf.get(i.offer_item_id);
           const f = p?.fragment_id ? fragment.get(p.fragment_id) : undefined;
           if (!p || !w || !f || p.passage === null) return [];
-          const at = f.text.indexOf(p.passage);
           return [
             {
               ...common,
@@ -277,15 +276,8 @@ export async function readTenderAudits(supabase: Client, projectId: string, audi
                 article: w.article,
                 equipmentTag: w.equipment_tag,
                 // The passage as the register shows it: its amounts masked, read with the text
-                // around it in its fragment.
-                passage:
-                  at < 0
-                    ? maskPassage(p.passage)
-                    : maskPassage(
-                        p.passage,
-                        f.text.slice(Math.max(0, at - AMOUNT_CONTEXT), at),
-                        f.text.slice(at + p.passage.length, at + p.passage.length + AMOUNT_CONTEXT),
-                      ),
+                // around it at every place its fragment writes it.
+                passage: maskPassageIn(f.text, p.passage),
                 model: p.model ?? "",
                 source: where(f),
               },
@@ -301,8 +293,9 @@ export async function readTenderAudits(supabase: Client, projectId: string, audi
             type: "fragment" as const,
             fragment: {
               id: c.id,
-              // What the model was sent of the fragment, amounts masked.
-              text: maskAmounts(f.text.slice(0, SENT_FRAGMENT_CHARS)),
+              // What the model was sent of the fragment, shown with no number at all: a whole
+              // fragment is where a price table is, and its amounts carry no currency.
+              text: maskNumbers(f.text.slice(0, SENT_FRAGMENT_CHARS)),
               cut: f.text.length > SENT_FRAGMENT_CHARS,
               refused: c.refused,
               model: c.model,

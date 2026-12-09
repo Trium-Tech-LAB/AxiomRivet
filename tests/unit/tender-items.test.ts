@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { offerItemsSchema } from "@/lib/llm";
-import { AMOUNT_MASK, holdsAmount, maskAmounts, maskPassage } from "@/lib/tender/amounts";
+import {
+  AMOUNT_MASK,
+  holdsAmount,
+  maskAmounts,
+  maskNumbers,
+  maskPassage,
+  maskPassageIn,
+} from "@/lib/tender/amounts";
 import { guardOfferItems, quoteOfferRun } from "@/lib/tender/items";
 import {
   buildOfferItemsPrompt,
@@ -67,6 +74,38 @@ describe("an amount", () => {
     // What the text around holds on its own changes nothing of the passage.
     expect(maskPassage("sans montant ici", "x 12 € ", " 3 €")).toBe("sans montant ici");
     expect(maskPassage(OFFER_ITEMS.option)).toBe(maskAmounts(OFFER_ITEMS.option));
+  });
+
+  it("is masked in a passage its fragment writes twice, when either place makes it one", () => {
+    // The first place reads as a quantity; the second is followed by its sign.
+    const fragment = "Lot de base : total 12 500 unités. Option : total 12 500 € HT.";
+    expect(maskPassageIn(fragment, "total 12 500")).toBe(`total ${AMOUNT_MASK}`);
+    // Written once, with nothing of an amount around it: word for word.
+    expect(maskPassageIn("Lot de base : total 12 500 unités.", "total 12 500")).toBe(
+      "total 12 500",
+    );
+    // A passage its fragment does not write is read alone.
+    expect(maskPassageIn("rien", "prix 3 €")).toBe(`prix ${AMOUNT_MASK}`);
+  });
+
+  it("leaves no number in a whole fragment shown to be read", () => {
+    const tab = String.fromCharCode(9);
+    for (const text of [
+      // A price table: amounts with no currency beside them.
+      ["Gaine", "120", "ml", "45,00", "5 400,00"].join(tab),
+      `Total HT${tab}5 400,00`,
+      "Prix unitaire: 45,00",
+      // A text cut inside a number whose sign came after the cut.
+      "Total de l'option : 12 5",
+      // Full-width digits.
+      `Prix ${String.fromCharCode(0xff11, 0xff12, 0xff13)}`,
+      OFFER_ITEMS.option,
+    ]) {
+      const shown = maskNumbers(text);
+      expect(shown).not.toMatch(/\p{Nd}/u);
+      expect(shown).toContain(AMOUNT_MASK);
+    }
+    expect(maskNumbers("Aucun nombre ici.")).toBe("Aucun nombre ici.");
   });
 });
 

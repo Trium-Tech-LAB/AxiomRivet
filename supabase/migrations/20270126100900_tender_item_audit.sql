@@ -11,12 +11,16 @@
 --   * `no_gap`: a fragment a model was sent and proposed nothing in. This is where a miss
 --     hides, and a scan is a row, so it can be drawn: this subject has a rate of misses, which
 --     the findings of the two passes do not have;
---   * `other`: a fragment whose answer held items the server refused and none it kept.
--- A fragment in which a model proposed again an item the register already held from that
--- passage is neither: that item was drawn where it first appeared.
+--   * `other`: a fragment whose answer held only items the server refused.
+-- A fragment whose answer held an item the register already had from that passage (proposed by
+-- an earlier scan, or entered by a person) is neither: the answer was not empty, and it added
+-- nothing to judge. A fragment in which a model proposed an item is not drawn as a fragment:
+-- its items are.
 --
 -- The subject's version is the number of the prompt version of the scan, whatever the model:
--- as in the audit of R5b, a period in which the model changed gives one rate over both.
+-- as in the audit of R5b, a period in which the model changed gives one rate over both. A run
+-- starts only under a prompt version the validation catalog holds, written in one way
+-- (`offeritems-<number>`): what a run records can always be drawn.
 --
 -- When: a scan and its items are recorded in one transaction, dated under the lock of the
 -- register's writes (`tender_items:<project>`). A draw now takes that lock too, after the lock
@@ -78,7 +82,8 @@ drop function public.tender_audit_population(uuid, timestamptz, timestamptz);
  *     instant of its reading; a gap in `finding`, a line listed for information in `other`;
  *   * the items a model proposed, dated by the scan that recorded them, in `finding`;
  *   * the fragments a model was sent and kept nothing of, dated by their scan: in `no_gap` when
- *     its answer held nothing at all, in `other` when it held only items the server refused.
+ *     its answer held nothing at all, in `other` when it held only items the server refused. A
+ *     fragment whose answer held an item the register already had is in neither.
  * Exactly one of the three identifiers is set on a row.
  *
  * The subject of a finding is version 1 of its pass; the subject of an item or a fragment is
@@ -120,7 +125,7 @@ language sql stable security definer set search_path = '' as $$
   join public.validation_subject s on s.kind = 'feature' and s.key = 'tender_offer_items'
     and s.version = public.prompt_number(c.prompt_version) and s.enabled
   where c.project_id = p_project_id
-    and ((c.outcome = 'none' and c.known = 0) or c.outcome = 'refused')
+    and c.outcome in ('none', 'refused') and c.known = 0
     and c.created_at >= p_period_start and c.created_at < p_period_end;
 $$;
 revoke execute on function public.tender_audit_population
@@ -211,5 +216,96 @@ begin
     (e.value ->> 'stratum')::public.audit_stratum, e.ordinality
   from jsonb_array_elements(v_items) with ordinality e;
   return v_id;
+end;
+$$;
+
+-- 4. A run records only what can be drawn --------------------------------------------------------------
+
+/**
+ * A run starts under a prompt version of the offer items that the validation catalog holds,
+ * written in its one form: `offeritems-07` is not `offeritems-7` for the fragments already
+ * examined, and a version outside the catalog would record items no campaign could ever draw.
+ */
+create function public.tender_item_run_subject() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.prompt_version is distinct from
+      'offeritems-' || public.prompt_number(new.prompt_version)::text
+    or not exists (
+      select 1 from public.validation_subject s
+      where s.kind = 'feature' and s.key = 'tender_offer_items'
+        and s.version = public.prompt_number(new.prompt_version)
+    ) then
+    raise exception 'a run starts under a prompt version of the validation catalog'
+      using errcode = 'invalid_parameter_value';
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.tender_item_run_subject
+  from public, anon, authenticated, service_role;
+create trigger tender_item_run_subject before insert on public.tender_item_run
+for each row execute function public.tender_item_run_subject();
+
+-- 5. A person's verdict ------------------------------------------------------------------------------
+
+/**
+ * Records a verdict on a drawn result. An unknown item and an item of a campaign the caller
+ * does not run are refused alike, in the same words. On a fragment the question is one, does
+ * it write an item or not: `agreed` or `missed`, and `wrong` is refused.
+ */
+create or replace function public.record_tender_sampled_audit_verdict(
+  p_item_id uuid, p_verdict public.audit_verdict
+) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_project uuid;
+  v_scan uuid;
+  v_id uuid;
+begin
+  perform public.require_aal2();
+  select i.project_id, i.scan_id into v_project, v_scan
+  from public.tender_sampled_audit_item i where i.id = p_item_id;
+  if v_project is null or not public.audits_tender(v_project) then
+    raise exception 'item not found' using errcode = 'insufficient_privilege';
+  end if;
+  if p_verdict is null or (v_scan is not null and p_verdict = 'wrong') then
+    raise exception 'a verdict' using errcode = 'invalid_parameter_value';
+  end if;
+  insert into public.tender_sampled_audit_verdict (project_id, item_id, verdict, author_id)
+  values (v_project, p_item_id, p_verdict, auth.uid())
+  returning id into v_id;
+  return v_id;
+end;
+$$;
+
+-- 6. A passage its fragment writes more than once (R90) ------------------------------------------------
+
+-- The register masks the amounts of a passage read with the text around it. It read the text
+-- around the first place the fragment writes the passage; when the fragment writes it again,
+-- beside an amount, that place decides too. tender_item_rows now hands the server the fragment
+-- of such an item, and only of such an item, so that it reads every place.
+do $$
+declare
+  v_def text := pg_get_functiondef('public.tender_item_rows(uuid)'::regprocedure);
+  v_item constant text := E'      ''passage'', i.passage,\n';
+  v_fate constant text := E'jsonb_build_object(''fate'', t.fate, ''passage'', t.passage,\n';
+begin
+  if (length(v_def) - length(replace(v_def, v_item, ''))) / length(v_item) <> 1
+    or (length(v_def) - length(replace(v_def, v_fate, ''))) / length(v_fate) <> 1 then
+    raise exception 'tender_item_rows: expected the passage of an item and of a fate, once each';
+  end if;
+  v_def := replace(v_def, v_item, v_item
+    || E'      ''repeated'', (\n'
+    || E'        select case when char_length(f.text) - char_length(replace(f.text, i.passage, ''''))\n'
+    || E'          > char_length(i.passage) then f.text end\n'
+    || E'        from public.tender_fragment f where f.id = i.fragment_id),\n');
+  v_def := replace(v_def, v_fate, v_fate
+    || E'          ''repeated'', (\n'
+    || E'            select case when char_length(f.text)\n'
+    || E'              - char_length(replace(f.text, t.passage, '''')) > char_length(t.passage)\n'
+    || E'              then f.text end\n'
+    || E'            from public.fragment f where f.id = t.fragment_id),\n');
+  execute v_def;
 end;
 $$;

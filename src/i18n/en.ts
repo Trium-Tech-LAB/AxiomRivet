@@ -5151,7 +5151,7 @@ export const en = {
         "A campaign takes the findings that first appeared since the previous campaign, and what a model proposed or was sent since then, up to now. Its period and its seed are the database's: nobody chooses them, so nothing is drawn from twice.",
       shouldBeGaps: "should have been gaps",
       withMisses:
-        "For the offer assumptions a model proposes, the sample also holds fragments the model was sent and proposed nothing in. There the rate is the share of fragments that do write an item: what the model missed. An item is judged as the model wrote it, before any correction by a person.",
+        "For the offer assumptions a model proposes, the sample also holds fragments the model was sent and proposed nothing in. There the rate is the share of those fragments that do write an item. It is not the share of all the items the model missed: an item missed in a fragment where the model proposed another one is not seen. An item is judged as the model wrote it, before any correction by a person.",
       offerItems: "Offer assumptions proposed by a model",
       proposal: "Proposal {order}",
       fragment: "Fragment {order}",
@@ -5169,9 +5169,9 @@ export const en = {
       fragmentHints: {
         agreed:
           "The fragment writes no assumption, exclusion, reserve, variant, option or supplier's condition.",
-        missed: "The fragment writes at least one that the register did not receive from it.",
+        missed: "The fragment writes at least one.",
       },
-      sent: "Text sent to the model ({model}), amounts masked",
+      sent: "Text sent to the model ({model}); every number is masked on this screen",
       sentCut: "The fragment is longer: only this beginning was sent.",
       refusedItems:
         "Items of the model's answer that the server refused (passage not found word for word, or a field not kept): {count}",

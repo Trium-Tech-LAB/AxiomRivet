@@ -5214,7 +5214,7 @@ export const fr: Messages = {
         "Une campagne prend les constats apparus depuis la campagne précédente, et ce qu'un modèle a proposé ou reçu depuis, jusqu'à maintenant. Sa période et sa graine sont celles de la base : personne ne les choisit, et rien n'entre deux fois dans un tirage.",
       shouldBeGaps: "auraient dû être des écarts",
       withMisses:
-        "Pour les hypothèses de l'offre qu'un modèle propose, l'échantillon contient aussi des fragments envoyés au modèle dans lesquels il n'a rien proposé. Le taux y est la part des fragments qui écrivent bien un élément : ce que le modèle a manqué. Un élément est jugé tel que le modèle l'a écrit, avant toute correction par une personne.",
+        "Pour les hypothèses de l'offre qu'un modèle propose, l'échantillon contient aussi des fragments envoyés au modèle dans lesquels il n'a rien proposé. Le taux y est la part de ces fragments qui écrivent bien un élément. Ce n'est pas la part de tous les éléments que le modèle a manqués : un élément manqué dans un fragment où le modèle en a proposé un autre ne se voit pas. Un élément est jugé tel que le modèle l'a écrit, avant toute correction par une personne.",
       offerItems: "Hypothèses de l'offre proposées par un modèle",
       proposal: "Proposition {order}",
       fragment: "Fragment {order}",
@@ -5234,9 +5234,9 @@ export const fr: Messages = {
       fragmentHints: {
         agreed:
           "Le fragment n'écrit ni hypothèse, ni exclusion, ni réserve, ni variante, ni option, ni condition d'un fournisseur.",
-        missed: "Le fragment en écrit au moins un que le registre n'a pas reçu de lui.",
+        missed: "Le fragment en écrit au moins un.",
       },
-      sent: "Texte envoyé au modèle ({model}), montants masqués",
+      sent: "Texte envoyé au modèle ({model}) ; tous les nombres sont masqués sur cet écran",
       sentCut: "Le fragment est plus long : seul ce début a été envoyé.",
       refusedItems:
         "Éléments de la réponse du modèle refusés par le serveur (passage introuvable mot pour mot, ou champ non gardé) : {count}",

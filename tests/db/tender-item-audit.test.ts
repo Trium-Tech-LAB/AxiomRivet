@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { OfferItemModel, OfferItemsAnswer } from "@/lib/llm";
 import { sha256 } from "@/lib/specification/import.server";
-import { AMOUNT_MASK, holdsAmount } from "@/lib/tender/amounts";
+import { AMOUNT_MASK } from "@/lib/tender/amounts";
 import {
   createTenderAudit,
   readTenderAudits,
@@ -246,7 +246,8 @@ describe("a campaign over what a model proposed", () => {
       expect(item.stratum).toBe("no_gap");
       expect(item.fragment.model).toBe("stub-audit-1");
       expect(item.fragment.text.length).toBeGreaterThan(0);
-      expect(holdsAmount(item.fragment.text)).toBe(false);
+      // A whole fragment is shown with no number at all.
+      expect(item.fragment.text).not.toMatch(/\p{Nd}/u);
     }
     // The sentence that writes nothing of the kind is among the fragments to judge, or is in
     // one of them.
@@ -273,7 +274,34 @@ describe("a campaign over what a model proposed", () => {
         },
       ],
     }));
-    expect(scans("stub-audit-3", "outcome = 'refused'")).toBe(1);
+    expect(scans("stub-audit-3", "outcome = 'refused' and known = 0")).toBe(1);
+    // A fourth one answers the same on the memo, and on the fragment that writes the
+    // assumption it also proposes that item again: its answer there was refused in part and
+    // known in part, which is neither an empty answer nor a wholly refused one.
+    await run("stub-audit-4", [pieces[0] as string], undefined, (text) => ({
+      items: [
+        ...(text.includes(OFFER_ITEMS.assumption)
+          ? [
+              {
+                kind: "assumption" as const,
+                text: "Accès par la façade nord.",
+                passage: OFFER_ITEMS.assumption,
+                article: "",
+                equipment_tag: "",
+              },
+            ]
+          : []),
+        {
+          kind: "exclusion" as const,
+          text: "Tout est exclu.",
+          passage: "Le présent lot ne comprend aucune prestation de calorifuge.",
+          article: "",
+          equipment_tag: "",
+        },
+      ],
+    }));
+    expect(scans("stub-audit-4", "outcome = 'refused' and known > 0")).toBe(1);
+    const refusedWhole = 1 + scans("stub-audit-4", "outcome = 'refused' and known = 0");
 
     second = await draw();
     expect(
@@ -281,13 +309,16 @@ describe("a campaign over what a model proposed", () => {
         public.tender_sampled_audit b where a.id = '${first}' and b.id = '${second}'`),
     ).toBe("t");
     const audit = await campaign();
-    expect(populations(second)).toBe(`no_gap=${nothing} other=1`);
+    expect(populations(second)).toBe(`no_gap=${nothing} other=${refusedWhole}`);
     expect(audit.proposals).toEqual([]);
+    expect(refusedWhole).toBeLessThanOrEqual(5);
     expect(audit.fragments.map((i) => i.stratum).sort()).toEqual(
-      [...Array(nothing).fill("no_gap"), "other"].sort(),
+      [...Array(nothing).fill("no_gap"), ...Array(refusedWhole).fill("other")].sort(),
     );
-    const refused = audit.fragments.find((i) => i.stratum === "other");
-    expect(refused?.fragment).toMatchObject({ model: "stub-audit-3", refused: 1 });
+    const refused = audit.fragments.find(
+      (i) => i.stratum === "other" && i.fragment.model === "stub-audit-3",
+    );
+    expect(refused?.fragment).toMatchObject({ refused: 1 });
     // No result of the first campaign is in the second, and none of a scan that found again.
     expect(
       count(`public.tender_sampled_audit_item b
@@ -297,7 +328,7 @@ describe("a campaign over what a model proposed", () => {
     ).toBe(0);
     expect(
       count(`public.tender_sampled_audit_item i join public.tender_item_scan c on c.id = i.scan_id
-        where i.project_id = '${t.projectId}' and c.known > 0 and c.outcome = 'none'`),
+        where i.project_id = '${t.projectId}' and c.known > 0`),
     ).toBe(0);
     // A draw with nothing new holds nothing.
     const empty = await draw();
@@ -311,7 +342,8 @@ describe("a campaign over what a model proposed", () => {
     ownerSql(`with f as (
         insert into public.tender_fragment (project_id, piece_id, ordinal, text)
         select '${t.projectId}', '${pieces[0]}', 10000 + n,
-          'Ligne fabriquée ' || n || ' du mémoire, sans rien à garder.'
+          'Gaine' || chr(9) || '120' || chr(9) || 'ml' || chr(9) || '45,00' || chr(9)
+            || '5 400,00 ' || repeat('x', 5962) || ' total 12 ' || '500 € HT, ligne ' || n
         from generate_series(1, 48) n
         returning id, ordinal
       ), r as (
@@ -337,6 +369,15 @@ describe("a campaign over what a model proposed", () => {
     expect(audit.fragments.filter((i) => i.stratum === "no_gap")).toHaveLength(30);
     expect(audit.fragments.filter((i) => i.stratum === "other")).toHaveLength(5);
     expect(seedGivesOrder(id)).toBe("t");
+    // Each of these fragments is a row of a price table, with no currency beside its amounts,
+    // and is longer than what a call sends: the cut falls inside a number whose sign comes
+    // after it. The card shows the words, and no number at all.
+    for (const item of audit.fragments) {
+      expect(item.fragment.cut).toBe(true);
+      expect(item.fragment.text).toContain("Gaine");
+      expect(item.fragment.text).toContain("total");
+      expect(item.fragment.text).not.toMatch(/\p{Nd}/u);
+    }
     // The drawn ones are the first of each stratum in the order of the seed.
     expect(
       ownerSql(`with ranked as (
@@ -351,8 +392,17 @@ describe("a campaign over what a model proposed", () => {
           where i.audit_id = '${id}' and i.scan_id = r.id)) from ranked r`),
     ).toBe("t");
 
-    // Verdicts: three fragments do write an item the model missed, the others do not.
+    // On a fragment the question is one: `wrong` is no answer to it.
     const judged = audit.fragments.filter((i) => i.stratum === "no_gap");
+    expect(await recordTenderVerdict(t.owner.db, judged[0]?.id as string, "wrong")).toEqual({
+      ok: false,
+      error: "invalid",
+    });
+    expect(
+      count(`public.tender_sampled_audit_verdict v join public.tender_sampled_audit_item i
+        on i.id = v.item_id where i.audit_id = '${id}'`),
+    ).toBe(0);
+    // Verdicts: three fragments do write an item the model missed, the others do not.
     for (const [index, item] of judged.entries())
       expect(
         await recordTenderVerdict(t.owner.db, item.id, index < 3 ? "missed" : "agreed"),
@@ -398,7 +448,7 @@ describe("a campaign over what a model proposed", () => {
     // A regulatory officer who is not named: no campaign, no draw, no verdict.
     expect(await readTenderAudits(officer.db, t.projectId)).toEqual({ allowed: false });
     const item = (await campaign(first)).proposals[0]?.id as string;
-    for (const db of [t.checker.db, officer.db]) {
+    for (const db of [t.checker.db, officer.db, t.limited.db, t.do1.db, t.revoked.db]) {
       expect(await createTenderAudit(db, t.projectId)).toEqual({ ok: false, error: "forbidden" });
       expect(await recordTenderVerdict(db, item, "agreed")).toEqual({
         ok: false,
@@ -423,6 +473,22 @@ describe("a campaign over what a model proposed", () => {
       }),
     );
     expect((await campaign(first, officer.db)).proposals.length).toBeGreaterThan(0);
+  });
+
+  it("starts no run under a prompt version the validation catalog does not hold, or written another way", async () => {
+    // What such a run recorded could never be drawn: no subject, in any campaign.
+    const before = count(`public.tender_item_run where project_id = '${t.projectId}'`);
+    for (const version of ["offeritems-7", "offeritems-01", "offeritems-001"]) {
+      const refused = await t.owner.db.rpc("start_tender_item_run", {
+        p_project_id: t.projectId,
+        p_piece_ids: pieces,
+        p_call_cap: 1,
+        p_model: "stub-audit-unknown",
+        p_prompt_version: version,
+      });
+      expect(refused.error?.code).toBe("22023");
+    }
+    expect(count(`public.tender_item_run where project_id = '${t.projectId}'`)).toBe(before);
   });
 
   it("holds one result of one kind on a drawn item, and `no_gap` for the offer assumptions only", async () => {
