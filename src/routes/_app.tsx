@@ -36,7 +36,7 @@ export const Route = createFileRoute("/_app")({
   beforeLoad: ({ location, context }) => {
     // The shell (root route) read the person, the design office flag, the guide and the menu's
     // trades in one request.
-    const { user, external, guide, navTrades } = context;
+    const { user, external, guide, navTrades, navTender } = context;
     if (!user) throw redirect({ to: "/login" });
     // The database refuses a session without its second factor where it is required; this only
     // routes to it.
@@ -47,7 +47,7 @@ export const Route = createFileRoute("/_app")({
     );
     if (external && ours?.[1])
       throw redirect({ to: "/projects/$projectId/office", params: { projectId: ours[1] } });
-    return { user, external, guide, navTrades };
+    return { user, external, guide, navTrades, navTender };
   },
   loader: () => listProjects(),
   component: AppLayout,
@@ -113,7 +113,8 @@ function ShowGuide() {
 /** Every signed-in screen: the sidebar, the project bar, the source viewer beside the content. */
 function AppLayout() {
   const t = useT();
-  const { deploymentAdmin, external, guide, navTrades, preferences } = Route.useRouteContext();
+  const { deploymentAdmin, external, guide, navTrades, navTender, preferences } =
+    Route.useRouteContext();
   const { projectId } = useParams({ strict: false }) as { projectId?: string };
   const { pathname } = useLocation();
   const doSignOut = useServerFn(signOut);
@@ -156,7 +157,14 @@ function AppLayout() {
             menuOpen ? "flex" : "hidden",
           )}
         >
-          {projectId && <ProjectNav projectId={projectId} external={external} trades={navTrades} />}
+          {projectId && (
+            <ProjectNav
+              projectId={projectId}
+              external={external}
+              trades={navTrades}
+              tender={navTender}
+            />
+          )}
           <nav aria-label={t("nav.general")} className="md:mt-auto md:pt-4">
             <ul className="flex flex-col gap-0.5">
               <li>

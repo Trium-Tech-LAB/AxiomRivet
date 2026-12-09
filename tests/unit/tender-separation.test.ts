@@ -1,0 +1,72 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { describe, expect, it } from "vitest";
+
+// R86, the three separations as the source holds them: only the tender file's own modules name
+// its tables or its bucket, none of them reaches the model, and none issues a link to a file.
+
+const SRC = join(import.meta.dirname, "../../src");
+const OWN = [
+  /^lib\/tender\//,
+  /^components\/tender\//,
+  /^routes\/_app\/projects\.\$projectId_\.tender\.tsx$/,
+];
+/** Generated types, and the two lines that show or hide the menu entry. */
+const ALLOWED = new Set(["lib/database.types.ts", "routeTree.gen.ts", "lib/shell.server.ts"]);
+
+function sources(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return sources(path);
+    return /\.tsx?$/.test(name) ? [path] : [];
+  });
+}
+
+const files = sources(SRC).map((path) => ({
+  name: relative(SRC, path).replaceAll("\\", "/"),
+  text: readFileSync(path, "utf8"),
+}));
+const own = files.filter((f) => OWN.some((rule) => rule.test(f.name)));
+
+describe("the tender file in the source", () => {
+  it("has modules of its own", () => {
+    expect(own.length).toBeGreaterThan(5);
+  });
+
+  it("is read by no module but its own", () => {
+    const naming = files
+      .filter((f) => !OWN.some((rule) => rule.test(f.name)) && !ALLOWED.has(f.name))
+      .filter((f) =>
+        /tender_(piece|fragment|reader)|["'`]tender["'`]|TENDER_BUCKET|_tender\b|lib\/tender\//.test(
+          f.text,
+        ),
+      )
+      .map((f) => f.name);
+    // The side menu names the screen's address and its label, nothing else.
+    expect(naming).toEqual(["components/nav/SideNav.tsx"]);
+    // The shell asks one question, whether the caller reads the tender file, and reads no table.
+    const shell = files.find((f) => f.name === "lib/shell.server.ts")?.text ?? "";
+    expect([...shell.matchAll(/rpc\("([a-z_]*tender[a-z_]*)"/g)].map((m) => m[1])).toEqual([
+      "reads_tender",
+    ]);
+    expect(shell).not.toMatch(/from\("tender/);
+  });
+
+  it("reaches no model: no module of its own imports the adapter, a prompt or the settings", () => {
+    const reaching = own
+      .filter((f) => /from "[^"]*\/(llm|model-settings\/[^"]*|[^"]*prompt)"/.test(f.text))
+      .map((f) => f.name);
+    expect(reaching).toEqual([]);
+  });
+
+  it("issues no link to a stored file", () => {
+    const linking = own.filter((f) => /createSignedUrl|getPublicUrl|signedUrl/i.test(f.text));
+    expect(linking.map((f) => f.name)).toEqual([]);
+  });
+
+  it("logs no message of a reader or of the database from the import", () => {
+    const text = own.find((f) => f.name === "lib/tender/import.server.ts")?.text ?? "";
+    expect(text).not.toMatch(/\.message\b(?!\))/);
+    expect(text.match(/console\.\w+\(/g)).toHaveLength(2);
+  });
+});
