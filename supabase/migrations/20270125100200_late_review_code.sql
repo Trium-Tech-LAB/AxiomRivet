@@ -217,3 +217,95 @@ end;
 $$;
 revoke execute on function public.record_return_code from public, anon;
 grant execute on function public.record_return_code to authenticated;
+
+-- The calibrated durations read a return's code as the register does: the code a person entered
+-- for a return that came without one, or with one the project does not map, counts. A return
+-- entered as refused or to resubmit calls for one more cycle, as an imported one does.
+create or replace function public.duration_observation_rows(p_project_id uuid, p_today date)
+returns setof public.duration_observation
+language sql stable security definer set search_path = '' as $$
+  with deposits as (
+    select distinct on (ev.entry_id, ev.index_label) ev.entry_id, ev.index_label,
+      ev.occurred_on, ev.seq
+    from public.register_index_event ev
+    where ev.project_id = p_project_id and ev.kind = 'deposited'
+    order by ev.entry_id, ev.index_label, ev.seq desc
+  ),
+  -- The project's states once (the view is costly per row).
+  states as materialized (
+    select st.entry_id,
+      coalesce(st.recorded_status, st.derived_status)::text = 'validated' as validated
+    from public.register_entry_state st where st.project_id = p_project_id
+  ),
+  d0 as (
+    select dp.entry_id, dp.occurred_on, dp.seq, e.work_package_id, e.kind,
+      rr.id as return_id, rr.returned_on,
+      public.review_code_meaning_of(p_project_id, coalesce(entered.code, rr.review_code))::text
+        as meaning,
+      coalesce(st.validated, false) as validated
+    from deposits dp
+    join public.register_entry e on e.id = dp.entry_id and e.project_id = p_project_id
+    left join public.submission s on s.project_id = p_project_id and s.document_code = e.code
+      and s.revision = dp.index_label
+    left join public.review_return rr on rr.submission_id = s.id
+    left join lateral (
+      select c.code from public.review_return_code c
+      where c.return_id = rr.id order by c.seq desc limit 1
+    ) entered on true
+    left join states st on st.entry_id = dp.entry_id
+  ),
+  d as (
+    select d0.*,
+      lead(d0.seq) over w as next_seq,
+      lead(d0.occurred_on) over w as next_on,
+      -- The first accepted return, by deposit order.
+      min(d0.seq) filter (where d0.meaning = 'accepted')
+        over (partition by d0.entry_id) as accepted_seq,
+      last_value(d0.meaning) over (w rows between unbounded preceding and unbounded following)
+        as last_meaning
+    from d0
+    window w as (partition by d0.entry_id order by d0.seq)
+  ),
+  entries as (
+    select d.entry_id, d.work_package_id, d.kind, bool_or(d.validated) as validated,
+      min(d.occurred_on) as first_on,
+      count(*)::integer as deposits,
+      count(*) filter (where d.seq <= coalesce(d.accepted_seq, d.seq))::integer
+        as up_to_accepted,
+      max(coalesce(d.returned_on, d.occurred_on))
+        filter (where d.seq <= coalesce(d.accepted_seq, d.seq)) as up_to_accepted_on,
+      min(d.last_meaning) as last_meaning
+    from d group by d.entry_id, d.work_package_id, d.kind
+  )
+  -- 1. The client's review delay.
+  select 'client_review'::public.project_duration, d.work_package_id, d.kind, d.occurred_on,
+    d.returned_on, d.returned_on - d.occurred_on, true, d.returned_on < d.occurred_on, d.entry_id
+  from d where d.returned_on is not null
+  union all
+  select 'client_review', d.work_package_id, d.kind, d.occurred_on, null,
+    p_today - d.occurred_on, false, false, d.entry_id
+  from d where d.return_id is null and d.next_seq is null and not d.validated
+    and d.occurred_on <= p_today
+  union all
+  -- 2. The time to reply to a return: to the next index's deposit.
+  select 'reply_time', d.work_package_id, d.kind, d.returned_on, d.next_on,
+    d.next_on - d.returned_on, true, d.next_on < d.returned_on, d.entry_id
+  from d where d.returned_on is not null and d.next_seq is not null
+  union all
+  select 'reply_time', d.work_package_id, d.kind, d.returned_on, null,
+    p_today - d.returned_on, false, false, d.entry_id
+  from d where d.returned_on is not null and d.next_seq is null and not d.validated
+    and d.meaning is distinct from 'accepted' and d.returned_on <= p_today
+  union all
+  -- 3. Review cycles: indices deposited up to the first accepted return (all of them when the
+  -- entry was validated without one, by a person's recorded status).
+  select 'review_cycles', en.work_package_id, en.kind, en.first_on, en.up_to_accepted_on,
+    en.up_to_accepted, true, false, en.entry_id
+  from entries en where en.validated
+  union all
+  -- Open: the indices so far, plus the one a refused or resubmit return calls for.
+  select 'review_cycles', en.work_package_id, en.kind, en.first_on, null,
+    en.deposits + case when en.last_meaning in ('resubmit', 'refused') then 1 else 0 end,
+    false, false, en.entry_id
+  from entries en where not en.validated;
+$$;
