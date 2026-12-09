@@ -45,6 +45,11 @@ import {
 } from "./rank";
 import { pendingSorts } from "./sort.server";
 
+/** Every row of a paged read, in the shape of one answer of the API. */
+const paged = async <T>(
+  page: Parameters<typeof all<T>>[0],
+): Promise<{ data: T[]; error: null }> => ({ data: await all(page), error: null });
+
 type Client = SupabaseClient<Database>;
 type StateRow = Database["public"]["Views"]["register_entry_state"]["Row"];
 
@@ -295,28 +300,42 @@ export async function readEntry(
       .select("id, index_label, kind, occurred_on, reason, created_at")
       .eq("entry_id", entryId)
       .order("seq"),
+    // Read page by page: a file returned for several documents is partitioned below by the
+    // return that holds each remark, so a truncated read would hide a document's remarks.
     documentId
-      ? supabase
-          .from("comment")
-          .select(
-            "id, ordinal, original_text, reviewed_document, work_package_id, current_assessment(status, contract_status)",
-          )
-          .eq("document_id", documentId)
-          .order("ordinal")
+      ? paged((from, to) =>
+          supabase
+            .from("comment")
+            .select(
+              "id, ordinal, original_text, reviewed_document, work_package_id, current_assessment(status, contract_status)",
+            )
+            .eq("document_id", documentId)
+            .order("ordinal")
+            .order("id")
+            .range(from, to),
+        )
       : null,
     documentId
-      ? supabase
-          .from("remark_sort_state")
-          .select("comment_id, action, proposed_action, proposal_id, proposal_prompt_version")
-          .eq("document_id", documentId)
+      ? paged((from, to) =>
+          supabase
+            .from("remark_sort_state")
+            .select("comment_id, action, proposed_action, proposal_id, proposal_prompt_version")
+            .eq("document_id", documentId)
+            .order("comment_id")
+            .range(from, to),
+        )
       : null,
     // R12b: the remarks of that return we do not accept, refusals in force only.
     documentId
-      ? supabase
-          .from("refusal")
-          .select("comment_id, cause, refusal_withdrawal(id), comment!inner(document_id)")
-          .eq("kind", "remark_not_accepted")
-          .eq("comment.document_id", documentId)
+      ? paged((from, to) =>
+          supabase
+            .from("refusal")
+            .select("id, comment_id, cause, refusal_withdrawal(id), comment!inner(document_id)")
+            .eq("kind", "remark_not_accepted")
+            .eq("comment.document_id", documentId)
+            .order("id")
+            .range(from, to),
+        )
       : null,
     // R12a: the links in force of the entry are the possible impacts of each of its remarks.
     documentId
