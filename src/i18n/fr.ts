@@ -28,6 +28,10 @@ export const fr: Messages = {
     checkedAt: "Vérifié à {time}",
     allHealthy: "Toutes les parties sont en état.",
     someFailed: "Des parties sont en défaut : lancez sudo axr status sur le serveur.",
+    mail: {
+      on: "Un serveur de courriel est configuré : invitations, codes, courriel quotidien et courriels d'événements partent.",
+      off: "Aucun serveur de courriel n'est configuré : aucun courriel ne part, ni le courriel quotidien ni les courriels d'événements.",
+    },
     parts: {
       application: "Application",
       database: "Base de données",
@@ -38,6 +42,7 @@ export const fr: Messages = {
       sandbox: "Bac à sable des vérifications",
       engine: "Moteur de règles",
       lean: "Vérificateur Lean",
+      mail: "Courriel",
     },
   },
   language: {
@@ -419,7 +424,7 @@ export const fr: Messages = {
     referenceSettings: "Réglages des normes",
     status: "État",
     appearance: "Apparence",
-    notifications: "E-mail quotidien",
+    notifications: "E-mails",
   },
   search: {
     hybrid:
@@ -506,10 +511,15 @@ export const fr: Messages = {
     failed: "Votre choix n'a pas pu être enregistré. Réessayez.",
   },
   notifications: {
-    title: "E-mail quotidien",
+    title: "E-mails",
     intro:
       "Chaque matin, AxiomRivet peut vous envoyer les décomptes de la vue de pilotage de chaque projet qui demande votre attention : alertes, remarques bientôt dues ou en retard, documents en attente. Il ne contient aucun contenu de document ni aucun nom de projet, seulement des décomptes et des liens. Rien n'est envoyé un jour sans rien à signaler, ni quand l'envoi d'e-mails n'est pas configuré sur ce serveur.",
     digest: "M'envoyer l'e-mail quotidien",
+    events: "Courriels sur les événements",
+    eventsIntro:
+      "Un courriel vous signale chaque événement ci-dessous dans les projets auxquels vous participez, quelques minutes après, groupés : son type, un nombre et un lien, jamais un titre, un nom ou un passage. Décochez les événements pour lesquels vous ne voulez pas de courriel. Rien n'est envoyé quand le courriel n'est pas configuré sur ce serveur.",
+    officeKinds: "Quand vous travaillez pour un bureau d'études",
+    ourKinds: "Du côté de l'entreprise",
     failed: "Votre choix n'a pas pu être enregistré. Réessayez.",
   },
   guide: {
@@ -5342,6 +5352,34 @@ export const fr: Messages = {
     invitation: {
       subject: "Invitation à un projet sur AxiomRivet",
       body: "Bonjour,\n\n{inviter} vous invite à rejoindre un projet sur AxiomRivet.\n\nOuvrez ce lien pour accepter l'invitation :\n{link}\n\nLe lien sert une fois et expire le {expires}. Si vous n'attendiez pas cette invitation, ignorez cet e-mail.\n",
+    },
+    events: {
+      subject: {
+        one: "AxiomRivet : {count} nouvel événement dans vos projets",
+        other: "AxiomRivet : {count} nouveaux événements dans vos projets",
+      },
+      intro: {
+        one: "Bonjour,\n\nIl y a {count} nouvel événement dans les projets auxquels vous participez. Chaque lien ouvre l'écran où il se trouve. Ce courriel ne contient aucun contenu de document.",
+        other:
+          "Bonjour,\n\nIl y a {count} nouveaux événements dans les projets auxquels vous participez. Chaque lien ouvre l'écran où ils se trouvent. Ce courriel ne contient aucun contenu de document.",
+      },
+      project: "Projet {n} sur {total} :",
+      line: "- {label} : {count}\n  {link}",
+      footer:
+        "Pour choisir les événements qui vous envoient un courriel, ouvrez vos réglages : {link}",
+      kinds: {
+        order_sent: "Commandes qui vous sont envoyées",
+        index_returned: "Indices qui vous sont retournés",
+        rework_sent: "Lots de reprises qui vous sont envoyés",
+        question_asked: "Questions qui vous sont posées",
+        question_answered: "Réponses à vos questions",
+        question_closed: "Questions closes",
+        index_deposited: "Indices déposés par un bureau d'études",
+        order_acknowledged: "Commandes dont un bureau d'études a accusé réception",
+        clause_decided: "Clauses d'heures tranchées par un bureau d'études",
+        party_question_asked: "Questions posées par un bureau d'études",
+        party_question_answered: "Réponses d'un bureau d'études",
+      },
     },
     digest: {
       subject: "AxiomRivet : ce qui demande votre attention, {date}",

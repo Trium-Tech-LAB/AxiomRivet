@@ -1,0 +1,41 @@
+// R97 (docs/ROADMAP.md, version 1.9): event e-mails without content, run every few minutes by
+// the operator's timer (`axr mail-events`, docs/DEPLOY.md):
+//   pnpm mail:events
+// Sends each person one e-mail per run for the events older than the window
+// (AXR_MAIL_WINDOW_MINUTES, 15 by default) that they read now, read as that person through a
+// short-lived token signed with AXR_DIGEST_JWT_SECRET (the digest's). Without a mail server the
+// events are handled and nothing is sent. Prints counts only: never an address, a user id, a
+// project or an error's text.
+
+import { mailEnabled, send, sendFailure, verifyMail } from "../src/lib/mail.server.ts";
+import { runMailEvents } from "../src/lib/mail-events/run.server.ts";
+import { serviceClient } from "../src/lib/service.server.ts";
+
+const secret = process.env.AXR_DIGEST_JWT_SECRET ?? "";
+// Nothing this process starts needs it.
+delete process.env.AXR_DIGEST_JWT_SECRET;
+const publicUrl = process.env.AXR_PUBLIC_URL?.replace(/\/+$/, "") ?? "";
+const window = Number(process.env.AXR_MAIL_WINDOW_MINUTES ?? "15");
+const windowMinutes = Number.isInteger(window) && window >= 1 && window <= 1440 ? window : 15;
+
+const mailOn = mailEnabled() && secret.length >= 32;
+if (mailOn) {
+  try {
+    await verifyMail();
+  } catch (error) {
+    // Nothing handled: the next run sends these events.
+    console.log(`mail-events: SMTP server not reachable (${sendFailure(error)}), nothing sent`);
+    process.exit(1);
+  }
+}
+
+const report = await runMailEvents({
+  service: serviceClient(),
+  secret,
+  publicUrl,
+  mailOn,
+  windowMinutes,
+  send,
+});
+console.log(JSON.stringify({ mailOn, windowMinutes, ...report }));
+process.exit(Object.keys(report.failed).length > 0 ? 1 : 0);

@@ -209,7 +209,8 @@ if [ "$mode" = server ]; then
 			fi
 		done
 		for unit in axiomrivet-backup.service axiomrivet-backup.timer \
-			axiomrivet-digest.service axiomrivet-digest.timer; do
+			axiomrivet-digest.service axiomrivet-digest.timer \
+			axiomrivet-mail-events.service axiomrivet-mail-events.timer; do
 			cmp -s "$APP/deploy/systemd/$unit" "/etc/systemd/system/$unit" ||
 				install -m 644 "$APP/deploy/systemd/$unit" /etc/systemd/system/
 		done
@@ -221,6 +222,13 @@ if [ "$mode" = server ]; then
 			systemctl disable --quiet --now axiomrivet-digest.timer 2>/dev/null || true
 		else
 			systemctl enable --quiet --now axiomrivet-digest.timer
+		fi
+		# The event e-mails (R97) likewise: nothing is sent while e-mail is off; AXR_MAIL_EVENTS=off
+		# turns them off for everyone.
+		if [ "$(sed -n 's/^AXR_MAIL_EVENTS=//p' "$ETC/axiomrivet.conf" | tail -n 1)" = off ]; then
+			systemctl disable --quiet --now axiomrivet-mail-events.timer 2>/dev/null || true
+		else
+			systemctl enable --quiet --now axiomrivet-mail-events.timer
 		fi
 	fi
 	# Root runs files of this checkout (install.sh, axr, selftest.sh) and hands others to Docker

@@ -399,7 +399,7 @@ reachable from the server, on its port. Then `sudo axr up`.
 
 **Operator choice; on as soon as e-mail is on.** Each morning at about 06:30, Paris time,
 `axiomrivet-digest.timer` runs `axr digest`. Each person whose account is confirmed and has a
-verified second factor, and who has not turned it off on their own *Daily e-mail* page, receives
+verified second factor, and who has not turned it off on their own *E-mails* page, receives
 one e-mail if a project they take part in needs attention that day: an alert of the steering view
 (R41), or a remark due soon. A day with nothing to report sends nothing, and a second run the same
 day sends nothing more (each person's day is recorded in `digest_sent` before the send; a failed
@@ -437,6 +437,43 @@ not, nothing is claimed or sent and the command fails, so the next run sends tha
   due date, which may come from the calibrated reply time (R40, not validated), as on the
   steering screen.
 
+### Event e-mails
+
+**Operator choice; on as soon as e-mail is on** (R97). Every 5 minutes
+`axiomrivet-mail-events.timer` runs `axr mail-events`. Each event below is recorded, ids only, in
+`mail_event` when it happens; the command takes the events of each finished window of
+`AXR_MAIL_WINDOW_MINUTES` (15 by default, set in `axiomrivet.conf`) and sends each person one
+e-mail for all the events of that window they may receive:
+
+- to the members of a design office: an order sent to it, an index of its own returned, a rework
+  package sent, a question asked to it, answered or closed by our side;
+- to our side (the project's owner, its members with a role and the members of our own party,
+  never an account of an office): an index deposited, an order acknowledged or its hours clause
+  decided by an office's member, a question asked or answered by an office's member.
+
+The person who acted never receives it. Each candidate receives an event only if their account is
+confirmed, not banned and has a verified second factor (as for the digest), if they have not
+unticked that kind on their *E-mails* page, and if they read the event's object at the
+moment of the sending, through their own row-level security (the digest's one-minute read-only
+token): a person whose access was withdrawn, or who does not read that entry, receives nothing.
+
+- **What it holds.** Plain text in the person's language: per project "Project n of m", then per
+  kind its label, its count and a link to the screen where it is. No project name, no code, no
+  title, no remark, passage, file name, party or person.
+- **Records.** Each event handled (`mail_event_handled`), each person looked at
+  (`mail_delivery`: mailed, opted out, not a reader, not eligible) and each e-mail
+  (`mail_batch`, and `mail_batch_failure` when the server refused it) is an inserted row, read
+  by nobody through the API. A delivery is recorded before the e-mail goes, so a second or
+  concurrent run sends no event twice; a refused e-mail is not retried.
+- **Without a mail server** (no `AXR_SMTP_URL`), the command handles the events and sends nothing;
+  the status page says that e-mail is off. An event taken more than a day after it happened
+  (the timer stopped) is handled as expired and sends nothing. If the SMTP server does not answer,
+  nothing is handled and the command fails, so the next run sends these events.
+- **Logs.** One line of counts (events, e-mails, opted out, not readers, not eligible, expired,
+  failures by code): `journalctl -u axiomrivet-mail-events`.
+- **Turn it off for everyone.** `AXR_MAIL_EVENTS=off` in `/etc/axiomrivet/axiomrivet.conf`;
+  `install.sh` then disables the timer. The project manager never receives an e-mail: the tool
+  has no account for them.
 ### Second factor
 
 **Operator choice; default: required.** Every account signs in with its password, or a code sent

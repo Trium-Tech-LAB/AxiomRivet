@@ -88,7 +88,7 @@ async function allUsers(service: Client): Promise<User[]> {
  * than its own session could (review of R31, S4, the same rule as the password reset). The last
  * condition holds only while the deployment requires the second factor.
  */
-async function eligible(service: Client, listed: User, now: number): Promise<boolean> {
+export async function eligible(service: Client, listed: User, now: number): Promise<boolean> {
   // Read again: an account disabled since the run listed it is not read for (review nit).
   const fresh = await service.auth.admin.getUserById(listed.id);
   if (fresh.error || !fresh.data.user) return false;

@@ -27,6 +27,10 @@ export const en = {
     checkedAt: "Checked at {time}",
     allHealthy: "Every part is healthy.",
     someFailed: "Some parts are not healthy: run sudo axr status on the server.",
+    mail: {
+      on: "A mail server is set up: invitations, codes, the daily digest and event e-mails are sent.",
+      off: "No mail server is set up: no e-mail is sent, neither the daily digest nor the event e-mails.",
+    },
     parts: {
       application: "Application",
       database: "Database",
@@ -37,6 +41,7 @@ export const en = {
       sandbox: "Sandbox of the checks",
       engine: "Rule engine",
       lean: "Lean checker",
+      mail: "E-mail",
     },
   },
   language: {
@@ -404,7 +409,7 @@ export const en = {
     referenceSettings: "Standards settings",
     status: "Status",
     appearance: "Appearance",
-    notifications: "Daily e-mail",
+    notifications: "E-mails",
     project: "Imports",
     withDesignOffice: "With the design office",
     withProjectManager: "With the project manager",
@@ -502,10 +507,15 @@ export const en = {
     failed: "Your choice could not be saved. Try again.",
   },
   notifications: {
-    title: "Daily e-mail",
+    title: "E-mails",
     intro:
       "Each morning, AxiomRivet can send you the counts of the steering view of each project that needs your attention: alerts, remarks due soon or late, documents waiting. It holds no document content and no project name, only counts and links. Nothing is sent on a day with nothing to report, nor when e-mail is not set up on this server.",
     digest: "Send me the daily e-mail",
+    events: "E-mails on events",
+    eventsIntro:
+      "An e-mail tells you of each event below in the projects you take part in, a few minutes after it, grouped: its kind, a count and a link, never a title, a name or a passage. Untick the events you do not want an e-mail for. Nothing is sent when e-mail is not set up on this server.",
+    officeKinds: "When you work for a design office",
+    ourKinds: "On the contractor's side",
     failed: "Your choice could not be saved. Try again.",
   },
   guide: {
@@ -5270,6 +5280,33 @@ export const en = {
     invitation: {
       subject: "Invitation to a project on AxiomRivet",
       body: "Hello,\n\n{inviter} invites you to join a project on AxiomRivet.\n\nOpen this link to accept the invitation:\n{link}\n\nThe link can be used once and expires on {expires}. If you did not expect this invitation, ignore this e-mail.\n",
+    },
+    events: {
+      subject: {
+        one: "AxiomRivet: {count} new event in your projects",
+        other: "AxiomRivet: {count} new events in your projects",
+      },
+      intro: {
+        one: "Hello,\n\nThere is {count} new event in the projects you take part in. Each link opens the screen where it is. This e-mail holds no document content.",
+        other:
+          "Hello,\n\nThere are {count} new events in the projects you take part in. Each link opens the screen where they are. This e-mail holds no document content.",
+      },
+      project: "Project {n} of {total}:",
+      line: "- {label}: {count}\n  {link}",
+      footer: "To choose which events send you an e-mail, open your settings: {link}",
+      kinds: {
+        order_sent: "Orders sent to you",
+        index_returned: "Indices returned to you",
+        rework_sent: "Rework packages sent to you",
+        question_asked: "Questions asked to you",
+        question_answered: "Your questions answered",
+        question_closed: "Questions closed",
+        index_deposited: "Indices deposited by a design office",
+        order_acknowledged: "Orders acknowledged by a design office",
+        clause_decided: "Hours clauses decided by a design office",
+        party_question_asked: "Questions asked by a design office",
+        party_question_answered: "Questions answered by a design office",
+      },
     },
     digest: {
       subject: "AxiomRivet: what needs attention, {date}",

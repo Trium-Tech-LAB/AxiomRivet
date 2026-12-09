@@ -91,10 +91,18 @@ for (const locale of ["en", "fr"] as const) {
       "sandbox",
       "engine",
       "lean",
+      "mail",
     ] as const)
       await expect(page.locator(`tr[data-part="${part}"]`)).toContainText(
         translate(locale, `status.parts.${part}`),
       );
+    // R97: whether e-mail is on, said in the person's words (this server's own setting).
+    const mailOn = Boolean(
+      process.env.AXR_SMTP_URL && process.env.AXR_MAIL_FROM && process.env.AXR_PUBLIC_URL,
+    );
+    await expect(page.locator('tr[data-part="mail"]')).toContainText(
+      translate(locale, mailOn ? "status.mail.on" : "status.mail.off"),
+    );
     await expectLabel(page, locale);
 
     // A phone: the label stays one line at the top.

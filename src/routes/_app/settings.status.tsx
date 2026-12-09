@@ -53,7 +53,11 @@ function StatusPage() {
                 {part.version ?? ""}
                 {part.pinned && part.ok ? ` (${t("status.pinned")})` : ""}
               </td>
-              <td className="py-2 font-mono text-xs break-all">{part.problem ?? ""}</td>
+              <td className="py-2 font-mono text-xs break-all">
+                {part.part === "mail" && (part.version === "on" || part.version === "off")
+                  ? t(`status.mail.${part.version}`)
+                  : (part.problem ?? "")}
+              </td>
             </tr>
           ))}
         </tbody>
