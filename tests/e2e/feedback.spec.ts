@@ -85,8 +85,9 @@ for (const locale of ["en", "fr"] as const) {
 
       // 3. The administrator (the project's creator) triages it on the feedback screen.
       await page.goBack();
-      await expandMenu(page, { name: t("feedbackAdmin.open") });
-      await page.getByRole("link", { name: t("feedbackAdmin.open") }).click();
+      // Exact: in French the late returns' link also begins with "Retours" (R95).
+      await expandMenu(page, { name: t("feedbackAdmin.open"), exact: true });
+      await page.getByRole("link", { name: t("feedbackAdmin.open"), exact: true }).click();
       await expect(
         page.getByRole("heading", { level: 1, name: t("feedbackAdmin.title") }),
       ).toBeVisible();
