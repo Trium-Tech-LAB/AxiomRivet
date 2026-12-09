@@ -5,6 +5,7 @@ import ExcelJS from "exceljs";
 import { type Locale, type MessageKey, translate, translatePlural } from "@/i18n";
 import type { Database } from "../database.types";
 import { validatedFeatures } from "../validation/features";
+import { offerItems } from "./items.server";
 import { all, allIn, type Client, type FindingKind, type TenderPass } from "./reading.server";
 import {
   COMMON,
@@ -419,7 +420,7 @@ const article = (detail: Detail) => (typeof detail.article === "string" ? detail
  * the latest comparison by state, the watch points and the questions still open. Lists only.
  */
 export async function readTenderHandover(supabase: Client, projectId: string) {
-  const [rows, workPackages, readings, pieces, links, standingOf] = await Promise.all([
+  const [rows, workPackages, readings, pieces, links, standingOf, items] = await Promise.all([
     registerRows(supabase, projectId),
     workPackagesOf(supabase, projectId),
     latestReadings(supabase, projectId),
@@ -441,6 +442,7 @@ export async function readTenderHandover(supabase: Client, projectId: string) {
         .range(from, to),
     ),
     standings(supabase, projectId),
+    offerItems(supabase, projectId),
   ]);
   const packagesOfPiece = (id: string | null) =>
     links.filter((l) => l.piece_id === id).map((l) => l.work_package_id);
@@ -486,9 +488,13 @@ export async function readTenderHandover(supabase: Client, projectId: string) {
       recordedAt: comparison.recordedAt,
       effectiveOn: comparison.effectiveOn,
     },
-    indicative: readings.some((r) => r.indicative),
+    indicative:
+      readings.some((r) => r.indicative) ||
+      items.some((i) => i.status === "validated" && i.indicative),
     // The gaps nobody sorted yet: the sheet is not complete while there are some.
     toTriage: current.filter((r) => r.status === "to_triage" && !r.informative).length,
+    // The items of the offer assumptions register nobody validated yet: counted, never listed.
+    itemsProposed: items.filter((i) => i.status === "proposed").length,
     groups: handoverSheet({
       workPackages,
       pieces: pieces.map((p) => ({
@@ -514,6 +520,23 @@ export async function readTenderHandover(supabase: Client, projectId: string) {
       }),
       watchPoints: listed("watch_point"),
       questions: listed("question"),
+      // Only what a person validated reaches the sheet (invariant 3).
+      items: items
+        .filter((i) => i.status === "validated")
+        .map((i) => ({
+          id: i.id,
+          kind: i.kind,
+          text: i.text,
+          article: i.article ?? "",
+          equipmentTag: i.equipmentTag ?? "",
+          source: i.source && { pieceName: i.source.pieceName, passage: i.source.passage },
+          statedBy: i.enteredBy,
+          statedAt: i.enteredAt,
+          fate: i.fate?.fate ?? null,
+          model: i.model,
+          indicative: i.indicative,
+          workPackageIds: i.workPackageIds,
+        })),
     }),
   };
 }
@@ -529,6 +552,7 @@ export function figuresOf(group: HandoverGroup) {
     })),
     { figure: "watch_points" as const, count: group.watchPoints.length },
     { figure: "questions" as const, count: group.questions.length },
+    { figure: "offer_items" as const, count: group.items.length },
   ];
 }
 
@@ -559,6 +583,8 @@ export async function exportTenderHandover(supabase: Client, projectId: string, 
     // The sheet is not complete while a gap is to triage: said above every list.
     if (sheet.toTriage > 0)
       s.addRow([translatePlural(locale, "tender.handover.toTriage", sheet.toTriage)]);
+    if (sheet.itemsProposed > 0)
+      s.addRow([translatePlural(locale, "tender.handover.itemsProposed", sheet.itemsProposed)]);
     s.addRow([]);
     s.addRow(columns.map((c) => t(c))).font = { bold: true };
     return s;
@@ -593,6 +619,17 @@ export async function exportTenderHandover(supabase: Client, projectId: string, 
     ]);
   const watchPoints = found("tender.handover.export.sheets.watchPoints");
   const questions = found("tender.handover.export.sheets.questions");
+  const items = add("tender.handover.export.sheets.items", [
+    "tender.handover.columns.workPackage",
+    "tender.handover.columns.kind",
+    "tender.handover.columns.item",
+    "tender.handover.columns.article",
+    "tender.handover.columns.equipmentTag",
+    "tender.handover.columns.source",
+    "tender.handover.columns.passage",
+    "tender.handover.columns.fate",
+    "tender.handover.columns.proposedBy",
+  ]);
   for (const g of sheet.groups) {
     for (const p of g.pieces)
       pieces.addRow([
@@ -620,6 +657,29 @@ export async function exportTenderHandover(supabase: Client, projectId: string, 
           f.article,
           f.note ?? "",
         ]);
+    for (const i of g.items)
+      items.addRow([
+        label(g),
+        t(`tender.items.kinds.${i.kind}` as MessageKey),
+        i.text,
+        i.article,
+        i.equipmentTag,
+        // An item with no written source is said as stated by a person: never a citation.
+        i.source
+          ? i.source.pieceName
+          : t("tender.items.source.stated", {
+              name: i.statedBy ?? t("tender.items.someone"),
+              date: date.format(new Date(i.statedAt)),
+            }),
+        i.source?.passage ?? "",
+        i.fate ? t(`tender.items.fates.${i.fate}` as MessageKey) : "",
+        // A model's proposal a person validated keeps the model's name and the feature's label.
+        i.model
+          ? `${i.model === "simulated" ? t("models.simulated") : i.model}${
+              i.indicative ? ` · ${t("validation.featureIndicative")}` : ""
+            }`
+          : "",
+      ]);
   }
   for (const s of workbook.worksheets)
     s.columns.forEach((column, i) => {

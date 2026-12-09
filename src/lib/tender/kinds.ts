@@ -40,3 +40,14 @@ export const TENDER_PIECE_KINDS = [
   "other",
 ] as const satisfies readonly PieceKind[];
 export type TenderPieceKind = (typeof TENDER_PIECE_KINDS)[number];
+
+/** R90: what an item of the offer assumptions register is. */
+export const TENDER_ITEM_KINDS = [
+  "assumption",
+  "exclusion",
+  "reserve",
+  "variant",
+  "option",
+  "supplier_condition",
+] as const;
+export type TenderItemKind = (typeof TENDER_ITEM_KINDS)[number];

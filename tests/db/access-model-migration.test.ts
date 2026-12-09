@@ -296,7 +296,11 @@ describe("the catalog (design test 2)", () => {
         'tender_readers', 'import_tender_piece', 'record_tender_standing',
         'record_tender_pair', 'record_tender_reading', 'record_tender_coverage',
         'triage_tender_finding', 'audits_tender', 'create_tender_sampled_audit',
-        'record_tender_sampled_audit_verdict', 'tender_sampled_audit_report'])
+        'record_tender_sampled_audit_verdict', 'tender_sampled_audit_report',
+        'tender_model_enabled', 'set_tender_model_setting', 'start_tender_item_run',
+        'claim_tender_item_call', 'record_tender_item_scan', 'end_tender_item_run',
+        'record_tender_item', 'decide_tender_item', 'record_tender_item_fate',
+        'tender_item_people'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -582,7 +586,13 @@ describe("the catalog (design test 2)", () => {
         // regulatory officer who reads the tender file (audits_tender); every refusal is told in
         // the words of an identifier that does not exist.
         "audits_tender",
+        // R90: a call of a run of the offer items proposal, claimed by a writer of the tender
+        // file; the setting, the run, its model and its cap are checked here, under a lock.
+        "claim_tender_item_call",
         "create_tender_sampled_audit",
+        // R90: a person validates or rejects an item (require_tender_writer); the row is theirs.
+        "decide_tender_item",
+        "end_tender_item_run",
         "grant_tender_reader",
         "import_tender_piece",
         "names_tender_readers",
@@ -590,12 +600,22 @@ describe("the catalog (design test 2)", () => {
         // R88: a reading of the pricing coverage, by a writer of the tender file; each finding
         // is checked against the rows and the pieces in force it cites.
         "record_tender_coverage",
+        // R90: an item a writer of the tender file enters, its fate, and what a model call
+        // returned: the passage is looked for in the fragment the call was claimed for.
+        "record_tender_item",
+        "record_tender_item_fate",
+        "record_tender_item_scan",
         // R87: a decision on a pair and a reading of the comparison, by a writer of the tender
         // file (require_tender_writer); the reading works out the state of each pair itself.
         "record_tender_pair",
         "record_tender_reading",
         "record_tender_sampled_audit_verdict",
         "record_tender_standing",
+        // R90: a run starts only while the deployment's setting is on, by a writer, with a cap
+        // no higher than what the database counts as left to examine.
+        "start_tender_item_run",
+        // R90: who entered or decided an item, for the accounts that read the tender file.
+        "tender_item_people",
         "tender_projects",
         "tender_readers",
         "tender_sampled_audit_report",
@@ -622,13 +642,23 @@ describe("the catalog (design test 2)", () => {
         // The operator's second-factor setting: a boolean, the same for everyone.
         "second_factor_required",
         "set_reference_settings",
+        // R90: whether the text of a tender piece may go to the model: set by a deployment
+        // administrator, a boolean the same for everyone.
+        "set_tender_model_setting",
         "subject_status",
+        "tender_model_enabled",
       ],
     };
     const exposed = sql(`select p.proname from pg_proc p join pg_namespace n
       on n.oid = p.pronamespace where n.nspname = 'public' and p.prosecdef
       and has_function_privilege('authenticated', p.oid, 'execute') order by 1`).split("\n");
     expect(exposed).toEqual(Object.values(reviewed).flat().sort());
+  });
+
+  it("leaves the text of the tender file out of every model call until a setting says otherwise", () => {
+    // R90: the migrations insert no row of the setting, and no row reads as off.
+    expect(sql("select count(*) from public.tender_model_setting")).toBe("0");
+    expect(sql("select public.tender_model_on()")).toBe("f");
   });
 
   it("reads every table through its policies and every view as the caller", () => {

@@ -384,7 +384,7 @@ describe("the handover sheet", () => {
     const sheet = await readTenderHandover(t.owner.db, t.projectId);
     for (const locale of ["en", "fr"] as const) {
       const file = await cells(await exportTenderHandover(t.owner.db, t.projectId, locale));
-      const [figures, pieces, pairs, watchPoints, questions] = file.sheets;
+      const [figures, pieces, pairs, watchPoints, questions, items] = file.sheets;
       const internal = locale === "fr" ? "Document interne" : "Internal document";
       // The rows above the lists: the statement, then the column heads.
       const HEAD =
@@ -417,16 +417,19 @@ describe("the handover sheet", () => {
         });
         expect(listed(watchPoints, label(g))).toBe(counts[6]?.count);
         expect(listed(questions, label(g))).toBe(counts[7]?.count);
+        // R90: the validated items of the offer assumptions register; this project has none.
+        expect(counts[8]).toEqual({ figure: "offer_items", count: 0 });
+        expect(listed(items, label(g))).toBe(0);
         checked += counts.length;
       }
-      expect(checked).toBe(sheet.groups.length * 8);
+      expect(checked).toBe(sheet.groups.length * 9);
       // What is still to triage is said above the lists of every sheet, never as a figure
       // without its list.
       expect(sheet.toTriage).toBeGreaterThan(0);
       const toTriage = translatePlural(locale, "tender.handover.toTriage", sheet.toTriage);
       for (const s of file.sheets)
         expect(s.rows.slice(0, HEAD - 1).map((r) => r[0])).toContain(toTriage);
-      expect(figureRows).toHaveLength(sheet.groups.length * 8);
+      expect(figureRows).toHaveLength(sheet.groups.length * 9);
       // No score, no percentage, no colour: no cell is filled or coloured, no text holds a
       // percent sign or a banned word.
       expect(file.text).not.toMatch(/%|score|taux|rate\b/i);

@@ -16,7 +16,20 @@ import {
   type TenderDecision,
   tenderDecisionSchema,
 } from "./import.server";
-import { TENDER_STANDINGS } from "./kinds";
+import { TENDER_ITEM_FATES } from "./items";
+import {
+  advanceOfferRun,
+  decideOfferItem,
+  quoteOfferItems,
+  readOfferItems,
+  readTenderModelSetting,
+  recordOfferFate,
+  recordOfferItem,
+  setTenderModelSetting,
+  startOfferRun,
+  stopOfferRun,
+} from "./items.server";
+import { TENDER_ITEM_KINDS, TENDER_STANDINGS } from "./kinds";
 import {
   COMMON,
   TENDER_CHANGES,
@@ -321,3 +334,107 @@ export const recordTenderVerdictFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) =>
     recordTenderVerdict((await requireUser()).supabase, data.itemId, data.verdict),
   );
+
+// --- R90: the offer assumptions register -----------------------------------------------------------
+
+/** The register of a project, or null for an account that does not read the tender file. */
+export const getOfferItems = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return readOfferItems(supabase, data.projectId);
+  });
+
+const itemInput = z.object({
+  kind: z.enum(TENDER_ITEM_KINDS),
+  text: z.string().trim().min(1).max(1000),
+  workPackageIds: z.array(z.uuid()).max(200),
+  article: z.string().trim().max(100),
+  equipmentTag: z.string().trim().max(100),
+});
+
+export const recordOfferItemFn = createServerFn({ method: "POST" })
+  .validator(
+    itemInput.extend({
+      projectId: z.uuid(),
+      pieceId: z.uuid().nullable(),
+      passage: z.string().max(2000),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return recordOfferItem(supabase, data.projectId, data);
+  });
+
+export const decideOfferItemFn = createServerFn({ method: "POST" })
+  .validator(itemInput.extend({ itemId: z.uuid(), status: z.enum(["validated", "rejected"]) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return decideOfferItem(supabase, data.itemId, data.status, data);
+  });
+
+export const recordOfferFateFn = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      itemId: z.uuid(),
+      fate: z.enum(TENDER_ITEM_FATES),
+      documentId: z.uuid().nullable(),
+      passage: z.string().trim().max(2000),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return recordOfferFate(
+      supabase,
+      data.itemId,
+      data.fate,
+      data.documentId && data.passage
+        ? { documentId: data.documentId, passage: data.passage }
+        : null,
+    );
+  });
+
+const runPieces = z.object({ projectId: z.uuid(), pieceIds: z.array(z.uuid()).min(1).max(500) });
+
+/** The quote of a run on the chosen pieces: nothing is sent to a model. */
+export const quoteOfferItemsFn = createServerFn({ method: "POST" })
+  .validator(runPieces)
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return quoteOfferItems(supabase, data.projectId, data.pieceIds);
+  });
+
+export const startOfferRunFn = createServerFn({ method: "POST" })
+  .validator(runPieces.extend({ callCap: z.number().int().min(1).max(100000) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return startOfferRun(supabase, data.projectId, data.pieceIds, data.callCap);
+  });
+
+/** A bounded batch of calls of an open run; the screen asks again while it stays open. */
+export const advanceOfferRunFn = createServerFn({ method: "POST" })
+  .validator(z.object({ runId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return advanceOfferRun(supabase, data.runId);
+  });
+
+export const stopOfferRunFn = createServerFn({ method: "POST" })
+  .validator(z.object({ runId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return { ok: await stopOfferRun(supabase, data.runId) };
+  });
+
+/** The deployment's setting, for a deployment administrator; null for anyone else. */
+export const getTenderModelSetting = createServerFn({ method: "GET" }).handler(async () => {
+  const { supabase } = await requireUser();
+  return readTenderModelSetting(supabase);
+});
+
+export const setTenderModelSettingFn = createServerFn({ method: "POST" })
+  .validator(z.object({ enabled: z.boolean(), operatorName: z.string().trim().min(1).max(200) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return setTenderModelSetting(supabase, data.enabled, data.operatorName);
+  });

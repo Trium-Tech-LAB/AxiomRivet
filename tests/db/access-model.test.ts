@@ -270,6 +270,18 @@ function do1Expected(): Record<string, string[]> {
     "tender_finding_source",
     "tender_finding_triage",
     "tender_fragment",
+    // R90: the offer assumptions register, its runs and the deployment's setting
+    // (tender-items.test.ts).
+    "tender_item",
+    "tender_item_call",
+    "tender_item_fate",
+    "tender_item_run",
+    "tender_item_run_end",
+    "tender_item_run_piece",
+    "tender_item_scan",
+    "tender_item_version",
+    "tender_item_version_work_package",
+    "tender_model_setting",
     "tender_pair",
     "tender_piece",
     "tender_piece_standing",

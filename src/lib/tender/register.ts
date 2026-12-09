@@ -137,6 +137,26 @@ export type SheetFinding = {
   workPackageIds: string[];
 };
 
+/** A validated item of the offer assumptions register (R90), as the sheet lists it. */
+export type SheetItem = {
+  id: string;
+  kind: string;
+  text: string;
+  article: string;
+  equipmentTag: string;
+  /** The tender piece that writes it and its passage, amounts masked; null when a person states it. */
+  source: { pieceName: string; passage: string } | null;
+  /** Who entered an item with no written source, and when: shown as stated, never as a citation. */
+  statedBy: string | null;
+  statedAt: string;
+  fate: string | null;
+  /** The model that proposed it before a person validated it; null for a person's entry. */
+  model: string | null;
+  /** Proposed under a version of the feature no person validated. */
+  indicative: boolean;
+  workPackageIds: string[];
+};
+
 export const PAIR_STATES = [
   "identical",
   "different",
@@ -153,6 +173,7 @@ export type HandoverGroup = {
   pairs: Record<(typeof PAIR_STATES)[number], SheetPair[]>;
   watchPoints: SheetFinding[];
   questions: SheetFinding[];
+  items: SheetItem[];
 };
 
 /**
@@ -166,6 +187,7 @@ export function handoverSheet(input: {
   pairs: SheetPair[];
   watchPoints: SheetFinding[];
   questions: SheetFinding[];
+  items?: SheetItem[];
 }): HandoverGroup[] {
   const known = new Set(input.workPackages.map((wp) => wp.id));
   const inGroup =
@@ -187,6 +209,7 @@ export function handoverSheet(input: {
         ) as HandoverGroup["pairs"],
         watchPoints: input.watchPoints.filter(mine),
         questions: input.questions.filter(mine),
+        items: (input.items ?? []).filter(mine),
       };
     })
     .filter(
@@ -194,6 +217,7 @@ export function handoverSheet(input: {
         g.pieces.length +
           g.watchPoints.length +
           g.questions.length +
+          g.items.length +
           PAIR_STATES.reduce((n, state) => n + g.pairs[state].length, 0) >
         0,
     );
