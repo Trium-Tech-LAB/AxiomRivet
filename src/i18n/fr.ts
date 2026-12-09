@@ -4637,6 +4637,140 @@ export const fr: Messages = {
         "{count} citations de la réponse copiée appartiennent à un autre projet : elles ne sont pas reprises.",
     },
   },
+  tender: {
+    open: "Dossier d'offre",
+    title: "Dossier d'offre",
+    statement:
+      "Interne et non contractuel : ce sur quoi l'offre a été chiffrée, jamais une source du marché et jamais cité au client.",
+    intro:
+      "Le dossier sur lequel l'offre a été chiffrée, tenu à part de la base marché : les pièces de la consultation telles qu'elles étaient au chiffrage, l'étude de prix, les métrés, les devis, le mémoire technique, les questions et réponses de la consultation. Aucun montant n'est lu dans un champ, calculé, affiché ni exporté. Les fichiers et le texte qui en est lu contiennent leurs prix : ils restent derrière l'accès ci-dessous.",
+    readers: {
+      title: "Qui lit le dossier d'offre",
+      intro:
+        "Le propriétaire et les administrateurs le lisent. Tout autre membre de notre entreprise qui lit l'ensemble du projet est nommé ici, un par un. Un membre limité à certains lots ou corps d'état ne peut pas être nommé, et un bureau d'études externe ne le lit jamais. Un membre nommé dont l'accès devient limité est retiré et doit être nommé de nouveau. Chaque attribution et chaque retrait figurent au journal d'audit.",
+      table: "Comptes de notre entreprise",
+      columns: { account: "Compte", access: "Dossier d'offre" },
+      basis: {
+        owner: "Le lit : propriétaire du projet",
+        administrator: "Le lit : administrateur",
+        named: "Le lit : nommé le {date}",
+        limited: "Ne le lit pas : accès limité, ne peut pas être nommé",
+        none: "Ne le lit pas",
+      },
+      name: "Nommer lecteur",
+      withdraw: "Retirer",
+      nameOf: "Nommer {email} lecteur du dossier d'offre",
+      withdrawOf: "Retirer {email} des lecteurs du dossier d'offre",
+      errors: {
+        forbidden:
+          "Seuls le propriétaire ou un administrateur nomment les lecteurs du dossier d'offre.",
+        notFullMember:
+          "Seul un membre de notre entreprise qui lit l'ensemble du projet peut être nommé.",
+        alreadyNamed: "Ce compte est déjà nommé.",
+      },
+    },
+    drop: {
+      title: "Ajouter des pièces",
+      intro:
+        "Déposez des fichiers, un dossier ou un .zip. Chaque fichier est examiné et listé avec une proposition faite par des règles, jamais par un modèle. Rien n'est conservé avant votre confirmation : les fichiers que vous gardez sont alors envoyés une seconde fois et enregistrés.",
+      forbidden:
+        "Les pièces sont ajoutées par le propriétaire, un administrateur, ou un lecteur nommé qui a le rôle de responsable des modifications ou de producteur.",
+      table: "Fichiers examinés",
+      counts:
+        "{files} fichiers · {inTender} déjà dans le dossier d'offre · {duplicates} doublons · {blocked} non importables · {unclassified} non classés",
+      columns: {
+        keep: "Garder",
+        file: "Fichier",
+        kind: "Nature",
+        standing: "Interne ou remis",
+        workPackages: "Lots",
+        status: "État",
+      },
+      keep: "Garder {file}",
+      kindOf: "Nature de {file}",
+      labelOf: "Nom de la nature de {file}",
+      pieceKindOf: "Nature de pièce de marché de {file}",
+      standingOf: "{file} : interne ou remis",
+      unclassified: "Non classé",
+      chooseStanding: "À renseigner",
+      sheet: "Feuille de {file}",
+      headerRow: "Ligne d'en-tête de {file}",
+      designation: "Colonne désignation de {file}",
+      article: "Colonne article de {file}",
+      unit: "Colonne unité de {file}",
+      quantity: "Colonne quantité de {file}",
+      price: "Colonne prix de {file}",
+      columnsOf: {
+        designation: "Désignation",
+        article: "Article",
+        unit: "Unité",
+        quantity: "Quantité",
+        price: "Prix",
+      },
+      none: "(aucune)",
+      priceNote:
+        "La colonne prix est lue seulement pour dire si chaque cellule est remplie, vide ou porte une mention ; ses valeurs ne sont jamais conservées. Les chiffres sont masqués dans cet aperçu.",
+      status: {
+        inTender: "Déjà dans le dossier d'offre",
+        duplicate: "Même contenu que {file}",
+        inBaseline: "Aussi dans la base marché",
+        blocked: "Non importable",
+        firstPageWithoutText:
+          "Première page sans texte : une page sans texte est enregistrée et listée comme non lue",
+      },
+      confirm: { one: "Confirmer {count} fichier", other: "Confirmer {count} fichiers" },
+      result: "{imported} importés · {failed} non importés",
+      discard: "Abandonner cette liste",
+    },
+    kinds: {
+      tender_document: "Pièce de la consultation telle que chiffrée",
+      pricing_study: "Étude de prix",
+      takeoff: "Métré",
+      supplier_quote: "Devis fournisseur",
+      subcontractor_quote: "Devis sous-traitant",
+      technical_memo: "Mémoire technique",
+      consultation_qa: "Questions et réponses de la consultation",
+      offer_letter: "Lettre d'offre",
+      other: "Autre",
+    },
+    standings: { internal: "Interne", submitted: "Remis au client" },
+    pieces: {
+      title: "Pièces du dossier d'offre",
+      none: "Aucune pièce pour le moment.",
+      table: "Pièces du dossier d'offre",
+      columns: {
+        piece: "Pièce",
+        kind: "Nature",
+        standing: "Interne ou remis",
+        read: "Ce qui a été lu",
+        imported: "Importé",
+      },
+      index: "indice {index}",
+      inBaseline: "Aussi dans la base marché",
+      passages: { one: "{count} passage lu", other: "{count} passages lus" },
+      rows: "{read} lignes lues sur {rows}, {skipped} écartées",
+      pagesWithoutText: {
+        one: "{count} page sur {pages} sans texte, non lue",
+        other: "{count} pages sur {pages} sans texte, non lues",
+      },
+      nothingRead: "Enregistré, non lu",
+      prices:
+        "Cellules de prix : {filled} remplies · {empty} vides · {mention} avec une mention · {unread} non lues",
+      download: "Télécharger",
+      downloadOf: "Télécharger {file}",
+      standingOf: "{file} : interne ou remis",
+      forbidden: "Cette pièce ne peut plus être lue avec votre compte.",
+    },
+    errors: {
+      forbidden:
+        "Votre compte ne peut pas ajouter de pièces au dossier d'offre : le propriétaire, un administrateur, ou un lecteur nommé qui a le rôle de responsable des modifications ou de producteur le fait.",
+      mappingRequired: "Choisissez la colonne désignation de ce classeur.",
+      alreadyInTender: "Déjà dans le dossier d'offre.",
+      notStored:
+        "Le fichier n'a pas pu être enregistré : rien n'en a été conservé. Envoyez-le de nouveau.",
+      notInDrop: "Ce fichier n'a pas été renvoyé : déposez-le de nouveau.",
+    },
+  },
   mail: {
     invitation: {
       subject: "Invitation à un projet sur AxiomRivet",
