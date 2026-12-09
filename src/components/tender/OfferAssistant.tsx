@@ -5,11 +5,10 @@ import { useId } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { type MessageKey, useLocale, useT } from "@/i18n";
 import type { CitationLabels } from "@/lib/assistant/values";
-import type { OfferCitation } from "@/lib/tender/assistant.server";
 import type { getOfferAssistant } from "@/lib/tender/offer-assistant";
+import type { OfferCitation, OfferExchange } from "@/lib/tender/offer-exchanges.server";
 
 export type OfferAssistantData = Awaited<ReturnType<typeof getOfferAssistant>>;
-type Offer = NonNullable<OfferAssistantData>;
 
 /** The name of the checkbox in the question's form. */
 export const OFFER_FIELD = "offer";
@@ -85,7 +84,13 @@ function citationLabel(
     .join(" · ");
 }
 
-function Citation({ citation: c, offer }: { citation: OfferCitation; offer: Offer }) {
+function Citation({
+  citation: c,
+  fileOf,
+}: {
+  citation: OfferCitation;
+  fileOf: Record<string, string | null>;
+}) {
   const t = useT();
   const date = useDate();
   const ofOffer = "tender_fragment_id" in c;
@@ -102,9 +107,77 @@ function Citation({ citation: c, offer }: { citation: OfferCitation; offer: Offe
         </span>
       )}
       <span className="text-xs text-muted-foreground" data-testid="offer-citation-label">
-        {citationLabel(t, date, c, offer.fileOfFragment)}
+        {citationLabel(t, date, c, fileOf)}
       </span>
     </span>
+  );
+}
+
+/**
+ * What an answer with the offer says: the fixed sentence, its sentences and their citations, the
+ * differences the server found between contract citations, and what was removed. On the
+ * assistant's screen and on the sampled audit's.
+ */
+export function OfferAnswer({
+  exchange: e,
+  fileOf,
+}: {
+  exchange: OfferExchange;
+  fileOf: Record<string, string | null>;
+}) {
+  const t = useT();
+  return (
+    <>
+      {e.fixed.includes("no_opinion") && (
+        <p className="rounded-md bg-muted px-3 py-2 text-sm">{t("assistant.noOpinion")}</p>
+      )}
+      {e.status === "error" && <p className="text-sm text-destructive">{t("assistant.error")}</p>}
+      {e.status === "not_found" && <p className="text-sm">{t("assistant.notFound")}</p>}
+      {e.sentences.length > 0 && (
+        <ul className="flex flex-col gap-3">
+          {e.sentences.map((s, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: stored sentences never move
+            <li key={i} className="flex flex-col gap-1 text-sm">
+              {s.lead && <span>{s.lead}</span>}
+              {s.citations.map((c) => (
+                <Citation
+                  key={`${"tender_fragment_id" in c ? c.tender_fragment_id : c.fragment_id}:${c.passage}`}
+                  citation={c}
+                  fileOf={fileOf}
+                />
+              ))}
+            </li>
+          ))}
+        </ul>
+      )}
+      {e.contradictions.map((c) => {
+        const a = e.sentences[c.a[0]]?.citations[c.a[1]];
+        const b = e.sentences[c.b[0]]?.citations[c.b[1]];
+        if (!a || !b) return null;
+        return (
+          <div
+            key={`${c.a}|${c.b}`}
+            className="flex flex-col gap-2 rounded-md border border-dashed p-3 text-sm"
+          >
+            <p className="font-medium">
+              {t(c.kind === "contradiction" ? "assistant.contradiction" : "assistant.differing")}
+            </p>
+            <div className="grid gap-3 md:grid-cols-2">
+              <Citation citation={a} fileOf={fileOf} />
+              <Citation citation={b} fileOf={fileOf} />
+            </div>
+          </div>
+        );
+      })}
+      {e.removed.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {t.plural("assistant.removed", e.removed.length)}:{" "}
+          {[...new Set(e.removed.map((r) => r.reason))]
+            .map((r) => t(`assistant.reasons.${r}`))
+            .join(", ")}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -136,61 +209,7 @@ export function OfferHistory({ offer }: { offer: OfferAssistantData }) {
                 </p>
                 {e.indicative && <p className="text-xs font-medium">{t("assistant.indicative")}</p>}
               </div>
-              {e.fixed.includes("no_opinion") && (
-                <p className="rounded-md bg-muted px-3 py-2 text-sm">{t("assistant.noOpinion")}</p>
-              )}
-              {e.status === "error" && (
-                <p className="text-sm text-destructive">{t("assistant.error")}</p>
-              )}
-              {e.status === "not_found" && <p className="text-sm">{t("assistant.notFound")}</p>}
-              {e.sentences.length > 0 && (
-                <ul className="flex flex-col gap-3">
-                  {e.sentences.map((s, i) => (
-                    // biome-ignore lint/suspicious/noArrayIndexKey: stored sentences never move
-                    <li key={i} className="flex flex-col gap-1 text-sm">
-                      {s.lead && <span>{s.lead}</span>}
-                      {s.citations.map((c) => (
-                        <Citation
-                          key={`${"tender_fragment_id" in c ? c.tender_fragment_id : c.fragment_id}:${c.passage}`}
-                          citation={c}
-                          offer={offer}
-                        />
-                      ))}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {e.contradictions.map((c) => {
-                const a = e.sentences[c.a[0]]?.citations[c.a[1]];
-                const b = e.sentences[c.b[0]]?.citations[c.b[1]];
-                if (!a || !b) return null;
-                return (
-                  <div
-                    key={`${c.a}|${c.b}`}
-                    className="flex flex-col gap-2 rounded-md border border-dashed p-3 text-sm"
-                  >
-                    <p className="font-medium">
-                      {t(
-                        c.kind === "contradiction"
-                          ? "assistant.contradiction"
-                          : "assistant.differing",
-                      )}
-                    </p>
-                    <div className="grid gap-3 md:grid-cols-2">
-                      <Citation citation={a} offer={offer} />
-                      <Citation citation={b} offer={offer} />
-                    </div>
-                  </div>
-                );
-              })}
-              {e.removed.length > 0 && (
-                <p className="text-xs text-muted-foreground">
-                  {t.plural("assistant.removed", e.removed.length)}:{" "}
-                  {[...new Set(e.removed.map((r) => r.reason))]
-                    .map((r) => t(`assistant.reasons.${r}`))
-                    .join(", ")}
-                </p>
-              )}
+              <OfferAnswer exchange={e} fileOf={offer.fileOfFragment} />
               {e.modelCalled && (
                 <p className="text-xs text-muted-foreground">
                   {e.offerSent > 0

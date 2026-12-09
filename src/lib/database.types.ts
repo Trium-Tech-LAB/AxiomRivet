@@ -5699,14 +5699,14 @@ isOneToOne: false
                   ]
                 },"tender_sampled_audit_item": {
                   Row: {
-                    "audit_id": string,"drawn_order": number,"finding_id": string | null,"id": string,"offer_item_id": string | null,"project_id": string,"scan_id": string | null,"stratum": Database["public"]['Enums']["audit_stratum"],"subject_key": string,"subject_kind": Database["public"]['Enums']["subject_kind"],"subject_version": number
+                    "audit_id": string,"drawn_order": number,"exchange_id": string | null,"finding_id": string | null,"id": string,"offer_item_id": string | null,"project_id": string,"scan_id": string | null,"stratum": Database["public"]['Enums']["audit_stratum"],"subject_key": string,"subject_kind": Database["public"]['Enums']["subject_kind"],"subject_version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "audit_id": string,"drawn_order": number,"finding_id"?: string | null,"id"?: string,"offer_item_id"?: string | null,"project_id": string,"scan_id"?: string | null,"stratum": Database["public"]['Enums']["audit_stratum"],"subject_key": string,"subject_kind": Database["public"]['Enums']["subject_kind"],"subject_version": number
+                    "audit_id": string,"drawn_order": number,"exchange_id"?: string | null,"finding_id"?: string | null,"id"?: string,"offer_item_id"?: string | null,"project_id": string,"scan_id"?: string | null,"stratum": Database["public"]['Enums']["audit_stratum"],"subject_key": string,"subject_kind": Database["public"]['Enums']["subject_kind"],"subject_version": number
                   }
                   Update: {
-                    "audit_id"?: string,"drawn_order"?: number,"finding_id"?: string | null,"id"?: string,"offer_item_id"?: string | null,"project_id"?: string,"scan_id"?: string | null,"stratum"?: Database["public"]['Enums']["audit_stratum"],"subject_key"?: string,"subject_kind"?: Database["public"]['Enums']["subject_kind"],"subject_version"?: number
+                    "audit_id"?: string,"drawn_order"?: number,"exchange_id"?: string | null,"finding_id"?: string | null,"id"?: string,"offer_item_id"?: string | null,"project_id"?: string,"scan_id"?: string | null,"stratum"?: Database["public"]['Enums']["audit_stratum"],"subject_key"?: string,"subject_kind"?: Database["public"]['Enums']["subject_kind"],"subject_version"?: number
                   }
                   Relationships: [
                     {
@@ -5714,6 +5714,12 @@ isOneToOne: false
       columns: ["audit_id","project_id"]
 isOneToOne: false
       referencedRelation: "tender_sampled_audit"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "tender_sampled_audit_item_exchange_fkey"
+      columns: ["exchange_id","project_id"]
+isOneToOne: false
+      referencedRelation: "tender_assistant_exchange"
       referencedColumns: ["id","project_id"]
     },{
       foreignKeyName: "tender_sampled_audit_item_finding_id_project_id_fkey"
@@ -7992,7 +7998,7 @@ isOneToOne: false
                            },
 "tender_audit_population":
 { Args: { "p_period_end": string,"p_period_start": string,"p_project_id": string }; Returns: {
-              "finding_id": string,"offer_item_id": string,"scan_id": string,"stratum": Database["public"]['Enums']["audit_stratum"],"subject_key": string,"subject_kind": Database["public"]['Enums']["subject_kind"],"subject_version": number
+              "exchange_id": string,"finding_id": string,"offer_item_id": string,"scan_id": string,"stratum": Database["public"]['Enums']["audit_stratum"],"subject_key": string,"subject_kind": Database["public"]['Enums']["subject_kind"],"subject_version": number
             }[]
                            },
 "tender_baseline_pieces":

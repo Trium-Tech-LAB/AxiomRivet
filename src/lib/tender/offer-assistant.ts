@@ -8,8 +8,9 @@ import { CallCapError, NoProviderError } from "../llm";
 import { resolveModel } from "../model-settings/settings.server";
 import { requireUser } from "../supabase.server";
 import { featureIndicative, validatedFeatures } from "../validation/features";
-import { askOfferQuestion, readOfferExchanges } from "./assistant.server";
+import { askOfferQuestion } from "./assistant.server";
 import { TenderTextWithheld } from "./kinds";
+import { readOfferExchanges } from "./offer-exchanges.server";
 
 /** The caller's exchanges with the offer and whether the source group is offered, or null. */
 export const getOfferAssistant = createServerFn({ method: "GET" })

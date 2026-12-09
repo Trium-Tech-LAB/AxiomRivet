@@ -5369,6 +5369,27 @@ export const fr: Messages = {
       shouldBeGaps: "auraient dû être des écarts",
       withMisses:
         "Pour les hypothèses de l'offre qu'un modèle propose, l'échantillon contient aussi des fragments envoyés au modèle dans lesquels il n'a rien proposé. Le taux y est la part de ces fragments qui écrivent bien un élément. Ce n'est pas la part de tous les éléments que le modèle a manqués : un élément manqué dans un fragment où le modèle en a proposé un autre ne se voit pas. Un élément est jugé tel que le modèle l'a écrit, avant toute correction par une personne.",
+      assistant: "Réponses de l'assistant qui ont utilisé l'offre",
+      exchange: "Réponse {order}",
+      withAnswers:
+        "Pour les réponses de l'assistant qui ont utilisé l'offre, l'échantillon contient aussi des réponses qui n'ont rien trouvé. Le taux y est la part de ces réponses dont les sources contenaient une réponse. Une réponse est jugée telle que son auteur l'a lue.",
+      exchangeStrata: {
+        finding: "Réponse avec citations",
+        no_gap: "Réponse sans résultat",
+        other: "Réponse sans avis",
+        all: "Tous",
+      },
+      exchangeHints: {
+        agreed:
+          "Chaque phrase dit ce que disent ses citations, et une citation de l'offre n'est pas présentée comme le marché.",
+        wrong:
+          "Une fausse alerte : une phrase dit ce que ses citations ne disent pas, ou présente l'offre comme le marché.",
+        missed: "La réponse est juste, mais les passages envoyés en contenaient davantage.",
+      },
+      notFoundHints: {
+        agreed: "Les passages cherchés ne contiennent pas de réponse à la question.",
+        missed: "Les passages cherchés contiennent une réponse qui n'a pas été donnée.",
+      },
       offerItems: "Hypothèses de l'offre proposées par un modèle",
       proposal: "Proposition {order}",
       fragment: "Fragment {order}",

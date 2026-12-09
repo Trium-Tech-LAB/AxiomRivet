@@ -15,17 +15,13 @@ import {
   verdictAnswer,
 } from "../assistant/assistant.server";
 import { asCandidates } from "../assistant/prompt";
-import type {
-  CitationLabels,
-  ExchangeStatus,
-  StoredContradiction,
-  StoredRemoval,
-} from "../assistant/values";
+import type { ExchangeStatus, StoredContradiction, StoredRemoval } from "../assistant/values";
 import type { Database } from "../database.types";
 import { type AssistantModel, CallCapError, LlmError } from "../llm";
-import { AMOUNT_CONTEXT, maskForReading, maskPassageIn } from "./amounts";
+import { AMOUNT_CONTEXT, maskForReading } from "./amounts";
 import { offerAssistantPrompt } from "./assistant-prompt";
 import { MAX_OFFER_PASSAGES, OFFER_ASSISTANT_VERSION, TenderTextWithheld } from "./kinds";
+import type { OfferCitation, OfferSentence } from "./offer-exchanges.server";
 
 type Db = SupabaseClient<Database>;
 type OfferRow = Database["public"]["Functions"]["tender_assistant_search"]["Returns"][number];
@@ -34,12 +30,6 @@ const must = <T>(r: { data: T; error: { message: string; code?: string } | null 
   if (r.error) throw Object.assign(new Error(r.error.message), { code: r.error.code });
   return r.data as NonNullable<T>;
 };
-
-/** A citation as the offer's exchange stores it: of a contract fragment, or of the offer. */
-export type OfferCitation =
-  | { fragment_id: string; passage: string; labels: CitationLabels }
-  | { tender_fragment_id: string; passage: string; labels: CitationLabels; offer: true };
-export type OfferSentence = { lead: string; text: string; citations: OfferCitation[] };
 
 /** A passage of the offer as the model reads it: amounts replaced, mapped back to the stored text. */
 type OfferPassage = {
@@ -246,102 +236,4 @@ export async function askOfferQuestion(
       .single(),
   );
   return row.id;
-}
-
-/** An exchange with the offer as its asker reads it back. */
-export type OfferExchange = {
-  id: string;
-  question: string;
-  asOf: string;
-  askedAt: string;
-  status: ExchangeStatus;
-  fixed: string[];
-  modelCalled: boolean;
-  promptVersion: string;
-  sentences: OfferSentence[];
-  removed: StoredRemoval[];
-  contradictions: StoredContradiction[];
-  offerSent: number;
-};
-
-/**
- * The caller's own exchanges with the offer, latest first, or null for an account that does not
- * read the tender file. A passage of the offer is shown masked (R90's rule, read in its fragment);
- * a passage whose fragment the caller no longer reads is withheld, its citation kept.
- */
-export async function readOfferExchanges(db: Db, projectId: string, userId: string, limit = 20) {
-  const reads = await db.rpc("reads_tender", { p_project_id: projectId });
-  if (reads.error || reads.data !== true) return null;
-  const [setting, rows] = await Promise.all([
-    db.rpc("tender_model_enabled"),
-    db
-      .from("tender_assistant_exchange")
-      .select(
-        "id, question, as_of, asked_at, status, fixed, model_called, prompt_version, sentences, removed, contradictions, tender_passages",
-      )
-      .eq("project_id", projectId)
-      .eq("asked_by", userId)
-      .order("seq", { ascending: false })
-      .limit(limit),
-  ]);
-  const data = must(rows);
-  const exchanges: OfferExchange[] = data.map((r) => ({
-    id: r.id,
-    question: r.question,
-    asOf: r.as_of,
-    askedAt: r.asked_at,
-    status: r.status as ExchangeStatus,
-    fixed: r.fixed,
-    modelCalled: r.model_called,
-    promptVersion: r.prompt_version,
-    sentences: r.sentences as OfferSentence[],
-    removed: r.removed as StoredRemoval[],
-    contradictions: r.contradictions as StoredContradiction[],
-    offerSent: r.tender_passages.length,
-  }));
-  const contractIds = new Set<string>();
-  const offerIds = new Set<string>();
-  for (const e of exchanges)
-    for (const s of e.sentences)
-      for (const c of s.citations)
-        if ("tender_fragment_id" in c) offerIds.add(c.tender_fragment_id);
-        else contractIds.add(c.fragment_id);
-  const [contract, offer] = await Promise.all([
-    contractIds.size > 0
-      ? db
-          .from("fragment")
-          .select("id, document(file_name)")
-          .in("id", [...contractIds])
-      : Promise.resolve({ data: [], error: null }),
-    offerIds.size > 0
-      ? db
-          .from("tender_fragment")
-          .select("id, text")
-          .in("id", [...offerIds])
-      : Promise.resolve({ data: [], error: null }),
-  ]);
-  const fileOf = new Map(
-    must(contract).map((f) => [
-      f.id,
-      (f.document as { file_name: string } | null)?.file_name ?? null,
-    ]),
-  );
-  const textOf = new Map(must(offer).map((f) => [f.id, f.text]));
-  for (const e of exchanges)
-    e.sentences = e.sentences.map((s) => ({
-      ...s,
-      text: "",
-      citations: s.citations.map((c): OfferCitation => {
-        if ("tender_fragment_id" in c) {
-          const text = textOf.get(c.tender_fragment_id);
-          return { ...c, passage: text === undefined ? "" : maskPassageIn(text, c.passage) };
-        }
-        return fileOf.has(c.fragment_id) ? c : { ...c, passage: "" };
-      }),
-    }));
-  return {
-    settingOn: setting.data === true,
-    exchanges,
-    fileOfFragment: Object.fromEntries(fileOf),
-  };
 }

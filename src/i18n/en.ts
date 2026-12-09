@@ -5303,6 +5303,27 @@ export const en = {
       shouldBeGaps: "should have been gaps",
       withMisses:
         "For the offer assumptions a model proposes, the sample also holds fragments the model was sent and proposed nothing in. There the rate is the share of those fragments that do write an item. It is not the share of all the items the model missed: an item missed in a fragment where the model proposed another one is not seen. An item is judged as the model wrote it, before any correction by a person.",
+      assistant: "Answers of the assistant that used the offer",
+      exchange: "Answer {order}",
+      withAnswers:
+        "For the answers of the assistant that used the offer, the sample also holds answers that found nothing. There the rate is the share of those answers whose sources did hold an answer. An answer is judged as its asker read it.",
+      exchangeStrata: {
+        finding: "Answer with citations",
+        no_gap: "Answer that found nothing",
+        other: "No-opinion answer",
+        all: "All",
+      },
+      exchangeHints: {
+        agreed:
+          "Each sentence states what its citations state, and a citation of the offer is not presented as the contract.",
+        wrong:
+          "A false alarm: a sentence states what its citations do not, or presents the offer as the contract.",
+        missed: "The answer is right, but the passages sent held more of the answer than it gives.",
+      },
+      notFoundHints: {
+        agreed: "The passages searched hold no answer to the question.",
+        missed: "The passages searched hold an answer that was not given.",
+      },
       offerItems: "Offer assumptions proposed by a model",
       proposal: "Proposal {order}",
       fragment: "Fragment {order}",

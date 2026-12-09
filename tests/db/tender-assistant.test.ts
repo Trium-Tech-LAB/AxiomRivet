@@ -2,10 +2,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { askQuestion } from "@/lib/assistant/assistant.server";
 import type { AssistantModel, AssistantProposal, CandidateFragment, Prompt } from "@/lib/llm";
 import { sha256 } from "@/lib/specification/import.server";
-import { askOfferQuestion, readOfferExchanges } from "@/lib/tender/assistant.server";
+import { askOfferQuestion } from "@/lib/tender/assistant.server";
+import { readTenderAudits } from "@/lib/tender/audit.server";
 import { importTenderDrop, type TenderDecision } from "@/lib/tender/import.server";
 import { setTenderModelSetting } from "@/lib/tender/items.server";
 import { TenderTextWithheld } from "@/lib/tender/kinds";
+import { readOfferExchanges } from "@/lib/tender/offer-exchanges.server";
 import { type BenchProject, setupBenchProject } from "../../evals/lib/assistant/setup";
 import { buildOfferAssistantFile, OFFER_ASSISTANT } from "../fixtures/tender";
 import { ok } from "./access-setup";
@@ -394,5 +396,52 @@ describe("the offer as a source group of the assistant (R92b)", () => {
       .update({ question: "changed" })
       .eq("project_id", b.projectId);
     expect(update.error).not.toBeNull();
+  });
+
+  it("is drawn by the sampled audit of the tender file, an answer that found nothing as a possible miss", async () => {
+    const nothing = await ask(reader.db, noModel, "Xylophone quadrichromique zébré ?");
+    expect((await exchange(reader.db, nothing)).status).toBe("not_found");
+    const campaign = must(
+      await b.owner.db.rpc("create_tender_sampled_audit", { p_project_id: b.projectId }),
+    );
+    const items = must(
+      await b.owner.db
+        .from("tender_sampled_audit_item")
+        .select("id, exchange_id, subject_key, subject_version, stratum")
+        .eq("audit_id", campaign),
+    ).filter((i) => i.exchange_id);
+    expect(items.length).toBeGreaterThan(0);
+    for (const i of items) {
+      expect(i.subject_key).toBe("tender_assistant");
+      expect(i.subject_version).toBe(1);
+    }
+    expect(new Set(items.map((i) => i.stratum))).toEqual(new Set(["finding", "no_gap", "other"]));
+    const missed = items.find((i) => i.exchange_id === nothing);
+    expect(missed?.stratum).toBe("no_gap");
+    // On an answer that found nothing, a verdict says whether the sources held one.
+    const wrong = await b.owner.db.rpc("record_tender_sampled_audit_verdict", {
+      p_item_id: missed?.id ?? "",
+      p_verdict: "wrong",
+    });
+    expect(wrong.error?.code).toBe("22023");
+    await ok(
+      b.owner.db.rpc("record_tender_sampled_audit_verdict", {
+        p_item_id: missed?.id ?? "",
+        p_verdict: "agreed",
+      }),
+    );
+    // The reviewer's screen shows each answer as its asker read it, with no amount.
+    const view = await readTenderAudits(b.owner.db, b.projectId, campaign);
+    if (!view.allowed || !view.audit) throw new Error("no campaign");
+    const drawn = view.audit.items.filter((i) => i.type === "exchange");
+    expect(drawn).toHaveLength(items.length);
+    const shown = JSON.stringify(drawn);
+    for (const amount of OFFER_ASSISTANT.amounts) expect(shown).not.toMatch(amount);
+    expect(shown).toContain(QUESTION);
+    // A member who does not audit the tender file draws nothing.
+    const refused = await reader.db.rpc("create_tender_sampled_audit", {
+      p_project_id: b.projectId,
+    });
+    expect(refused.error?.code).toBe("42501");
   });
 });

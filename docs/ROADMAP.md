@@ -2228,6 +2228,40 @@ Known limits of R92a: a remark whose assessment cites no fragment, or cites frag
 article number and no tag, shows the panel with nothing to match; rows of a take-off or of a quote
 workbook are not listed (pricing studies only); quantities shown are as written, never compared.
 
+As built, R92b (the assistant's source group, 2026-12-09):
+
+- **When it is offered.** A box "Include the offer (internal, not contractual)" under the question,
+  shown only to an account that reads the tender file and only while the deployment's setting of
+  R90 is on (otherwise the screen says the setting is off); unticked for each new question, and
+  cleared once a question is asked. The server refuses the question while the setting is off, and
+  reads the setting again just before the call.
+- **What is searched.** The contract's sources exactly as R43 searches them (at most eight), and
+  beside them at most four fragments of the tender file holding the question's words, in the
+  piece's language. The quotes of suppliers and subcontractors are left out: the source group is
+  the offer itself, and setting suppliers' quotes side by side is excluded (D3). Each fragment
+  reaches the model with its amounts masked (`maskForReading`, read with its neighbours, R91); a
+  citation of the masked text is mapped back to the fragment's own text, which the database checks
+  as an exact passage and the screen masks again.
+- **Labels.** The database writes the labels of a citation of the offer itself: phase `offer`, the
+  piece's standing (`internal` or `submitted`), its file and its date; the screen shows "Offer,
+  internal" or "Offer, submitted" with the file and the date. The prompt tells the model to say in
+  the sentence that it is the offer and never to present it as the contract. No difference is
+  ever named between a citation of the offer and anything else: the database refuses one.
+- **A question asking for a verdict** with the box ticked gets R43's answer: the contract's
+  sources and the fixed "no opinion" sentence, no call, no passage of the offer.
+- **Kept apart.** The exchange is a row of `tender_assistant_exchange` (inserted rows only, its
+  own policies), never of `assistant_exchange`; read by its asker while that account reads the
+  tender file, and by the accounts that audit the tender file (an administrator or a regulatory
+  officer who reads it: the reviewers of its sampled audit; the section said "the
+  administrators"). Listed on the assistant's screen under its own heading.
+- **Continuous improvement.** Feature `tender_assistant`, version 1, "not validated, indicative
+  result" on each answer, feedback from its asker or an auditor, and the sampled audit of the
+  tender file (`evals/AUDIT.md`).
+
+Known limits of R92b: an amount written without a currency or a tax mark reaches the model as
+written (R90's rule of an amount); a fragment longer than R43's cap is sent cut, as R43 sends one;
+the offer is searched by words, not through the hybrid search of step 28.
+
 ### R93 — Measurement M-tender on a real tender file (new)
 
 On one real tender file, on the deployment that holds it: counts only (`pnpm measure`, rules of
