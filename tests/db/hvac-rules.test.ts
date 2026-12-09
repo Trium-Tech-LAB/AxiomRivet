@@ -665,15 +665,20 @@ describe("smoke control: possible gaps only (R27)", () => {
     });
     expect(refusedUnassigned.error?.code).toBe("AR040");
     await check("smoke_threshold", other, unassigned);
-    // A requirement already checked by another rule takes no smoke control one: its check
-    // stays set up under a rule that is not a fire safety one.
-    const smokeOnGeneric = await db.rpc("create_check", {
-      p_deliverable_id: await smokeDeliverable(),
-      p_requirement_id: kept,
-      p_rule: "smoke_threshold",
-      p_object_label: "Fabricated zone",
-    });
-    expect(smokeOnGeneric.error?.code).toBe(CHECK_VIOLATION);
+    // A requirement checked by another rule on a deliverable outside smoke control takes no
+    // smoke control check: the results of that check show unmasked. Once the deliverable is in
+    // the package they are masked, and the requirement takes the check.
+    const shownPlain = (await requirement(R("volume_flow", "ge", "9000", "m3/h"))).requirementId;
+    await check("threshold", shownPlain, await deliverable());
+    const smokeOn = async (requirementId: string) =>
+      db.rpc("create_check", {
+        p_deliverable_id: await smokeDeliverable(),
+        p_requirement_id: requirementId,
+        p_rule: "smoke_threshold",
+        p_object_label: "Fabricated zone",
+      });
+    expect((await smokeOn(shownPlain)).error?.code).toBe(CHECK_VIOLATION);
+    expect((await smokeOn(kept)).error).toBeNull();
   });
 
   it("refuses a smoke control rule version that is not a fire safety subject", () => {

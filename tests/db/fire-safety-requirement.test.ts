@@ -409,6 +409,47 @@ describe("a fire safety requirement in a work package of another trade (audit of
     });
   }, 120_000);
 
+  // Automated review of the lot: the general fire safety version and the smoke control rule are
+  // validated apart. A result under the first does not stand for a check that is now under the
+  // second.
+  it("asks for another run of a result under the general fire safety version once its check is a smoke control one", async () => {
+    const requirementId = await requirement(
+      "Débit d'extraction de désenfumage du local technique",
+      FLOW,
+      t.wp.A,
+    );
+    const deliverableId = await deliverable(t.wp.A);
+    const checkId = await check(deliverableId, requirementId, "threshold");
+    await enterValidated(t.owner.db, checkId, "value", "12000", "m3/h");
+    await run(checkId);
+    const before = await today(checkId);
+    expect([before?.rule, before?.state]).toEqual([
+      "fire_safety_threshold",
+      "not_shown_fire_safety",
+    ]);
+    const outside = async () =>
+      ok(
+        await t.owner.db.rpc("result_outside_fire_safety", {
+          p_check_id: checkId,
+          p_rule: "fire_safety_threshold",
+          p_version_id: before?.requirement_version_id ?? "",
+        }),
+      );
+    expect(await outside()).toBe(false);
+    done(
+      await t.owner.db.rpc("set_work_package", {
+        p_table: "deliverable",
+        p_row_id: deliverableId,
+        p_work_package_id: smokePackage,
+      }),
+    );
+    expect(await outside()).toBe(true);
+    expect((await today(checkId))?.state).toBe("to_revalidate");
+    await run(checkId);
+    expect((await shown(checkId)).rule).toBe("smoke_threshold");
+    expect((await today(checkId))?.state).toBe("not_shown_fire_safety");
+  }, 120_000);
+
   // Automated review of the lot: the check set up before the move keeps its general rule for
   // good, and it must not close the requirement to every later check.
   it("takes a new check on a requirement or a deliverable moved with its general checks", async () => {

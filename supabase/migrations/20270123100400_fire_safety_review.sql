@@ -193,6 +193,34 @@ begin
 end;
 $$;
 
+-- A result stands for its check only under the rule that check runs under now. One recorded under
+-- a general rule on a check that is a fire safety one now was already read as outside; so is one
+-- recorded under the general fire safety version on a check that is a smoke control one now
+-- (its deliverable or its requirement moved into such a package): the two are validated apart,
+-- and the first being validated says nothing of the second (automated review). It is displayed
+-- as a fire safety result nobody validated and is to run again, like the others.
+create or replace function public.result_outside_fire_safety(p_check_id uuid,
+  p_rule public.check_rule, p_version_id uuid)
+returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.require_aal2();
+  select case
+    -- A rule of fire safety by itself stays the rule of its check.
+    when public.is_fire_safety_rule(public.general_rule(p_rule)) then false
+    else coalesce((
+      select case
+        when public.check_is_smoke(c.deliverable_id, c.requirement_id)
+          then coalesce(public.smoke_alias(public.general_rule(p_rule)),
+            public.fire_safety_alias(public.general_rule(p_rule))) is distinct from p_rule
+        when public.check_fire_safety(c.deliverable_id, c.requirement_id, p_version_id)
+            is not null
+          then public.fire_safety_alias(public.general_rule(p_rule)) is distinct from p_rule
+        else false
+      end
+      from public.rule_check c where c.id = p_check_id), false)
+  end;
+$$;
+
 -- 4. Lifting a mark ------------------------------------------------------------------------------
 -- A lift is what may show results that find no gap: saying a requirement is not a fire safety
 -- one, or giving one a person marked back to the reading of its terms. It takes a reason, and it
