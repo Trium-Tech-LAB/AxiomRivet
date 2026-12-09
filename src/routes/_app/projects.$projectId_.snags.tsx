@@ -613,6 +613,7 @@ function ImportPanel({ loaded }: { loaded: Loaded }) {
             <label key={f} className="flex items-center gap-2 text-sm">
               <span className="w-56">{t(`snags.import.fields.${f}`)}</span>
               <select
+                aria-label={t(`snags.import.fields.${f}`)}
                 className={selectClass}
                 required={f === "reference" || f === "description"}
                 value={columns[f] ?? ""}

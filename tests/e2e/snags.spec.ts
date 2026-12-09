@@ -70,16 +70,18 @@ for (const locale of ["en", "fr"] as const) {
     await expect(page.getByText(t("snags.empty"))).toBeVisible();
 
     const panel = page.getByRole("region", { name: t("snags.import.title") });
+    // Hydrated first: a file chosen before is lost.
+    await expect(panel.getByLabel(t("snags.import.file"))).toBeEnabled();
     await panel.getByLabel(t("snags.import.file")).setInputFiles({
       name: "opr.xlsx",
       mimeType: "application/octet-stream",
       buffer: await sheet(),
     });
-    await panel.getByLabel(t("snags.import.fields.reference")).selectOption("A");
-    await panel.getByLabel(t("snags.import.fields.description")).selectOption("B");
-    await panel.getByLabel(t("snags.import.fields.workPackage")).selectOption("C");
-    await panel.getByLabel(t("snags.import.fields.due")).selectOption("D");
-    await panel.getByLabel(t("snags.import.fields.status")).selectOption("E");
+    await panel.getByLabel(t("snags.import.fields.reference"), { exact: true }).selectOption("A");
+    await panel.getByLabel(t("snags.import.fields.description"), { exact: true }).selectOption("B");
+    await panel.getByLabel(t("snags.import.fields.workPackage"), { exact: true }).selectOption("C");
+    await panel.getByLabel(t("snags.import.fields.due"), { exact: true }).selectOption("D");
+    await panel.getByLabel(t("snags.import.fields.status"), { exact: true }).selectOption("E");
     await panel.getByRole("button", { name: t("snags.import.submit") }).click();
     await expect(panel.getByTestId("snag-import-done")).toHaveText(
       t("snags.import.done", { source: 3, read: 2, unread: 1, added: 2, carried: 0, absent: 0 }),
@@ -92,7 +94,7 @@ for (const locale of ["en", "fr"] as const) {
     // A person records R-1 as cleared, with its date.
     const r1 = page.getByTestId("snag").filter({ hasText: "R-1" });
     await r1.getByRole("button", { name: t("snags.actions.cleared") }).click();
-    await r1.getByRole("button", { name: t("snags.record") }).click();
+    await r1.getByRole("button", { name: t("snags.record"), exact: true }).click();
     await expect(r1.getByTestId("snag-state")).toContainText(t("snags.states.cleared"));
 
     // The states written back into a copy of the sheet: R-1's state cell only.
