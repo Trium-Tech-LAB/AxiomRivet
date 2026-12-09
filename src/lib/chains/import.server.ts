@@ -4,6 +4,7 @@ import { AlreadyInChainError, importCommentFile } from "../comments/import.serve
 import type { SkippedEntry } from "../comments/types";
 import type { Database } from "../database.types";
 import type { UploadErrorCode } from "../specification/import.server";
+import { all } from "../tags/tags.server";
 import { compareRevisions } from "./pattern";
 
 type Client = SupabaseClient<Database>;
@@ -42,6 +43,8 @@ export type ChainFileResult =
 const UNIQUE_VIOLATION = "23505";
 /** SQLSTATE of a check violation: the file is in the project as another kind of document. */
 const CHECK_VIOLATION = "23514";
+/** The file is already the return of another index of this document (audit lot 4b). */
+const OTHER_INDEX = "AR116";
 
 /**
  * Imports one returned PDF as an annotated document (same parser and reconciliation as any
@@ -75,7 +78,8 @@ export async function importChainFile(
     p_review_code: fields.reviewCode ?? undefined,
     p_returned_on: fields.returnedOn ?? undefined,
   });
-  if (attached.error?.code === UNIQUE_VIOLATION) return { ok: false, error: "alreadyInChain" };
+  if (attached.error?.code === UNIQUE_VIOLATION || attached.error?.code === OTHER_INDEX)
+    return { ok: false, error: "alreadyInChain" };
   if (attached.error?.code === CHECK_VIOLATION) return { ok: false, error: "unsupportedFormat" };
   if (attached.error) throw new Error(attached.error.message);
   return imported;
@@ -98,10 +102,20 @@ export async function readChains(supabase: Client, projectId: string): Promise<C
   const result = await supabase
     .from("review_return")
     .select(
-      "id, document_id, review_code, returned_on, submission(id, document_code, revision), document(comment(count)), review_return_code(code, seq)",
+      "id, document_id, review_code, returned_on, submission(id, document_code, revision), review_return_code(code, seq)",
     )
     .eq("project_id", projectId);
   if (result.error) throw new Error(result.error.message);
+  // The remarks each return holds: its file may be the return of other documents too.
+  const counts = await all((from, to) =>
+    supabase
+      .from("return_remark_count")
+      .select("return_id, remarks")
+      .eq("project_id", projectId)
+      .order("return_id")
+      .range(from, to),
+  );
+  const remarksOf = new Map(counts.map((r) => [r.return_id ?? "", r.remarks ?? 0]));
   const chains = new Map<string, ChainReturn[]>();
   for (const row of result.data) {
     if (!row.submission) continue;
@@ -115,7 +129,7 @@ export async function readChains(supabase: Client, projectId: string): Promise<C
       reviewCode:
         [...row.review_return_code].sort((a, b) => b.seq - a.seq)[0]?.code ?? row.review_code,
       returnedOn: row.returned_on,
-      comments: row.document?.comment[0]?.count ?? 0,
+      comments: remarksOf.get(row.id) ?? 0,
     });
     chains.set(row.submission.document_code, list);
   }

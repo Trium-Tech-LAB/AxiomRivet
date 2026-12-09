@@ -2657,6 +2657,20 @@ export const en = {
     },
   },
   register: {
+    otherRemarks: {
+      elsewhere: {
+        one: "{count} other remark of this returned file is about another document the file returns: it is on that document's entry.",
+        other:
+          "{count} other remarks of this returned file are about other documents the file returns: each is on its document's entry.",
+      },
+      withFirst: {
+        one: "{count} other remark of this file names no document, or one the file is not attached to: it stays with the first document the file was returned for.",
+        other:
+          "{count} other remarks of this file name no document, or one the file is not attached to: they stay with the first document the file was returned for.",
+      },
+      names:
+        "Names « {document} », a document this file is not the return of: the remark is kept here and is not sent to the design office. Importing the file as the return of that document moves it there.",
+    },
     noteChecks: {
       title: "Checks of the note read at index {index}",
       count: ": {count}",
