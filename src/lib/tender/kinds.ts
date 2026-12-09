@@ -15,6 +15,13 @@ export const TENDER_KINDS = [
 ] as const;
 export type TenderKind = (typeof TENDER_KINDS)[number];
 
+/**
+ * How much of a fragment a call of the offer items proposal sends (R90), as for a requirement
+ * proposal. Here, apart from the prompt, so that what shows a sent fragment (the audit of R90b)
+ * imports nothing that reaches the model.
+ */
+export const SENT_FRAGMENT_CHARS = 6000;
+
 /** Recorded by a person, never proposed: kept by the contractor, or handed to the client. */
 export const TENDER_STANDINGS = ["internal", "submitted"] as const;
 export type TenderStanding = (typeof TENDER_STANDINGS)[number];

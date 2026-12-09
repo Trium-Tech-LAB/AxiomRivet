@@ -5140,7 +5140,7 @@ export const en = {
     },
     audit: {
       open: "Tender file audit",
-      title: "Sampled audit of the tender file's findings",
+      title: "Sampled audit of the tender file",
       intro:
         "A random sample of the findings of the tender file, drawn with a seed the database draws and records, so that a competent person can count the false alarms. A finding that later readings find again on the same text is drawn once, where it first appeared.",
       noMisses:
@@ -5148,12 +5148,37 @@ export const en = {
       apart:
         "These campaigns are kept apart from the project's sampled audit: only the administrators and regulatory officers who read the tender file draw them, see them and record a verdict.",
       drawHint:
-        "A campaign takes the findings that first appeared since the previous campaign, up to now. Its period and its seed are the database's: nobody chooses them, so no finding is drawn from twice.",
+        "A campaign takes the findings that first appeared since the previous campaign, and what a model proposed or was sent since then, up to now. Its period and its seed are the database's: nobody chooses them, so nothing is drawn from twice.",
       shouldBeGaps: "should have been gaps",
+      withMisses:
+        "For the offer assumptions a model proposes, the sample also holds fragments the model was sent and proposed nothing in. There the rate is the share of fragments that do write an item: what the model missed. An item is judged as the model wrote it, before any correction by a person.",
+      offerItems: "Offer assumptions proposed by a model",
+      proposal: "Proposal {order}",
+      fragment: "Fragment {order}",
+      itemStrata: {
+        finding: "Proposed item",
+        no_gap: "Fragment with nothing proposed",
+        other: "Fragment whose answer was refused",
+        all: "All",
+      },
+      proposalHints: {
+        agreed: "The passage writes this item, of this kind.",
+        wrong: "A false alarm: the passage writes no such item, or an item of another kind.",
+        missed: "The item is right, but the same passage writes another one that was not proposed.",
+      },
+      fragmentHints: {
+        agreed:
+          "The fragment writes no assumption, exclusion, reserve, variant, option or supplier's condition.",
+        missed: "The fragment writes at least one that the register did not receive from it.",
+      },
+      sent: "Text sent to the model ({model}), amounts masked",
+      sentCut: "The fragment is longer: only this beginning was sent.",
+      refusedItems:
+        "Items of the model's answer that the server refused (passage not found word for word, or a field not kept): {count}",
       forbidden:
         "Only the project's administrators and regulatory officers who read the tender file run this audit.",
-      empty: "No finding of the tender file first appeared in this period.",
-      items: "Drawn findings",
+      empty: "Nothing of the tender file was first recorded in this period.",
+      items: "Drawn results",
       item: "Finding {order}",
       strata: { finding: "Gap", other: "Listed for information", all: "All" },
       verdictHints: {
