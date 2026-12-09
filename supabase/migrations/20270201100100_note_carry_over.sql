@@ -146,7 +146,9 @@ values ('feature', 'note_carry_over', 1, false, true);
 
 -- The note at the index just before B's, in the order the register recorded the indices: the
 -- single current file of that index, or null (no earlier index, or several files there). Never an
--- older index, never another file of B's own index.
+-- older index, never another file of B's own index. Null too when B is not the single current
+-- file of its own index (an earlier deposit of the same index, or an index of several files):
+-- a line of A then has no one file of B to be carried to, and nothing is pending on B.
 create function public.note_previous_document(p_document_id uuid) returns uuid
 language sql stable security definer set search_path = ''
 as $$
@@ -163,11 +165,16 @@ as $$
     select l.index_label from labels l, b
     where l.first_seq < (select x.first_seq from labels x where x.index_label = b.index_label)
     order by l.first_seq desc limit 1
+  ), own as (
+    select n.id from b
+    cross join lateral public.index_note_documents(b.entry_id, b.index_label) as n(id)
   ), files as (
     select n.id from b cross join previous p
     cross join lateral public.index_note_documents(b.entry_id, p.index_label) as n(id)
   )
-  select case when (select count(*) from files) = 1 then (select f.id from files f) end;
+  select case when (select count(*) from files) = 1
+      and (select count(*) from own) = 1 and p_document_id in (select o.id from own o)
+    then (select f.id from files f) end;
 $$;
 
 -- Whether B is the current file of its current index.

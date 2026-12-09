@@ -4693,7 +4693,7 @@ export const en = {
       openAny: "Carry over from the previous index",
       close: "Close",
       loading: "Reading both indices\u2026",
-      none: "This note has no single note at its previous index to carry over from.",
+      none: "Nothing to carry over: the previous index has no single note with validated lines, or this file is not the only file of its index.",
       intro:
         "The decided lines of index {index} were looked for in this note, without a model. Nothing is carried over until you confirm it, and every check is computed again by the engine, never copied.",
       caution: "An unchanged line may rest on an assumption that changed elsewhere in the note.",
@@ -4753,6 +4753,8 @@ export const en = {
         citation: "Refused: the passage is not an exact quotation of this note.",
         forbidden: "Only a person of our party with a producer or checker role does this.",
         invalid: "Refused.",
+        unread:
+          "The two indices could not be read: nothing was carried over. Try again, or ask an administrator.",
         notRun:
           "The check is set up again, but the engine could not compute it: run it from the checks screen.",
       },

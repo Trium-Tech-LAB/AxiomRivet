@@ -141,11 +141,15 @@ export async function proposeNoteInventory(
   // A passage cited only by a line carried over from the previous index is still examined (R96):
   // the line carried is one value of it, and the model is not asked for that value again.
   const cited = (items.data ?? []).filter((i) => i.origin !== "carried_over");
-  const carried = new Set(
-    (items.data ?? [])
-      .filter((i) => i.origin === "carried_over")
-      .map((i) => `${i.fragment_id}\u0000${i.passage}\u0000${i.value}`),
-  );
+  const carried = (items.data ?? []).filter((i) => i.origin === "carried_over");
+  // The same value on the same fragment, quoted a little longer or shorter: the carried line.
+  const isCarried = (fragmentId: string, passage: string, value: string) =>
+    carried.some(
+      (c) =>
+        c.fragment_id === fragmentId &&
+        c.value === value &&
+        (c.passage.includes(passage) || passage.includes(c.passage)),
+    );
   const done = new Set([...cited, ...(examined.data ?? [])].map((i) => i.fragment_id));
   const todo = (fragments.data ?? []).filter(
     (f) => f.ordinal >= from && /\d/.test(f.text) && !done.has(f.id),
@@ -240,8 +244,7 @@ export async function proposeNoteInventory(
       // factor and a power factor both written "80 %").
       const key = guarded && `${guarded.passage}\u0000${guarded.value}\u0000${guarded.quantity}`;
       if (key && seen.has(key)) continue;
-      if (guarded && carried.has(`${fragment.id}\u0000${guarded.passage}\u0000${guarded.value}`))
-        continue;
+      if (guarded && isCarried(fragment.id, guarded.passage, guarded.value)) continue;
       if (key) seen.add(key);
       const { error } = guarded
         ? await supabase.rpc("propose_note_item", {

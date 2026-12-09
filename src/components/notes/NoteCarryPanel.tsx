@@ -15,8 +15,17 @@ import { addNoteItem } from "@/lib/calc-note/notes";
 import type { RuleId } from "@/lib/checks/rules";
 import { selectClass } from "@/lib/utils";
 
-type Refusal = ReturnType<typeof carryRefusal> | "notUnchanged" | "notRun";
+type Refusal = ReturnType<typeof carryRefusal> | "notUnchanged" | "notRun" | "unread";
 const refusalKey = (error: Refusal): MessageKey => `notes.carry.errors.${error}`;
+/** A refusal of a value proposed by hand, in the panel's own words. */
+const addRefusal = (error: string): Refusal =>
+  error === "passage" || error === "citation"
+    ? "citation"
+    : error === "forbidden"
+      ? "forbidden"
+      : error === "stale"
+        ? "stale"
+        : "invalid";
 
 type LaterLine = { item_id: string; quantity: string; value: string; unit: string | null };
 
@@ -44,17 +53,22 @@ export function NoteCarryPanel({
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
+  const [failed, setFailed] = useState(false);
   const load = async () => {
     setLoading(true);
+    setFailed(false);
     try {
       setCarry((await getNoteCarry({ data: { documentId } })).carry);
       setSelected(new Set());
+    } catch {
+      setFailed(true);
     } finally {
       setLoading(false);
     }
   };
-  const after = async (outcome: { ok: boolean }) => {
-    if (outcome.ok) await load();
+  const after = async (outcome: { ok: boolean; error?: Refusal }) => {
+    // A check set up whose run failed is set up all the same: reload to show it.
+    if (outcome.ok || outcome.error === "notRun") await load();
   };
 
   if (!open)
@@ -97,7 +111,12 @@ export function NoteCarryPanel({
           {t("notes.carry.close")}
         </Button>
       </div>
-      {(loading || carry === undefined) && <p>{t("notes.carry.loading")}</p>}
+      {loading && <p>{t("notes.carry.loading")}</p>}
+      {!loading && failed && (
+        <p role="alert" className="text-destructive">
+          {t("notes.carry.errors.unread")}
+        </p>
+      )}
       {carry === null && <p>{t("notes.carry.none")}</p>}
       {errorAlert}
       {carry && lists && (
@@ -214,7 +233,9 @@ export function NoteCarryPanel({
                     >
                       {t("notes.carry.found")}
                     </Button>
-                  ) : (
+                  ) : c.ambiguous ? null : (
+                    // A value that reads two ways is proposed only through the inventory, where
+                    // the reader's mark makes a person state the value (AR112).
                     <Button
                       type="button"
                       size="sm"
@@ -231,7 +252,7 @@ export function NoteCarryPanel({
                               passage: c.passage,
                             },
                           }).then((o) =>
-                            o.ok ? o : { ok: false as const, error: "citation" as const },
+                            o.ok ? o : { ok: false as const, error: addRefusal(o.error) },
                           ),
                         ).then(after)
                       }

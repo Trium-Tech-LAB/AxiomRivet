@@ -357,10 +357,6 @@ const CHECK_COLUMNS = [
   { key: "revalidation", width: 44 },
 ] as const;
 
-/**
- * One sheet of checks: one row per check, its latest result. Each row speaks of one requirement
- * on one object; the sheet states nothing about a document or the project as a whole.
- */
 /** R96: the index each check set up again was carried from, by the check's id. */
 async function carriedIndices(
   supabase: SupabaseClient<Database>,
@@ -385,6 +381,10 @@ async function carriedIndices(
   );
 }
 
+/**
+ * One sheet of checks: one row per check, its latest result. Each row speaks of one requirement
+ * on one object; the sheet states nothing about a document or the project as a whole.
+ */
 async function addChecksSheet(
   workbook: ExcelJS.Workbook,
   supabase: SupabaseClient<Database>,

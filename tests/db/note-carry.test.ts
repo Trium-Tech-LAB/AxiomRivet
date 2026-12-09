@@ -614,4 +614,31 @@ describe("a check computed again on the next index (R96)", () => {
       ),
     ).toBe("AR215");
   });
+
+  it("carries nothing to an index of two files, and leaves nothing pending on either", async () => {
+    const second = await importExecutionFile(
+      owner.db,
+      projectId,
+      {
+        name: "note-B-annex.xlsx",
+        type: "",
+        bytes: await carryNote("B annex", [["Débit gaine G4", 900, "m3/h"]]),
+      },
+      { entryId: entry, index: "B" },
+    );
+    if (!second.ok) throw new Error(`import refused: ${second.error}`);
+    for (const file of [b, second.documentId]) {
+      expect(ownerSql(`select public.note_previous_document('${file}')`)).toBe("");
+      expect(ownerSql(`select public.note_carry_pending('${file}')`)).toBe("0");
+    }
+    expect(
+      code(
+        await checker.db.rpc("record_note_carry_word", {
+          p_document_id: second.documentId,
+          p_earlier_item_id: rowsOf.get(6) as string,
+          p_word: "withdrawn",
+        }),
+      ),
+    ).toBe("AR210");
+  });
 });

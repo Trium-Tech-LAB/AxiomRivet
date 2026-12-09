@@ -19,7 +19,12 @@ export const carryNoteLines = createServerFn({ method: "POST" })
   .validator(z.object({ documentId: z.uuid(), earlierItemIds: z.array(z.uuid()).min(1).max(200) }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    return carryLines(supabase, data.documentId, data.earlierItemIds);
+    try {
+      return await carryLines(supabase, data.documentId, data.earlierItemIds);
+    } catch {
+      // Both indices are read again before carrying: a reading that fails carries nothing.
+      return { ok: false as const, error: "unread" as const };
+    }
   });
 
 export const recordCarryWord = createServerFn({ method: "POST" })
@@ -56,5 +61,6 @@ export const setUpCarriedCheck = createServerFn({ method: "POST" })
     });
     if (set.error) return { ok: false as const, error: carryRefusal(set.error.code) };
     const run = await runCheck(supabase, serviceClient(), user.id, set.data);
+    // The check is set up even when the run fails: the screen reloads and shows it set up.
     return run.ok ? { ok: true as const } : { ok: false as const, error: "notRun" as const };
   });

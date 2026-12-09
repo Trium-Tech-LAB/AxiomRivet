@@ -4756,7 +4756,7 @@ export const fr: Messages = {
       openAny: "Reprendre de l'indice précédent",
       close: "Fermer",
       loading: "Lecture des deux indices\u2026",
-      none: "Cette note n'a pas une seule note à son indice précédent dont reprendre l'inventaire.",
+      none: "Rien à reprendre : l'indice précédent n'a pas une seule note avec des lignes validées, ou ce fichier n'est pas le seul fichier de son indice.",
       intro:
         "Les lignes décidées de l'indice {index} ont été cherchées dans cette note, sans modèle. Rien n'est repris sans votre confirmation, et chaque vérification est recalculée par le moteur, jamais copiée.",
       caution: "Une ligne inchangée peut reposer sur une hypothèse modifiée ailleurs dans la note.",
@@ -4818,6 +4818,8 @@ export const fr: Messages = {
         forbidden:
           "Seule une personne de notre côté, avec un rôle de producteur ou de vérificateur, fait cela.",
         invalid: "Refusé.",
+        unread:
+          "Les deux indices n'ont pas pu être lus : rien n'a été repris. Réessayez, ou prévenez un administrateur.",
         notRun:
           "La vérification est remise en place, mais le moteur n'a pas pu la calculer : lancez-la depuis l'écran des vérifications.",
       },

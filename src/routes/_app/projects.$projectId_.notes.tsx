@@ -238,7 +238,7 @@ function ItemCard({ item, data, checks }: { item: Item; data: Data; checks: Note
         <Badge variant={pending ? "outline" : item.state === "rejected" ? "secondary" : "default"}>
           {t(`notes.states.${item.state as "proposed"}`)}
         </Badge>
-        {item.origin === "llm" && (
+        {item.origin === "llm" && !item.carried_from_index && (
           <span className="text-xs text-muted-foreground">
             {t("notes.fromModel")} &middot; {t("notes.indicative")}
           </span>
@@ -302,7 +302,9 @@ function ItemCard({ item, data, checks }: { item: Item; data: Data; checks: Note
       {item.carried_from_index && !data.external && (
         <FeedbackButton kind="note_item" subjectId={item.row_id} />
       )}
-      {item.origin === "llm" && !data.external && item.proposalId && (
+      {/* A model's proposal a person carried a line of the previous index onto: one feedback,
+          on the carry-over. */}
+      {item.origin === "llm" && !item.carried_from_index && !data.external && item.proposalId && (
         <FeedbackButton kind="note_item" subjectId={item.proposalId} />
       )}
       {data.canDecide && (

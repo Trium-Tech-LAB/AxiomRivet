@@ -5,6 +5,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
+import { all } from "../tags/tags.server";
 import { type CarryLists, type EarlierItem, type LaterItem, matchCarry } from "./carry";
 import { readCalculationNote } from "./read";
 
@@ -58,22 +59,47 @@ export async function readNoteCarry(
   supabase: Client,
   documentId: string,
 ): Promise<NoteCarry | null> {
-  const sources = await supabase.rpc("note_carry_sources", { p_document_id: documentId });
-  if (sources.error) throw new Error(sources.error.message);
-  const rows = sources.data ?? [];
+  // Every read is paged: the API returns 1,000 rows at most, and a long note has more.
+  const rows = await all((from, to) =>
+    supabase
+      .rpc("note_carry_sources", { p_document_id: documentId })
+      .order("item_id")
+      .order("input_name")
+      .order("check_id")
+      .range(from, to),
+  );
   const earlierDocument = rows[0]?.earlier_document_id;
   if (!earlierDocument) return null;
   const [readingA, readingB, fragments, items, carried, checks] = await Promise.all([
     readNote(supabase, earlierDocument),
     readNote(supabase, documentId),
-    supabase.from("fragment").select("id, ordinal, text").eq("document_id", documentId),
-    supabase.rpc("note_items", { p_document_id: documentId }),
-    supabase.from("note_item_carry").select("item_id").eq("document_id", documentId),
-    supabase.rpc("note_carry_checks", { p_document_id: documentId }),
+    all((from, to) =>
+      supabase
+        .from("fragment")
+        .select("id, ordinal, text")
+        .eq("document_id", documentId)
+        .order("ordinal")
+        .range(from, to),
+    ),
+    all((from, to) =>
+      supabase.rpc("note_items", { p_document_id: documentId }).order("item_id").range(from, to),
+    ),
+    all((from, to) =>
+      supabase
+        .from("note_item_carry")
+        .select("item_id")
+        .eq("document_id", documentId)
+        .order("item_id")
+        .range(from, to),
+    ),
+    all((from, to) =>
+      supabase
+        .rpc("note_carry_checks", { p_document_id: documentId })
+        .order("earlier_check_id")
+        .range(from, to),
+    ),
   ]);
-  for (const r of [fragments, items, carried, checks])
-    if (r.error) throw new Error(r.error.message);
-  const carriedItems = new Set((carried.data ?? []).map((c) => c.item_id));
+  const carriedItems = new Set(carried.map((c) => c.item_id));
   const earlier: EarlierItem[] = rows.map((r) => ({
     itemId: r.item_id,
     rowId: r.row_id,
@@ -85,7 +111,7 @@ export async function readNoteCarry(
     carriedItemId: r.carried_item_id,
     word: r.word,
   }));
-  const later: LaterItem[] = (items.data ?? []).map((i) => ({
+  const later: LaterItem[] = items.map((i) => ({
     itemId: i.item_id,
     rowId: i.row_id,
     status: i.status,
@@ -99,8 +125,8 @@ export async function readNoteCarry(
   }));
   return {
     earlierIndex: rows[0]?.earlier_index ?? "",
-    lists: matchCarry(earlier, readingA.values, readingB.values, fragments.data ?? [], later),
-    checks: (checks.data ?? []).map((c) => ({
+    lists: matchCarry(earlier, readingA.values, readingB.values, fragments, later),
+    checks: checks.map((c) => ({
       earlierCheckId: c.earlier_check_id,
       rule: c.rule,
       objectLabel: c.object_label,
