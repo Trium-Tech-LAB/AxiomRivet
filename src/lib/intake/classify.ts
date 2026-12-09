@@ -26,7 +26,7 @@ export function words(text: string): string {
   return ` ${folded} `;
 }
 
-const stem = (name: string) => name.replace(/^.*\//, "").replace(/\.[^.]{1,5}$/, "");
+export const stem = (name: string) => name.replace(/^.*\//, "").replace(/\.[^.]{1,5}$/, "");
 
 /** "Nomenclature", "Tableau des équipements", "Liste des matériels", "Equipment schedule". */
 const EQUIPMENT_LIST =
@@ -76,7 +76,8 @@ function earliestKind(text: string, rules: [PieceKind, RegExp][]): PieceKind | n
 
 const INDEX = / (?:IND(?:ICE)?|REV(?:ISION)?) ?([A-Z]|\d{1,2}) /;
 
-function indexIn(text: string): string | null {
+/** The index a name or a title block states ("IND B", "Indice 2", "Rev C"), from `words()`. */
+export function indexIn(text: string): string | null {
   return INDEX.exec(text)?.[1] ?? null;
 }
 

@@ -3910,6 +3910,60 @@ export const fr: Messages = {
       invalid: "Refusé.",
     },
   },
+  depositCheck: {
+    title:
+      "Écarts possibles dans la forme des fichiers de cet indice (seulement listés, le dépôt est fait) :",
+    none: {
+      one: "{count} fichier de cet indice lu : code et indice trouvés tels que le registre les indique.",
+      other:
+        "{count} fichiers de cet indice lus : code et indice trouvés tels que le registre les indique.",
+    },
+    noFile: "Aucun fichier n'est joint à cet indice.",
+    notRead:
+      "{file} : son texte n'a pas pu être lu (scan ou fichier protégé), vérifiez vous-même son cartouche.",
+    fileName: {
+      codeMissing: "{file} : le nom du fichier ne contient pas le code {code}.",
+      indexMissing: "{file} : le nom du fichier ne contient aucun indice ({index} attendu).",
+      indexDiffers:
+        "{file} : le nom du fichier porte l'indice {found}, le registre attend {index}.",
+    },
+    titleBlock: {
+      codeMissing: "{file} : le code {code} n'a pas été trouvé dans le texte du fichier.",
+      indexMissing: "{file} : aucun indice trouvé dans le texte du fichier ({index} attendu).",
+      indexDiffers:
+        "{file} : le texte du fichier porte l'indice {found}, le registre attend {index}.",
+    },
+    unchecked: {
+      one: "{count} autre fichier n'a pas été vérifié (seuls les 30 premiers le sont).",
+      other: "{count} autres fichiers n'ont pas été vérifiés (seuls les 30 premiers le sont).",
+    },
+    neverBlocks:
+      "Ce contrôle lit seulement les noms des fichiers et leur texte ; il ne refuse jamais un dépôt.",
+  },
+  transmittal: {
+    title: "Bordereau d'envoi",
+    intro:
+      "Cochez les indices déposés à lister sur un bordereau. Vous envoyez vous-même le bordereau et les fichiers : l'outil n'envoie rien.",
+    empty: "Aucun indice n'a encore été déposé.",
+    line: "{code} {title}, indice {index}, déposé le {date}, fichiers : {files}",
+    button: {
+      one: "Télécharger le bordereau ({count} indice)",
+      other: "Télécharger le bordereau ({count} indices)",
+    },
+    errors: {
+      notDeposited:
+        "Un des indices cochés n'est plus déposé. Rechargez la page et cochez de nouveau.",
+    },
+    sheet: "Bordereau",
+    fileName: "bordereau-envoi",
+    columns: {
+      code: "Code",
+      title: "Titre",
+      index: "Indice",
+      date: "Déposé le",
+      files: "Fichiers",
+    },
+  },
   approvalForm: {
     open: "Demande d'agrément",
     title: "Formulaire de demande d'agrément",

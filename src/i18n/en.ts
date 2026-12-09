@@ -3854,6 +3854,56 @@ export const en = {
       invalid: "Refused.",
     },
   },
+  depositCheck: {
+    title: "Possible gaps in the form of this index's files (listed only, the deposit stands):",
+    none: {
+      one: "{count} file of this index read: code and index found as the register states them.",
+      other: "{count} files of this index read: code and index found as the register states them.",
+    },
+    noFile: "No file is attached to this index.",
+    notRead:
+      "{file}: its text could not be read (scan or protected file), check its title block yourself.",
+    fileName: {
+      codeMissing: "{file}: the file name does not show the code {code}.",
+      indexMissing: "{file}: the file name shows no index (expected {index}).",
+      indexDiffers: "{file}: the file name shows index {found}, the register expects {index}.",
+    },
+    titleBlock: {
+      codeMissing: "{file}: the code {code} was not found in the text of the file.",
+      indexMissing: "{file}: no index was found in the text of the file (expected {index}).",
+      indexDiffers:
+        "{file}: the text of the file shows index {found}, the register expects {index}.",
+    },
+    unchecked: {
+      one: "{count} more file was not checked (only the first 30 are).",
+      other: "{count} more files were not checked (only the first 30 are).",
+    },
+    neverBlocks: "This check reads the file names and their text only; it never refuses a deposit.",
+  },
+  transmittal: {
+    title: "Transmittal slip",
+    intro:
+      "Select the deposited indices to list on a slip. You send the slip and the files yourself: the tool sends nothing.",
+    empty: "No index has been deposited yet.",
+    line: "{code} {title}, index {index}, deposited on {date}, files: {files}",
+    button: {
+      one: "Download the slip ({count} index)",
+      other: "Download the slip ({count} indices)",
+    },
+    errors: {
+      notDeposited:
+        "One of the selected indices is no longer deposited. Reload the page and select again.",
+    },
+    sheet: "Transmittal",
+    fileName: "transmittal-slip",
+    columns: {
+      code: "Code",
+      title: "Title",
+      index: "Index",
+      date: "Deposited on",
+      files: "Files",
+    },
+  },
   approvalForm: {
     open: "Approval request form",
     title: "Approval request form",
