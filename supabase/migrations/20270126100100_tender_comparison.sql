@@ -25,8 +25,9 @@ create type public.tender_finding_kind as enum (
   'piece_differs', 'piece_only_in_tender', 'piece_only_in_baseline',
   'article_only_in_tender', 'article_only_in_baseline', 'article_changed',
   'row_only_in_tender', 'row_only_in_baseline', 'row_quantity_changed',
-  -- Listed, not a difference: a quantity the server could not read as one written number.
-  'quantity_not_compared'
+  -- Listed, not a difference: a quantity the server could not read as one written number, and
+  -- a row found by its number whose designation is not written the same on both sides.
+  'quantity_not_compared', 'row_designation_differs'
 );
 create type public.tender_source_side as enum ('tender', 'baseline');
 
@@ -41,7 +42,7 @@ $$;
 create function public.tender_finding_informative(p_kind public.tender_finding_kind)
 returns boolean
 language sql immutable set search_path = '' as $$
-  select p_kind = 'quantity_not_compared';
+  select p_kind in ('quantity_not_compared', 'row_designation_differs');
 $$;
 
 /**
@@ -259,11 +260,13 @@ $$;
 /**
  * The state of every pair at a date, for an account that reads the tender file; no row for
  * another. A tender piece whose bytes are those of a piece in force is identical to it, whatever
- * was decided. Otherwise the decision is the latest row that is not a pairing, or whose paired
- * piece is in force at that date: a pairing with a piece since replaced does not hold for a later
- * date, and holds again for an earlier one. Without one, the piece is undecided. A piece of the
- * baseline that nothing is set against is only in the baseline; the reading tells whether that
- * can be said (no tender piece undecided).
+ * was decided. Otherwise only the rows from the latest one that is not a pairing count: the
+ * latest pairing after it whose paired piece is in force at that date holds (a pairing with a
+ * piece since replaced does not hold for a later date, and holds again for an earlier one); if
+ * pairings were recorded after it and none holds, the piece is undecided, and what was decided
+ * before them does not come back; with no pairing after it, that row is the decision. Without
+ * one, the piece is undecided. A piece of the baseline that nothing is set against is only in
+ * the baseline; the reading tells whether that can be said (no tender piece undecided).
  */
 create function public.tender_pairs_at(
   p_project_id uuid,
@@ -279,7 +282,7 @@ language sql stable security invoker set search_path = '' as $$
   ), pieces as (
     select t.id, t.sha256, t.seq from public.tender_piece t
     where t.project_id = p_project_id and t.kind = 'tender_document'
-      and t.created_at <= least(p_recorded_at, now())
+      and t.created_at <= p_recorded_at
       and public.reads_tender(p_project_id)
   ), decided as (
     select p.id as piece_id, p.seq,
@@ -288,8 +291,15 @@ language sql stable security invoker set search_path = '' as $$
     from pieces p
     left join lateral (
       select r.decision, r.document_id from public.tender_pair r
-      where r.piece_id = p.id and r.decided_at <= least(p_recorded_at, now())
-        and (r.decision <> 'paired' or r.document_id in (select f.document_id from force f))
+      where r.piece_id = p.id and r.decided_at <= p_recorded_at
+        and r.seq >= coalesce((select max(n.seq) from public.tender_pair n
+          where n.piece_id = p.id and n.decided_at <= p_recorded_at
+            and n.decision <> 'paired'), 0)
+        and case when r.decision = 'paired'
+          then r.document_id in (select f.document_id from force f)
+          else not exists (select 1 from public.tender_pair l
+            where l.piece_id = p.id and l.decided_at <= p_recorded_at
+              and l.decision = 'paired' and l.seq > r.seq) end
       order by r.seq desc limit 1
     ) d on true
   ), tender_side as (
@@ -352,8 +362,10 @@ begin
     raise exception 'a tender piece is paired with a contract piece of the project''s baseline'
       using errcode = 'check_violation';
   end if;
-  insert into public.tender_pair (project_id, piece_id, decision, document_id, decided_by)
-  values (v_project_id, p_piece_id, p_decision, p_document_id, auth.uid())
+  -- The instant is taken once the lock is held: a reading that waited for this decision knows it.
+  insert into public.tender_pair (project_id, piece_id, decision, document_id, decided_by,
+    decided_at)
+  values (v_project_id, p_piece_id, p_decision, p_document_id, auth.uid(), clock_timestamp())
   returning id into v_id;
   return v_id;
 end;
@@ -371,20 +383,26 @@ $$;
  * finding. A passage is an exact substring of its fragment, and every fragment named belongs to
  * the pair's piece on its side. The key of a finding is computed here, from the kind, the object
  * and the normalised text of every fragment of its basis; the side a finding says is absent is
- * not part of it. A refusal names the position of the finding, never a text.
+ * not part of it. `p_compared` names the pairs the server compared, as
+ * [{ piece_id, document_id }]: when they are not the pairs this reading knows as different, a
+ * pair was decided meanwhile and nothing is recorded (AR121). A detail holds only the names
+ * this pass writes; a written quantity or unit is the one of the row cited. A refusal names the
+ * position of the finding, never a text.
  */
 create function public.record_tender_reading(
   p_project_id uuid,
   p_pass public.tender_pass,
   p_effective_on date,
   p_findings jsonb default '[]',
-  p_counts jsonb default '{}'
+  p_counts jsonb default '{}',
+  p_compared jsonb default '[]'
 ) returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare
   v_id uuid := gen_random_uuid();
-  v_now timestamptz := now();
+  v_now timestamptz;
   v_undecided integer;
+  v_detail jsonb;
   v_pairs jsonb;
   v_rows jsonb := '[]';
   v_finding jsonb;
@@ -406,25 +424,31 @@ declare
 begin
   perform public.require_aal2();
   perform public.require_tender_writer(p_project_id);
-  if p_pass is null or p_effective_on is null or p_effective_on > (v_now at time zone 'utc')::date
+  if p_pass is null or p_effective_on is null or p_effective_on > (now() at time zone 'utc')::date
       + 3650 then
     raise exception 'a reading has a pass and a day' using errcode = 'invalid_parameter_value';
   end if;
   if jsonb_typeof(coalesce(p_findings, '[]')) <> 'array' or jsonb_array_length(p_findings) > 5000
-      or not public.tender_counts_ok(coalesce(p_counts, '{}')) then
-    raise exception 'findings are a list of at most 5000, counts are whole numbers'
+      or jsonb_typeof(coalesce(p_compared, '[]')) <> 'array'
+      or jsonb_array_length(p_compared) > 5000
+      or not public.tender_counts_ok(coalesce(p_counts, '{}'))
+      -- The counts this pass writes, by name: nothing else is stored beside them.
+      or exists (select 1 from jsonb_object_keys(coalesce(p_counts, '{}')) k
+        where k <> all (array['articles_compared', 'articles_identical',
+          'unnumbered_unmatched_tender', 'unnumbered_unmatched_baseline', 'rows_compared',
+          'rows_identical', 'quantities_not_compared', 'rows_designation_differs',
+          'rows_unmatched_tender', 'rows_unmatched_baseline', 'pairs_not_compared'])) then
+    raise exception 'findings are a list of at most 5000, counts are whole numbers by name'
       using errcode = 'invalid_parameter_value';
   end if;
   perform pg_advisory_xact_lock(hashtextextended('tender_pair:' || p_project_id::text, 0));
+  -- Once the lock is held: every decision recorded before this reading is known at its instant.
+  v_now := clock_timestamp();
 
-  -- The pairs, worked out here. While a tender piece is undecided, a piece of the baseline that
-  -- nothing is set against is not said to be only in the baseline.
-  select count(*) filter (where x.state = 'undecided') into v_undecided
-  from public.tender_pairs_at(p_project_id, p_effective_on, v_now) x;
+  -- The pairs, worked out here, once. While a tender piece is undecided, a piece of the baseline
+  -- that nothing is set against is not said to be only in the baseline.
   select coalesce(jsonb_agg(jsonb_build_object(
-      'piece_id', x.piece_id, 'document_id', x.document_id,
-      'state', case when x.state = 'only_in_baseline' and v_undecided > 0 then 'undecided'
-        else x.state::text end,
+      'piece_id', x.piece_id, 'document_id', x.document_id, 'state', x.state::text,
       'piece_sha', t.sha256, 'document_sha', d.sha256,
       'detail', jsonb_strip_nulls(jsonb_build_object(
         'tender_index', t.piece_index, 'tender_dated_on', t.dated_on::text,
@@ -435,6 +459,29 @@ begin
   from public.tender_pairs_at(p_project_id, p_effective_on, v_now) with ordinality x
   left join public.tender_piece t on t.id = x.piece_id
   left join public.document d on d.id = x.document_id;
+  select count(*) into v_undecided from jsonb_array_elements(v_pairs) p
+  where p ->> 'state' = 'undecided';
+  if v_undecided > 0 then
+    select jsonb_agg(case when p.value ->> 'state' = 'only_in_baseline'
+        then p.value || jsonb_build_object('state', 'undecided') else p.value end
+      order by p.ordinality)
+    into v_pairs from jsonb_array_elements(v_pairs) with ordinality p;
+  end if;
+
+  -- The pairs the server compared are the pairs that differ here, or a pair was decided between
+  -- its reading of them and this recording.
+  if exists (select 1 from jsonb_array_elements(coalesce(p_compared, '[]')) c
+      where coalesce(c ->> 'piece_id', '') !~ '^[0-9a-f-]{36}$'
+        or coalesce(c ->> 'document_id', '') !~ '^[0-9a-f-]{36}$')
+    or (select coalesce(jsonb_agg(q.x order by q.x), '[]') from (
+        select (p ->> 'piece_id') || ':' || (p ->> 'document_id') as x
+        from jsonb_array_elements(v_pairs) p where p ->> 'state' = 'different') q)
+      is distinct from
+      (select coalesce(jsonb_agg(q.x order by q.x), '[]') from (
+        select distinct (c ->> 'piece_id') || ':' || (c ->> 'document_id') as x
+        from jsonb_array_elements(coalesce(p_compared, '[]')) c) q) then
+    raise exception 'the pairs changed since they were read' using errcode = 'AR121';
+  end if;
 
   -- The findings on whole pieces.
   for v_row in select * from jsonb_array_elements(v_pairs) loop
@@ -494,8 +541,26 @@ begin
       raise exception 'finding %: an article or a row reference', v_position
         using errcode = 'check_violation';
     end if;
-    if not public.tender_detail_ok(coalesce(v_finding -> 'detail', '{}')) then
-      raise exception 'finding %: a detail of short values', v_position
+    -- A detail holds the names this pass writes for the kind's family, and nothing else.
+    v_detail := coalesce(v_finding -> 'detail', '{}');
+    if not public.tender_detail_ok(v_detail)
+        or exists (select 1 from jsonb_each(v_detail) e where case v_family
+          when 'article' then
+            (e.key = 'article' and (jsonb_typeof(e.value) <> 'string'
+              or e.value #>> '{}' <> v_ref))
+            or (e.key in ('tender_fragments', 'baseline_fragments')
+              and (jsonb_typeof(e.value) <> 'number' or e.value #>> '{}' !~ '^[0-9]{1,6}$'))
+            or e.key not in ('article', 'tender_fragments', 'baseline_fragments')
+          else
+            (e.key in ('tender_quantity', 'tender_unit', 'baseline_quantity', 'baseline_unit')
+              and jsonb_typeof(e.value) not in ('string', 'null'))
+            or (e.key = 'changed' and (jsonb_typeof(e.value) <> 'array'
+              or exists (select 1 from jsonb_array_elements_text(e.value) c
+                where c not in ('quantity', 'unit'))))
+            or e.key not in ('tender_quantity', 'tender_unit', 'baseline_quantity',
+              'baseline_unit', 'changed')
+          end) then
+      raise exception 'finding %: a detail of the names and short values of its kind', v_position
         using errcode = 'check_violation';
     end if;
     v_absent := case when v_kind::text like '%\_only\_in\_tender' then 'baseline'
@@ -507,6 +572,14 @@ begin
         or jsonb_array_length(v_basis) not between 1 and 2000 then
       raise exception 'finding %: sources and a basis', v_position using errcode = 'check_violation';
     end if;
+    if exists (
+      select 1 from jsonb_array_elements(v_sources || v_basis) s
+      where jsonb_typeof(s) <> 'object' or coalesce(s ->> 'fragment_id', '') !~
+        '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    ) then
+      raise exception 'finding %: a source names a fragment', v_position
+        using errcode = 'check_violation';
+    end if;
     -- Every fragment named is of the pair's piece on its side; a passage is an exact substring.
     if exists (
       select 1 from jsonb_array_elements(v_sources || v_basis) s
@@ -514,13 +587,13 @@ begin
         or s ->> 'fragment_id' is null or s ->> 'side' = v_absent::text
         or (s ->> 'side' = 'tender' and not exists (
           select 1 from public.tender_fragment f
-          where f.id::text = s ->> 'fragment_id' and f.piece_id = v_piece
+          where f.id = (s ->> 'fragment_id')::uuid and f.piece_id = v_piece
             and f.project_id = p_project_id
             and (not (s ? 'passage') or (s ->> 'passage' <> ''
               and position(s ->> 'passage' in f.text) > 0))))
         or (s ->> 'side' = 'baseline' and not exists (
           select 1 from public.fragment f
-          where f.id::text = s ->> 'fragment_id' and f.document_id = v_document
+          where f.id = (s ->> 'fragment_id')::uuid and f.document_id = v_document
             and f.project_id = p_project_id
             and (not (s ? 'passage') or (s ->> 'passage' <> ''
               and position(s ->> 'passage' in f.text) > 0))))
@@ -529,6 +602,28 @@ begin
       where s ->> 'passage' is null or char_length(s ->> 'passage') > 4000
     ) then
       raise exception 'finding %: a source is a passage of a fragment of its pair', v_position
+        using errcode = 'check_violation';
+    end if;
+    -- A written quantity or unit is the one of the row cited: the column a person mapped on the
+    -- tender side, a part of the row's text on the signed side. Nothing else is written there.
+    if v_family = 'row' and (
+      exists (select 1 from jsonb_each(v_detail) e
+        where e.key in ('tender_quantity', 'tender_unit') and jsonb_typeof(e.value) = 'string'
+          and not exists (select 1 from jsonb_array_elements(v_sources) s
+            join public.tender_fragment f on f.id = (s ->> 'fragment_id')::uuid
+              and f.piece_id = v_piece
+            where s ->> 'side' = 'tender' and e.value #>> '{}' = left(
+              case e.key when 'tender_quantity' then f.quantity else f.unit end, 50)))
+      or exists (select 1 from jsonb_each(v_detail) e
+        where e.key in ('baseline_quantity', 'baseline_unit')
+          and jsonb_typeof(e.value) = 'string'
+          and not exists (select 1 from jsonb_array_elements(v_sources) s
+            join public.fragment f on f.id = (s ->> 'fragment_id')::uuid
+              and f.document_id = v_document
+            where s ->> 'side' = 'baseline' and e.value #>> '{}' <> ''
+              and position(e.value #>> '{}' in f.text) > 0))
+    ) then
+      raise exception 'finding %: a written quantity is the one of the row cited', v_position
         using errcode = 'check_violation';
     end if;
     -- A difference seen on both sides cites both.
@@ -544,8 +639,9 @@ begin
         encode(sha256(convert_to(public.tender_normal_text(
           case when b ->> 'side' = 'tender'
             then (select f.text from public.tender_fragment f
-              where f.id::text = b ->> 'fragment_id')
-            else (select f.text from public.fragment f where f.id::text = b ->> 'fragment_id')
+              where f.id = (b ->> 'fragment_id')::uuid and f.piece_id = v_piece)
+            else (select f.text from public.fragment f
+              where f.id = (b ->> 'fragment_id')::uuid and f.document_id = v_document)
           end), 'UTF8')), 'hex') as digest,
         b ->> 'fragment_id' as fragment
       from jsonb_array_elements(v_basis) b
@@ -553,7 +649,7 @@ begin
     v_object := v_family || ':' || v_piece::text || ':' || v_ref;
     v_rows := v_rows || jsonb_build_object(
       'kind', v_kind, 'piece_id', v_piece, 'document_id', v_document, 'object_key', v_object,
-      'detail', coalesce(v_finding -> 'detail', '{}'),
+      'detail', v_detail,
       'finding_key', encode(sha256(convert_to(
         jsonb_build_array(v_kind::text, v_object, v_digests)::text, 'UTF8')), 'hex'),
       -- The side said absent is cited as the whole piece of the pair.
@@ -606,11 +702,10 @@ begin
         tender_fragment_id, document_id, fragment_id, passage)
       values (v_finding_id, p_project_id, v_ordinal,
         (v_source ->> 'side')::public.tender_source_side,
-        case when v_source ->> 'side' = 'tender'
-          then coalesce((v_source ->> 'piece_id')::uuid, (v_row ->> 'piece_id')::uuid) end,
+        -- The piece and the document are the pair's own, whatever a source says of them.
+        case when v_source ->> 'side' = 'tender' then (v_row ->> 'piece_id')::uuid end,
         case when v_source ->> 'side' = 'tender' then (v_source ->> 'fragment_id')::uuid end,
-        case when v_source ->> 'side' = 'baseline'
-          then coalesce((v_source ->> 'document_id')::uuid, (v_row ->> 'document_id')::uuid) end,
+        case when v_source ->> 'side' = 'baseline' then (v_row ->> 'document_id')::uuid end,
         case when v_source ->> 'side' = 'baseline' then (v_source ->> 'fragment_id')::uuid end,
         v_source ->> 'passage');
       v_ordinal := v_ordinal + 1;

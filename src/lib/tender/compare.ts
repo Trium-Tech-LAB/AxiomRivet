@@ -30,7 +30,8 @@ export function articleKey(written: string | null | undefined): string | null {
   const key = segments
     .map((s) => (/^\d+$/.test(s) ? BigInt(s).toString() : s.toUpperCase()))
     .join(".");
-  return key.length <= 100 ? key : null;
+  // A finding's detail holds values of 50 characters at most.
+  return key.length <= 50 ? key : null;
 }
 
 // --- Text pieces -----------------------------------------------------------------------------
@@ -111,7 +112,13 @@ export function compareText(tender: TextFragment[], baseline: TextFragment[]): T
       continue;
     }
     articlesCompared++;
-    const { onlyTender, onlyBaseline } = unmatched(mine, theirs);
+    // The same text cut otherwise (a page break that moved cuts a PDF article in two) is the
+    // same article: the fragments are compared one by one only when the whole text differs.
+    const whole = (fragments: TextFragment[]) => normalText(fragments.map((f) => f.text).join(" "));
+    const { onlyTender, onlyBaseline } =
+      whole(mine) === whole(theirs)
+        ? { onlyTender: [], onlyBaseline: [] }
+        : unmatched(mine, theirs);
     if (onlyTender.length === 0 && onlyBaseline.length === 0) articlesIdentical++;
     else
       differences.push({
@@ -152,6 +159,8 @@ export type Row = {
   /** The fragment's whole text, as stored: what a finding cites. */
   text: string;
   article: string | null;
+  /** The number was read from the start of the designation, not from a column of its own. */
+  articleFromText?: boolean;
   designation: string;
   quantity: string | null;
   unit: string | null;
@@ -254,7 +263,9 @@ export type RowDifference =
       changed: ("quantity" | "unit")[];
     }
   /** Listed, not a difference: a quantity that is not one written number. */
-  | { kind: "quantity_not_compared"; ref: string; tender: Row; baseline: Row };
+  | { kind: "quantity_not_compared"; ref: string; tender: Row; baseline: Row }
+  /** Listed, not a difference: a row found by its number, whose designation reads otherwise. */
+  | { kind: "row_designation_differs"; ref: string; tender: Row; baseline: Row };
 
 export type RowComparison = {
   differences: RowDifference[];
@@ -262,6 +273,8 @@ export type RowComparison = {
     rowsCompared: number;
     rowsIdentical: number;
     quantitiesNotCompared: number;
+    /** Rows matched by their number whose designation is not written the same. */
+    rowsDesignationDiffers: number;
     /** Rows that share their number or designation with another row of their side. */
     rowsUnmatchedTender: number;
     rowsUnmatchedBaseline: number;
@@ -269,6 +282,15 @@ export type RowComparison = {
 };
 
 const designationKey = (row: Row) => digest(normalText(row.designation)).slice(0, 32);
+/** A designation without its row's own number, which some workbooks repeat in front of it. */
+function bareDesignation(row: Row, number: string) {
+  const lead = /^\s*([0-9A-Za-z]{1,12}(?:\.[0-9A-Za-z]{1,12})*)[\s.)\-–:]+/u.exec(row.designation);
+  return normalText(
+    lead?.[1] && articleKey(lead[1]) === number
+      ? row.designation.slice(lead[0].length)
+      : row.designation,
+  );
+}
 
 function group<T>(rows: T[], key: (row: T) => string | null) {
   const groups = new Map<string, T[]>();
@@ -293,12 +315,19 @@ export function compareRows(tender: Row[], baseline: Row[]): RowComparison {
     rowsCompared: 0,
     rowsIdentical: 0,
     quantitiesNotCompared: 0,
+    rowsDesignationDiffers: 0,
     rowsUnmatchedTender: 0,
     rowsUnmatchedBaseline: 0,
   };
 
   const pair = (ref: string, mine: Row, theirs: Row) => {
     counts.rowsCompared++;
+    // Found by their number alone: the item itself may have changed under it.
+    const number = ref.startsWith("n:") ? ref.slice(2) : null;
+    if (number !== null && bareDesignation(mine, number) !== bareDesignation(theirs, number)) {
+      counts.rowsDesignationDiffers++;
+      differences.push({ kind: "row_designation_differs", ref, tender: mine, baseline: theirs });
+    }
     const changed: ("quantity" | "unit")[] = [];
     const a = mine.quantity === null ? null : normalText(mine.quantity);
     const b = theirs.quantity === null ? null : normalText(theirs.quantity);
@@ -356,8 +385,36 @@ export function compareRows(tender: Row[], baseline: Row[]): RowComparison {
     }
   };
 
-  const t = group(tender, (row) => articleKey(row.article));
-  const b = group(baseline, (row) => articleKey(row.article));
+  // First, the rows whose whole stored text is the same on both sides: the same row, however
+  // its number, quantity and unit are read back from the text of the signed piece. Among
+  // several of one text, those of the same number first.
+  const sameText = new Map<string, Row[]>();
+  for (const row of baseline) {
+    const key = normalText(row.text);
+    sameText.set(key, [...(sameText.get(key) ?? []), row]);
+  }
+  /** A number written in a column of its own; one read from a designation is only a guess. */
+  const firm = (row: Row) => (row.articleFromText ? null : articleKey(row.article));
+  const apart = (a: Row, b: Row) => firm(a) !== null && firm(b) !== null && firm(a) !== firm(b);
+  const matched = new Set<Row>();
+  const restTender: Row[] = [];
+  for (const row of tender) {
+    // Never two rows whose own columns carry different numbers.
+    const same =
+      sameText.get(normalText(row.text))?.filter((r) => !matched.has(r) && !apart(row, r)) ?? [];
+    const other = same.find((r) => articleKey(r.article) === articleKey(row.article)) ?? same[0];
+    if (!other) {
+      restTender.push(row);
+      continue;
+    }
+    matched.add(other);
+    counts.rowsCompared++;
+    counts.rowsIdentical++;
+  }
+  const restBaseline = baseline.filter((row) => !matched.has(row));
+
+  const t = group(restTender, (row) => articleKey(row.article));
+  const b = group(restBaseline, (row) => articleKey(row.article));
   // A row without a number on one side may be the numbered row of the other: once the numbers
   // have paired what they can, what is left on both sides is matched by designation.
   const looseTender = [...t.without];
@@ -379,7 +436,7 @@ export function compareRows(tender: Row[], baseline: Row[]): RowComparison {
   for (const [key, mine] of lt.groups) {
     const theirs = lb.groups.get(key) ?? [];
     const one = mine.length === 1 && theirs.length === 1;
-    if (one && !(numberOf(mine[0] as Row) && numberOf(theirs[0] as Row))) {
+    if (one && !apart(mine[0] as Row, theirs[0] as Row)) {
       taken.add(key);
       pair(`d:${key}`, mine[0] as Row, theirs[0] as Row);
     } else if (theirs.length > 0 && !one) {

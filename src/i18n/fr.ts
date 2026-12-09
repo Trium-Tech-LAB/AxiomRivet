@@ -4692,10 +4692,14 @@ export const fr: Messages = {
           rows_compared: "Lignes comparées",
           rows_identical: "Lignes à quantité et unité identiques",
           quantities_not_compared: "Quantités non comparées",
+          rows_designation_differs:
+            "Lignes retrouvées par leur numéro, désignation écrite autrement",
           rows_unmatched_tender: "Lignes non rapprochées, côté chiffré",
           rows_unmatched_baseline: "Lignes non rapprochées, côté signé",
           pairs_not_compared: "Paires sans rien à comparer ligne à ligne",
         },
+        pairsChanged:
+          "Les paires ne sont plus celles de cette comparaison : ses constats peuvent ne plus tenir. Relancez-la.",
         countsTable: "Décomptes de la dernière comparaison",
         unmatched:
           "Un passage sans numéro d'article n'est rapproché que par son texte exact ; ce qui reste non rapproché est compté ici et n'est jamais signalé comme une modification.",
@@ -4704,6 +4708,8 @@ export const fr: Messages = {
         title: "Constats",
         table: "Constats de la dernière comparaison",
         empty: "La comparaison n'a trouvé aucun écart dans les paires confirmées.",
+        nothingCompared:
+          "Aucune paire de deux pièces différentes n'est confirmée : rien n'a été comparé ligne par ligne.",
         columns: { kind: "Constat", tender: "Chiffré", baseline: "Signé" },
         kinds: {
           piece_differs: "Les deux pièces diffèrent",
@@ -4716,6 +4722,7 @@ export const fr: Messages = {
           row_only_in_baseline: "Ligne seulement dans la pièce signée",
           row_quantity_changed: "Ligne dont la quantité ou l'unité a changé",
           quantity_not_compared: "Quantité non comparée : ce n'est pas un seul nombre écrit",
+          row_designation_differs: "Ligne retrouvée par son numéro, désignation écrite autrement",
         },
         article: "Article {article}",
         indices: "Chiffré : indice {tender}. Signé : indice {baseline}.",

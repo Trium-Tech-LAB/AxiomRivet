@@ -359,6 +359,154 @@ describe("the differences", () => {
   });
 });
 
+describe("what a reading takes from its caller", () => {
+  type Cited = { id: string; text: string; quantity?: string | null };
+  let article: { tender: Cited; baseline: Cited };
+  let rowOf: { tender: Cited; baseline: Cited };
+  const record = (findings: object[], more: object = {}) =>
+    t.owner.db.rpc("record_tender_reading", {
+      p_project_id: t.projectId,
+      p_pass: "documents_as_priced",
+      p_effective_on: TODAY,
+      p_findings: findings as never,
+      p_compared: [
+        { piece_id: piece.cctp, document_id: signed.cctp },
+        { piece_id: piece.dpgf, document_id: signed.dpgf },
+      ],
+      ...more,
+    });
+  const cited = (pair: { tender: Cited; baseline: Cited }) => ({
+    sources: [
+      { side: "tender", fragment_id: pair.tender.id, passage: pair.tender.text },
+      { side: "baseline", fragment_id: pair.baseline.id, passage: pair.baseline.text },
+    ],
+    basis: [
+      { side: "tender", fragment_id: pair.tender.id },
+      { side: "baseline", fragment_id: pair.baseline.id },
+    ],
+  });
+
+  beforeAll(async () => {
+    const first = async (table: "tender_fragment" | "fragment", column: string, id: string) =>
+      must(
+        t.owner.db
+          .from(table as "fragment")
+          .select(table === "fragment" ? "id, text" : "id, text, quantity")
+          .eq(column as "document_id", id)
+          .order("ordinal")
+          .limit(1)
+          .single(),
+      ) as unknown as Cited;
+    article = {
+      tender: await first("tender_fragment", "piece_id", piece.cctp),
+      baseline: await first("fragment", "document_id", signed.cctp),
+    };
+    rowOf = {
+      // A row that carries a quantity: the first rows of the workbook are chapter titles.
+      tender: await must(
+        t.owner.db
+          .from("tender_fragment")
+          .select("id, text, quantity")
+          .eq("piece_id", piece.dpgf)
+          .not("quantity", "is", null)
+          .order("ordinal")
+          .limit(1)
+          .single(),
+      ),
+      baseline: await first("fragment", "document_id", signed.dpgf),
+    };
+  });
+
+  it("names the pair's own pieces in every source, whatever the caller says of them", async () => {
+    const pair = cited(article);
+    const recorded = await record([
+      {
+        kind: "article_changed",
+        piece_id: piece.cctp,
+        document_id: signed.cctp,
+        ref: "9.9",
+        detail: { article: "9.9" },
+        // Another piece and another document, slipped into the sources.
+        sources: [
+          { ...pair.sources[0], piece_id: piece.dpgf },
+          { ...pair.sources[1], document_id: signed.ccap },
+        ],
+        basis: pair.basis,
+      },
+    ]);
+    expect(recorded.error).toBeNull();
+    expect(
+      ownerSql(`select string_agg(distinct coalesce(s.piece_id, s.document_id)::text, ',' order by
+          coalesce(s.piece_id, s.document_id)::text)
+        from public.tender_finding_source s join public.tender_finding f on f.id = s.finding_id
+        where f.reading_id = '${recorded.data}' and f.kind = 'article_changed'`),
+    ).toBe([piece.cctp, signed.cctp].sort().join(","));
+  });
+
+  it("writes no name and no value of the caller's making in a detail or in the counts", async () => {
+    const finding = (detail: object) => ({
+      kind: "article_changed",
+      piece_id: piece.cctp,
+      document_id: signed.cctp,
+      ref: "9.9",
+      detail,
+      ...cited(article),
+    });
+    const row = (detail: object) => ({
+      kind: "row_quantity_changed",
+      piece_id: piece.dpgf,
+      document_id: signed.dpgf,
+      ref: "n:9.9",
+      detail,
+      ...cited(rowOf),
+    });
+    const before = rows("tender_reading");
+    for (const refused of [
+      finding({ article: "9.9", note: "libre" }),
+      finding({ article: "8.8" }),
+      finding({ article: "9.9", tender_fragments: "12 500" }),
+      finding({ tender_quantity: "1" }),
+      // A written quantity that is not the one of the row cited, on either side.
+      row({ tender_quantity: "12 500,00", changed: ["quantity"] }),
+      row({ baseline_quantity: "98 765,43", changed: ["quantity"] }),
+      row({ changed: ["price"] }),
+      row({ unit_price: "12" }),
+    ]) {
+      const answer = await record([refused]);
+      expect(answer.error?.code).toBe("23514");
+      expect(answer.error?.message).toMatch(/^finding 1:/);
+    }
+    // The quantity of the row cited is taken.
+    expect(rowOf.tender.quantity).toBeTruthy();
+    const taken = await record([
+      row({ tender_quantity: rowOf.tender.quantity, changed: ["quantity"] }),
+    ]);
+    expect(taken.error).toBeNull();
+    // Counts: the names of this pass only.
+    for (const counts of [{ montant_total_ht: 125000 }, { identical: 99, score: 1 }]) {
+      const answer = await record([], { p_counts: counts });
+      expect(answer.error?.code).toBe("22023");
+    }
+    expect(rows("tender_reading")).toBe(before + 1);
+  });
+
+  it("records nothing when the pairs compared are not the pairs that differ", async () => {
+    const before = rows("tender_reading");
+    for (const compared of [
+      [],
+      [{ piece_id: piece.cctp, document_id: signed.cctp }],
+      [
+        { piece_id: piece.cctp, document_id: signed.cctp },
+        { piece_id: piece.dpgf, document_id: signed.ccap },
+      ],
+    ]) {
+      const answer = await record([], { p_compared: compared });
+      expect(answer.error?.code).toBe("AR121");
+    }
+    expect(rows("tender_reading")).toBe(before);
+  });
+});
+
 describe("a signed piece replaced", () => {
   it("does not hold a pairing with a piece no longer in force, and holds it again for the earlier instant", async () => {
     const keysOf = (id: string) =>
@@ -368,6 +516,15 @@ describe("a signed piece replaced", () => {
           .split("\n")
           .map((line) => line.split("=") as [string, string]),
       );
+    // A decision the person replaced does not come back when the pairing that replaced it
+    // stops holding: "no counterpart", then paired again.
+    expect(await recordTenderPair(t.owner.db, piece.cctp, "no_counterpart", null)).toEqual({
+      ok: true,
+    });
+    expect(await stateOf(piece.cctp)).toBe("only_in_tender");
+    expect(await recordTenderPair(t.owner.db, piece.cctp, "paired", signed.cctp)).toEqual({
+      ok: true,
+    });
     const earlierKeys = keysOf((await run()).id);
     const before = new Date().toISOString();
 

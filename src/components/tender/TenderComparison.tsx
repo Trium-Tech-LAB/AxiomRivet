@@ -29,6 +29,7 @@ const COUNTS = [
   "rows_compared",
   "rows_identical",
   "quantities_not_compared",
+  "rows_designation_differs",
   "rows_unmatched_tender",
   "rows_unmatched_baseline",
   "pairs_not_compared",
@@ -340,6 +341,11 @@ export function TenderComparison({
               day: date.format(new Date(`${reading.effectiveOn}T12:00:00Z`)),
             })}
           </p>
+          {reading.pairsChangedSince && (
+            <Alert>
+              <AlertDescription>{t("tender.comparison.reading.pairsChanged")}</AlertDescription>
+            </Alert>
+          )}
           {count("undecided") > 0 && (
             <Alert>
               <AlertDescription>
@@ -370,7 +376,13 @@ export function TenderComparison({
 
           <h3 className="font-medium">{t("tender.comparison.findings.title")}</h3>
           {reading.findings.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("tender.comparison.findings.empty")}</p>
+            <p className="text-sm text-muted-foreground">
+              {t(
+                count("different") === 0
+                  ? "tender.comparison.findings.nothingCompared"
+                  : "tender.comparison.findings.empty",
+              )}
+            </p>
           ) : (
             <div className="overflow-x-auto rounded-md border">
               <table className="w-full text-sm" aria-label={t("tender.comparison.findings.table")}>

@@ -4635,10 +4635,13 @@ export const en = {
           rows_compared: "Rows compared",
           rows_identical: "Rows with the same quantity and unit",
           quantities_not_compared: "Quantities not compared",
+          rows_designation_differs: "Rows found by their number, designation written otherwise",
           rows_unmatched_tender: "Rows not matched, as priced",
           rows_unmatched_baseline: "Rows not matched, as signed",
           pairs_not_compared: "Pairs with nothing to compare line by line",
         },
+        pairsChanged:
+          "The pairs are no longer those of this comparison: its findings may no longer hold. Run it again.",
         countsTable: "Counts of the latest comparison",
         unmatched:
           "A passage without an article number is matched only by its exact text; what stays unmatched is counted here and never reported as a change.",
@@ -4647,6 +4650,8 @@ export const en = {
         title: "Findings",
         table: "Findings of the latest comparison",
         empty: "The comparison found no difference in the confirmed pairs.",
+        nothingCompared:
+          "No pair of two different pieces is confirmed: nothing was compared line by line.",
         columns: { kind: "Finding", tender: "As priced", baseline: "As signed" },
         kinds: {
           piece_differs: "The two pieces differ",
@@ -4659,6 +4664,7 @@ export const en = {
           row_only_in_baseline: "Row only in the piece as signed",
           row_quantity_changed: "Row whose quantity or unit changed",
           quantity_not_compared: "Quantity not compared: not one written number",
+          row_designation_differs: "Row found by its number, designation written otherwise",
         },
         article: "Article {article}",
         indices: "As priced: index {tender}. As signed: index {baseline}.",

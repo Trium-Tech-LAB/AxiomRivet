@@ -152,7 +152,7 @@ for (const locale of ["en", "fr"] as const) {
     await expect(count("undecided")).toHaveText("5");
     await expect(count("identical")).toHaveText("1");
     await expect(count("different")).toHaveText("0");
-    await expect(page.getByText(t("tender.comparison.findings.empty"))).toBeVisible();
+    await expect(page.getByText(t("tender.comparison.findings.nothingCompared"))).toBeVisible();
     await expect(page.getByTestId("tender-finding")).toHaveCount(0);
 
     // A person decides each pair.
@@ -171,9 +171,13 @@ for (const locale of ["en", "fr"] as const) {
     await expect(pairOf(PIECE.drawing)).toContainText(state("only_in_tender"));
     await expect(pairs.getByTestId("tender-pair")).toHaveCount(4);
 
+    // The comparison shown was run on other pairs, and says so until it is run again.
+    await expect(page.getByText(t("tender.comparison.reading.pairsChanged"))).toBeVisible();
+
     // The comparison: each planted difference, with both sides.
     await run.click();
     await expect(count("undecided")).toHaveText("0");
+    await expect(page.getByText(t("tender.comparison.reading.pairsChanged"))).toHaveCount(0);
     await expect(count("different")).toHaveText("2");
     await expect(count("only_in_tender")).toHaveText("1");
     await expect(count("only_in_baseline")).toHaveText("0");
@@ -229,6 +233,8 @@ for (const locale of ["en", "fr"] as const) {
       .getByRole("button", { name: t("tender.comparison.pairs.undoOf", { file: PIECE.drawing }) })
       .click();
     await expect(pairOf(PIECE.drawing)).toContainText(state("undecided"));
+    // The comparison shown is no longer that of these pairs, and says so.
+    await expect(page.getByText(t("tender.comparison.reading.pairsChanged"))).toBeVisible();
 
     // A named reader who does not write the tender file reads the comparison and cannot run it.
     await page

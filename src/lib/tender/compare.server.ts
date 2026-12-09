@@ -5,11 +5,36 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { leadingArticle } from "../baseline-review/articles";
 import type { Database, Json } from "../database.types";
-import { all, allIn } from "../tags/tags.server";
 import { compareRows, compareText, type Row, splitRowText, type TextFragment } from "./compare";
 import { type PairCandidate, proposePair } from "./pairing";
 
 type Client = SupabaseClient<Database>;
+
+// Every row of a query, page by page; a failure is told by its code, never by the database's
+// message (nothing of the tender file reaches a log line).
+const PAGE = 1000;
+type Paged<T> = PromiseLike<{ data: T[] | null; error: { code?: string } | null }>;
+async function all<T>(page: (from: number, to: number) => Paged<T>): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await page(from, from + PAGE - 1);
+    if (error) throw new Error(`tender comparison: ${error.code ?? "read"}`);
+    out.push(...(data ?? []));
+    if ((data ?? []).length < PAGE) return out;
+  }
+}
+const CHUNK = 100;
+async function allIn<T>(
+  ids: string[],
+  page: (chunk: string[], from: number, to: number) => Paged<T>,
+): Promise<T[]> {
+  const out: T[] = [];
+  for (let at = 0; at < ids.length; at += CHUNK) {
+    const chunk = ids.slice(at, at + CHUNK);
+    out.push(...(await all((from, to) => page(chunk, from, to))));
+  }
+  return out;
+}
 type PairState = Database["public"]["Enums"]["tender_pair_state"];
 type FindingKind = Database["public"]["Enums"]["tender_finding_kind"];
 
@@ -95,6 +120,8 @@ export type TenderComparisonView = {
     effectiveOn: string;
     recordedAt: string;
     counts: Record<string, number>;
+    /** The pairs are no longer those this reading saw on its day: its findings may be stale. */
+    pairsChangedSince: boolean;
     findings: TenderFindingRow[];
   } | null;
 };
@@ -146,9 +173,32 @@ export async function readTenderComparison(
     .maybeSingle();
   if (latest.error) throw new Error(`tender_reading: ${latest.error.code}`);
 
+  // As a reading records it: while a tender piece is to decide, a signed piece nothing is set
+  // against may still be its counterpart, and is not called absent from the tender file.
+  const toDecide = pairs.some((p) => p.state === "undecided");
+  const shown = (state: PairState): PairState =>
+    state === "only_in_baseline" && toDecide ? "undecided" : state;
+
   let reading: TenderComparisonView["reading"] = null;
   if (latest.data) {
     const readingId = latest.data.id;
+    // Told only for the day read: the pairs of another day are other pairs.
+    let pairsChangedSince = false;
+    if (latest.data.effective_on === effectiveOn) {
+      const seen = await all((from, to) =>
+        supabase
+          .from("tender_reading_pair")
+          .select("piece_id, document_id, state")
+          .eq("reading_id", readingId)
+          .order("ordinal")
+          .range(from, to),
+      );
+      const key = (piece: string | null, document: string | null, state: PairState) =>
+        `${piece}:${document}:${state}`;
+      const now = pairs.map((p) => key(p.piece_id, p.document_id, shown(p.state))).sort();
+      const then = seen.map((p) => key(p.piece_id, p.document_id, p.state)).sort();
+      pairsChangedSince = now.length !== then.length || now.some((k, i) => k !== then[i]);
+    }
     const findings = await all((from, to) =>
       supabase
         .from("tender_finding")
@@ -182,6 +232,7 @@ export async function readTenderComparison(
       effectiveOn: latest.data.effective_on,
       recordedAt: latest.data.recorded_at,
       counts: latest.data.counts as Record<string, number>,
+      pairsChangedSince,
       findings: findings.map((f) => ({
         id: f.id,
         kind: f.kind,
@@ -208,15 +259,12 @@ export async function readTenderComparison(
   >(
     x: T | undefined,
   ) => (x ? { id: x.id, fileName: x.fileName, pieceKind: x.pieceKind, index: x.index } : null);
-  // As a reading records it: while a tender piece is to decide, a signed piece nothing is set
-  // against may still be its counterpart, and is not called absent from the tender file.
-  const toDecide = pairs.some((p) => p.state === "undecided");
   return {
     effectiveOn,
     pairs: pairs.map((p) => {
       const piece = p.piece_id ? pieceOf.get(p.piece_id) : undefined;
       return {
-        state: p.state === "only_in_baseline" && toDecide ? ("undecided" as const) : p.state,
+        state: shown(p.state),
         piece: named(piece),
         document: named(p.document_id ? documentOf.get(p.document_id) : undefined),
         proposedDocumentId:
@@ -290,13 +338,19 @@ function rowFindings(pieceId: string, documentId: string, tender: Row[], baselin
       piece_id: pieceId,
       document_id: documentId,
       ref: d.ref,
-      detail: {
-        ...(mine ? { tender_quantity: short(mine.quantity), tender_unit: short(mine.unit) } : {}),
-        ...(theirs
-          ? { baseline_quantity: short(theirs.quantity), baseline_unit: short(theirs.unit) }
-          : {}),
-        ...("changed" in d ? { changed: d.changed } : {}),
-      },
+      // A designation that differs is read on the two passages: nothing more is written of it.
+      detail:
+        d.kind === "row_designation_differs"
+          ? {}
+          : {
+              ...(mine
+                ? { tender_quantity: short(mine.quantity), tender_unit: short(mine.unit) }
+                : {}),
+              ...(theirs
+                ? { baseline_quantity: short(theirs.quantity), baseline_unit: short(theirs.unit) }
+                : {}),
+              ...("changed" in d ? { changed: d.changed } : {}),
+            },
       sources: sides.map((s) => ({ side: s.side, fragment_id: s.id, passage: passageOf(s.text) })),
       basis: sides.map((s) => ({ side: s.side, fragment_id: s.id })),
     };
@@ -336,10 +390,13 @@ export async function runTenderComparison(
     }
   };
   add({ pairsNotCompared: 0 });
+  /** The pairs compared here: the database records nothing if they are no longer its own. */
+  const compared: { piece_id: string; document_id: string }[] = [];
   for (const pair of pairs) {
     if (pair.state !== "different" || !pair.piece_id || !pair.document_id) continue;
     const pieceId = pair.piece_id;
     const documentId = pair.document_id;
+    compared.push({ piece_id: pieceId, document_id: documentId });
     const [tender, baseline] = await Promise.all([
       all((from, to) =>
         supabase
@@ -389,6 +446,7 @@ export async function runTenderComparison(
             id: f.id,
             text: f.text,
             article: f.article ?? leadingArticle(split.designation),
+            articleFromText: f.article === null,
             ...split,
           };
         }),
@@ -409,13 +467,14 @@ export async function runTenderComparison(
     p_effective_on: effectiveOn,
     p_findings: findings as unknown as Json,
     p_counts: counts,
+    p_compared: compared,
   });
   if (recorded.error) {
     // A code only: the database's message may name a position, never a text, and is not shown.
     console.warn(`tender: a reading was not recorded (${recorded.error.code})`);
     if (recorded.error.code === "42501") return { ok: false, error: "forbidden" };
     // A pair decided otherwise between the reading of the pairs and the recording.
-    if (recorded.error.code === "23514") return { ok: false, error: "pairsChanged" };
+    if (recorded.error.code === "AR121") return { ok: false, error: "pairsChanged" };
     throw new Error(`record_tender_reading: ${recorded.error.code}`);
   }
   return { ok: true, readingId: recorded.data };

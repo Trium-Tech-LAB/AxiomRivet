@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { leadingArticle } from "@/lib/baseline-review/articles";
 import {
   articleKey,
   compareRows,
@@ -43,6 +44,8 @@ describe("keys and written values", () => {
     expect(articleKey("2..1")).toBeNull();
     expect(articleKey("Généralités")).toBeNull();
     expect(articleKey(null)).toBeNull();
+    // A detail holds 50 characters at most: a longer number is not a key.
+    expect(articleKey(Array(26).fill("1").join("."))).toBeNull();
   });
 
   it("takes any run of white space for one space", () => {
@@ -135,6 +138,30 @@ describe("two text pieces, article by article", () => {
     });
   });
 
+  // A PDF article is cut at each page: a line added earlier moves the cut, not the text.
+  it("reads the same article cut otherwise as the same article", () => {
+    const one = [
+      fragment("2", "2 Gaines\nLa vitesse ne dépasse pas 5 m/s.\nLes gaines sont étanches."),
+    ];
+    const two = [
+      fragment("2", "2 Gaines\nLa vitesse ne dépasse pas 5 m/s."),
+      fragment("2", "Les gaines sont étanches."),
+    ];
+    for (const [a, b] of [
+      [one, two],
+      [two, one],
+    ] as const) {
+      const cut = compareText(a, b);
+      expect(cut.differences).toEqual([]);
+      expect(cut.counts).toMatchObject({ articlesCompared: 1, articlesIdentical: 1 });
+    }
+    // Cut otherwise and changed: still a change.
+    const changed = two.map((f, i) =>
+      i === 1 ? { ...f, text: "Les gaines sont calorifugées." } : f,
+    );
+    expect(compareText(one, changed).differences.map((d) => d.kind)).toEqual(["article_changed"]);
+  });
+
   it("cites the first fragment of the side that lost nothing when an article only grew", () => {
     const before = [fragment("3", "3 Essais"), fragment("3", "Les essais sont dus.")];
     const after = [...before.map((f) => ({ ...f })), fragment("3", "Un rapport est remis.")];
@@ -182,6 +209,7 @@ describe("two workbooks, row by row", () => {
       rowsCompared: 7,
       rowsIdentical: 4,
       quantitiesNotCompared: 1,
+      rowsDesignationDiffers: 0,
       rowsUnmatchedTender: 0,
       rowsUnmatchedBaseline: 0,
     });
@@ -204,13 +232,70 @@ describe("two workbooks, row by row", () => {
     expect(result.differences.map((d) => [d.kind, d.ref.replace(/[0-9a-f]{32}$/, "#")])).toEqual([
       ["row_quantity_changed", "nd:4:#"],
       ["row_only_in_baseline", "nd:4:#"],
+      // The "Divers" row that reads the same on both sides is the same row; the other is alone.
+      ["row_only_in_tender", "d:#"],
     ]);
     // Two keys never collide: the mode and the number are part of each.
-    expect(new Set(result.differences.map((d) => `${d.kind}|${d.ref}`)).size).toBe(2);
+    expect(new Set(result.differences.map((d) => `${d.kind}|${d.ref}`)).size).toBe(3);
+    expect(result.counts).toMatchObject({
+      rowsCompared: 3,
+      rowsIdentical: 2,
+      rowsUnmatchedTender: 0,
+      rowsUnmatchedBaseline: 0,
+    });
+    // The same designation twice on each side, with other quantities: nothing tells which row
+    // answers which, and nothing is reported.
+    const twice = compareRows(
+      [row(null, "Divers", "1", "ens"), row(null, "Divers", "2", "ens")],
+      [row(null, "Divers", "3", "ens"), row(null, "Divers", "4", "ens")],
+    );
+    expect(twice.differences).toEqual([]);
+    expect(twice.counts).toMatchObject({ rowsUnmatchedTender: 2, rowsUnmatchedBaseline: 2 });
+  });
+
+  // The signed side is read back from the stored text of its rows ("designation — quantity
+  // unit"): a row that reads the same on both sides is the same row, whatever that reading
+  // makes of its tail or of the start of its designation.
+  it("reports nothing for a row whose stored text is the same on both sides", () => {
+    const written: [string | null, string, string | null, string | null][] = [
+      ["3.1", "Mise en service", "PM", null],
+      ["3.2", "Gaine souple", "12", "m lin."],
+      ["3.3", "Lot 3 — CVC", null, null],
+      ["3.5", "2 coudes à 90° Ø250", "4", "u"],
+    ];
+    const tender = written.map((w) => row(...w));
+    const baseline = tender.map((r) => {
+      const split = splitRowText(r.text);
+      return {
+        ...split,
+        id: `b${r.id}`,
+        text: r.text,
+        article: leadingArticle(split.designation),
+        articleFromText: true,
+      };
+    });
+    const result = compareRows(tender, baseline);
+    expect(result.differences).toEqual([]);
+    expect(result.counts).toMatchObject({ rowsCompared: 4, rowsIdentical: 4 });
+  });
+
+  it("lists a row found by its number whose designation reads otherwise, as information", () => {
+    const result = compareRows(
+      [row("3.2", "Gaine acier Ø250", "85", "ml"), row("3.3", "Clapet coupe-feu", "12", "u")],
+      [
+        row("3.2", "Gaine inox Ø400 calorifugée", "85", "ml"),
+        // The number repeated in front of the designation is not a difference.
+        row("3.3", "3.3 Clapet coupe-feu", "14", "u"),
+      ],
+    );
+    expect(result.differences.map((d) => [d.kind, d.ref])).toEqual([
+      ["row_designation_differs", "n:3.2"],
+      ["row_quantity_changed", "n:3.3"],
+    ]);
     expect(result.counts).toMatchObject({
       rowsCompared: 2,
-      rowsUnmatchedTender: 2,
-      rowsUnmatchedBaseline: 1,
+      rowsIdentical: 1,
+      rowsDesignationDiffers: 1,
     });
   });
 
