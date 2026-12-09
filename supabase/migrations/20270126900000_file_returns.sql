@@ -903,8 +903,11 @@ as $$
   union all
   select d.id, d.phase, d.piece_kind, s.document_code, s.revision, r.returned_on
   from docs d
+  -- One return per file, the first when the caller reads it: an account limited to one work
+  -- package may read only the return of its own document.
   join lateral (
-    select r.* from public.review_return r where r.document_id = d.id and r.first_of_file
+    select r.* from public.review_return r where r.document_id = d.id
+    order by r.first_of_file desc, r.created_at, r.id limit 1
   ) r on true
   join public.submission s on s.id = r.submission_id
   where d.phase = 'review' and (r.returned_on is null or r.returned_on <= p_as_of);
@@ -955,7 +958,8 @@ as $$
     from public.review_return r join public.submission s on s.id = r.submission_id
     where f.phase = 'review' and (
       r.id = (select m.return_id from public.return_remark m where m.comment_id = f.comment_id)
-      or (f.comment_id is null and r.document_id = d.id and r.first_of_file)
+      or (f.comment_id is null and r.id = (select x.id from public.review_return x
+        where x.document_id = d.id order by x.first_of_file desc, x.created_at, x.id limit 1))
       or r.id = (select p.review_return_id from public.reply p where p.id = f.reply_id))
     union all
     select d.meeting_number, null, null, d.meeting_on where d.type = 'site_minutes'
@@ -1018,7 +1022,8 @@ as $$
     from public.review_return r join public.submission s on s.id = r.submission_id
     where f.phase = 'review' and (
       r.id = (select m.return_id from public.return_remark m where m.comment_id = f.comment_id)
-      or (f.comment_id is null and r.document_id = d.id and r.first_of_file)
+      or (f.comment_id is null and r.id = (select x.id from public.review_return x
+        where x.document_id = d.id order by x.first_of_file desc, x.created_at, x.id limit 1))
       or r.id = (select p.review_return_id from public.reply p where p.id = f.reply_id))
     union all
     select d.meeting_number, null, null, d.meeting_on where d.type = 'site_minutes'
