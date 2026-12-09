@@ -80,6 +80,12 @@ export async function settleByHand(
   });
   if (error) throw new Error(error.message);
   await rejectProposed(checker, documentId);
+  // As a run over the whole note leaves it: every passage examined (audit lot 4, J8).
+  const examined = await checker.rpc("record_note_examined", {
+    p_document_id: documentId,
+    p_fragment_ids: fragments.map((f) => f.id),
+  });
+  if (examined.error) throw new Error(examined.error.message);
 }
 
 async function rejectProposed(checker: Db, documentId: string) {

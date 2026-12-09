@@ -5,7 +5,7 @@ import type { Database } from "../database.types";
 import { parisToday } from "../register/rank";
 import { all } from "../tags/tags.server";
 import { validatedFeatures } from "../validation/features";
-import type { DueOrigin, DueSource, FollowStatus, StatusSource } from "./follow-up";
+import type { DueOrigin, DueSource, FollowStatus, RecordedSource } from "./follow-up";
 
 /**
  * The remarks of a project with their follow-up: work package (and what the sheet said), assignee,
@@ -132,7 +132,7 @@ export async function readFollowUp(supabase: SupabaseClient<Database>, projectId
           proposedFrom: r.proposed_from,
           status,
           recorded: r.status_at !== null,
-          statusSource: r.status_source as StatusSource | null,
+          statusSource: r.status_source as RecordedSource | null,
           statusReviewCode: r.status_review_code,
           statusDocumentId: r.status_document_id,
           statusNote: r.status_note,
@@ -144,4 +144,26 @@ export async function readFollowUp(supabase: SupabaseClient<Database>, projectId
       ];
     }),
   };
+}
+
+/**
+ * The remarks of a project, or of one of its documents, whose reply a person validated and whose
+ * follow-up is still open: what an export of the replies proposes to record as answered.
+ */
+export async function repliesToRecord(
+  supabase: SupabaseClient<Database>,
+  projectId: string,
+  documentId?: string,
+): Promise<string[]> {
+  // Paged: PostgREST returns at most max_rows per request.
+  const rows = await all((from, to) =>
+    supabase
+      .rpc("replies_to_record", {
+        p_project_id: projectId,
+        ...(documentId && { p_document_id: documentId }),
+      })
+      .order("comment_id")
+      .range(from, to),
+  );
+  return rows.map((r) => r.comment_id);
 }

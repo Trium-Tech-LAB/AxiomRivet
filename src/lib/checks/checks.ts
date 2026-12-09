@@ -10,6 +10,7 @@ import { runCheck } from "./run.server";
 /** Maps a database refusal to a code the screen translates. */
 function refusal(code: string | undefined) {
   if (code === "AR001") return "notValidated" as const;
+  if (code === "AR002") return "markSeparation" as const;
   if (code === "AR003") return "stale" as const;
   if (code === "23514") return "invalid" as const;
   if (code === "42501") return "forbidden" as const;
@@ -32,6 +33,7 @@ export const listChecks = createServerFn({ method: "GET" })
       clauses,
       classes,
       packages,
+      fireSafety,
     ] = await Promise.all([
       supabase
         .from("deliverable")
@@ -67,6 +69,7 @@ export const listChecks = createServerFn({ method: "GET" })
         .select("id, code, name, trade")
         .eq("project_id", data.projectId)
         .order("code"),
+      supabase.rpc("fire_safety_requirements", { p_project_id: data.projectId }),
     ]);
     for (const r of [
       deliverables,
@@ -78,8 +81,20 @@ export const listChecks = createServerFn({ method: "GET" })
       clauses,
       classes,
       packages,
+      fireSafety,
     ])
       if (r.error) throw new Error(r.error.message);
+    // Audit lot 3: fire safety is a matter of the requirement (its work package, a person's mark,
+    // or the terms of its text), as the database reads it.
+    const fireSafetyOf = new Map(
+      (fireSafety.data ?? []).map((f) => [
+        f.requirement_id,
+        {
+          reason: f.reason as "package" | "person" | "term" | null,
+          marked: f.marked as boolean | null,
+        },
+      ]),
+    );
     const classOf = new Map(
       (classes.data ?? []).map((k) => [
         k.requirement_version_id,
@@ -128,6 +143,8 @@ export const listChecks = createServerFn({ method: "GET" })
         unit: d.unit,
         requiredClass: classOf.get(d.id as string) ?? null,
         smokeControl: false,
+        /** Why it is a fire safety requirement (null: it is not), and a person's current mark. */
+        fireSafety: fireSafetyOf.get(requirementId) ?? { reason: null, marked: null },
       };
     };
     const workPackageOf = new Map<string, string | null>();
@@ -159,9 +176,14 @@ export const listChecks = createServerFn({ method: "GET" })
               id: c.id,
               rule: c.rule,
               objectLabel: c.object_label ?? "",
-              /** Smoke control or emergency lighting: possible gaps only until validated. */
+              /**
+               * A fire safety rule, or a fire safety requirement whose check was set up before it
+               * was one: possible gaps only until validated.
+               */
               fireSafetyRule:
-                isFireSafetyRule(c.rule) || (result !== undefined && isFireSafetyRule(result.rule)),
+                isFireSafetyRule(c.rule) ||
+                (result !== undefined && isFireSafetyRule(result.rule)) ||
+                (fireSafetyOf.get(c.requirement_id)?.reason ?? null) !== null,
               requirement: requirementView(c.requirement_id),
               spec: ruleInputs(c.rule),
               inputs: (inputs.data ?? [])
@@ -344,6 +366,32 @@ export const decideNotApplicable = createServerFn({ method: "POST" })
     const { error } = await supabase.rpc("decide_not_applicable", {
       p_check_id: data.checkId,
       p_reason: data.reason,
+    });
+    return error
+      ? { ok: false as const, error: refusal(error.code) ?? "invalid" }
+      : { ok: true as const };
+  });
+
+/**
+ * Audit lot 3: a person marks a requirement as a fire safety one (true), as not (false), or gives
+ * it back to the reading of its terms (null).
+ */
+export const markRequirementFireSafety = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      requirementId: z.uuid(),
+      fireSafety: z.boolean().nullable(),
+      // Asked for a lift: saying it is not one, or taking back a person's "yes".
+      reason: z.string().trim().max(2000).optional(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("set_requirement_fire_safety", {
+      p_requirement_id: data.requirementId,
+      // The generated type leaves out null, which the function takes: back to the terms.
+      p_fire_safety: data.fireSafety as boolean,
+      p_reason: data.reason || undefined,
     });
     return error
       ? { ok: false as const, error: refusal(error.code) ?? "invalid" }

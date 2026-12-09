@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { verdictWordsOf } from "./assessment/verdict-words";
 import type { Anchor } from "./comments/types";
 import { latestPrecedence } from "./contract/precedence";
 import { copiedCitations } from "./library/copy.server";
@@ -135,7 +136,10 @@ const decisionSchema = z.object({
 
 /**
  * The human decision (invariant 3): a new assessment row of origin `human`, linked to the row it
- * revises, carrying over its verified citations. Nothing is updated.
+ * revises, carrying over its verified citations. Nothing is updated. A reply that states a
+ * verdict (invariant 1) is refused with the words found, for the person to reword it: it was
+ * validated, then left out of the project manager's sheet without a word (maintainer,
+ * 2026-12-08). A rejection keeps its text as it is: it is never written anywhere.
  */
 export const decide = createServerFn({ method: "POST" })
   .validator(decisionSchema)
@@ -162,6 +166,13 @@ export const decide = createServerFn({ method: "POST" })
         citations,
       )),
     );
+    if (data.action !== "reject") {
+      const words = verdictWordsOf(
+        data.proposedReply,
+        citations.map((c) => c.passage),
+      );
+      if (words.length > 0) return { ok: false as const, error: "verdictWord" as const, words };
+    }
     const recorded = await supabase.rpc("record_assessment", {
       p_comment_id: data.commentId,
       p_revises_id: data.revisesId,
@@ -174,5 +185,5 @@ export const decide = createServerFn({ method: "POST" })
       p_missing_information: revised.data.missing_information ?? undefined,
     });
     if (recorded.error) throw new Error(recorded.error.message);
-    return { id: recorded.data };
+    return { ok: true as const, id: recorded.data };
   });

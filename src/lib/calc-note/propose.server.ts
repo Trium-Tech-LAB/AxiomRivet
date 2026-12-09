@@ -119,21 +119,23 @@ export async function proposeNoteInventory(
   if (roles.error) throw new Error(roles.error.message);
   if (!roles.data.some((r) => PROPOSER_ROLES.includes(r)))
     throw new Error("only a producer or a checker proposes an inventory");
-  const [fragments, items] = await Promise.all([
+  const [fragments, items, examined] = await Promise.all([
     supabase
       .from("fragment")
       .select("id, ordinal, text, sheet, cell")
       .eq("document_id", documentId)
       .order("ordinal"),
     supabase.from("note_item").select("fragment_id").eq("document_id", documentId),
+    // The passages an earlier run examined, whether they gave an item or not (audit lot 4).
+    supabase.from("note_fragment_examined").select("fragment_id").eq("document_id", documentId),
   ]);
-  for (const r of [fragments, items]) if (r.error) throw new Error(r.error.message);
+  for (const r of [fragments, items, examined]) if (r.error) throw new Error(r.error.message);
   const language: NoteLanguage = document.data.language === "english" ? "en" : "fr";
   // R23: the calculations a note of its package's trade usually states; none without a package.
   const hints = dictionaryOf([
     document.data.register_entry?.work_package?.trade ?? null,
   ]).inventoryHints;
-  const done = new Set((items.data ?? []).map((i) => i.fragment_id));
+  const done = new Set([...(items.data ?? []), ...(examined.data ?? [])].map((i) => i.fragment_id));
   const todo = (fragments.data ?? []).filter(
     (f) => f.ordinal >= from && /\d/.test(f.text) && !done.has(f.id),
   );
@@ -156,8 +158,33 @@ export async function proposeNoteInventory(
   const reading = await readCalculationNote(new Uint8Array(await file.data.arrayBuffer()), {
     language,
   });
+  // The passages the model answered on, recorded as one act once the run ends, with or without
+  // an item, and whatever ends it: a passage the model failed on stays to examine (audit lot 4).
+  const answered: string[] = [];
+  const recordExamined = async () => {
+    if (answered.length === 0) return;
+    const recorded = await supabase.rpc("record_note_examined", {
+      p_document_id: documentId,
+      p_fragment_ids: answered,
+    });
+    if (recorded.error) throw new Error(recorded.error.message);
+  };
+  try {
+    await proposeBatch();
+  } catch (error) {
+    // What was examined before the failure is kept, so the next run does not go over it again;
+    // the failure itself is what the caller hears of.
+    await recordExamined().catch(() => undefined);
+    throw error;
+  }
+  await recordExamined();
+  return run;
 
-  for (const fragment of batch) {
+  async function proposeBatch() {
+    for (const fragment of batch) await proposeFor(fragment);
+  }
+
+  async function proposeFor(fragment: (typeof batch)[number]) {
     const candidates = reading.values
       .filter((v) => v.fragment === fragment.ordinal)
       .map((v) => ({
@@ -190,7 +217,7 @@ export async function proposeNoteInventory(
     } catch (error) {
       if (!(error instanceof LlmError)) throw error;
       run.refused.push({ fragmentId: fragment.id, reason: "model_error" });
-      continue;
+      return;
     }
     run.usage.inputTokens += answer.usage?.inputTokens ?? 0;
     run.usage.outputTokens += answer.usage?.outputTokens ?? 0;
@@ -223,6 +250,6 @@ export async function proposeNoteInventory(
       if (error) run.refused.push({ fragmentId: fragment.id, reason: "citation" });
       else run.proposed++;
     }
+    answered.push(fragment.id);
   }
-  return run;
 }

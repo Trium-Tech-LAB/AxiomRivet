@@ -1,7 +1,13 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { resultView } from "@/lib/checks/rules";
 import { evaluateSnapshot, runCheck } from "@/lib/checks/run.server";
-import { ductCheck, enterValidated, ok, projectWithAirVelocity } from "./checks-setup";
+import {
+  currentResult,
+  ductCheck,
+  enterValidated,
+  ok,
+  projectWithAirVelocity,
+} from "./checks-setup";
 import { type Db, newUser, serviceClient } from "./helpers";
 
 const NOT_VALIDATED = "AR001";
@@ -24,10 +30,8 @@ describe("checks: validated values, results, assurance", () => {
     const { checkId } = await ductCheck(db, projectId, requirementId);
     const run = await runCheck(db, serviceClient(), userId, checkId);
     expect(run.ok).toBe(true);
-    const result = ok(
-      await db.from("current_check_result").select("*").eq("check_id", checkId).single(),
-    );
-    expect([result.state, result.assurance, result.value_num, result.value_den]).toEqual([
+    const result = ok(await currentResult(db, checkId));
+    expect([result.displayed_state, result.assurance, result.value_num, result.value_den]).toEqual([
       "satisfied",
       "formal_proof",
       "25",
@@ -42,10 +46,8 @@ describe("checks: validated values, results, assurance", () => {
   it("gives violated with a formal proof on 0.18 m2", async () => {
     const { checkId } = await ductCheck(db, projectId, requirementId, "0,18");
     await runCheck(db, serviceClient(), userId, checkId);
-    const result = ok(
-      await db.from("current_check_result").select("*").eq("check_id", checkId).single(),
-    );
-    expect([result.state, result.assurance, result.value_num, result.value_den]).toEqual([
+    const result = ok(await currentResult(db, checkId));
+    expect([result.displayed_state, result.assurance, result.value_num, result.value_den]).toEqual([
       "violated",
       "formal_proof",
       "250",
@@ -174,10 +176,8 @@ describe("checks: validated values, results, assurance", () => {
     } finally {
       process.env.PATH = path;
     }
-    const result = ok(
-      await db.from("current_check_result").select("*").eq("check_id", checkId).single(),
-    );
-    expect([result.state, result.reason, result.assurance]).toEqual([
+    const result = ok(await currentResult(db, checkId));
+    expect([result.displayed_state, result.reason, result.assurance]).toEqual([
       "not_verifiable",
       "proof_unavailable",
       "calculation",
@@ -190,9 +190,7 @@ describe("checks: validated values, results, assurance", () => {
     const { checkId } = await ductCheck(db, projectId, requirementId);
     await runCheck(db, serviceClient(), userId, checkId);
     const service = serviceClient();
-    const result = ok(
-      await db.from("current_check_result").select("id").eq("check_id", checkId).single(),
-    );
+    const result = ok(await currentResult(db, checkId));
     expect(
       (
         await service
@@ -281,12 +279,13 @@ describe("checks: validated values, results, assurance", () => {
     );
     const result = ok(
       await db
-        .from("current_check_result")
-        .select("state, assurance")
+        .from("displayed_check_result")
+        .select("displayed_state, assurance")
         .eq("check_id", checkId)
+        .eq("is_current", true)
         .single(),
     );
-    expect(result).toEqual({ state: "not_applicable", assurance: null });
+    expect(result).toEqual({ displayed_state: "not_applicable", assurance: null });
   });
 
   it("keeps a result of rule version 1 readable as it was after a run under version 2", async () => {
@@ -368,11 +367,9 @@ describe("checks: validated values, results, assurance", () => {
     expect(pipe.error).toBeNull();
     const { checkId } = await ductCheck(own, s.projectId, s.requirementId);
     await runCheck(own, serviceClient(), ownId, checkId);
-    const result = ok(
-      await own.from("current_check_result").select("*").eq("check_id", checkId).single(),
-    );
+    const result = ok(await currentResult(own, checkId));
     // 2 000 m3/h in 0,20 m2 against at least 1 m/s.
-    expect([result.state, result.assurance, result.rule_version]).toEqual([
+    expect([result.displayed_state, result.assurance, result.rule_version]).toEqual([
       "satisfied",
       "formal_proof",
       2,

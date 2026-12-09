@@ -291,9 +291,10 @@ describe("roles and the three-stage workflow", () => {
     ).toBe(BLOCKING);
     const before = ok(
       await t.owner.db
-        .from("current_check_result")
-        .select("id, state")
+        .from("displayed_check_result")
+        .select("id, displayed_state")
         .eq("check_id", checkId)
+        .eq("is_current", true)
         .single(),
     );
     ok(
@@ -315,13 +316,14 @@ describe("roles and the three-stage workflow", () => {
     done(await decide(approver.db, "approve_revision", revisionId, "approve", digest));
     const after = ok(
       await t.owner.db
-        .from("current_check_result")
-        .select("id, state")
+        .from("displayed_check_result")
+        .select("id, displayed_state")
         .eq("check_id", checkId)
+        .eq("is_current", true)
         .single(),
     );
     expect(after).toEqual(before);
-    expect(after.state).toBe("violated");
+    expect(after.displayed_state).toBe("violated");
   });
 
   it("closes direct writes of the service role on decisions", async () => {

@@ -11,6 +11,7 @@ import {
   readRegister,
 } from "@/lib/register/register.server";
 import { buildList, buildReturn, REGISTER_LIST, RETURN_SHEET } from "../fixtures/register";
+import { piece } from "./access-setup";
 import { deposit, importReturn, must, newEntry, registerTeam, stateOf } from "./register-setup";
 
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -259,5 +260,78 @@ describe("a list whose rows carry their kind (R34)", () => {
       ],
       prerequisites: { references: 0, linked: 0, skipped: [] },
     });
+  });
+});
+
+describe("the contract status of a remark beside its sort (audit lot 4)", () => {
+  it("shows the axis of the assessment in force, with whether a person decided it", async () => {
+    const t = await registerTeam();
+    const entry = await newEntry(t.owner.db, t.projectId, "CS-1", { kind: "drawing" });
+    await deposit(t, entry, "A");
+    const doc = await importReturn(t.owner.db, t.projectId, "CS-1", "A", null, [
+      "Hors du lot.",
+      "A discuter.",
+      "Sans avis.",
+      "Jamais evaluee.",
+    ]);
+    const text = "Le present lot comprend les reseaux aerauliques du batiment A.";
+    const fragment = await must(
+      t.owner.db
+        .from("fragment")
+        .select("id")
+        .eq("document_id", await piece(t.owner.db, t.projectId, "cctp", [], text))
+        .single(),
+    );
+    const comments = await must(
+      t.owner.db.from("comment").select("id").eq("document_id", doc).order("ordinal"),
+    );
+    const assess = (commentId: string, contract: string, extra: object = {}) =>
+      must(
+        t.owner.db.rpc("record_assessment", {
+          p_comment_id: commentId,
+          p_technical_merit: "undetermined",
+          p_contract_status: contract as "in_scope",
+          p_proposed_reply: "Proposition.",
+          p_origin: "llm",
+          p_model: "simulated",
+          p_prompt_version: "test",
+          p_status: "proposed",
+          p_citations: [{ fragment_id: fragment.id, passage: text }],
+          ...extra,
+        }),
+      );
+    const [first, second, third] = comments.map((c) => c.id) as [string, string, string];
+    const proposal = await assess(first, "potentially_out_of_scope");
+    const disputed = await assess(second, "disputed");
+    await assess(third, "undetermined", { p_citations: [] });
+    const contracts = async () =>
+      (await readEntry(t.owner.db, entry))?.remarks.map((r) => r.contract);
+    expect(await contracts()).toEqual([
+      { status: "potentially_out_of_scope", validated: false },
+      { status: "disputed", validated: false },
+      null,
+      null,
+    ]);
+    // A person validates the first and rejects the second: a rejected axis is not shown.
+    await assess(first, "potentially_out_of_scope", {
+      p_revises_id: proposal,
+      p_origin: "human",
+      p_status: "validated",
+      p_model: undefined,
+      p_prompt_version: undefined,
+    });
+    await assess(second, "disputed", {
+      p_revises_id: disputed,
+      p_origin: "human",
+      p_status: "rejected",
+      p_model: undefined,
+      p_prompt_version: undefined,
+    });
+    expect(await contracts()).toEqual([
+      { status: "potentially_out_of_scope", validated: true },
+      null,
+      null,
+      null,
+    ]);
   });
 });

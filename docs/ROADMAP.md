@@ -5,7 +5,8 @@
 R78) on 2026-12-07, with every calculation of every trade, including the ones deferred or left
 out before (section "Every calculation" below). Version 1.7 (R79 to R85, section "Contract
 baseline review") was approved on 2026-12-08, R82 included, and version 1.8 (R86 to R93, section
-"Tender file") the same day, without amounts. This document
+"Tender file") the same day, without amounts. Version 1.9 (R94 to R105, section "Daily
+exchanges") was approved on 2026-12-09. This document
 reorders and extends [PLAN-v3.md](PLAN-v3.md) and changes no decision D1 to D12. A step's text
 is the step of [PLAN-v2.md](PLAN-v2.md) or [PLAN-v3.md](PLAN-v3.md) it comes from (correspondence
 table at the end), amended by what this document says; a new step is specified here.
@@ -189,6 +190,7 @@ gate, if it has one, has run.
 | 1.6 | Piping | R71 to R78 | M-piping |
 | 1.7 | Contract baseline review | R79 to R85 | M-baseline |
 | 1.8 | Tender file | R86 to R93 | M-tender |
+| 1.9 | Daily exchanges | R94 to R105 | — (no rule added; R100 and R101 ship `not_validated`) |
 
 ### 0.5 — Shared server (R1 to R5b)
 
@@ -2160,6 +2162,420 @@ is invented while it waits.
   the repository; whether pricing studies usually follow the DPGF's numbering, which R93
   measures.
 
+## Daily exchanges (1.9, maintainer, 2026-12-09)
+
+**Status.** Written on 2026-12-09 after a read-only challenge of `main` (2026-12-08) that looked
+for functions a works contractor needs every day and the tool does not have. Twelve were
+proposed, ranked by value and effort; the maintainer approved the twelve on 2026-12-09 (steps
+R94 to R105); `CLAUDE.md` names them. Nothing of it is built. For R94 to R97 the need follows
+from the maintainer's own answers of 2026-12-04; for R98 to R105 it is assumed from common
+practice and not confirmed by him (table below): such a step is built in its turn, and the
+maintainer may still drop it when its turn comes.
+
+**Purpose.** The studies of a job run on small daily exchanges the tool does not carry yet: a
+question that must go up to the project manager, a review return that does not come back, a
+note that comes back at a new index, a design office that must be told something happened, a
+long-lead order waiting for an approved datasheet. Each one is today a spreadsheet or an e-mail
+kept beside the tool. These steps bring them in without a new rule: ten of the twelve count,
+date and list, and compute no check result.
+
+**What it is not.**
+
+- **Not a mailbox and not a document platform.** The tool still sends nothing to the project
+  manager: a question, a chase list, a transmittal slip and an approval request form are files a
+  person downloads and sends. The e-mails of R97 go to members of the project only and carry no
+  content. Document-management connectors stay excluded.
+- **Not a purchasing tool.** R98 holds three dates per equipment: no price, no supplier, no
+  order document (decision D3 and the sentence of `PRD.md`, "the tool estimates no cost", stand).
+- **Not field capture.** R104 imports a list the project manager issued; nothing is entered on
+  site, no photograph is stored, no screen is made for use without a network.
+- **No verdict.** Invariant 1 holds in every file these steps produce: a form or a list the tool
+  fills never carries a banned word, and a column that asks for one is left to the person.
+
+**Refused in the same challenge, and why** (the maintainer may reopen any of them): a register
+of letters and service orders and a register of the contract's deadlines and penalties (they
+pull the tool towards mail and document management; R95 covers the deadline that weighs most);
+field capture of snags with photographs; a works schedule; amounts of any kind; administrative
+pieces of the company; producing calculation notes (the tool checks, it does not design); more
+calculation rules while none is validated by a practitioner; a party kind of its own for a
+subcontractor (one that produces notes is declared as a design office, the workflow being the
+same: maintainer, 2026-12-06); a register of acceptance tests (a test report is already a
+register entry).
+
+**What already exists and is reused, not rebuilt:** the traced questions between parties (R14);
+the baseline review's list of points to clarify (R83); the lifecycle of an index, its deposit
+date and its step (R10); the project's durations and their calibration (R39, R40); the steering
+view, its figures and alerts, each the length of a list (R41); the daily digest and its rule
+that only numbers and links leave (R42); the operator's mail server (R31); the note inventory
+and its exact-passage check (R19, R19a); the equipment list (R22b); the files returned for an
+index, one per reviewer (audit fix lot 4b); the reconciliations of R27 and R61; the datasheet
+comparison (R22) and the fire safety display rule (R28); the project manager's own sheet filled
+through a mapping set once (R7); the title block read at intake (R8); the as-built archive and
+its digests (R45); the audit chain export; the import of a review sheet with its counted
+reconciliation (v0) and the remark follow-up (R37).
+
+| R | Step | Depends on | Model | Need |
+|---|---|---|---|---|
+| R94 | Questions to the project manager, with the relay of the design office's questions | R14, R37, R83 | no | follows from the maintainer's answers |
+| R95 | The project manager's late review returns | R10, R40, R41, R42 | no | follows from the maintainer's answers |
+| R96 | A note's inventory carried over to its next index | R19, R19a, R5b | no | follows from the maintainer's answers |
+| R97 | Event e-mails to the design office and to us | R31, R42, R12, R13, R14 | no | follows from the maintainer's answers |
+| R98 | Long-lead supplies on the equipment list | R22b, R39, R41 | no | assumed |
+| R99 | The reviewer of each returned file | audit fix lot 4b, R10 | no | assumed |
+| R100 | Reconciliation between trades: electrical loads, then control points | R22b, R50, R21 | no | assumed |
+| R101 | Equipment approval request form, prefilled | R22, R28, R7 | R22's call | partly assumed |
+| R102 | Form check before deposit, and the transmittal slip | R8, R10 | no | assumed |
+| R103 | Archive of a whole project | R45, audit chain | no | assumed |
+| R104 | Snag list of the handover, imported | R37, R7 | no | assumed |
+| R105 | Settings taken from an earlier project | R10, R21, R40 | no | assumed |
+
+R94 to R97 come first and in this order; R99 waits for audit fix lot 4b to be on `main`.
+
+### R94 — Questions to the project manager, with the relay of the design office's questions (new)
+
+Today a traced question is always between the contractor and one design office (R14), and the
+only questions to the project manager are the baseline review's points to clarify, exported
+once (R83), with no answer, due date or follow-up. The design office never writes to the
+project manager (maintainer, 2026-12-04), so each of its questions that needs the project
+manager's answer goes through the contractor, where its trace is lost.
+
+A question to the project manager is raised by an internal account from exactly one of: a
+passage found on the search screen (an exact substring of its fragment, invariant 2), a remark,
+a register entry, a finding of the baseline review whose status is `question`, or a question a
+design office asked (the relay). It carries a body, a due date entered by a person, and work
+packages. Its states are inserted rows written by a person, never updates: `open`, `sent` with
+the date the person states, `answered` with the answer's text, its date and, when the answer
+arrived in a piece the project holds, that piece and the cited passage (exact substring),
+`closed`. A question may be reopened by a new row.
+
+The tool sends nothing. The open questions are exported to Excel in the locale active at export
+time, each with its sources, or written into the project's own question sheet when a person
+mapped its columns once (as R7 does for replies).
+
+A person marks an answer as changing the contract or not. An answer marked as changing it,
+with no change order attached (R35), is counted and listed in the steering view beside the
+out-of-scope remarks without a change order. An answer is a row of its own, not a fragment of
+the baseline: it is never a contract source, and no assessment, requirement version or check
+can cite it.
+
+The steering view gains two figures, questions open and questions overdue, each opening its
+list; the digest counts them. A register entry linked to an open question shows "waiting for an
+answer" in every list of deliverables; the state is derived from the rows, never typed.
+
+The relay: on a design office's question, our side raises the question to the project manager
+in one action; the office then reads only "relayed to the project manager" with its date, and
+"answer received" with its date, never the question as sent nor the answer. Our side answers
+the office through R14 as before, in a person's own words.
+
+Readers and writers: internal accounts with the roles that already ask a design office (R14),
+within their work packages. An external design office reads nothing of these questions beyond
+the two relay states.
+
+**Done when**: on a fabricated project, a question raised from a passage whose text is not an
+exact substring of the fragment is refused (database test); each state change is an inserted
+row and the history stays readable (database test); the two steering figures equal the lists
+they open, and the digest counts the same (tests); a relayed question shows the two states and
+nothing else to an account of the office (database test, R11 matrix); an answer cannot be cited
+by an assessment, a requirement version or a check (database test); an answer marked as
+changing the contract without a change order is counted until one is attached (test); the
+export lists the open questions with their sources in both locales, and a mapped sheet is
+filled with every other cell untouched (tests); the journey passage, question, export, answer,
+closed runs on screen in English and French (E2E).
+
+### R95 — The project manager's late review returns (new)
+
+The steering view counts the contractor's own delays (late documents, overdue remarks, overdue
+interfaces) and never the project manager's. The register already knows an index deposited and
+awaiting its return (R10), its deposit date as a person stated it, and the review duration of
+the project with its source: read in the contract, entered, or calibrated (R39, R40).
+
+An index is "review overdue" when it awaits its return, a review duration is set, and the
+deposit date plus that duration is before today in Paris. The steering view gains the figure
+and the alert, each opening the list: document, index, deposit date, the duration used with its
+source, and the days over. The digest counts it. An index awaiting its return in a project with
+no review duration is listed apart as "no review duration set" and is never counted as overdue.
+The list is exported to Excel for the chase, in the locale active at export time.
+
+The tool counts days. It never states who is liable for a delay nor what the contract grants
+for it, on screen or in the export.
+
+Once several reviewers return their own file for one index (audit fix lot 4b) and R99 names
+them, the list says which of the reviewers the project expects have not returned.
+
+**Done when**: on fixtures, an index deposited longer ago than the review duration is listed
+with the days over, one deposited within it is not, and one in a project without a duration is
+in the apart list only (tests); the figure, the alert and the digest count equal the list
+(tests); a recorded return removes the index from the list (database test); the export holds
+the duration's source and no sentence on liability (test, both locales); a limited account
+sees only its work packages and an external design office nothing (R11 matrix); the screen and
+the export run in English and French (E2E).
+
+### R96 — A note's inventory carried over to its next index (new)
+
+A calculation note comes back at several indices, and the time goes into rework (maintainer,
+2026-12-04). Today a new index turns every check of the earlier note to revalidate and the new
+note starts from an empty inventory (R19): the proposals, each validation and each input of each
+check are redone in full, whatever changed.
+
+When a note is imported as the next index of an entry whose earlier note has decided items,
+the server, without a model, looks for each of those items in the new note: its cited passage
+as an exact substring of a fragment of the new note, after the reader's own normalisation, with
+its label, quantity kind, value and unit. It builds four lists: `unchanged` (the passage found
+with the same value and unit), `changed` (the same label and quantity kind with another value
+or unit, both shown), `gone` (not found), and `new` (what R19 proposes on the new note and no
+earlier item matches).
+
+A person confirms the carry-over of unchanged items, one by one or for a selection: each
+becomes an item of the new note, cited from the new note's own fragment, decided by that person
+with the origin `carried_over` and the earlier item it comes from. Nothing is carried over
+without that action (invariant 3), and the changed and gone lists are shown before the
+confirmation. A changed item is decided like any proposal, with its earlier value beside it. A
+gone item needs a person's word (withdrawn by the author, or moved: then found by hand).
+
+A check is never copied. When every input of a check of the earlier note is carried over
+unchanged and neither the requirement's version in force nor the rule's version changed, the
+server sets up the same check on the new items and the engine computes it again, proved by Lean
+where the rule has a template: a new result, with its assurance and validation status as usual.
+Any other check stays to revalidate, as today.
+
+A carried-over item says "carried over from index N" on screen and in every export. The screen
+states, from the catalogs, that an unchanged line may rest on an assumption changed elsewhere
+in the note. Carried-over items are a stratum of the sampled audit (R5b).
+
+This step changes how a validated status comes to exist: the `expert` subagent reviews its
+design before any code (`CLAUDE.md`, model split, case 1).
+
+**Done when**: on a fabricated note at index A with decided items and its index B (some lines
+identical, two values changed, one line removed, one added), the four lists hold exactly the
+planted items (test); no item of B exists before a person's confirmation, and each carried-over
+item cites a fragment of B, names its origin and the item of A (database tests); a carry-over
+whose passage is not an exact substring of B's fragment is refused (database test); a check
+whose inputs are all unchanged is computed again by the engine with a new result, and a check
+with one changed input stays to revalidate (database tests); a changed rule version or
+requirement version blocks the automatic set-up (database test); the label is on the screen and
+in the checks export (tests, both locales); the audit draws carried-over items (test); a design
+office reads of it only what it reads of its notes today (R11 matrix); the journey runs in
+English and French (E2E).
+
+### R97 — Event e-mails to the design office and to us (new)
+
+The mail module sends an invitation, a password reset and a sign-in code; the daily digest
+goes to internal accounts only (R42). A design office learns of an order, a returned index, a
+rework package or a question only by signing in, so it keeps its e-mails beside the tool and
+the trace is again in two places.
+
+An e-mail goes to the accounts that read the object, checked under each account's own
+row-level security when it is sent: to the design office when an order is sent to it, an index
+of its own is returned, a rework package is sent, or a question is asked, answered or closed;
+to our side when the office deposits an index, acknowledges an order or decides its clause,
+asks a question or answers one. The text is made of catalog strings in the person's locale, the
+kind of the event, a count and links built from the public address and identifiers: no title,
+code, label, remark, passage or file name (the rule of R42). Events of the same account within
+a short window, set by the operator, go in one e-mail. Each person opts out per kind of event
+on the notifications screen. Each sending is an inserted row.
+
+No e-mail goes to a person outside the project, and none to the project manager. Without a
+configured mail server nothing is sent and the status page says so (R31).
+
+**Done when**: each event above sends to the accounts that read its object and to no other
+(database and unit tests, with a second office and a limited account); no e-mail text holds a
+planted title, code, passage or file name (test with canary strings); events within the window
+make one e-mail (test); an opted-out kind sends nothing to that person (test); a person whose
+access was withdrawn before the sending receives nothing (database test); with no mail server,
+nothing is sent and the status page says so (test); both locales (tests).
+
+### R98 — Long-lead supplies on the equipment list (new)
+
+Need assumed, not confirmed by the maintainer. For equipment made to order, the site depends on
+a chain: datasheet approved, order placed, manufacture, delivery. The equipment list (R22b)
+carries each line's datasheet, its review code and its open remarks; a needed-by date exists per
+document (R39), not per equipment.
+
+A person records on an equipment line, as inserted rows: the date the equipment is needed on
+site, the lead time in weeks, and, once placed, the date of the order. The server derives the
+latest date to order (needed on site minus the lead time) and the latest date to send the
+datasheet (the latest date to order minus the review duration and the resubmission margin, the
+rule of R39 with its sources shown). The equipment screen and the steering view list the lines
+to order within the project's "due soon" days whose datasheet is not approved, and the lines
+whose latest date to order has passed without an order date; each figure opens its list, and
+the digest counts them.
+
+No price, no supplier, no order number or document: three dates. An external design office
+reads none of it.
+
+**Done when**: the two derived dates equal a hand computation on fixtures, with the duration's
+source shown (tests); a line with an order date leaves both lists (database test); the figures
+equal their lists (tests); no column, catalog text or export of the step can hold an amount or
+a supplier (schema test); a limited account sees its work packages only and an external office
+nothing (R11 matrix); English and French (E2E).
+
+### R99 — The reviewer of each returned file (new)
+
+Need assumed. A document is reviewed by more than the project manager: the technical inspector,
+the architect, the fire safety system coordinator give their own opinion, on their own scale of
+codes. Audit fix lot 4b lets one index take the file of each reviewer and reads the most severe
+code; it does not record who each reviewer is.
+
+A project has a list of reviewers a person keeps (a label and a kind: project manager,
+technical inspector, architect, fire safety system coordinator, client's adviser, other). Each
+returned file names its reviewer, chosen by a person at import and proposed from the saved
+mapping. The meaning of the review codes is mapped per reviewer (R10's mapping, keyed by
+reviewer). Remarks, the register, the steering view and the register of refusals filter by
+reviewer; R95 names the expected reviewers who have not returned.
+
+The tool gives no reviewer's opinion more weight than another's and states nothing on what an
+opinion binds: it shows who wrote what.
+
+**Done when**: a file is imported with its reviewer and two reviewers' files for one index keep
+their own codes and meanings (database test); a code unknown for that reviewer is listed as
+unmapped, never read through another reviewer's table (test); every filter returns the rows of
+its reviewer only (tests); returns recorded before the step read as "reviewer not recorded"
+(scratch-database test); English and French (E2E).
+
+### R100 — Reconciliation between trades: electrical loads, then control points (new)
+
+Need assumed. Two classic failures of a site lie between trades: the electrical power of a
+mechanical equipment that the electrical power balance does not carry, and a list of control
+points (building management system) that does not match the equipment installed. The interface
+register (R38) holds items to agree between packages and compares no value.
+
+Part 1, electrical loads: each equipment line of a non-electrical package that states an
+electrical power, in a validated item of a current note or in a confirmed row of its datasheet
+comparison, is looked for by its tag in the validated items of the power balance notes of the
+electrical power packages (R50). Part 2, control points: a points list imported as an execution
+document, its tag column mapped by a person, is set against the equipment list in both
+directions. In both parts the server lists what is missing on either side and, in part 1, the
+pairs whose two written powers differ, compared as written values and units by the server and
+never by the rule engine (R82 stays the one exception). A found item is counted, never listed;
+each count is the length of its list; tags are read with the project's pattern (R21), and a
+tag the pattern cannot read is listed as not looked for.
+
+Each part is a subject of the R5a catalog, shipped `not_validated` with its label, the feedback
+button and the sampled audit. Equipment of a smoke control, fire detection or sprinkler package
+follows the fire safety exception: possible gaps only, the statement on the screen. No
+dictionary of building management systems is added, and the points list is not checked for
+anything but the presence of each tag.
+
+**Done when**: on a fabricated project with an HVAC note, an electrical power balance and a
+points list, each planted missing, extra and differing item is listed with both sources and no
+other (tests); counts equal lists (tests); nothing of it is a check result and no "no gap"
+statement is shown (test); the label and the fire safety statement are on the screen (E2E, both
+locales); an external design office reads nothing and a limited account its packages only (R11
+matrix). Part 1 ships before part 2.
+
+### R101 — Equipment approval request form, prefilled (new)
+
+Datasheet refusals are frequent (maintainer, 2026-12-04); that a project manager imposes a
+form for the approval request is assumed. A person maps the project's form once (a workbook:
+which cell takes the article, the designation, the make and model, the required and the
+proposed characteristic, the differences), as R7 maps a reply sheet.
+
+From a datasheet comparison (R22), the tool proposes the lines of the form: the contract
+article with its cited passage, the requirement and the characteristic read. A person
+validates, edits or drops each line (invariant 3); only validated lines are written into the
+form, every other cell untouched, and what is written is that person's text, as a validated
+reply is. A fire safety datasheet proposes its possible gaps only (R28's display rule). A cell
+that asks for a verdict is never filled by the tool, and a validated line holding a banned word
+is refused at validation, as audit fix lot 4 does for a reply.
+
+**Done when**: on a fabricated form and a fabricated datasheet, no line is written without a
+person's validation (database test); the filled form differs from the template only in the
+mapped cells (test); a verdict cell stays empty and a line with a banned word is refused in
+both locales (tests); a smoke damper datasheet proposes no line for a value within its bound
+(test); English and French (E2E).
+
+### R102 — Form check before deposit, and the transmittal slip (new)
+
+Need assumed. A deposit refused because the code or the index of the title block, of the file
+name and of the register disagree costs a whole review cycle. When a person marks an index
+deposited (R10), the server reads the file name and, on a file with a text layer, the title
+block as R8 reads it, and lists each difference with the register entry's code and index. The
+list never blocks the deposit, and a file without a text layer is listed as not read.
+
+For the indices a person selects, the tool produces a transmittal slip in Excel, in the locale
+active at export time: code, title, index, date, number of files. It is a file the person
+sends; the tool sends nothing.
+
+**Done when**: on fixtures, a file whose title block carries another index is listed and the
+deposit still succeeds (test); a scanned file is listed as not read (test); the slip lists
+exactly the selected indices (test, both locales); English and French (E2E).
+
+### R103 — Archive of a whole project (new)
+
+Need assumed, and wanted before a project can be deleted from the application. The owner of a
+project or a deployment administrator asks for one archive: the stored files of the project
+named by their SHA-256 with a list of digests, the registers and their histories as workbooks
+and JSON lines, the project's rows of the audit chain with the anchors that cover them, and a
+manifest. The request and the download are audit events. An archive too large for one build
+is cut by work package, and the manifest lists the parts.
+
+Left out, and said in the manifest without a count: the tender file (1.8, whose files are never
+served through a link), the text of a standard held under a licence (R17), the comments of
+feedback (R5a), and every setting that holds a secret. The archive is evidence to keep; it is
+not a format the tool imports back.
+
+**Done when**: on the fabricated demonstration project, every stored file of the project is in
+the archive and matches its digest, and each register's workbook has as many rows as its table
+(tests); a member who is neither the owner nor a deployment administrator is refused (database
+test); no tender row or file, no licensed text and no feedback comment is in it (tests with
+canary strings); the audit trail holds the request (test); the manifest is in the locale active
+at export time (test).
+
+### R104 — Snag list of the handover, imported (new)
+
+Need assumed, and to confirm before building: a project manager that imposes its own tool for
+snags makes this step useless. At the handover the project manager issues a list of snags to
+clear by a date. It has the shape of a review return: a list to work through, answer and close.
+
+The list is imported from Excel with a mapping saved per project, with the counted
+reconciliation of every import (invariant 5). A snag is a row of its own kind, not a comment on
+a document: it gets no assessment and no model call. Each has a work package, an assignee, a
+due date and states recorded by a person as inserted rows: `open`, `cleared` as stated by us
+with its date, `accepted` or `refused` as the project manager answered, `reopened`. The states
+are written back into the project manager's sheet through the mapping, every other cell
+untouched. The steering view counts snags open and overdue per work package.
+
+No capture on site, no photograph, no plan pin.
+
+**Done when**: an import reconciles its count with the sheet's rows and shows every unread row
+(test); each state is an inserted row (database test); the sheet written back differs only in
+the mapped cells (test); figures equal lists (tests); no model call is recorded by an import
+(test); R11 matrix; English and French (E2E).
+
+### R105 — Settings taken from an earlier project (new)
+
+Need assumed. A person creating a project may take, each by its own choice, settings of a
+project they administer: the meanings of the review codes, the mappings of the review sheet and
+of the reply sheet, the tag pattern, the durations a person entered (never one read in that
+project's contract, which cites it, nor a calibrated one, which belongs to its history), the
+rule for remark due dates, the steering windows and the calibration settings. Each is written
+in the new project as an inserted row by that person, with nothing linking the two projects
+afterwards. No document, requirement, party, account or tender piece is copied.
+
+**Done when**: each chosen setting reads the same in the new project and an unchosen one is
+absent (tests); a duration read in the contract or calibrated is not copied (test); a person
+who does not administer the source project is refused (database test); no document,
+requirement, party or account row of the source appears in the new project (database test);
+English and French (E2E).
+
+### Decisions recorded for this section
+
+- The twelve steps approved by the maintainer on 2026-12-09, after a recommendation to start
+  with R94 to R97 only. The challenge noted two risks that this approval accepts and that the
+  build keeps in sight: the application already has many screens while ease of use is a
+  first-rank requirement (maintainer, 2026-12-04), so each step extends an existing screen where
+  it can; and no rule is validated by a practitioner yet, so only R100 and R101 add results
+  shown as indicative.
+- Still owed by the maintainer, none blocking the roadmap: whether the project manager imposes
+  a question sheet (R94); whether the review duration is written in the contracts and chased
+  today (R95); where long-lead orders are followed today (R98); whether the technical
+  inspector's opinions arrive apart with their own codes (R99); whether an approval request
+  form is imposed (R101); whether the project manager imposes its own tool for snags (R104).
+- R99 is the part of "several reviewers" that audit fix lot 4b leaves open: lot 4b takes
+  several files per index, R99 names who returned each.
+- R96 needs the `expert` review of its design before code. R103 leaves the tender file out:
+  archiving it is a separate decision.
+
 ## Lean feasibility
 
 | Form | Examples | Lean without mathlib |
@@ -2193,6 +2609,9 @@ only, and records counts, ratios and durations, never a passage, a name or a fil
 - The texts each deployment relies on (R17), under its own licence; the sprinkler rule book and
   most standards are protected texts.
 - Whether heat losses and loads (R29) stay in the first package.
+- For 1.9, the six answers listed in "Decisions recorded" of the section "Daily exchanges", and,
+  where the project manager imposes one, the layout of a question sheet (R94), of an approval
+  request form (R101) and of a snag list (R104), described and never committed.
 
 ## Correspondence with PLAN-v3
 
