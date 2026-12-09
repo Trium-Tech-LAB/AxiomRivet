@@ -185,6 +185,24 @@ function input(over: Partial<SteeringInput> = {}): SteeringInput {
       // Answered, nothing pending.
       pm("q4", ["C"], { waiting: false, dueOn: "2026-06-01" }),
     ],
+    // R95: one index whose review return is five days over (computed in late-returns/build).
+    lateReturns: [
+      {
+        entryId: "d2",
+        code: "N-2",
+        title: "Note B",
+        kind: "drawing",
+        workPackageId: "B",
+        index: "B",
+        depositedOn: "2026-05-26",
+        reviewDays: 15,
+        reviewLevel: "contract",
+        source: "contract",
+        indicative: false,
+        dueOn: "2026-06-10",
+        daysOver: 5,
+      },
+    ],
     ...over,
   };
 }
@@ -245,6 +263,25 @@ describe("R41 steering figures", () => {
     expect(linked.answers_changing_contract_without_change_order).toEqual([]);
   });
 
+  it("R95: lists each overdue review return with its days, as the figure and the alert", () => {
+    const lists = steeringLists(input());
+    expect(lists.documents_review_overdue.map((i) => i.id)).toEqual(["d2"]);
+    expect(itemsIn(lists.documents_review_overdue, "B").map((i) => i.id)).toEqual(["d2"]);
+    expect(lists.documents_review_overdue[0]?.review).toEqual({
+      index: "B",
+      depositedOn: "2026-05-26",
+      reviewDays: 15,
+      source: "contract",
+      indicative: false,
+      daysOver: 5,
+    });
+    const alerts = steeringAlerts(input()).filter((a) => a.alert === "review_overdue");
+    expect(alerts.map((a) => a.id)).toEqual(lists.documents_review_overdue.map((i) => i.id));
+    // A recorded return takes it out of the input: both go.
+    expect(steeringLists(input({ lateReturns: [] })).documents_review_overdue).toEqual([]);
+    expect(has(input({ lateReturns: [] }), "review_overdue", "d2")).toBe(false);
+  });
+
   it("follows the due-soon window the project sets", () => {
     expect(steeringLists(input({ dueSoonDays: 15 })).remarks_due_soon.map((i) => i.id)).toEqual([
       "r2",
@@ -258,6 +295,7 @@ describe("R41 alerts appear and disappear with their cause", () => {
     expect(kinds(input())).toEqual(
       [
         "late_document:d1",
+        "review_overdue:d2",
         "overdue_remark:r1",
         "raised_again_after_closed:r4",
         "due_date_proposed:r5",
