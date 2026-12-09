@@ -60,7 +60,9 @@ export function maskPassage(passage: string, before = "", after = "") {
   const end = start + passage.length;
   let out = "";
   let at = start;
-  for (const found of whole.matchAll(new RegExp(AMOUNT, "giu"))) {
+  // Read on the shadow of the text (same length), so that full-width digits and other
+  // scripts' digits are seen at their own place, as `maskForReading` reads them.
+  for (const found of shadow(whole).matchAll(new RegExp(AMOUNT, "giu"))) {
     const from = found.index;
     const to = from + found[0].length;
     if (to <= start || from >= end) continue;
@@ -100,3 +102,75 @@ const ANY_NUMBER = new RegExp(`\\p{Nd}(?:(?:[.,${APOSTROPHES}]|${S}){0,2}\\p{Nd}
  * writes amounts with no currency beside them, which the rule of an amount does not see.
  */
 export const maskNumbers = (text: string) => maskAmounts(text).replace(ANY_NUMBER, AMOUNT_MASK);
+
+/**
+ * A text of the same length, code unit for code unit, where a character whose compatibility form
+ * is one character is written as that form (full-width or superscript digits, full-width signs)
+ * and a decimal digit of any other script as "0": the rule of an amount read on it finds the
+ * amounts the text writes in those forms, at their own place.
+ */
+export function shadow(text: string): string {
+  let out = "";
+  for (const ch of text) {
+    const form = ch.normalize("NFKC");
+    if (/\p{Nd}/u.test(ch) || /^[0-9]$/.test(form))
+      out += (/^[0-9]$/.test(form) ? form : "0").repeat(ch.length);
+    else out += form.length === ch.length ? form : ch;
+  }
+  return out;
+}
+
+/**
+ * R91: a text as it is handed to be read for something other than its prices: each amount the
+ * rule recognises replaced by the mask, and the way back. `span` gives, for a range of the
+ * masked text, the range of the original that writes it; a range that starts or ends inside a
+ * mask takes the whole amount, so that a passage cut inside a mask never names part of one.
+ */
+export function maskForReading(
+  text: string,
+  around: { before?: string; after?: string } = {},
+): {
+  text: string;
+  span: (start: number, end: number) => [number, number];
+} {
+  // Each piece of the masked text, with the range of the original it stands for.
+  const pieces: { at: number; length: number; from: number; to: number; masked: boolean }[] = [];
+  let masked = "";
+  let at = 0;
+  const push = (from: number, to: number, mask: boolean) => {
+    if (to <= from) return;
+    const written = mask ? AMOUNT_MASK : text.slice(from, to);
+    pieces.push({ at: masked.length, length: written.length, from, to, masked: mask });
+    masked += written;
+  };
+  // Read with what the neighbouring fragments write (an amount split between two of them is
+  // masked on both sides) and on its shadow, so that compatibility and other scripts' digits are
+  // seen at their own place.
+  const before = around.before ?? "";
+  const whole = shadow(`${before}${text}${around.after ?? ""}`);
+  for (const found of whole.matchAll(new RegExp(AMOUNT, "giu"))) {
+    const from = Math.max(found.index - before.length, at);
+    const to = Math.min(found.index + found[0].length - before.length, text.length);
+    if (to <= from) continue;
+    push(at, from, false);
+    push(from, to, true);
+    at = to;
+  }
+  push(at, text.length, false);
+  const original = (offset: number, end: boolean) => {
+    for (const p of pieces) {
+      const inside = end ? offset > p.at && offset <= p.at + p.length : offset < p.at + p.length;
+      if (!inside || offset < p.at) continue;
+      if (p.masked) return end ? p.to : p.from;
+      return p.from + (offset - p.at);
+    }
+    return text.length;
+  };
+  return {
+    text: masked,
+    span: (start, end) => {
+      const from = original(start, false);
+      return [from, end > start ? Math.max(from, original(end, true)) : from];
+    },
+  };
+}

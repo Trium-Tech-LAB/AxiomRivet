@@ -303,7 +303,9 @@ describe("the catalog (design test 2)", () => {
         'tender_model_enabled', 'set_tender_model_setting', 'start_tender_item_run',
         'claim_tender_item_call', 'record_tender_item_scan', 'end_tender_item_run',
         'record_tender_item', 'decide_tender_item', 'record_tender_item_fate',
-        'tender_item_people'])
+        'tender_item_people', 'record_tender_quote_detail', 'set_tender_quote_line',
+        'record_tender_priced_reference', 'claim_tender_quote_call',
+        'record_tender_quote_comparison'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -632,6 +634,10 @@ describe("the catalog (design test 2)", () => {
         // R90: a call of a run of the offer items proposal, claimed by a writer of the tender
         // file; the setting, the run, its model and its cap are checked here, under a lock.
         "claim_tender_item_call",
+        // R91: a call of the comparison of a quote, claimed by a writer of the tender file for
+        // a quote linked to an equipment line, under a prompt version of the catalog; the
+        // insert is refused by the setting's trigger while the setting is off.
+        "claim_tender_quote_call",
         "create_tender_sampled_audit",
         // R90: a person validates or rejects an item (require_tender_writer); the row is theirs.
         "decide_tender_item",
@@ -651,9 +657,21 @@ describe("the catalog (design test 2)", () => {
         // R87: a decision on a pair and a reading of the comparison, by a writer of the tender
         // file (require_tender_writer); the reading works out the state of each pair itself.
         "record_tender_pair",
+        // R91: the reference priced for an equipment line, by a writer of the tender file of
+        // the line's project; a line of another project is refused as one that does not exist.
+        "record_tender_priced_reference",
+        // R91: what a claimed call returned, by the account that claimed it, once; every row is
+        // checked again by a trigger, and the reading of the pass is written by the database.
+        "record_tender_quote_comparison",
+        // R91: the reference and the dates of a quote, by a writer of the tender file; a
+        // reference that holds an amount is refused.
+        "record_tender_quote_detail",
         "record_tender_reading",
         "record_tender_sampled_audit_verdict",
         "record_tender_standing",
+        // R91: a quote linked to an equipment line of its project, or the link taken away, by a
+        // writer of the tender file.
+        "set_tender_quote_line",
         // R90: a run starts only while the deployment's setting is on, by a writer, with a cap
         // no higher than what the database counts as left to examine.
         "start_tender_item_run",

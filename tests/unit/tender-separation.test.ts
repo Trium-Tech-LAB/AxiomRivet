@@ -5,13 +5,14 @@ import { describe, expect, it } from "vitest";
 // R86, the three separations as the source holds them: only the tender file's own modules name
 // its tables or its bucket, none of them reaches the model, and none issues a link to a file.
 // R90 opens one door in the second: the offer items proposal, in one server module, behind the
-// deployment's setting. The tests below name that door and nothing else.
+// deployment's setting. R91 opens a second one: a quote read as a datasheet is, in one server
+// module, behind the same setting. The tests below name those doors and nothing else.
 
 const SRC = join(import.meta.dirname, "../../src");
 const OWN = [
   /^lib\/tender\//,
   /^components\/tender\//,
-  /^routes\/_app\/projects\.\$projectId_\.tender(-register|-handover|-audit|-assumptions)?\.tsx$/,
+  /^routes\/_app\/projects\.\$projectId_\.tender(-register|-handover|-audit|-assumptions|-quotes)?\.tsx$/,
 ];
 /** Generated types, and the two lines that show or hide the menu entry. */
 const ALLOWED = new Set(["lib/database.types.ts", "routeTree.gen.ts", "lib/shell.server.ts"]);
@@ -41,12 +42,13 @@ describe("the tender file in the source", () => {
     // R89 adds the kind of result feedback names (R5a) and the two subjects of the validation
     // catalog, labelled like every other kind and subject.
     // R90 adds the kind of result of an item and the subject of the offer items proposal.
+    // R91 adds the kind of result of a row of a quote's comparison.
     const labels =
-      /\b[a-z_]*(only_in|unmatched)_tender\b|\btender_(finding|item|offer_items|documents_as_priced|pricing_coverage): /g;
+      /\b[a-z_]*(only_in|unmatched)_tender\b|\btender_(finding|item|quote_row|offer_items|documents_as_priced|pricing_coverage): /g;
     const naming = files
       .filter((f) => !OWN.some((rule) => rule.test(f.name)) && !ALLOWED.has(f.name))
       .filter((f) =>
-        /tender_(piece|fragment|reader|pair|reading|finding|sampled|item|model)|["'`]tender["'`]|TENDER_BUCKET|_tender\b|\/tender\//.test(
+        /tender_(piece|fragment|reader|pair|reading|finding|sampled|item|model|quote|priced_reference)|["'`]tender["'`]|TENDER_BUCKET|_tender\b|\/tender\//.test(
           /^i18n\/[a-z]+\.ts$/.test(f.name) ? f.text.replace(labels, "") : f.text,
         ),
       )
@@ -54,13 +56,29 @@ describe("the tender file in the source", () => {
     // The side menu names the screens' addresses and their labels, and the list of the kinds of
     // result feedback is sent on names the finding's and the item's. R90: the adapter takes the
     // kinds of an item and its deterministic stand-in from the tender file's modules, and the
-    // model settings screen shows the deployment's setting. Nothing else.
+    // model settings screen shows the deployment's setting. R91: the deadlines list the end of
+    // a quote's validity, under a kind of their own that links to the quotes' screen. Nothing
+    // else.
     expect(naming).toEqual([
       "components/nav/SideNav.tsx",
+      "components/steering/ItemLink.tsx",
+      "lib/deadlines/build.ts",
+      "lib/deadlines/deadlines.server.ts",
       "lib/feedback/values.ts",
       "lib/llm.ts",
       "routes/_app/settings.model.tsx",
     ]);
+    // The deadlines take one function of the tender file, which answers an account that does
+    // not read it with nothing, and read no tender table themselves.
+    const deadlines = files.find((f) => f.name === "lib/deadlines/deadlines.server.ts")?.text ?? "";
+    expect([...deadlines.matchAll(/from "\.\.\/tender\/([^"]+)"/g)].map((m) => m[1])).toEqual([
+      "validity.server",
+    ]);
+    expect(deadlines).not.toMatch(/from\("tender|rpc\("[a-z_]*tender/);
+    for (const name of ["lib/deadlines/build.ts", "components/steering/ItemLink.tsx"]) {
+      const text = files.find((f) => f.name === name)?.text ?? "";
+      expect(text).not.toMatch(/from "[^"]*\/tender\/|from\("tender|rpc\("[a-z_]*tender/);
+    }
     // The adapter reads no tender table and takes two pure modules only.
     const adapter = files.find((f) => f.name === "lib/llm.ts")?.text ?? "";
     expect([...adapter.matchAll(/from "\.\/tender\/([^"]+)"/g)].map((m) => m[1])).toEqual([
@@ -85,7 +103,7 @@ describe("the tender file in the source", () => {
     expect(shell).not.toMatch(/from\("tender/);
   });
 
-  it("reaches the model from one module only, the offer items of R90", () => {
+  it("reaches the model from two modules only: the offer items of R90, the quotes of R91", () => {
     const imports = /from "[^"]*\/(llm|model-settings\/[^"]*|[^"]*prompt)"/;
     const reaching = own.filter((f) => imports.test(f.text)).map((f) => f.name);
     expect(reaching).toEqual([
@@ -93,10 +111,14 @@ describe("the tender file in the source", () => {
       "lib/tender/items-simulated.ts",
       "lib/tender/items.server.ts",
       "lib/tender/items.ts",
+      "lib/tender/quotes-prompt.ts",
+      "lib/tender/quotes.server.ts",
+      "lib/tender/quotes.ts",
     ]);
     const text = (name: string) => own.find((f) => f.name === name)?.text ?? "";
-    // Three of them take types from the adapter and nothing that runs.
-    for (const name of reaching.filter((n) => n !== "lib/tender/items.server.ts")) {
+    // All but the two server modules take types from the adapter and nothing that runs.
+    const servers = ["lib/tender/items.server.ts", "lib/tender/quotes.server.ts"];
+    for (const name of reaching.filter((n) => !servers.includes(n))) {
       const lines = text(name)
         .split("\n")
         .filter((line) => imports.test(line));
@@ -107,9 +129,37 @@ describe("the tender file in the source", () => {
     const callers = own.filter((f) => /\.proposeOfferItems\(/.test(f.text)).map((f) => f.name);
     expect(callers).toEqual(["lib/tender/items.server.ts"]);
     expect(text("lib/tender/items.server.ts").match(/\.proposeOfferItems\(/g)).toHaveLength(1);
-    // No other method of the adapter is called from the tender file: the comparison, the
-    // coverage, the register and the audit of R86 to R89 still reach no model.
-    for (const f of own) expect(f.text).not.toMatch(/resolveModel\((?!"offer_item_proposal"\))/);
+    // R91: one module resolves the model of the datasheet comparison and hands it to one call,
+    // which goes through the checks of R22 (`compareDatasheet`) from one pure function.
+    const resolving = own.flatMap((f) =>
+      [...f.text.matchAll(/resolveModel\(([^)]*)\)/g)].map((m) => `${f.name}: ${m[1]}`),
+    );
+    expect(resolving).toEqual([
+      'lib/tender/items.server.ts: "offer_item_proposal"',
+      'lib/tender/quotes.server.ts: "datasheet_comparison"',
+    ]);
+    expect(own.filter((f) => /await compareQuote\(/.test(f.text)).map((f) => f.name)).toEqual([
+      "lib/tender/quotes.server.ts",
+    ]);
+    expect(text("lib/tender/quotes.server.ts").match(/await compareQuote\(/g)).toHaveLength(1);
+    expect(own.filter((f) => /compareDatasheet\(/.test(f.text)).map((f) => f.name)).toEqual([
+      "lib/tender/quotes.ts",
+    ]);
+    expect(text("lib/tender/quotes.ts").match(/compareDatasheet\(/g)).toHaveLength(1);
+    // No method of the adapter is called on a model anywhere else in the tender file: the
+    // comparison, the coverage, the register and the audits still reach no model.
+    for (const f of own)
+      expect(f.text).not.toMatch(/\.(compareDatasheet|proposeRequirements|assess[A-Za-z]*)\(/);
+    // The quote's prompt is built by one function, which refuses unless the setting was read as
+    // on, and the text it is handed went through the mask of the amounts first.
+    expect(own.filter((f) => /buildQuotePrompt\(/.test(f.text)).map((f) => f.name)).toEqual([
+      "lib/tender/quotes-prompt.ts",
+      "lib/tender/quotes.server.ts",
+    ]);
+    expect(text("lib/tender/quotes-prompt.ts")).toMatch(
+      /if \(settings\.tenderModel !== true\) throw new TenderTextWithheld\(\);/,
+    );
+    expect(text("lib/tender/quotes.ts")).toMatch(/maskForReading\(/);
     // The prompt is built by one function, which refuses unless the setting was read as on.
     expect(own.filter((f) => /buildOfferItemsPrompt\(/.test(f.text)).map((f) => f.name)).toEqual([
       "lib/tender/items-prompt.ts",

@@ -130,6 +130,26 @@ function GroupSheet({ group }: { group: Group }) {
             ),
           }))}
         />
+        <Figure
+          name="priced_equipment"
+          items={group.priced.map((p) => ({
+            key: p.id,
+            node: (
+              <>
+                <span className="font-medium">{p.tag}</span>
+                {p.designation !== "" && ` · ${p.designation}`}
+                {` · ${t("tender.handover.columns.quote")}: ${p.quote}`}
+                {p.supplierReference !== "" &&
+                  ` · ${t("tender.handover.columns.supplierReference")}: ${p.supplierReference}`}
+                {p.quotedOn !== "" && ` · ${t("tender.handover.columns.quotedOn")}: ${p.quotedOn}`}
+                {p.validUntil !== "" &&
+                  ` · ${t("tender.handover.columns.validUntil")}: ${p.validUntil}`}
+                {p.pricedReference !== "" &&
+                  ` · ${t("tender.handover.columns.pricedReference")}: ${p.pricedReference}`}
+              </>
+            ),
+          }))}
+        />
       </div>
     </section>
   );

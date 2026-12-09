@@ -58,3 +58,16 @@ export const TENDER_ITEM_KINDS = [
   "supplier_condition",
 ] as const;
 export type TenderItemKind = (typeof TENDER_ITEM_KINDS)[number];
+
+/** R91: the kinds of a tender piece that are a quote, whose priced equipment is compared. */
+export const QUOTE_KINDS = ["supplier_quote", "subcontractor_quote"] as const;
+
+/**
+ * R91: the version of the prompt a quote is read under, the version of the feature
+ * `tender_priced_equipment` in the validation catalog. Here, not in the prompt's module: the
+ * register and the audit name it without holding a prompt.
+ */
+export const PRICED_EQUIPMENT_PROMPT_VERSION = "pricedequipment-1";
+
+/** The deployment's setting is off: no prompt holds a character of a tender piece (R90, R91). */
+export class TenderTextWithheld extends Error {}

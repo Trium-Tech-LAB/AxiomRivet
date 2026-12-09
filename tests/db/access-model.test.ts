@@ -309,6 +309,14 @@ function do1Expected(): Record<string, string[]> {
     "tender_piece",
     "tender_piece_standing",
     "tender_piece_work_package",
+    // R91: the quotes, their links to the equipment lines and their comparisons
+    // (tender-quotes.test.ts).
+    "tender_priced_reference",
+    "tender_quote_call",
+    "tender_quote_comparison",
+    "tender_quote_detail",
+    "tender_quote_line",
+    "tender_quote_row",
     "tender_reader",
     "tender_reading",
     "tender_reading_pair",

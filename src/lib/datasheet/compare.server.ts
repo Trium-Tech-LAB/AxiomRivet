@@ -33,7 +33,7 @@ async function readAll<T>(
 }
 
 /** The register of the project as the caller reads it, each requirement with its decisions. */
-async function readRegister(db: Db, projectId: string): Promise<RegisterRequirement[]> {
+export async function readRegister(db: Db, projectId: string): Promise<RegisterRequirement[]> {
   const [requirements, versions, decisions] = await Promise.all([
     readAll((from, to) =>
       db

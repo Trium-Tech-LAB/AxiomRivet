@@ -2107,6 +2107,79 @@ on a fire safety item no row states that nothing differs (test); a validity date
 deadlines of a reader of the tender file and of no other account (database test); with the
 setting off no call is made (test).
 
+As built (2026-12-09), the points this section left open:
+
+- **What a quote is.** A piece of the tender file of the kind `supplier_quote` or
+  `subcontractor_quote`. It is compared only once a person has linked it to at least one line
+  of the equipment list (`tender_quote_line`, inserted rows, `set_tender_quote_line`); the
+  rules propose the lines whose tag the quote's text names, with the same test as the tags of
+  R21 (`text_names_tag` in SQL, `textNamesTag` in TypeScript), and a person links them. The
+  requirements offered are the validated ones of the linked lines' work packages, and those of
+  no work package, on a piece of the baseline in force, chosen by R22's `selectRequirements`.
+- **What the model reads.** R22's call (`compareDatasheet`, model task
+  `datasheet_comparison`), with a prompt of its own (`pricedequipment-1`, in the validation
+  catalog as the feature `tender_priced_equipment`, version 1, not validated). Before the text
+  leaves, every amount the rule of R90 recognises is replaced by `[…]`, read on a shadow of the
+  text where full-width, superscript and other scripts' digits stand as digits, and with the
+  32 characters of the neighbouring fragments, so that an amount split between two fragments
+  is masked in both; the passages the model cites are mapped back to the fragment's own words
+  before any check. **Limit**: an
+  amount the rule does not recognise (a number with no currency and no tax mark beside it, as
+  in a price table) goes to the provider as written; the setting's label says that prices may
+  be included.
+- **The order of a call.** The call is claimed in the database first
+  (`claim_tender_quote_call`): refused while the setting is off (`AR124`, the trigger of R90),
+  for a quote linked to no line (`AR128`) and under a prompt version outside the catalog. The
+  server reads the setting again just before the call. Only the account that claimed it records
+  what came back (`record_tender_quote_comparison`), once, naming the lines it read the
+  requirements from: refused (`AR129`) when the lines linked meanwhile differ, so that a
+  comparison never stands for lines whose requirements it was not given.
+  A call that fails records nothing: the quote keeps its earlier comparison and the claim is the
+  trace of the call; the database refuses a comparison recorded as failed.
+- **The rows.** `tender_quote_row` takes R22's kinds and flags; a trigger checks every row again
+  as it does a datasheet's (the passage an exact substring of a fragment of that quote, the
+  requirement validated and offered, the value and unit written in the passage). The test of a
+  value and its unit is one function, `datasheet_value_written`, which the rows of a datasheet
+  and of a quote both call: R22's trigger was rewritten to call it, and its tests still pass.
+- **Fire safety.** A quote is fire safety when a linked line belongs to a smoke control or
+  sprinkler work package (the database's test) or when its text, its lines or its requirements
+  name fire safety equipment or an emergency luminaire (the server's, R22's). Its rows within
+  their bound are counted (`not_shown`) and never stored; the database refuses one on a smoke
+  control or sprinkler line. The screen hides them again when it reads (R22's `displayedRows`):
+  a row within its bound stored while the quote was not fire safety is hidden, and counted, as
+  soon as a fire safety line is linked, and so is one paired with an emergency lighting
+  requirement in any quote. The count reads "rows not shown", never that values were found
+  within their bound.
+- **Findings.** After each comparison, and after each change of the links, the database writes
+  a reading of the pass `priced_equipment` from the latest comparison of each linked quote:
+  `priced_value_differs` (a gap), `priced_value_to_compare` and `priced_requirement_unanswered`
+  (information). A row within its bound or with no requirement is not a finding; a row whose
+  requirement was decided again, whose piece left the baseline, or whose work package the quote
+  is no longer linked to by any line, gives none. A finding cites
+  the quote's passage, masked wherever it is shown, and the requirement's.
+- **Detail of a quote.** `tender_quote_detail` (inserted rows): the supplier's reference, the
+  quote's date and its validity date, proposed from the quote's text by the rules and recorded
+  by a person; a reference that holds an amount and a validity before the quote's date are
+  refused. The validity date is a line of the deadlines (R46) from 30 days before it, read
+  through `tender_quote_validity`, which answers an account that does not read the tender file
+  with nothing; it stays listed until a person records another date or none.
+- **Reference priced.** `tender_priced_reference` (inserted rows) on an equipment line, in the
+  tender tables only. It is looked for in the code, title, file name and text of the datasheet
+  submitted for that line: `written`, `not_written` ("another reference than the one priced?",
+  information) or `unread` (too short to be looked for); shown on the quotes screen only.
+- **Where it shows.** The screen `tender-quotes` (detail, lines, comparison in R22's wording,
+  feedback button under every row), the register (filter `priced_equipment`), a tenth figure and
+  a seventh export sheet "Priced equipment" on the handover sheet, the deadlines. Nothing of it
+  on an equipment line, a datasheet or any screen an account outside the readers opens.
+
+Known limits: amounts are masked before sending only when recognised (above); the counts of a
+comparison (requirements offered, rows removed, rows not shown) are the server's, recorded as it
+states them: the database cannot check them, as it cannot check what a model left out; the sampled audit
+draws the findings of the pass, not the rows within their bound (they are not findings), so a
+`no_gap` stratum is not drawn for this feature; whether the register shows a finding as
+indicative follows the prompt number of the current comparison; simulated model only, no real
+provider was called.
+
 ### R92 — The offer beside day-to-day work (new)
 
 For the accounts that read the tender file, and for no other:

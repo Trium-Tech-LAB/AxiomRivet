@@ -31,6 +31,13 @@ import {
 } from "./items.server";
 import { TENDER_ITEM_KINDS, TENDER_STANDINGS } from "./kinds";
 import {
+  readTenderQuotes,
+  recordPricedReference,
+  recordQuoteDetail,
+  runQuoteComparison,
+  setQuoteLine,
+} from "./quotes.server";
+import {
   COMMON,
   TENDER_CHANGES,
   TENDER_DISMISS_REASONS,
@@ -424,6 +431,54 @@ export const stopOfferRunFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
     return { ok: await stopOfferRun(supabase, data.runId) };
+  });
+
+// --- R91: the priced equipment ---------------------------------------------------------------------
+
+/** The quotes of a project, or null for an account that does not read the tender file. */
+export const getTenderQuotes = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return readTenderQuotes(supabase, data.projectId);
+  });
+
+const optionalDay = z.iso.date().nullable();
+
+export const recordQuoteDetailFn = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      pieceId: z.uuid(),
+      supplierReference: z.string().trim().max(100),
+      quotedOn: optionalDay,
+      validUntil: optionalDay,
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return recordQuoteDetail(supabase, data);
+  });
+
+export const setQuoteLineFn = createServerFn({ method: "POST" })
+  .validator(z.object({ pieceId: z.uuid(), equipmentId: z.uuid(), linked: z.boolean() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return setQuoteLine(supabase, data);
+  });
+
+export const recordPricedReferenceFn = createServerFn({ method: "POST" })
+  .validator(z.object({ equipmentId: z.uuid(), reference: z.string().trim().max(100) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return recordPricedReference(supabase, data);
+  });
+
+/** One call for one linked quote, behind the deployment's setting. */
+export const runQuoteComparisonFn = createServerFn({ method: "POST" })
+  .validator(z.object({ pieceId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return runQuoteComparison(supabase, data.pieceId);
   });
 
 /** The deployment's setting, for a deployment administrator; null for anyone else. */

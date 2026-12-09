@@ -304,11 +304,15 @@ export async function readOfferItems(supabase: Client, projectId: string) {
       .select("id, file_name, kind, kind_label")
       .eq("project_id", projectId)
       .order("seq"),
-    supabase
-      .from("tender_piece_standing")
-      .select("piece_id, standing")
-      .eq("project_id", projectId)
-      .order("seq"),
+    // Every record, page by page: the latest one of a piece is its standing.
+    all((from, to) =>
+      supabase
+        .from("tender_piece_standing")
+        .select("piece_id, standing")
+        .eq("project_id", projectId)
+        .order("seq")
+        .range(from, to),
+    ).then((data) => ({ data, error: null })),
     supabase.from("work_package").select("id, code").eq("project_id", projectId).order("code"),
     supabase.rpc("baseline_in_force", { p_project_id: projectId }),
     latestOfferRun(supabase, projectId),
