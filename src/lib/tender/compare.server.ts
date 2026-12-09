@@ -2,41 +2,29 @@
 // read under the caller's own session; the differences are computed here (compare.ts), without a
 // model and without the rule engine, and recorded by `record_tender_reading`, which works out the
 // pairs itself and accepts a difference only within a pair a person confirmed.
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { leadingArticle } from "../baseline-review/articles";
 import type { Database, Json } from "../database.types";
-import { compareRows, compareText, type Row, splitRowText, type TextFragment } from "./compare";
+import {
+  compareRows,
+  compareText,
+  type Row,
+  splitRowText,
+  type TextFragment,
+  tenderDesignation,
+} from "./compare";
 import { type PairCandidate, proposePair } from "./pairing";
+import {
+  all,
+  allIn,
+  type Client,
+  type FindingKind,
+  latestReading,
+  type TenderReading,
+} from "./reading.server";
 
-type Client = SupabaseClient<Database>;
+export type { TenderFindingRow } from "./reading.server";
 
-// Every row of a query, page by page; a failure is told by its code, never by the database's
-// message (nothing of the tender file reaches a log line).
-const PAGE = 1000;
-type Paged<T> = PromiseLike<{ data: T[] | null; error: { code?: string } | null }>;
-async function all<T>(page: (from: number, to: number) => Paged<T>): Promise<T[]> {
-  const out: T[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await page(from, from + PAGE - 1);
-    if (error) throw new Error(`tender comparison: ${error.code ?? "read"}`);
-    out.push(...(data ?? []));
-    if ((data ?? []).length < PAGE) return out;
-  }
-}
-const CHUNK = 100;
-async function allIn<T>(
-  ids: string[],
-  page: (chunk: string[], from: number, to: number) => Paged<T>,
-): Promise<T[]> {
-  const out: T[] = [];
-  for (let at = 0; at < ids.length; at += CHUNK) {
-    const chunk = ids.slice(at, at + CHUNK);
-    out.push(...(await all((from, to) => page(chunk, from, to))));
-  }
-  return out;
-}
 type PairState = Database["public"]["Enums"]["tender_pair_state"];
-type FindingKind = Database["public"]["Enums"]["tender_finding_kind"];
 
 /** Fragments cited per side of a finding; the rest is counted in its detail. */
 const CITED = 5;
@@ -98,16 +86,6 @@ export type TenderPairRow = {
   proposedDocumentId: string | null;
 };
 
-export type TenderFindingRow = {
-  id: string;
-  kind: FindingKind;
-  informative: boolean;
-  pieceId: string | null;
-  documentId: string | null;
-  detail: Record<string, Json | undefined>;
-  sources: { side: "tender" | "baseline"; name: string; passage: string | null }[];
-};
-
 export type TenderComparisonView = {
   effectiveOn: string;
   /** The pairs as they stand now, at that day. */
@@ -115,15 +93,8 @@ export type TenderComparisonView = {
   /** The pieces of the baseline in force that day: what a tender piece can be set against. */
   candidates: { id: string; fileName: string; pieceKind: string | null; index: string | null }[];
   /** The latest reading of this pass, whatever its day. */
-  reading: {
-    id: string;
-    effectiveOn: string;
-    recordedAt: string;
-    counts: Record<string, number>;
-    /** The pairs are no longer those this reading saw on its day: its findings may be stale. */
-    pairsChangedSince: boolean;
-    findings: TenderFindingRow[];
-  } | null;
+  /** The latest comparison; `pairsChangedSince` when the pairs are no longer those it saw. */
+  reading: (TenderReading & { pairsChangedSince: boolean }) | null;
 };
 
 /** The pairs at a day, with the rules' proposal for each undecided piece, and the latest reading. */
@@ -163,15 +134,7 @@ export async function readTenderComparison(
     .filter((d) => inForceIds.has(d.id))
     .map((d) => ({ documentId: d.id, ...d }));
 
-  const latest = await supabase
-    .from("tender_reading")
-    .select("id, effective_on, recorded_at, counts")
-    .eq("project_id", projectId)
-    .eq("pass", "documents_as_priced")
-    .order("seq", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (latest.error) throw new Error(`tender_reading: ${latest.error.code}`);
+  const latest = await latestReading(supabase, projectId, "documents_as_priced");
 
   // As a reading records it: while a tender piece is to decide, a signed piece nothing is set
   // against may still be its counterpart, and is not called absent from the tender file.
@@ -180,16 +143,15 @@ export async function readTenderComparison(
     state === "only_in_baseline" && toDecide ? "undecided" : state;
 
   let reading: TenderComparisonView["reading"] = null;
-  if (latest.data) {
-    const readingId = latest.data.id;
+  if (latest) {
     // Told only for the day read: the pairs of another day are other pairs.
     let pairsChangedSince = false;
-    if (latest.data.effective_on === effectiveOn) {
+    if (latest.effectiveOn === effectiveOn) {
       const seen = await all((from, to) =>
         supabase
           .from("tender_reading_pair")
           .select("piece_id, document_id, state")
-          .eq("reading_id", readingId)
+          .eq("reading_id", latest.id)
           .order("ordinal")
           .range(from, to),
       );
@@ -199,59 +161,7 @@ export async function readTenderComparison(
       const then = seen.map((p) => key(p.piece_id, p.document_id, p.state)).sort();
       pairsChangedSince = now.length !== then.length || now.some((k, i) => k !== then[i]);
     }
-    const findings = await all((from, to) =>
-      supabase
-        .from("tender_finding")
-        .select("id, kind, informative, piece_id, document_id, detail")
-        .eq("reading_id", readingId)
-        .order("seq")
-        .range(from, to),
-    );
-    const sources = await allIn(
-      findings.map((f) => f.id),
-      (chunk, from, to) =>
-        supabase
-          .from("tender_finding_source")
-          .select("finding_id, ordinal, side, piece_id, document_id, passage")
-          .in("finding_id", chunk)
-          .order("finding_id")
-          .order("ordinal")
-          .range(from, to),
-    );
-    // A piece cited by an earlier reading may no longer be in force: named all the same.
-    const missing = [
-      ...new Set(
-        sources.flatMap((s) =>
-          s.document_id && !documentOf.has(s.document_id) ? [s.document_id] : [],
-        ),
-      ),
-    ];
-    for (const d of await baselineDocuments(supabase, missing)) documentOf.set(d.id, d);
-    reading = {
-      id: readingId,
-      effectiveOn: latest.data.effective_on,
-      recordedAt: latest.data.recorded_at,
-      counts: latest.data.counts as Record<string, number>,
-      pairsChangedSince,
-      findings: findings.map((f) => ({
-        id: f.id,
-        kind: f.kind,
-        informative: f.informative,
-        pieceId: f.piece_id,
-        documentId: f.document_id,
-        detail: (f.detail ?? {}) as Record<string, Json | undefined>,
-        sources: sources
-          .filter((s) => s.finding_id === f.id)
-          .map((s) => ({
-            side: s.side,
-            name:
-              (s.side === "tender"
-                ? pieceOf.get(s.piece_id ?? "")?.fileName
-                : documentOf.get(s.document_id ?? "")?.fileName) ?? "",
-            passage: s.passage,
-          })),
-      })),
-    };
+    reading = { ...latest, pairsChangedSince };
   }
 
   const named = <
@@ -425,21 +335,14 @@ export async function runTenderComparison(
       const compared = rowFindings(
         pieceId,
         documentId,
-        tender.map((f) => {
-          const amount = [f.quantity, f.unit].filter(Boolean).join(" ");
-          const designation =
-            amount && f.text.endsWith(` — ${amount}`)
-              ? f.text.slice(0, -(amount.length + 3))
-              : f.text;
-          return {
-            id: f.id,
-            text: f.text,
-            article: f.article,
-            designation,
-            quantity: f.quantity,
-            unit: f.unit,
-          };
-        }),
+        tender.map((f) => ({
+          id: f.id,
+          text: f.text,
+          article: f.article,
+          designation: tenderDesignation(f.text, f.quantity, f.unit),
+          quantity: f.quantity,
+          unit: f.unit,
+        })),
         baseline.map((f) => {
           const split = splitRowText(f.text);
           return {

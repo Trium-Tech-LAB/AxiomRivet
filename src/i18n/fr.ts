@@ -3231,7 +3231,7 @@ export const fr: Messages = {
       invalid: "Refusé.",
       duplicate: "Ce code est déjà au registre.",
       notAwaitingReturn:
-        "Cet indice ne prend pas de retour : il n’est pas déposé, ou ce fichier est déjà l’un de ses retours.",
+        "Cet indice ne prend pas de retour : il n’est pas déposé, l’entrée est passée à un indice suivant, ou ce fichier est déjà l’un de ses retours.",
       linkRule: "Refusé : le lien est retiré, ou le lot de ce retour est déjà envoyé.",
       prerequisiteSelf: "Un document ne peut pas s'attendre lui-même.",
       prerequisiteDuplicate: "Ce préalable est déjà enregistré.",
@@ -5064,6 +5064,27 @@ export const fr: Messages = {
       standingOf: "{file} : interne ou remis",
       forbidden: "Cette pièce ne peut plus être lue avec votre compte.",
     },
+    // One label per kind of finding, whichever reading wrote it (R87, R88).
+    findingKinds: {
+      piece_differs: "Les deux pièces diffèrent",
+      piece_only_in_tender: "Pièce seulement dans le dossier d'offre",
+      piece_only_in_baseline: "Pièce seulement dans la base marché",
+      article_only_in_tender: "Article seulement dans la pièce chiffrée",
+      article_only_in_baseline: "Article seulement dans la pièce signée",
+      article_changed: "Article dont le texte a changé",
+      row_only_in_tender: "Ligne seulement dans la pièce chiffrée",
+      row_only_in_baseline: "Ligne seulement dans la pièce signée",
+      row_quantity_changed: "Ligne dont la quantité ou l'unité a changé",
+      quantity_not_compared: "Quantité non comparée : ce n'est pas un seul nombre écrit",
+      row_designation_differs: "Ligne retrouvée par son numéro, désignation écrite autrement",
+      article_without_pricing_line: "Article ou ligne de la base marché sans ligne de chiffrage",
+      pricing_line_without_price: "Ligne de chiffrage dont la case de prix est vide",
+      pricing_line_with_mention: "Ligne de chiffrage avec une mention à la place du prix",
+      pricing_line_without_article: "Ligne de chiffrage sans article dans la base marché",
+      quantity_differs: "Quantité différente de celle du DPGF signé",
+      quantity_units_differ: "Quantités dans des unités qui ne se comparent pas",
+      pricing_quantity_not_compared: "Quantité non comparée : ce n'est pas un seul nombre écrit",
+    },
     comparison: {
       title: "Le DCE chiffré face au marché signé",
       intro:
@@ -5079,7 +5100,7 @@ export const fr: Messages = {
         states: {
           identical: "Fichiers identiques",
           different: "Fichiers différents",
-          only_in_tender: "Seulement dans le dossier de chiffrage",
+          only_in_tender: "Seulement dans le dossier d'offre",
           only_in_baseline: "Seulement dans la base marché",
           undecided: "À décider",
         },
@@ -5093,7 +5114,7 @@ export const fr: Messages = {
         noCounterpartOf: "{file} n'a pas d'équivalent dans la base marché",
         undo: "Annuler",
         undoOf: "Annuler la décision sur {file}",
-        empty: "Le dossier de chiffrage ne contient encore aucune pièce du DCE.",
+        empty: "Le dossier d'offre ne contient encore aucune pièce du DCE.",
       },
       run: "Comparer",
       forbidden: "Votre rôle lit la comparaison et ne la lance pas.",
@@ -5109,7 +5130,7 @@ export const fr: Messages = {
         counts: {
           identical: "Pièces identiques",
           different: "Paires qui diffèrent",
-          only_in_tender: "Seulement dans le dossier de chiffrage",
+          only_in_tender: "Seulement dans le dossier d'offre",
           only_in_baseline: "Seulement dans la base marché",
           undecided: "À décider",
           articles_compared: "Articles comparés",
@@ -5138,19 +5159,6 @@ export const fr: Messages = {
         nothingCompared:
           "Aucune paire de deux pièces différentes n'est confirmée : rien n'a été comparé ligne par ligne.",
         columns: { kind: "Constat", tender: "Chiffré", baseline: "Signé" },
-        kinds: {
-          piece_differs: "Les deux pièces diffèrent",
-          piece_only_in_tender: "Pièce seulement dans le dossier de chiffrage",
-          piece_only_in_baseline: "Pièce seulement dans la base marché",
-          article_only_in_tender: "Article seulement dans la pièce chiffrée",
-          article_only_in_baseline: "Article seulement dans la pièce signée",
-          article_changed: "Article dont le texte a changé",
-          row_only_in_tender: "Ligne seulement dans la pièce chiffrée",
-          row_only_in_baseline: "Ligne seulement dans la pièce signée",
-          row_quantity_changed: "Ligne dont la quantité ou l'unité a changé",
-          quantity_not_compared: "Quantité non comparée : ce n'est pas un seul nombre écrit",
-          row_designation_differs: "Ligne retrouvée par son numéro, désignation écrite autrement",
-        },
         article: "Article {article}",
         indices: "Chiffré : indice {tender}. Signé : indice {baseline}.",
         quantities: "Chiffré : {tender}. Signé : {baseline}.",
@@ -5163,11 +5171,105 @@ export const fr: Messages = {
         },
       },
       errors: {
-        forbidden: "Votre rôle ne vous permet pas cette action sur le dossier de chiffrage.",
+        forbidden: "Votre rôle ne vous permet pas cette action sur le dossier d'offre.",
         notInBaseline: "Cette pièce n'est pas une pièce contractuelle de la base marché du projet.",
         pairsChanged: "Une paire a été décidée autrement entre-temps. Relancez la comparaison.",
         tooManyFindings:
           "La comparaison trouve plus d'écarts qu'une lecture n'en contient. Vérifiez que les pièces appariées sont les bonnes.",
+      },
+    },
+    coverage: {
+      title: "Couverture du chiffrage",
+      intro:
+        "Les lignes des études de prix et des métrés sont mises en regard de la base marché en vigueur à la date affichée ci-dessus, lot par lot et par numéro d'article : un article ou une ligne du DPGF signé qu'aucune ligne de chiffrage ne porte, une ligne de chiffrage dont la case de prix est vide ou porte une mention, et des quantités écrites différemment. Un prix n'est jamais lu : seulement si sa case est remplie. Ce qui ne peut pas être rapproché est compté, jamais signalé comme manquant.",
+      notValidated:
+        "Non validé : résultat indicatif. Chaque constat est à vérifier sur les pièces qu'il cite.",
+      run: "Lire la couverture",
+      forbidden: "Votre rôle lit la couverture et ne la lance pas.",
+      reading: {
+        title: "Dernière lecture",
+        none: "Aucune lecture de la couverture n'a encore été lancée.",
+        of: "Lancée le {date}, face à la base marché en vigueur au {day}.",
+        countsTable: "Décomptes de la dernière lecture de la couverture",
+        counts: {
+          groups: "Groupes de pièces de la base marché lus (un par lot)",
+          groups_without_pricing: "Groupes sans étude de prix",
+          pricing_without_numbers: "Groupes dont l'étude de prix ne porte aucun numéro d'article",
+          pieces_without_work_package: "Pièces du dossier d'offre laissées de côté : sans lot",
+          pieces_without_baseline:
+            "Pièces du dossier d'offre laissées de côté : ni CCTP ni DPGF en vigueur pour leur lot",
+          reference_rows: "Lignes des DPGF signés",
+          rows_without_number: "Lignes des DPGF signés sans numéro",
+          leaf_articles: "Articles des CCTP, au niveau le plus fin",
+          general_articles: "Généralités (articles et lignes), non attendues dans le chiffrage",
+          articles_without_number: "Passages des CCTP sans numéro",
+          articles_other_numbering:
+            "Articles et lignes d'une pièce dont l'étude de prix porte moins de la moitié des numéros",
+          pricing_rows: "Lignes des études de prix",
+          pricing_rows_without_number: "Lignes des études de prix sans numéro",
+          pricing_rows_other_numbering:
+            "Lignes d'une étude de prix qui ne suit la numérotation d'aucune pièce",
+          takeoff_rows: "Lignes des métrés",
+          prices_unread: "Cases de prix dont on n'a pas pu dire si elles sont remplies",
+          quantities_compared: "Quantités mises en regard",
+          quantities_identical: "Quantités identiques",
+          quantities_one_side: "Quantités écrites d'un seul côté : rien à mettre en regard",
+          rows_ambiguous:
+            "Lignes qui partagent leur numéro ou leur désignation avec une autre : non rapprochées",
+        },
+        withoutPricing: {
+          one: "{count} groupe de pièces de la base marché n'a pas d'étude de prix : rien n'est dit de ses articles.",
+          other:
+            "{count} groupes de pièces de la base marché n'ont pas d'étude de prix : rien n'est dit de leurs articles.",
+        },
+        withoutNumbers: {
+          one: "L'étude de prix de {count} groupe ne porte aucun numéro d'article : aucun article n'y est dit manquant, et seules les quantités qu'une désignation rapproche sont mises en regard.",
+          other:
+            "Les études de prix de {count} groupes ne portent aucun numéro d'article : aucun article n'y est dit manquant, et seules les quantités qu'une désignation rapproche sont mises en regard.",
+        },
+        piecesLeftOut: {
+          one: "{count} étude de prix ou métré ne nomme aucun lot alors que la base marché en compte plusieurs : cette pièce n'a pas été lue.",
+          other:
+            "{count} études de prix ou métrés ne nomment aucun lot alors que la base marché en compte plusieurs : ces pièces n'ont pas été lues.",
+        },
+        otherNumbering: {
+          one: "{count} article ou ligne appartient à une pièce dont l'étude de prix porte moins de la moitié des numéros : l'étude est numérotée autrement, ou laisse la plus grande part de cette pièce sans prix. Il n'est pas listé : vérifiez cette pièce à la main.",
+          other:
+            "{count} articles ou lignes appartiennent à une pièce dont l'étude de prix porte moins de la moitié des numéros : l'étude est numérotée autrement, ou laisse la plus grande part de cette pièce sans prix. Aucun n'est listé : vérifiez cette pièce à la main.",
+        },
+        piecesWithoutBaseline: {
+          one: "{count} étude de prix ou métré n'a pas été lu : ni CCTP ni DPGF n'est en vigueur pour son lot à cette date.",
+          other:
+            "{count} études de prix ou métrés n'ont pas été lus : ni CCTP ni DPGF n'est en vigueur pour leur lot à cette date.",
+        },
+        numbers:
+          "Une ligne d'un DPGF signé est connue par le numéro qui ouvre sa désignation. Un DPGF dont les numéros sont dans une colonne à part est lu sans numéros : ses lignes ne sont alors rapprochées que par leur désignation, et comptées ci-dessus.",
+      },
+      findings: {
+        title: "Constats",
+        table: "Écarts de la dernière lecture de la couverture",
+        empty:
+          "La lecture n'a trouvé aucun écart dans ce qu'elle a pu rapprocher. Les décomptes ci-dessus disent ce qu'elle n'a pas pu rapprocher.",
+        informativeTitle: "Pour information",
+        informativeIntro:
+          "Listé pour être lu, pas comme un écart : une mention dans une case de prix, une ligne propre au chiffreur, des quantités qui ne se comparent pas.",
+        informativeTable:
+          "Lignes listées pour information par la dernière lecture de la couverture",
+        columns: {
+          kind: "Constat",
+          tender: "Étude de prix ou métré",
+          baseline: "Base marché en vigueur",
+        },
+        workPackage: "Lot {code}",
+        common: "Pièces communes à tous les lots",
+        mention: "Écrit dans la case de prix : {mention}",
+        absentTender: "Aucune ligne de l'étude de prix ne le porte",
+        absentBaseline: "Aucun article ni ligne de la base marché ne le porte",
+      },
+      errors: {
+        forbidden: "Votre rôle ne vous permet pas cette action sur le dossier d'offre.",
+        tooManyFindings:
+          "La lecture liste plus de lignes qu'une lecture n'en contient. Vérifiez le lot de chaque pièce et les colonnes choisies à l'import.",
       },
     },
     errors: {

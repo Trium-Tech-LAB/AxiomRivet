@@ -391,15 +391,25 @@ describe("an index returned by several files", () => {
       t.owner.db
         .from("rework_package")
         .select("return_document_id, rework_package_remark(comment_id)")
-        .eq("entry_id", entry)
-        .order("created_at"),
+        .eq("entry_id", entry),
     );
+    // One act: the packages share their time, so they are compared whatever their order.
+    const byFile = (a: [string, string[]], b: [string, string[]]) => a[0].localeCompare(b[0]);
     expect(
-      packages.map((p) => [p.return_document_id, p.rework_package_remark.map((r) => r.comment_id)]),
-    ).toEqual([
-      [one.documentId, one.comments],
-      [two.documentId, two.comments],
-    ]);
+      packages
+        .map((p): [string, string[]] => [
+          p.return_document_id,
+          p.rework_package_remark.map((r) => r.comment_id).sort(),
+        ])
+        .sort(byFile),
+    ).toEqual(
+      (
+        [
+          [one.documentId, [...one.comments].sort()],
+          [two.documentId, [...two.comments].sort()],
+        ] as [string, string[]][]
+      ).sort(byFile),
+    );
     expect(await stateOf(t.owner.db, entry)).toMatchObject({ returns_to_send: 0 });
   });
 
