@@ -15,6 +15,13 @@ export const TENDER_KINDS = [
 ] as const;
 export type TenderKind = (typeof TENDER_KINDS)[number];
 
+/**
+ * How much of a fragment a call of the offer items proposal sends (R90), as for a requirement
+ * proposal. Here, apart from the prompt, so that what shows a sent fragment (the audit of R90b)
+ * imports nothing that reaches the model.
+ */
+export const SENT_FRAGMENT_CHARS = 6000;
+
 /** Recorded by a person, never proposed: kept by the contractor, or handed to the client. */
 export const TENDER_STANDINGS = ["internal", "submitted"] as const;
 export type TenderStanding = (typeof TENDER_STANDINGS)[number];
@@ -40,3 +47,27 @@ export const TENDER_PIECE_KINDS = [
   "other",
 ] as const satisfies readonly PieceKind[];
 export type TenderPieceKind = (typeof TENDER_PIECE_KINDS)[number];
+
+/** R90: what an item of the offer assumptions register is. */
+export const TENDER_ITEM_KINDS = [
+  "assumption",
+  "exclusion",
+  "reserve",
+  "variant",
+  "option",
+  "supplier_condition",
+] as const;
+export type TenderItemKind = (typeof TENDER_ITEM_KINDS)[number];
+
+/** R91: the kinds of a tender piece that are a quote, whose priced equipment is compared. */
+export const QUOTE_KINDS = ["supplier_quote", "subcontractor_quote"] as const;
+
+/**
+ * R91: the version of the prompt a quote is read under, the version of the feature
+ * `tender_priced_equipment` in the validation catalog. Here, not in the prompt's module: the
+ * register and the audit name it without holding a prompt.
+ */
+export const PRICED_EQUIPMENT_PROMPT_VERSION = "pricedequipment-1";
+
+/** The deployment's setting is off: no prompt holds a character of a tender piece (R90, R91). */
+export class TenderTextWithheld extends Error {}

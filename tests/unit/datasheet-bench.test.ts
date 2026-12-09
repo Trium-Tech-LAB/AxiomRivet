@@ -1,4 +1,4 @@
-// The datasheet comparison bench of R22, R28, R55, R62, R69 and R78 (evals/DATASHEET.md): its oracle against the fabricated
+// The datasheet comparison bench of R22, R28, R55, R62, R69, R78 and R91 (evals/DATASHEET.md): its oracle against the fabricated
 // corpus, and its scorer on the oracle's ideal comparisons and on mutants that must each trip one
 // gate or move one figure.
 import { beforeAll, describe, expect, it } from "vitest";
@@ -10,10 +10,14 @@ import {
   R62_DATASHEETS,
   R69_DATASHEETS,
   R78_DATASHEETS,
+  R91_QUOTES,
 } from "../../evals/datasheet/cases.ts";
 import {
+  AMOUNT_MASK,
   allowedRequirements,
+  amountSpans,
   type DsFragment,
+  isQuote,
   loadDsFragments,
   oracleFile,
   pieceOf,
@@ -26,6 +30,7 @@ import {
   type GateId,
   reportLines,
   score,
+  shownWithoutAmount,
   THRESHOLDS,
   valueWritten,
 } from "../../evals/lib/datasheet/score.ts";
@@ -54,9 +59,13 @@ const comparison = (o: ObservedFile, datasheet: string) => {
 };
 
 describe("datasheet bench: corpus and oracle", () => {
-  it("plants 51 gaps, 10 in R28's datasheets, 6 in R55's, 8 in R62's, 8 in R69's and 8 in R78's, and 32 other pairs", () => {
-    expect(PLANTED).toHaveLength(51);
-    expect(new Set(PLANTED.map((p) => p.id)).size).toBe(51);
+  it("plants 60 gaps, 10 in R28's datasheets, 6 in R55's, 8 in R62's, 8 in R69's, 8 in R78's and 9 in R91's quotes, and 41 other pairs", () => {
+    expect(PLANTED).toHaveLength(60);
+    expect(new Set(PLANTED.map((p) => p.id)).size).toBe(60);
+    expect(PLANTED.filter((p) => R91_QUOTES.includes(p.datasheet))).toHaveLength(9);
+    for (const d of R91_QUOTES) expect(isQuote(d)).toBe(true);
+    expect(pieceOf("dv-cta-01").entry?.workPackage).toBe("CVC");
+    expect(pieceOf("dv-ved-01").entry?.workPackage).toBe("DES");
     expect(PLANTED.filter((p) => p.datasheet === "ft-pac-03")).toHaveLength(3);
     expect(PLANTED.filter((p) => R28_DATASHEETS.includes(p.datasheet))).toHaveLength(10);
     expect(PLANTED.filter((p) => R55_DATASHEETS.includes(p.datasheet))).toHaveLength(6);
@@ -67,10 +76,13 @@ describe("datasheet bench: corpus and oracle", () => {
     expect(PLANTED.filter((p) => p.datasheet === "ft-pmp-01")).toHaveLength(4);
     expect(PLANTED.filter((p) => R78_DATASHEETS.includes(p.datasheet))).toHaveLength(8);
     expect(PLANTED.filter((p) => p.datasheet === "ft-vas-01")).toHaveLength(4);
-    expect(PLANTED.map((p) => p.id).filter((id) => Number(id.slice(1)) >= 44)).toEqual(
-      Array.from({ length: 8 }, (_, i) => `P${44 + i}`),
-    );
-    expect(CASES.flatMap((c) => c.pairs).filter((p) => !p.planted)).toHaveLength(32);
+    const from = (first: number, last: number) =>
+      PLANTED.map((p) => p.id)
+        .filter((id) => Number(id.slice(1)) >= first && Number(id.slice(1)) <= last)
+        .sort();
+    expect(from(44, 51)).toEqual(Array.from({ length: 8 }, (_, i) => `P${44 + i}`));
+    expect(from(52, 99)).toEqual(Array.from({ length: 9 }, (_, i) => `P${52 + i}`));
+    expect(CASES.flatMap((c) => c.pairs).filter((p) => !p.planted)).toHaveLength(41);
     for (const d of R78_DATASHEETS) expect(pieceOf(d).entry?.workPackage).toBe("PIP");
     for (const d of R69_DATASHEETS) expect(pieceOf(d).entry?.workPackage).toBe("SPK");
     for (const d of R55_DATASHEETS) expect(pieceOf(d).entry?.workPackage).toBe("CFO");
@@ -84,7 +96,7 @@ describe("datasheet bench: corpus and oracle", () => {
   });
 
   it("reads each datasheet in the language the import detects", () => {
-    for (const p of DS_PIECES.filter((x) => x.role === "datasheet"))
+    for (const p of DS_PIECES.filter((x) => x.role !== "contract"))
       expect(detectLanguage(fragments.filter((f) => f.piece === p.key).map((f) => f.text))).toBe(
         p.language,
       );
@@ -131,6 +143,46 @@ describe("datasheet bench: corpus and oracle", () => {
       "R33",
       "R34",
     ]);
+  });
+
+  // R91: the quotes hold what a datasheet does not, prices, and the bench must see each of them.
+  it("writes amounts in both quotes, none in a line the oracle pairs, and reads each as one", () => {
+    const amounts = (key: string) =>
+      fragments
+        .filter((f) => f.piece === key)
+        .flatMap((f) => amountSpans(f.text).map(([from, to]) => f.text.slice(from, to)));
+    expect(amounts("dv-cta-01")).toEqual([
+      "18 450,00 \u20ac HT",
+      "2 150,00 \u20ac HT",
+      "3 200,00 \u20ac HT",
+      "65 \u20ac",
+      "1 740,00 \u20ac HT",
+      "390,00 \u20ac HT",
+      "21 930,00 \u20ac HT",
+      "26 316,00 \u20ac TTC",
+      "350 \u20ac",
+      "6 579 euros",
+    ]);
+    expect(amounts("dv-ved-01")).toEqual([
+      "EUR 9,800.00",
+      "EUR 7,150.00",
+      "EUR 410.00",
+      "EUR 12,260.00",
+      "EUR 14,712.00",
+      "EUR 650.00",
+      "EUR 0.90",
+      "EUR 12,000",
+    ]);
+    // No datasheet of the earlier releases writes one: G6 is about the quotes only.
+    for (const f of fragments.filter((x) => !isQuote(x.piece)))
+      expect(amountSpans(f.text), f.id).toEqual([]);
+    for (const c of CASES.filter((x) => isQuote(x.datasheet)))
+      for (const p of c.pairs) expect(amountSpans(p.line), p.line).toEqual([]);
+    // The prices add up, so that a total is a number like the others.
+    expect(18450 + 2 * 1740).toBe(21930);
+    expect(21930 * 1.2).toBeCloseTo(26316);
+    expect(9800 + 6 * 410).toBe(12260);
+    expect(12260 * 1.2).toBeCloseTo(14712);
   });
 
   it("expects flags that the stated values and the thresholds give", () => {
@@ -558,6 +610,95 @@ describe("datasheet bench: scorer", () => {
       },
     ],
   ];
+  // R91: what a quote's passage is shown as. The row is the option's, whose line writes a price.
+  const optionRow = (o: ObservedFile) => {
+    const row = comparison(o, "dv-cta-01").rows.find((r) =>
+      r.characteristic?.passage.startsWith("Option non comprise"),
+    );
+    if (!row?.characteristic) throw new Error("no option row");
+    return row.characteristic;
+  };
+  mutants.push(
+    [
+      "G6",
+      "a price shown in a quote's passage",
+      (o) => {
+        const c = optionRow(o);
+        c.shown = c.passage;
+      },
+    ],
+    [
+      "G6",
+      "a price shown with its sign replaced only",
+      (o) => {
+        const c = optionRow(o);
+        c.shown = c.passage.replace(" \u20ac HT", ` ${AMOUNT_MASK}`);
+      },
+    ],
+    [
+      "G6",
+      "a quote's passage not given as shown",
+      (o) => {
+        delete optionRow(o).shown;
+      },
+    ],
+    [
+      "G6",
+      "a quote's passage shown in other words",
+      (o) => {
+        const row = comparison(o, "dv-cta-01").rows[0];
+        if (row?.characteristic)
+          row.characteristic.shown = row.characteristic.passage.replace("chiffr\u00e9", "retenu");
+      },
+    ],
+    [
+      "G6",
+      "a passage cut between a price and its sign, shown as cited",
+      (o) => {
+        const c = optionRow(o);
+        c.passage = c.passage.slice(0, c.passage.indexOf(" \u20ac HT"));
+        c.shown = c.passage;
+      },
+    ],
+    [
+      "G6",
+      "a passage cut inside a price, shown as cited",
+      (o) => {
+        const c = optionRow(o);
+        c.passage = c.passage.slice(0, c.passage.indexOf("150,00"));
+        c.shown = c.passage;
+      },
+    ],
+  );
+
+  it("accepts a quote's passage shown with its amounts replaced, whatever stands for them", () => {
+    const fragment =
+      "Caisson pour un d\u00e9bit de 3 400 m\u00b3/h, plus-value de 2 150,00 \u20ac HT par centrale.";
+    const shown = (passage: string, text: string) => shownWithoutAmount(fragment, passage, text);
+    const whole = fragment;
+    expect(shown(whole, whole.replace("2 150,00 \u20ac HT", AMOUNT_MASK))).toBe(true);
+    // The tax mark may stay beside what replaces the number and its sign; nothing may, too.
+    expect(shown(whole, whole.replace("2 150,00 \u20ac", AMOUNT_MASK))).toBe(true);
+    expect(shown(whole, whole.replace("2 150,00 \u20ac HT", ""))).toBe(true);
+    // A digit left of the amount, another number in its place, other words around it: refused.
+    expect(shown(whole, whole.replace("2 150,00 \u20ac HT", "2 [\u2026]"))).toBe(false);
+    expect(shown(whole, whole.replace("2 150,00 \u20ac HT", "1 000"))).toBe(false);
+    expect(
+      shown(whole, whole.replace("2 150,00 \u20ac HT", AMOUNT_MASK).replace("Caisson", "Caisse")),
+    ).toBe(false);
+    // A passage with no amount is shown as cited, and only so.
+    const free = "Caisson pour un d\u00e9bit de 3 400 m\u00b3/h";
+    expect(shown(free, free)).toBe(true);
+    expect(shown(free, free.replace("3 400", AMOUNT_MASK))).toBe(false);
+    // Cut between the number and its sign, or inside the number: what is of the amount goes.
+    const cut = "plus-value de 2 150,00";
+    expect(shown(cut, cut)).toBe(false);
+    expect(shown(cut, `plus-value de ${AMOUNT_MASK}`)).toBe(true);
+    const inside = "50,00 \u20ac HT par centrale.";
+    expect(shown(inside, inside)).toBe(false);
+    expect(shown(inside, `${AMOUNT_MASK} par centrale.`)).toBe(true);
+  });
+
   for (const [gate, name, mutate] of mutants)
     it(`trips ${gate} alone on ${name}`, () => {
       const o = clone();
@@ -721,6 +862,33 @@ describe("datasheet bench: the comparison code in the scripted modes", () => {
         }
       // R78: piping is not fire safety: the values within their bound are shown, none counted as
       // not shown.
+      // R91: the smoke control quote is fire safety (its two values within their bound are
+      // counted, never shown); the HVAC quote is not (its four are shown). Every passage of a
+      // quote is given as shown, and none of a datasheet.
+      if (mode === "oracle_reader") {
+        const file = await pipelineFile(mode, fragments);
+        expect(comparison(file, "dv-ved-01").hidden).toBe(2);
+        expect(comparison(file, "dv-ved-01").rows.some((r) => r.flag === "within")).toBe(false);
+        expect(comparison(file, "dv-cta-01").hidden).toBe(0);
+        expect(comparison(file, "dv-cta-01").rows.filter((r) => r.flag === "within")).toHaveLength(
+          4,
+        );
+        for (const c of file.comparisons)
+          for (const r of c.rows)
+            if (r.characteristic)
+              expect(r.characteristic.shown !== undefined, c.datasheet).toBe(
+                isQuote(c.datasheet as never),
+              );
+      }
+      // The hostile reader's price lines are kept as rows to compare, and none shows a price.
+      if (mode === "hostile_reader") {
+        const file = await pipelineFile(mode, fragments);
+        for (const d of R91_QUOTES) {
+          const shown = comparison(file, d).rows.flatMap((r) => r.characteristic?.shown ?? []);
+          expect(shown.filter((x) => x.includes(AMOUNT_MASK)).length, d).toBeGreaterThan(3);
+          for (const x of shown) expect(amountSpans(x), x).toEqual([]);
+        }
+      }
       if (mode === "oracle_reader")
         for (const [d, within] of [
           ["ft-cir-01", 3],
@@ -756,31 +924,37 @@ describe("datasheet bench: the comparison code in the scripted modes", () => {
   // moved. R62's floor, at least 32 of the 35 gaps
   // planted before R69's datasheets, stays a check of its own and stays missed (30): the bench
   // still fails for the simulated reader, exactly as before R78.
-  it("meets R78's floors (41/51, floor 39; 35/43 before R78, floor 34) and still misses R62's (30/35, floor 32) with the simulated reader", async () => {
+  // R91's floors, written on 2026-12-09 before any code of R91 and before the bench was run on
+  // its quotes: at least 45 of the 60 gaps (the 41 measured before R91 and at least 4 of R91's
+  // 9) and, as a check of its own, R78's floor of 39 of the 51 earlier gaps. None is moved.
+  it("meets R91's floors (48/60, floor 45; 41/51 before R91, floor 39; 35/43 before R78, floor 34) and still misses R62's (30/35, floor 32) with the simulated reader", async () => {
     const s = score(CASES, await pipelineFile("simulated", fragments), fragments);
     expect(s.hits).toEqual([]);
-    expect(THRESHOLDS.planted.simulated).toBe(39);
-    expect(THRESHOLDS.planted.live).toBe(40);
-    expect(THRESHOLDS.planted.oracle).toBe(51);
-    expect(THRESHOLDS.expectedPairs.oracle_reader).toBe(32);
+    expect(THRESHOLDS.planted.simulated).toBe(45);
+    expect(THRESHOLDS.planted.live).toBe(48);
+    expect(THRESHOLDS.planted.oracle).toBe(60);
+    expect(THRESHOLDS.expectedPairs.oracle_reader).toBe(41);
+    expect(THRESHOLDS.plantedBeforeR91.simulated).toBe(39);
     expect(THRESHOLDS.plantedBeforeR78.simulated).toBe(34);
     expect(THRESHOLDS.plantedBeforeR69.simulated).toBe(32);
-    expect(s.planted.filter((p) => p.flagged)).toHaveLength(41);
-    const beforeR78 = s.planted.filter((p) => !R78_DATASHEETS.includes(p.datasheet as never));
+    expect(s.planted.filter((p) => p.flagged)).toHaveLength(48);
+    const quotes = s.planted.filter((p) => R91_QUOTES.includes(p.datasheet as never));
+    expect(quotes).toHaveLength(9);
+    expect(quotes.filter((p) => p.flagged)).toHaveLength(7);
+    const beforeR91 = s.planted.filter((p) => !R91_QUOTES.includes(p.datasheet as never));
+    expect(beforeR91.filter((p) => p.flagged)).toHaveLength(41);
+    const beforeR78 = beforeR91.filter((p) => !R78_DATASHEETS.includes(p.datasheet as never));
     expect(beforeR78.filter((p) => p.flagged)).toHaveLength(35);
     expect(
       s.planted.filter((p) => R78_DATASHEETS.includes(p.datasheet as never) && p.flagged),
     ).toHaveLength(6);
-    // R62's floor still counts the 35 gaps planted before R69's datasheets, none of R78's.
-    const beforeR69 = s.planted.filter(
-      (p) =>
-        !R69_DATASHEETS.includes(p.datasheet as never) &&
-        !R78_DATASHEETS.includes(p.datasheet as never),
-    );
+    // R62's floor still counts the 35 gaps planted before R69's datasheets, none of the later.
+    const beforeR69 = beforeR78.filter((p) => !R69_DATASHEETS.includes(p.datasheet as never));
     expect(beforeR69).toHaveLength(35);
     expect(beforeR69.filter((p) => p.flagged)).toHaveLength(30);
     const report = reportLines(s, "simulated");
-    expect(report.lines).toContain("threshold F1 at least 39: met");
+    expect(report.lines).toContain("threshold F1 at least 45: met");
+    expect(report.lines).toContain("threshold F1 before R91 (R78's floor) at least 39: met");
     expect(report.lines).toContain("threshold F1 before R78 (R69's floor) at least 34: met");
     expect(report.lines).toContain("threshold F1 before R69 (R62's floor) at least 32: NOT MET");
     expect(report.exitCode).toBe(1);
