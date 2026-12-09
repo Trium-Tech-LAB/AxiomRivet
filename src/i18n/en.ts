@@ -5438,6 +5438,11 @@ export const en = {
         cost: "Cost of the calls: {low} to {high} {currency}, from the prices recorded for this model.",
         noCost: "No price is recorded for this model: no cost is shown.",
         nothingLeft: "Every fragment of these pieces was already examined with this model.",
+        cut: {
+          one: "{count} fragment is longer than {chars} characters: the model reads only its first {chars}, and the rest of it is examined by no run. Read it by hand.",
+          other:
+            "{count} fragments are longer than {chars} characters: the model reads only their first {chars}, and the rest of them is examined by no run. Read them by hand.",
+        },
         cap: "Cap on the calls of this run",
         confirm: "Confirm and start",
         running: "Run in progress: {calls} of {cap} calls made. Keep this screen open.",

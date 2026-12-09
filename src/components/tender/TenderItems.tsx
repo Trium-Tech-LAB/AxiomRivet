@@ -4,7 +4,7 @@
 // deployment's setting allows it, only proposes; a person validates or rejects. No amount.
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAction } from "@/components/use-action";
-import { type MessageKey, modelName, useDateFormat, useT } from "@/i18n";
+import { type MessageKey, modelName, useDateFormat, useLocale, useT } from "@/i18n";
 import { AMOUNT_MASK } from "@/lib/tender/amounts";
 import {
   TENDER_ITEM_FATES,
@@ -28,7 +28,7 @@ import type {
   OfferQuote,
   RunError,
 } from "@/lib/tender/items.server";
-import { TENDER_ITEM_KINDS, type TenderItemKind } from "@/lib/tender/kinds";
+import { SENT_FRAGMENT_CHARS, TENDER_ITEM_KINDS, type TenderItemKind } from "@/lib/tender/kinds";
 import {
   advanceOfferRunFn,
   decideOfferItemFn,
@@ -566,6 +566,7 @@ function AddForm({ projectId, view }: { projectId: string; view: OfferItemsView 
  */
 function ModelPanel({ projectId, view }: { projectId: string; view: OfferItemsView }) {
   const t = useT();
+  const locale = useLocale();
   const capId = useId();
   const date = useDateFormat({ dateStyle: "short", timeStyle: "short" });
   const router = useRouter();
@@ -581,6 +582,13 @@ function ModelPanel({ projectId, view }: { projectId: string; view: OfferItemsVi
   const [driving, setDriving] = useState(false);
   // One loop at a time, and a stop asked from this screen ends it between two batches.
   const loop = useRef({ running: false, stop: false });
+  // Leaving the screen pauses the run as a stop does: the batch under way ends, no other starts.
+  useEffect(
+    () => () => {
+      loop.current.stop = true;
+    },
+    [],
+  );
   const run = view.run;
   const open = run !== null && run.ended === null;
   const money = (n: number) => n.toFixed(n < 1 ? 3 : 2);
@@ -762,6 +770,13 @@ function ModelPanel({ projectId, view }: { projectId: string; view: OfferItemsVi
               examined: quote.examined,
             })}
           </span>
+          {quote.cut > 0 && (
+            <span data-testid="tender-items-quote-cut">
+              {t.plural("tender.items.model.cut", quote.cut, {
+                chars: SENT_FRAGMENT_CHARS.toLocaleString(locale),
+              })}
+            </span>
+          )}
           {quote.calls === 0 ? (
             <span>{t("tender.items.model.nothingLeft")}</span>
           ) : (

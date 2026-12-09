@@ -93,6 +93,22 @@ describe("an amount", () => {
     expect(maskPassageIn("Prix : ١٢٥٠٠ € HT.", "Prix : ١٢٥٠٠ €")).toBe(`Prix : ${AMOUNT_MASK}`);
   });
 
+  it("is masked whole when full-width and ASCII digits are mixed in it", () => {
+    const fw = (digits: string) =>
+      [...digits].map((d) => String.fromCharCode(0xff10 + Number(d))).join("");
+    expect(maskAmounts(`${fw("12")} 500 €`)).toBe(AMOUNT_MASK);
+    expect(maskAmounts(`Prix ${fw("12")} 500 € HT, livré`)).toBe(`Prix ${AMOUNT_MASK} HT, livré`);
+    expect(maskPassage(`${fw("12")} ${fw("500")}`, "", " €")).toBe(AMOUNT_MASK);
+    expect(maskPassage(`12 ${fw("500")}`, "Prix ", " € HT")).toBe(AMOUNT_MASK);
+  });
+
+  it("masks what any place makes an amount of, when places make different numbers one", () => {
+    // The first place makes 100 an amount, the second 200: neither is shown.
+    expect(maskPassageIn("€ 100 x 200 unités; 100 x 200 €", "100 x 200")).toBe(
+      `${AMOUNT_MASK} x ${AMOUNT_MASK}`,
+    );
+  });
+
   it("leaves no number in a whole fragment shown to be read", () => {
     const tab = String.fromCharCode(9);
     for (const text of [

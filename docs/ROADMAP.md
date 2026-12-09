@@ -2067,7 +2067,11 @@ As built (2026-12-09), the points this section left open:
   by the model; it is still only `proposed`, and its passage is still checked. A person's
   passage may be as short as three characters. A `retained` fate stays shown after its piece
   leaves the baseline. Whether the setting is on is readable by any signed-in account. One
-  page lists every item of the project.
+  page lists every item of the project. The model reads the first 6,000 characters of a
+  fragment: what a longer fragment writes after them is examined by no run, and the fragment
+  counts as examined. The quote says how many fragments of the chosen pieces are longer, for a
+  person to read their rest (review of 2026-12-09; reading a long fragment in parts would need a
+  scan per part).
 
 **Done when**: on the fabricated memo, quotes and consultation answers with planted items (an
 exclusion, a reserve, a variant, a supplier's condition), each is proposed with its passage and

@@ -137,6 +137,11 @@ describe("a stored passage as a screen shows it (R92b review)", () => {
     expect(shown).toContain("livraison comprise");
   });
 
+  it("masks what any place makes an amount of, when the fragment writes the passage twice", () => {
+    const shown = shownPassage("€ 100 x 200 unités; 100 x 200 €", "100 x 200");
+    expect(shown).not.toMatch(/100|200/);
+  });
+
   it("masks every number of a price table read as text, and only there", () => {
     const fragment = "CTA-01 double flux 1 u 48250 6 600 m3/h";
     expect(priceTableText("pricing_study", null, null)).toBe(true);

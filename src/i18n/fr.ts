@@ -5506,6 +5506,11 @@ export const fr: Messages = {
         cost: "Coût des appels : {low} à {high} {currency}, d'après les prix enregistrés pour ce modèle.",
         noCost: "Aucun prix n'est enregistré pour ce modèle : aucun coût n'est affiché.",
         nothingLeft: "Tous les fragments de ces pièces ont déjà été examinés avec ce modèle.",
+        cut: {
+          one: "{count} fragment dépasse {chars} caractères : le modèle n'en lit que les {chars} premiers, et la suite n'est examinée par aucun lancement. Lisez-la à la main.",
+          other:
+            "{count} fragments dépassent {chars} caractères : le modèle n'en lit que les {chars} premiers, et la suite n'est examinée par aucun lancement. Lisez-la à la main.",
+        },
         cap: "Plafond d'appels de ce lancement",
         confirm: "Confirmer et lancer",
         running: "Lancement en cours : {calls} appels faits sur {cap}. Gardez cet écran ouvert.",

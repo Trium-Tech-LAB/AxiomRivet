@@ -26,7 +26,12 @@ import {
   type TenderItemStatus,
 } from "./items";
 import { buildOfferItemsPrompt, OFFER_ITEMS_PROMPT_VERSION } from "./items-prompt";
-import type { TenderItemKind, TenderKind, TenderStanding } from "./kinds";
+import {
+  SENT_FRAGMENT_CHARS,
+  type TenderItemKind,
+  type TenderKind,
+  type TenderStanding,
+} from "./kinds";
 import { all, allIn, type Client, fragmentsAround } from "./reading.server";
 
 /** Calls made per request: the screen asks again while it stays open. */
@@ -523,6 +528,7 @@ async function scopeOf(supabase: Client, projectId: string, pieceIds: string[], 
   return {
     pieces: kinds.size,
     fragments: fragments.length,
+    all: fragments as RunFragment[],
     left: (fragments as RunFragment[]).filter((f) => !examined.has(f.id)),
     kinds,
   };
@@ -575,6 +581,9 @@ export async function quoteOfferItems(
     pieces: scope.pieces,
     fragments: scope.fragments,
     examined: scope.fragments - scope.left.length,
+    // The model reads a fragment's first SENT_FRAGMENT_CHARS only: what comes after is examined
+    // by no run, and the screen says how many fragments that leaves in part to a person.
+    cut: scope.all.filter((f) => f.text.length > SENT_FRAGMENT_CHARS).length,
     ...quoteOfferRun(sizes, price.data ?? null),
   };
 }

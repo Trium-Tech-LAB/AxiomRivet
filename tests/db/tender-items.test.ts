@@ -284,6 +284,7 @@ describe("a run of the model", () => {
       pieces: 3,
       fragments,
       examined: 0,
+      cut: 0,
       calls: fragments,
       cost: null,
     });
@@ -1079,5 +1080,21 @@ describe("a passage split from its amount's sign by a fragment boundary", () => 
     expect(entered?.source?.passage).toBe(
       `En option, la supervision est proposée pour ${AMOUNT_MASK}`,
     );
+  });
+});
+
+describe("a fragment longer than what the model reads", () => {
+  it("is counted on the quote, its rest examined by no run", async () => {
+    await setting(true);
+    const model = stub("stub-offer-long");
+    const last = Number(
+      ownerSql(`select max(ordinal) from public.tender_fragment where piece_id = '${memo}'`),
+    );
+    ownerSql(`insert into public.tender_fragment (project_id, piece_id, ordinal, text) values
+      ('${t.projectId}', '${memo}', ${last + 1}, repeat('Les essais sont inclus. ', 400))`);
+    const quoted = await quoteOfferItems(t.owner.db, t.projectId, [memo], model.resolve);
+    if (!quoted.ok) throw new Error(quoted.error);
+    expect(quoted.cut).toBe(1);
+    expect(model.sent).toEqual([]);
   });
 });
