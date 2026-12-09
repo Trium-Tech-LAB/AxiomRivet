@@ -80,12 +80,19 @@ function Reconciliation({ data }: { data: Data }) {
       }}
     />
   );
-  const whole = (list: LoadList) => feedback(projectId, list, null, null);
+  // A list as a whole is reported only when it was looked for: the balance side needs a balance.
+  const whole = (list: LoadList) =>
+    r.balanceRead || list === "not_sought" ? feedback(projectId, list, null, null) : undefined;
   const equipmentLabel = (e: { tag: string; designation: string; workPackageId: string }) =>
     [e.tag, e.designation, data.packages[e.workPackageId]].filter(Boolean).join(" · ");
   return (
     <>
       {!data.pattern && <p className="text-sm">{t("loads.noPattern")}</p>}
+      {!r.balanceRead && (
+        <p data-testid="loads-no-balance" className="text-sm">
+          {t("loads.noBalance")}
+        </p>
+      )}
       <section
         aria-label={t("loads.counts.title")}
         data-testid="loads-counts"
@@ -99,6 +106,9 @@ function Reconciliation({ data }: { data: Data }) {
           {t("loads.counts.notCompared", { count: c.notCompared })}
         </p>
         <p>{t("loads.counts.balance", { items: c.balanceItems, tagged: c.balanceTagged })}</p>
+        {c.notElectrical > 0 && (
+          <p>{t("loads.counts.notElectrical", { count: c.notElectrical })}</p>
+        )}
       </section>
       <GapList
         testId="loads-stated_not_in_balance"
@@ -126,8 +136,8 @@ function Reconciliation({ data }: { data: Data }) {
       >
         {r.powers_differ.map((p) => (
           <li
-            key={`${p.stated.id}-${p.balance.id}`}
-            data-testid={`load-${p.equipment.tag}`}
+            key={`${p.equipment.id}-${p.stated.id}-${p.balance.id}`}
+            data-testid={`load-${p.equipment.tag}-${p.balance.id}`}
             className="flex flex-col gap-1"
           >
             <span>{equipmentLabel(p.equipment)}</span>

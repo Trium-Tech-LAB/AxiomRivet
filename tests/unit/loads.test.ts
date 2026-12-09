@@ -6,6 +6,7 @@ import {
   type BalanceIn,
   type EquipmentIn,
   LOAD_LISTS,
+  namesElectricalPower,
   type PowerSource,
   reconcileLoads,
   sameValue,
@@ -33,6 +34,7 @@ const source = (id: string, value: string, unit: string, over: Partial<PowerSour
   value,
   unit,
   kind: (unit.toLowerCase().endsWith("va") ? "apparent_power" : "power") as PowerSource["kind"],
+  comparable: true,
   ...over,
 });
 const equipment = (tag: string, stated: PowerSource[], over: Partial<EquipmentIn> = {}) => ({
@@ -47,6 +49,7 @@ const equipment = (tag: string, stated: PowerSource[], over: Partial<EquipmentIn
 const balance = (id: string, text: string, value: string, unit = "kw"): BalanceIn => ({
   ...source(id, value, unit, { document: "BILAN A" }),
   text,
+  ownText: text,
   workPackageId: "ELE",
 });
 
@@ -63,6 +66,10 @@ const list = [
   equipment("CTA-04", [source("s5", "3", "kw")]),
   // States nothing: never looked for, never listed.
   equipment("CTA-05", []),
+  // Found only in a subtotal naming two tags: its power is not compared, nothing is listed.
+  equipment("CTA-06", [source("s6", "9", "kw")]),
+  // Its own power is not comparable (a note item naming several tags): found, not compared.
+  equipment("CTA-07", [source("s7", "5", "kw", { comparable: false })]),
 ];
 const items = [
   balance("b1", "Départ CTA-01", "7500", "w"),
@@ -72,12 +79,15 @@ const items = [
   balance("b5", "Éclairage niveau 1", "4"),
   // A balance tag on a line that states no power is on the list: not listed.
   balance("b6", "Départ CTA-05", "2"),
+  balance("b7", "Sous-total CTA-06 et CTA-08", "11"),
+  balance("b8", "Départ CTA-07", "6"),
+  balance("b9", "Départ CTA-08", "2"),
 ];
 const allTags = list.map((e) => e.tag);
 
 describe("R100 loads reconciliation", () => {
   it("lists each planted gap with its sources, and no other", () => {
-    const r = reconcileLoads(list, allTags, items, pattern);
+    const r = reconcileLoads(list, [...allTags, "CTA-08"], items, pattern, true, 2);
     expect(r.stated_not_in_balance.map((e) => e.tag)).toEqual(["VEX-03"]);
     expect(r.powers_differ.map((p) => [p.equipment.tag, p.stated.id, p.balance.id])).toEqual([
       ["VEX-02", "s2", "b2"],
@@ -85,25 +95,37 @@ describe("R100 loads reconciliation", () => {
     expect(r.balance_not_on_list.map((b) => [b.tag, b.item.id])).toEqual([["DSF-09", "b3"]]);
     expect(r.not_sought.map((e) => e.tag)).toEqual(["PAC-01"]);
     expect(r.counts).toEqual({
-      stating: 5,
-      found: 3,
+      stating: 7,
+      found: 5,
       sameValue: 1,
-      notCompared: 1,
-      balanceItems: 6,
-      balanceTagged: 5,
+      notCompared: 3,
+      notElectrical: 2,
+      balanceItems: 9,
+      balanceTagged: 8,
     });
+    expect(r.balanceRead).toBe(true);
   });
 
   it("without a pattern reads no tag: every equipment stating a power is not looked for", () => {
-    const r = reconcileLoads(list, allTags, items, null);
+    const r = reconcileLoads(list, allTags, items, null, true);
     expect(r.not_sought.map((e) => e.tag)).toEqual([
       "CTA-01",
       "VEX-02",
       "VEX-03",
       "PAC-01",
       "CTA-04",
+      "CTA-06",
+      "CTA-07",
     ]);
     expect([r.stated_not_in_balance, r.powers_differ, r.balance_not_on_list]).toEqual([[], [], []]);
+  });
+
+  it("without a power balance the reader reads, looks for nothing in it and lists nothing missing", () => {
+    const r = reconcileLoads(list, allTags, [], pattern, false);
+    expect(r.balanceRead).toBe(false);
+    expect([r.stated_not_in_balance, r.powers_differ, r.balance_not_on_list]).toEqual([[], [], []]);
+    expect(r.not_sought.map((e) => e.tag)).toEqual(["PAC-01"]);
+    expect(r.counts.found).toBe(0);
   });
 
   it("compares written values exactly, never an active with an apparent power", () => {
@@ -113,9 +135,25 @@ describe("R100 loads reconciliation", () => {
   });
 
   it("finds a line's own tag in a note's text as the database does, without the pattern", () => {
-    expect(textNamesTag("PAC 01 puissance 12 kW", "PAC01")).toBe(true);
-    expect(textNamesTag("Départ pac-01", "PAC01")).toBe(true);
-    expect(textNamesTag("XPAC-01 et PAC-012", "PAC01")).toBe(false);
+    expect(textNamesTag("PAC 01 puissance 12 kW", "PAC-01")).toBe(true);
+    expect(textNamesTag("Départ pac-01", "PAC-01")).toBe(true);
+    expect(textNamesTag("Départ PAC01", "PAC-01")).toBe(true);
+    expect(textNamesTag("XPAC-01 et PAC-012", "PAC-01")).toBe(false);
+    // A number after the tag is never glued onto it, a non-breaking hyphen reads as "-".
+    expect(textNamesTag("CTA-01 7,5 kW", "CTA-01")).toBe(true);
+    expect(textNamesTag("VEX-02 1 200 W", "VEX-02")).toBe(true);
+    expect(textNamesTag("VEX-02 1 200 W", "VEX-021")).toBe(false);
+    expect(textNamesTag("Départ CTA\u201101", "CTA-01")).toBe(true);
+    // A tag joined to another word by "-", "_" or "." does not stand apart.
+    expect(textNamesTag("CTA-01-B et X.CTA-01", "CTA-01")).toBe(false);
+  });
+
+  it("reads a watt as electrical only when the text names an electrical power", () => {
+    expect(namesElectricalPower("Puissance absorbée", "power")).toBe(true);
+    expect(namesElectricalPower("Puissance moteur", "power")).toBe(true);
+    expect(namesElectricalPower("Puissance de chauffage", "power")).toBe(false);
+    expect(namesElectricalPower("Puissance frigorifique", "power")).toBe(false);
+    expect(namesElectricalPower("Puissance", "apparent_power")).toBe(true);
   });
 
   it("keeps the feedback lists in step and labels every list in both languages", () => {

@@ -42,18 +42,32 @@ for (const locale of ["en", "fr"] as const) {
     await expect(page.getByTestId("fire-safety")).toContainText(t("checks.fireSafetyLine"));
 
     const list = (name: string) => page.getByTestId(`loads-${name}`);
-    await expect(list("stated_not_in_balance").getByRole("listitem")).toHaveCount(1);
+    await expect(list("stated_not_in_balance").getByRole("listitem")).toHaveCount(2);
     await expect(list("stated_not_in_balance")).toContainText("VEX-03");
-    const differ = list("powers_differ").getByTestId("load-VEX-02");
-    await expect(differ).toContainText("1.1 kW");
-    await expect(differ).toContainText("1.5 kW");
-    await expect(differ).toContainText("NDC-ELE-BIL A");
+    await expect(list("stated_not_in_balance")).toContainText("VEX-04");
+    const differ = list("powers_differ").locator('[data-testid^="load-VEX-02-"]');
+    await expect(differ).toHaveCount(2);
+    await expect(differ.first()).toContainText("1.1 kW");
+    await expect(differ.first()).toContainText("1.5 kW");
+    await expect(differ.first()).toContainText("NDC-ELE-BIL A");
+    await expect(differ.nth(1)).toContainText("0,55 kW");
     await expect(list("balance_not_on_list")).toContainText("DSF-09");
     await expect(list("not_sought")).toContainText("PAC-01");
     // What is found is counted, never listed: CTA-01 is in no list.
     await expect(page.getByTestId("loads-counts")).toContainText(
       t("loads.counts.sameValue", { count: 1 }),
     );
-    await expect(page.getByTestId("load-CTA-01")).toHaveCount(0);
+    await expect(page.getByTestId("loads-counts")).toContainText(
+      t("loads.counts.notElectrical", { count: 1 }),
+    );
+    await expect(page.locator('[data-testid^="load-CTA-01"]')).toHaveCount(0);
+    await expect(page.getByTestId("loads-no-balance")).toHaveCount(0);
+
+    // An account that reads no power balance is told so; an empty list never reads as no gap.
+    await signIn(page, locale, project.limited);
+    await page.goto(`/projects/${project.projectId}/loads`);
+    await expect(page.getByTestId("loads-no-balance")).toHaveText(t("loads.noBalance"));
+    await expect(list("stated_not_in_balance")).toContainText(t("loads.lists.empty"));
+    await expect(list("not_sought")).toContainText("PAC-01");
   });
 }

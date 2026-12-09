@@ -10,8 +10,10 @@ import { all, allIn, currentDocuments, currentPattern } from "../tags/tags.serve
 import {
   type BalanceIn,
   type EquipmentIn,
+  namesElectricalPower,
   type PowerSource,
   reconcileLoads,
+  tagsIn,
   textNamesTag,
 } from "./reconcile";
 
@@ -69,12 +71,20 @@ export async function loadsOverview(db: Client, projectId: string) {
   ]);
 
   // The current version of each item of a current note, validated by a person, stating a power.
+  // A watt is also a heating or cooling capacity: an item of another trade whose quantity does not
+  // name an electrical power is set aside and counted. A power balance's powers are electrical.
+  let notElectrical = 0;
   const note = new Map(notes.map((n) => [n.id, n]));
   const latest = new Map(items.map((i) => [i.item_id, i]));
+  const balanceRead = notes.some((n) => electrical(n.workPackageId));
   const powers = [...latest.values()].flatMap((i) => {
     const n = note.get(i.document_id);
     const kind = powerKind(i.unit);
     if (i.status !== "validated" || !n || !kind || !i.unit) return [];
+    if (!electrical(n.workPackageId) && !namesElectricalPower(i.quantity, kind)) {
+      notElectrical += 1;
+      return [];
+    }
     const source: PowerSource = {
       origin: "note",
       id: i.id,
@@ -85,11 +95,13 @@ export async function loadsOverview(db: Client, projectId: string) {
       value: i.value,
       unit: i.unit,
       kind,
+      comparable: true,
     };
     return [
       {
         ...source,
         text: [i.quantity, i.passage, ...i.inputs].join("\n"),
+        ownText: [i.quantity, i.passage].join("\n"),
         workPackageId: n.workPackageId,
       },
     ];
@@ -112,22 +124,54 @@ export async function loadsOverview(db: Client, projectId: string) {
       .range(from, to),
   );
   const documentOf = new Map(fragments.map((f) => [f.id, f.document_id]));
-  const inputs = await allIn([...documentOf.keys()], (chunk, from, to) =>
+  // The checks with an input citing a current datasheet, then the current input of each name of
+  // those checks: kept only when it is validated and still cites a current datasheet.
+  const cited = await allIn([...documentOf.keys()], (chunk, from, to) =>
+    db.from("check_input").select("check_id").in("fragment_id", chunk).order("seq").range(from, to),
+  );
+  const checkIds = [...new Set(cited.map((i) => i.check_id))];
+  const [inputs, checks] = await Promise.all([
+    allIn(checkIds, (chunk, from, to) =>
+      db
+        .from("current_check_input")
+        .select("id, check_id, name, label, seq, status, value, unit, fragment_id, passage")
+        .in("check_id", chunk)
+        .order("seq")
+        .range(from, to),
+    ),
+    allIn(checkIds, (chunk, from, to) =>
+      db
+        .from("rule_check")
+        .select("id, requirement_id")
+        .in("id", chunk)
+        .order("id")
+        .range(from, to),
+    ),
+  ]);
+  const requirementOf = new Map(checks.map((c) => [c.id, c.requirement_id]));
+  const versions = await allIn([...new Set(requirementOf.values())], (chunk, from, to) =>
     db
-      .from("check_input")
-      .select("id, check_id, name, seq, status, value, unit, fragment_id, passage")
-      .in("fragment_id", chunk)
+      .from("requirement_version")
+      .select("requirement_id, text, seq")
+      .in("requirement_id", chunk)
+      .eq("status", "validated")
       .order("seq")
       .range(from, to),
   );
-  const currentInput = new Map(inputs.map((i) => [`${i.check_id}|${i.name}`, i]));
+  const requirementText = new Map(versions.map((v) => [v.requirement_id, v.text]));
   const sheetPowers = new Map<string, PowerSource[]>();
-  for (const i of currentInput.values()) {
+  for (const i of inputs) {
     const kind = powerKind(i.unit);
     const documentId = i.fragment_id ? documentOf.get(i.fragment_id) : undefined;
     const d = documentId ? sheet.get(documentId) : undefined;
     if (i.status !== "validated" || !kind || !d || !i.fragment_id || !i.passage) continue;
-    if (!i.value || !i.unit) continue;
+    if (!i.value || !i.unit || !i.check_id || !i.id) continue;
+    const requirement = requirementOf.get(i.check_id);
+    const text = [requirement ? requirementText.get(requirement) : "", i.label ?? ""].join("\n");
+    if (!namesElectricalPower(text, kind)) {
+      notElectrical += 1;
+      continue;
+    }
     sheetPowers.set(d.entryId, [
       ...(sheetPowers.get(d.entryId) ?? []),
       {
@@ -140,6 +184,7 @@ export async function loadsOverview(db: Client, projectId: string) {
         value: i.value,
         unit: i.unit,
         kind,
+        comparable: true,
       },
     ]);
   }
@@ -149,21 +194,32 @@ export async function loadsOverview(db: Client, projectId: string) {
     .filter((q) => !electrical(q.work_package_id))
     .map((q) => {
       const line = lineOf.get(q.id);
-      // A note of its own package naming its tag, as the database reads a tag in a text.
-      const key = q.tag.toUpperCase().replace(/[-_./ ]/g, "");
-      const fromNotes = powers.filter(
-        (p) => p.workPackageId === q.work_package_id && textNamesTag(p.text, key),
-      );
-      const fromSheet = line?.datasheet_entry_id
+      // A note of its own package naming its tag, as the database reads a tag in a text. An item
+      // naming several tags (a subtotal) is not compared.
+      const fromNotes = powers
+        .filter((p) => p.workPackageId === q.work_package_id && textNamesTag(p.text, q.tag))
+        .map((p) => ({
+          ...p,
+          comparable: pattern === null || tagsIn(p.ownText, pattern).length === 1,
+        }));
+      // Several powers of one dimension from one datasheet: which is this line's is not known.
+      const sheetOwn = line?.datasheet_entry_id
         ? (sheetPowers.get(line.datasheet_entry_id) ?? [])
         : [];
+      const fromSheet = sheetOwn.map((p) => ({
+        ...p,
+        comparable: sheetOwn.filter((o) => o.kind === p.kind).length === 1,
+      }));
       return {
         id: q.id,
         tag: q.tag,
         designation: line?.designation ?? "",
         workPackageId: q.work_package_id,
         fireSafety: FIRE_SAFETY_TRADES.has(tradeOf.get(q.work_package_id) ?? ""),
-        stated: [...fromNotes.map(({ text: _text, workPackageId: _wp, ...s }) => s), ...fromSheet],
+        stated: [
+          ...fromNotes.map(({ text: _text, ownText: _own, workPackageId: _wp, ...s }) => s),
+          ...fromSheet,
+        ],
       };
     })
     .sort((a, b) => a.tag.localeCompare(b.tag));
@@ -176,6 +232,8 @@ export async function loadsOverview(db: Client, projectId: string) {
       equipment.map((q) => q.tag),
       balance,
       pattern,
+      balanceRead,
+      notElectrical,
     ),
   };
 }

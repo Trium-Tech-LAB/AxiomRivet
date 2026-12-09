@@ -3212,6 +3212,8 @@ export const en = {
     fireSafety:
       "The equipment of a smoke control, fire detection or sprinkler package is listed the same way: possible gaps only.",
     external: "The reconciliation is read by the contractor's accounts on this project.",
+    noBalance:
+      "You read no current note of an electrical power package: nothing is looked for in the power balance.",
     noPattern:
       "No tag pattern is set for this project: no tag is read, every equipment stating a power is listed as not looked for.",
     origins: { note: "note", datasheet: "datasheet" },
@@ -3220,15 +3222,18 @@ export const en = {
       title: "Counted",
       stating: "{count} equipment of other trades stating a power",
       found: "{count} named in the power balance",
-      sameValue: "{count} with the same written power",
-      notCompared: "{count} found but not compared (no power of the same kind)",
+      sameValue: "{count} with the same written power (not listed: possible gaps only)",
+      notCompared:
+        "{count} found but not compared (no power of the same kind, or a power shared by several tags)",
+      notElectrical:
+        "{count} powers in W or kW set aside: the item or the requirement does not name an electrical power (absorbed, electrical, motor, supply)",
       balance: "{items} power balance items, {tagged} naming a tag",
     },
     lists: {
-      empty: "None listed.",
+      empty: "Nothing listed by this comparison, which does not mean that there is no gap.",
       stated_not_in_balance: "Stating a power, not named in the power balance",
       powers_differ: "Written powers that differ",
-      balance_not_on_list: "Named in the power balance, not on the equipment list",
+      balance_not_on_list: "Named in the power balance, not on the equipment list you read",
       not_sought: "Tag the project's pattern cannot read: not looked for",
     },
   },

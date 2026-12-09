@@ -11,8 +11,10 @@
 -- feedback on one of its items or on a list as a whole, as R27, R61 and R68 take it. Like theirs,
 -- the items are computed when read and are not drawn by the sampled audit (evals/AUDIT.md).
 
+-- Fire safety: its items include smoke control, fire detection and sprinkler equipment, so
+-- until a person's recorded review it lists possible gaps only and never says that none is found.
 insert into public.validation_subject (kind, key, version, fire_safety, enabled) values
-  ('feature', 'trade_loads_reconciliation', 1, false, true);
+  ('feature', 'trade_loads_reconciliation', 1, true, true);
 
 alter table public.feedback drop constraint feedback_detail_computed;
 alter table public.feedback add constraint feedback_detail_computed
@@ -51,10 +53,10 @@ $$;
 -- The database checks that what is reported is something the caller reads:
 --   stated_not_in_balance, not_sought: the anchor is a piece of equipment the caller reads, of a
 --     package that is not an electrical power one, and the tag is its own;
---   powers_differ: the same, and the item (zone_id) is a validated note item of a document of an
---     electrical power package that the caller reads, naming the tag;
+--   powers_differ: the same, and the item (zone_id) is the current version, validated, of a note
+--     item of a document of an electrical power package that the caller reads, naming the tag;
 --   balance_not_on_list: the anchor is such a note item, naming the tag, and no piece of
---     equipment of the project has that tag.
+--     equipment the caller reads has that tag (a limited account reads only its packages' lines).
 -- Whether the item is in the list as the screen computed it is not recomputed here: the server
 -- reads the pattern and the notes; the report keeps what was shown.
 create function public.send_loads_feedback(
@@ -67,7 +69,7 @@ language plpgsql security definer set search_path = '' as $$
 declare
   v_uuid constant text := '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
   v_list text := p_locator ->> 'list';
-  v_tag text := p_locator ->> 'tag';
+  v_tag text := upper(p_locator ->> 'tag');
   v_key text;
   v_item uuid;
   v_project uuid;
@@ -98,12 +100,14 @@ begin
   elsif v_list = 'balance_not_on_list' then
     select i.project_id into v_project from public.note_item i
     where i.id = p_anchor_id and i.status = 'validated'
+      and not exists (select 1 from public.note_item n where n.item_id = i.item_id and n.seq > i.seq)
       and public.can_read_document(i.document_id)
       and public.document_in_trade(i.document_id, 'electrical_power')
       and public.text_names_tag(concat_ws(' ', i.quantity, i.passage,
-        array_to_string(i.inputs, ' ')), v_key);
+        array_to_string(i.inputs, ' ')), v_tag);
     if v_project is null or v_item is not null or exists (
-        select 1 from public.equipment q where q.project_id = v_project and q.tag_key = v_key) then
+        select 1 from public.equipment q where q.project_id = v_project and q.tag_key = v_key
+          and public.reads_equipment(q.id)) then
       raise exception 'result not found' using errcode = 'insufficient_privilege';
     end if;
   else
@@ -118,10 +122,12 @@ begin
     if (v_list = 'powers_differ') <> (v_item is not null) or (v_item is not null and not exists (
         select 1 from public.note_item i
         where i.id = v_item and i.project_id = v_project and i.status = 'validated'
+          and not exists (select 1 from public.note_item n
+            where n.item_id = i.item_id and n.seq > i.seq)
           and public.can_read_document(i.document_id)
           and public.document_in_trade(i.document_id, 'electrical_power')
           and public.text_names_tag(concat_ws(' ', i.quantity, i.passage,
-            array_to_string(i.inputs, ' ')), v_equipment.tag_key))) then
+            array_to_string(i.inputs, ' ')), v_equipment.tag))) then
       raise exception 'result not found' using errcode = 'insufficient_privilege';
     end if;
   end if;

@@ -3254,6 +3254,8 @@ export const fr: Messages = {
     fireSafety:
       "Les équipements d'un lot désenfumage, détection incendie ou sprinklage sont listés de la même façon : écarts possibles seulement.",
     external: "Le rapprochement est lu par les comptes de l'entreprise sur ce projet.",
+    noBalance:
+      "Vous ne lisez aucune note en vigueur d'un lot courants forts : rien n'est cherché dans le bilan de puissance.",
     noPattern:
       "Aucun modèle de repère n'est défini pour ce projet : aucun repère n'est lu, chaque équipement annonçant une puissance est listé comme non cherché.",
     origins: { note: "note", datasheet: "fiche technique" },
@@ -3262,15 +3264,19 @@ export const fr: Messages = {
       title: "Comptés",
       stating: "{count} équipements d'autres lots annonçant une puissance",
       found: "{count} nommés dans le bilan de puissance",
-      sameValue: "{count} avec la même puissance écrite",
-      notCompared: "{count} trouvés mais non comparés (aucune puissance de même nature)",
+      sameValue: "{count} avec la même puissance écrite (non listés : écarts possibles seulement)",
+      notCompared:
+        "{count} trouvés mais non comparés (aucune puissance de même nature, ou une puissance commune à plusieurs repères)",
+      notElectrical:
+        "{count} puissances en W ou kW mises à part : l'élément ou l'exigence ne nomme pas une puissance électrique (absorbée, électrique, moteur, alimentation)",
       balance: "{items} éléments de bilan de puissance, {tagged} nommant un repère",
     },
     lists: {
-      empty: "Aucun listé.",
+      empty: "Rien de listé par ce rapprochement, ce qui ne veut pas dire qu'il n'y a aucun écart.",
       stated_not_in_balance: "Puissance annoncée, absent du bilan de puissance",
       powers_differ: "Puissances écrites différentes",
-      balance_not_on_list: "Nommé dans le bilan de puissance, absent de la liste des équipements",
+      balance_not_on_list:
+        "Nommé dans le bilan de puissance, absent de la liste des équipements que vous lisez",
       not_sought: "Repère illisible par le modèle du projet : non cherché",
     },
   },

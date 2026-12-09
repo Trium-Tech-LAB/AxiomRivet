@@ -31,6 +31,11 @@ export type PowerSource = {
   value: string;
   unit: string;
   kind: PowerKind;
+  /**
+   * Whether it is compared: false when its text names several tags (a subtotal, "2 x 0,37 kW")
+   * or when the line receives several powers of one kind from its datasheet. Still counted.
+   */
+  comparable: boolean;
 };
 
 export type EquipmentIn = {
@@ -44,8 +49,12 @@ export type EquipmentIn = {
   stated: PowerSource[];
 };
 
-/** A validated item of a power balance note, with the text the tags are read in. */
-export type BalanceIn = PowerSource & { text: string; workPackageId: string };
+/**
+ * A validated item of a power balance note: `text` (quantity, passage and inputs) is where a tag
+ * is found, `ownText` (quantity and passage) where it must be the only tag for its power to be
+ * compared.
+ */
+export type BalanceIn = PowerSource & { text: string; ownText: string; workPackageId: string };
 
 export const LOAD_LISTS = [
   "stated_not_in_balance",
@@ -59,6 +68,8 @@ export type BalanceTag = { item: BalanceIn; tag: string };
 export type PowerPair = { equipment: EquipmentIn; stated: PowerSource; balance: BalanceIn };
 
 export type LoadReconciliation = {
+  /** The reader reads a current note of an electrical power package: else nothing is sought. */
+  balanceRead: boolean;
   /** An equipment stating a power whose tag no balance item names. */
   stated_not_in_balance: EquipmentIn[];
   /** A tag a balance item names that is on no line of the equipment list. */
@@ -76,6 +87,8 @@ export type LoadReconciliation = {
     sameValue: number;
     /** Found, but no stated power has a balance power of its dimension to compare with. */
     notCompared: number;
+    /** Stated powers set aside: W or kW the item or the requirement does not name electrical. */
+    notElectrical: number;
     /** Balance items of the electrical power packages, and those naming a tag. */
     balanceItems: number;
     balanceTagged: number;
@@ -91,15 +104,34 @@ export function sameValue(a: PowerSource, b: PowerSource): boolean | null {
   return x[0] * y[1] === y[0] * x[1];
 }
 
+const TAG = /^[A-Z][A-Z0-9]{0,9}[-_./ ]?[0-9]{1,6}[A-Z]{0,2}$/;
+
 /**
- * Whether a text names the tag of key `key` (separators removed), as the database's
- * public.text_names_tag reads it: no pattern needed, the line's own tag is known.
+ * Whether a text names a line's tag, as the database's public.text_names_tag reads it (R22b,
+ * R21's rules): dash look-alikes read as "-", the separator optional between the prefix and the
+ * number only, the tag standing apart. No pattern is needed: the line's own tag is known.
  */
-export function textNamesTag(text: string, key: string): boolean {
-  if (!/^[A-Z0-9]+$/.test(key)) return false;
-  const folded = text.toUpperCase().replace(/([A-Z0-9])[-_./ ]([0-9])/g, "$1$2");
-  return new RegExp(`(^|[^A-Z0-9])${key}($|[^A-Z0-9])`).test(folded);
+export function textNamesTag(text: string, tag: string): boolean {
+  const written = tag.toUpperCase();
+  if (!TAG.test(written)) return false;
+  const prefix = written.replace(/[-_./ ]?[0-9]+[A-Z]{0,2}$/, "");
+  const number = /[0-9]+[A-Z]{0,2}$/.exec(written)?.[0] ?? "";
+  const plain = text.toUpperCase().replace(/[\u2010-\u2015\u2212]/g, "-");
+  return new RegExp(
+    `(?<![\\p{L}\\p{N}]|[\\p{L}\\p{N}][-_.])${prefix}[-_./ ]?${number}(?![\\p{L}\\p{N}]|[-_.][\\p{L}\\p{N}])`,
+    "u",
+  ).test(plain);
 }
+
+/**
+ * Whether a note item or a requirement names an electrical power. A watt or kilowatt is also the
+ * unit of a heating or cooling capacity: only one named absorbed, electrical, input or of a motor
+ * is read as electrical. A volt-ampere always is.
+ */
+export const ELECTRICAL_TERMS =
+  /absorb|[ée]lectri|electric|moteur|motor|input power|puissance d'entr[ée]e|alimentation/i;
+export const namesElectricalPower = (text: string, kind: PowerKind) =>
+  kind === "apparent_power" || ELECTRICAL_TERMS.test(text);
 
 /** The tags a text names, as keys (separators removed), read with the project's pattern. */
 export const tagsIn = (text: string, pattern: TagPattern) => [
@@ -116,9 +148,12 @@ export function reconcileLoads(
   allTags: string[],
   balance: BalanceIn[],
   pattern: TagPattern | null,
+  balanceRead: boolean,
+  notElectrical = 0,
 ): LoadReconciliation {
   const stating = equipment.filter((e) => e.stated.length > 0);
   const out: LoadReconciliation = {
+    balanceRead,
     stated_not_in_balance: [],
     balance_not_on_list: [],
     powers_differ: [],
@@ -128,6 +163,7 @@ export function reconcileLoads(
       found: 0,
       sameValue: 0,
       notCompared: 0,
+      notElectrical,
       balanceItems: balance.length,
       balanceTagged: 0,
     },
@@ -137,7 +173,9 @@ export function reconcileLoads(
     for (const b of balance) {
       const keys = tagsIn(b.text, pattern);
       if (keys.length > 0) out.counts.balanceTagged += 1;
-      for (const k of keys) byKey.set(k, [...(byKey.get(k) ?? []), b]);
+      // Its power is compared only when it is the power of one tag: never a subtotal's.
+      const own = { ...b, comparable: b.comparable && tagsIn(b.ownText, pattern).length === 1 };
+      for (const k of keys) byKey.set(k, [...(byKey.get(k) ?? []), own]);
     }
   for (const e of stating) {
     const read = canonical(e.tag, pattern);
@@ -145,6 +183,8 @@ export function reconcileLoads(
       out.not_sought.push(e);
       continue;
     }
+    // No power balance the reader reads: nothing is looked for in it, nothing is listed missing.
+    if (!balanceRead) continue;
     const items = byKey.get(tagKey(read)) ?? [];
     if (items.length === 0) {
       out.stated_not_in_balance.push(e);
@@ -154,7 +194,8 @@ export function reconcileLoads(
     let compared = false;
     let differs = false;
     for (const s of e.stated) {
-      const same = items.filter((b) => b.kind === s.kind);
+      if (!s.comparable) continue;
+      const same = items.filter((b) => b.kind === s.kind && b.comparable);
       if (same.length === 0) continue;
       const results = same.map((b) => sameValue(s, b));
       if (results.some((r) => r !== null)) compared = true;
@@ -171,7 +212,7 @@ export function reconcileLoads(
     if (!compared) out.counts.notCompared += 1;
     else if (!differs) out.counts.sameValue += 1;
   }
-  // Balance tags on no line of the list, of any trade.
+  // Balance tags on no line of the list the reader reads, of any trade.
   const listed = new Set(
     allTags.map((t) => canonical(t, pattern)).flatMap((t) => (t ? [tagKey(t)] : [])),
   );
