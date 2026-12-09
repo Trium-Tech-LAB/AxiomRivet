@@ -4,10 +4,16 @@
 // set. The tool counts days: it never says who is liable for a delay nor what the contract grants.
 
 import type { Level } from "../register/calibration";
-import { type RegisterRow, statusOf } from "../register/rank";
+import type { RegisterRow } from "../register/rank";
 
 /** Where the review duration used comes from, as the list and the export name it. */
-export const REVIEW_SOURCES = ["contract", "entered", "calibrated", "override"] as const;
+export const REVIEW_SOURCES = [
+  "contract",
+  "entered",
+  "calibrated",
+  "override",
+  "document",
+] as const;
 export type ReviewSource = (typeof REVIEW_SOURCES)[number];
 
 const CALIBRATED_LEVELS: readonly Level[] = ["scope", "kind", "computed"];
@@ -16,7 +22,9 @@ const CALIBRATED_LEVELS: readonly Level[] = ["scope", "kind", "computed"];
 export function reviewSourceOf(level: Level): ReviewSource | null {
   if (level === "contract") return "contract";
   if (level === "entered") return "entered";
-  if (level === "entry" || level === "override") return "override";
+  // A person's value for a package and kind, or for this one document (R40).
+  if (level === "override") return "override";
+  if (level === "entry") return "document";
   if (CALIBRATED_LEVELS.includes(level)) return "calibrated";
   return null;
 }
@@ -26,6 +34,8 @@ export type AwaitedIn = {
   entryId: string;
   code: string;
   title: string;
+  /** The register kind, which with the package locates a calibrated duration (R40). */
+  kind: string;
   workPackageId: string | null;
   index: string | null;
   depositedOn: string | null;
@@ -60,18 +70,19 @@ export const daysBetween = (from: string, to: string) => Math.round((time(to) - 
 
 /**
  * The indices of the register that wait for the project manager's return: the current index is
- * deposited and no return of it is recorded (step `visa`, held by the project manager), unless a
- * person recorded the document as validated.
+ * deposited and no return of it is recorded (step `visa`, held by the project manager). A status a
+ * person recorded on the entry is not read: it may date from an earlier index.
  */
 export function awaitedReturns(
   rows: (RegisterRow & { reviewDays: number | null; reviewLevel: Level })[],
 ): AwaitedIn[] {
   return rows
-    .filter((r) => r.step === "visa" && statusOf(r) !== "validated")
+    .filter((r) => r.step === "visa")
     .map((r) => ({
       entryId: r.entryId,
       code: r.code,
       title: r.title,
+      kind: r.kind,
       workPackageId: r.workPackageId,
       index: r.index,
       depositedOn: r.depositedOn,

@@ -191,6 +191,7 @@ function input(over: Partial<SteeringInput> = {}): SteeringInput {
         entryId: "d2",
         code: "N-2",
         title: "Note B",
+        kind: "drawing",
         workPackageId: "B",
         index: "B",
         depositedOn: "2026-05-26",

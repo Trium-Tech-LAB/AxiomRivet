@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useHydrated } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
+import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useLocale, useT } from "@/i18n";
@@ -158,12 +159,22 @@ function OverdueLine({
         {t("lateReturns.line", {
           index: r.index ?? t("lateReturns.noIndex"),
           deposited: day(r.depositedOn),
-          days: r.reviewDays,
+          duration: t.plural("lateReturns.duration", r.reviewDays),
           source: t(`lateReturns.sources.${r.source}`),
           due: day(r.dueOn),
         })}
         {r.indicative && ` · ${t("lateReturns.indicative")}`}
       </p>
+      {r.indicative && (
+        // The duration is a calibrated value nobody validated: feedback goes to that value (R40).
+        <FeedbackButton
+          computed={{
+            kind: "duration_value",
+            anchorId: projectId,
+            locator: { duration: "client_review", kind: r.kind, work_package_id: r.workPackageId },
+          }}
+        />
+      )}
     </li>
   );
 }

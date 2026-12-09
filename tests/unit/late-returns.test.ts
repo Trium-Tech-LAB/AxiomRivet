@@ -20,6 +20,7 @@ const TODAY = "2026-06-15";
 const awaited = (over: Partial<AwaitedIn> & { entryId: string }): AwaitedIn => ({
   code: over.entryId.toUpperCase(),
   title: `Plan ${over.entryId}`,
+  kind: "drawing",
   workPackageId: "wp-A",
   index: "A",
   depositedOn: "2026-05-20",
@@ -74,7 +75,7 @@ describe("R95 late review returns", () => {
     expect(reviewSourceOf("contract")).toBe("contract");
     expect(reviewSourceOf("entered")).toBe("entered");
     expect(reviewSourceOf("override")).toBe("override");
-    expect(reviewSourceOf("entry")).toBe("override");
+    expect(reviewSourceOf("entry")).toBe("document");
     for (const level of ["scope", "kind", "computed"] as const)
       expect(reviewSourceOf(level)).toBe("calibrated");
     expect(reviewSourceOf("none")).toBeNull();
@@ -83,7 +84,7 @@ describe("R95 late review returns", () => {
     expect(lateReturns(calibrated, TODAY, true).overdue[0]?.indicative).toBe(false);
   });
 
-  it("takes only the indices deposited and awaiting their return", () => {
+  it("takes every index deposited and awaiting its return, whatever status was recorded before", () => {
     const row = (entryId: string, over: Partial<RegisterRow>) =>
       ({
         entryId,
@@ -104,9 +105,10 @@ describe("R95 late review returns", () => {
         row("visa", {}),
         row("returned", { step: "code" }),
         row("drafting", { step: "drafting" }),
+        // A status recorded on the entry for an earlier index does not hide the new one.
         row("recorded", { recordedStatus: "validated" }),
       ]).map((a) => a.entryId),
-    ).toEqual(["visa"]);
+    ).toEqual(["visa", "recorded"]);
   });
 });
 

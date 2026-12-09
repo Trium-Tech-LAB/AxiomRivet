@@ -315,12 +315,14 @@ function Figures({ data }: { data: Data }) {
 /** R95: the days of a late review return, and where its review duration comes from. */
 function ReviewDetail({ review: r }: { review: ReviewLine }) {
   const t = useT();
+  const date = new Intl.DateTimeFormat(useLocale(), { dateStyle: "short", timeZone: "UTC" });
   return (
     <span className="text-muted-foreground" data-testid="review-detail">
       {[
         t("lateReturns.short", {
           index: r.index ?? t("lateReturns.noIndex"),
-          days: r.reviewDays,
+          deposited: r.depositedOn ? date.format(new Date(`${r.depositedOn}T00:00:00Z`)) : "",
+          duration: t.plural("lateReturns.duration", r.reviewDays),
           source: t(`lateReturns.sources.${r.source}`),
         }),
         t.plural("lateReturns.daysOver", r.daysOver),
