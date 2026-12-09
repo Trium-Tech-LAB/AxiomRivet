@@ -80,6 +80,19 @@ test("model settings: administrators only, save, test connection, back to the en
   await page.getByRole("button", { name: t("modelSettings.test") }).click();
   await expect(page.getByTestId("test-result")).toHaveText(/simulated/);
 
+  // Audit of 1.7 (J5): the price a review quote reads is recorded here, a comma accepted.
+  const priced = `e2e-priced-${randomUUID().slice(0, 8)}`;
+  await page.getByLabel(t("modelSettings.prices.model")).fill(priced);
+  await page.getByLabel(t("modelSettings.prices.input")).fill("0,25");
+  await page.getByLabel(t("modelSettings.prices.output")).fill("1.5");
+  await page.getByRole("button", { name: t("modelSettings.prices.record") }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: t("modelSettings.prices.recorded") }),
+  ).toBeVisible();
+  await expect(
+    page.getByTestId("model-prices").getByRole("row").filter({ hasText: priced }),
+  ).toContainText(/0\.25.*1\.5.*USD/);
+
   // The shared database keeps every row: leave it with no cap, on the environment variables.
   await page.getByLabel(t("modelSettings.cap")).fill("");
   await page.getByRole("button", { name: t("modelSettings.save") }).click();

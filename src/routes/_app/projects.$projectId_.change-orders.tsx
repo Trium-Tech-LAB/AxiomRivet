@@ -20,9 +20,11 @@ import {
   linkChangeOrderRemarkFn,
   nextStatuses,
   recordChangeOrderStatusFn,
+  withdrawRequirementFn,
 } from "@/lib/change-orders/change-orders";
 import { listPendingLinks } from "@/lib/contract/contract";
 import { getProject } from "@/lib/projects";
+import { COMPARATORS, QUANTITY_KINDS } from "@/lib/requirements/values";
 import { selectClass } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/change-orders")({
@@ -401,14 +403,17 @@ function AmendForm({
   const id = useId();
   const router = useRouter();
   const amend = useServerFn(amendRequirementFn);
+  const withdraw = useServerFn(withdrawRequirementFn);
   const [versionId, setVersionId] = useState("");
   const [fragmentId, setFragmentId] = useState(order.fragments[0]?.id ?? "");
   const [passage, setPassage] = useState("");
+  const [action, setAction] = useState<"amend" | "withdraw">("amend");
   const [pending, setPending] = useState(false);
   const requirement = data.requirements.find((r) => r.versionId === versionId);
   const title = t("changeOrders.amendTitle", { number: order.number });
   if (data.requirements.length === 0)
     return <p className="text-sm text-muted-foreground">{t("changeOrders.noRequirement")}</p>;
+  const quantified = Boolean(requirement?.quantityKind);
   return (
     <form
       aria-label={title}
@@ -417,22 +422,42 @@ function AmendForm({
         event.preventDefault();
         if (!requirement) return;
         const values = new FormData(event.currentTarget);
+        const cited = { versionId: requirement.versionId, fragmentId, passage };
         setPending(true);
         try {
-          const outcome = await amend({
-            data: {
-              versionId: requirement.versionId,
-              fragmentId,
-              passage,
-              text: String(values.get("text") ?? ""),
-              threshold: String(values.get("threshold") ?? ""),
-              tolerance: String(values.get("tolerance") ?? ""),
-            },
-          });
-          onNotice(noticeOf(outcome, "changeOrders.amended"));
+          const outcome =
+            action === "withdraw"
+              ? await withdraw({ data: { ...cited, text: requirement.text } })
+              : await amend({
+                  data: {
+                    ...cited,
+                    text: String(values.get("text") ?? ""),
+                    quantity: quantified
+                      ? {
+                          kind: String(values.get("kind")) as (typeof QUANTITY_KINDS)[number],
+                          comparator: String(
+                            values.get("comparator"),
+                          ) as (typeof COMPARATORS)[number],
+                          threshold: String(values.get("threshold") ?? ""),
+                          unit: String(values.get("unit") ?? ""),
+                          tolerance: String(values.get("tolerance") ?? ""),
+                        }
+                      : null,
+                    required: requirement.classes
+                      ? requirement.classes.map((_, i) => String(values.get(`class-${i}`)))
+                      : null,
+                  },
+                });
+          onNotice(
+            noticeOf(
+              outcome,
+              action === "withdraw" ? "changeOrders.withdrawn" : "changeOrders.amended",
+            ),
+          );
           if (outcome.ok) {
             setVersionId("");
             setPassage("");
+            setAction("amend");
             await router.invalidate();
           }
         } finally {
@@ -450,12 +475,18 @@ function AmendForm({
             className={`${selectClass} max-w-md`}
             value={versionId}
             required
-            onChange={(event) => setVersionId(event.target.value)}
+            onChange={(event) => {
+              setVersionId(event.target.value);
+              // A withdrawn requirement is brought back, never withdrawn again.
+              setAction("amend");
+            }}
           >
             <option value="">{t("changeOrders.choose")}</option>
             {data.requirements.map((r) => (
               <option key={r.versionId} value={r.versionId}>
-                {r.text} ({r.threshold} {r.unit})
+                {r.text}
+                {r.threshold ? ` (${r.threshold} ${r.unit})` : ""}
+                {r.withdrawn ? ` · ${t("changeOrders.withdrawnMark")}` : ""}
               </option>
             ))}
           </select>
@@ -478,6 +509,27 @@ function AmendForm({
       </div>
       {requirement && (
         <>
+          {requirement.withdrawn ? (
+            <p className="text-sm text-muted-foreground" data-testid="amend-brings-back">
+              {t("changeOrders.bringsBack")}
+            </p>
+          ) : (
+            <fieldset className="flex flex-wrap gap-4 text-sm">
+              <legend className="mb-1 font-medium">{t("changeOrders.effect")}</legend>
+              {(["amend", "withdraw"] as const).map((a) => (
+                <label key={a} className="flex items-center gap-2">
+                  <input
+                    type="radio"
+                    name="action"
+                    value={a}
+                    checked={action === a}
+                    onChange={() => setAction(a)}
+                  />
+                  {t(`changeOrders.effects.${a}`)}
+                </label>
+              ))}
+            </fieldset>
+          )}
           <div className="flex flex-col gap-2">
             <Label htmlFor={`${id}-passage`}>{t("changeOrders.passage")}</Label>
             <Textarea
@@ -487,39 +539,108 @@ function AmendForm({
               onChange={(event) => setPassage(event.target.value)}
             />
           </div>
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="flex grow flex-col gap-2">
-              <Label htmlFor={`${id}-text`}>{t("changeOrders.requirementText")}</Label>
-              <Input
-                id={`${id}-text`}
-                name="text"
-                required
-                maxLength={2000}
-                defaultValue={requirement.text}
-                key={requirement.versionId}
-              />
+          {action === "withdraw" ? (
+            <p className="text-sm text-muted-foreground">{t("changeOrders.withdrawHint")}</p>
+          ) : (
+            <div className="flex flex-wrap items-end gap-3" key={requirement.versionId}>
+              <div className="flex grow flex-col gap-2">
+                <Label htmlFor={`${id}-text`}>{t("changeOrders.requirementText")}</Label>
+                <Input
+                  id={`${id}-text`}
+                  name="text"
+                  required
+                  maxLength={2000}
+                  defaultValue={requirement.text}
+                />
+              </div>
+              {quantified && (
+                <>
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor={`${id}-kind`}>{t("requirements.fields.kind")}</Label>
+                    <select
+                      id={`${id}-kind`}
+                      name="kind"
+                      className={selectClass}
+                      defaultValue={requirement.quantityKind ?? ""}
+                    >
+                      {QUANTITY_KINDS.map((k) => (
+                        <option key={k} value={k}>
+                          {t(`requirements.kinds.${k}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor={`${id}-comparator`}>
+                      {t("requirements.fields.comparator")}
+                    </Label>
+                    <select
+                      id={`${id}-comparator`}
+                      name="comparator"
+                      className={selectClass}
+                      defaultValue={requirement.comparator ?? ""}
+                    >
+                      {COMPARATORS.map((c) => (
+                        <option key={c} value={c}>
+                          {t(`requirements.comparators.${c}`)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor={`${id}-threshold`}>{t("changeOrders.threshold")}</Label>
+                    <Input id={`${id}-threshold`} name="threshold" required className="w-28" />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor={`${id}-unit`}>{t("requirements.fields.unit")}</Label>
+                    <Input
+                      id={`${id}-unit`}
+                      name="unit"
+                      required
+                      maxLength={20}
+                      className="w-24"
+                      defaultValue={requirement.unit ?? ""}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor={`${id}-tolerance`}>{t("changeOrders.tolerance")}</Label>
+                    <Input
+                      id={`${id}-tolerance`}
+                      name="tolerance"
+                      required
+                      className="w-28"
+                      defaultValue={requirement.tolerance ?? "0"}
+                    />
+                  </div>
+                </>
+              )}
+              {requirement.classes?.map((c, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: the scales of a version keep their order
+                <div key={i} className="flex flex-col gap-2">
+                  <Label htmlFor={`${id}-class-${i}`}>
+                    {t("changeOrders.requiredClass", { rank: i + 1 })}
+                  </Label>
+                  <select
+                    id={`${id}-class-${i}`}
+                    name={`class-${i}`}
+                    className={selectClass}
+                    defaultValue={c.required}
+                  >
+                    {c.scale.map((label) => (
+                      <option key={label} value={label}>
+                        {label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ))}
             </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor={`${id}-threshold`}>
-                {t("changeOrders.threshold")} ({requirement.unit})
-              </Label>
-              <Input id={`${id}-threshold`} name="threshold" required className="w-28" />
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor={`${id}-tolerance`}>
-                {t("changeOrders.tolerance")} ({requirement.unit})
-              </Label>
-              <Input
-                id={`${id}-tolerance`}
-                name="tolerance"
-                required
-                className="w-28"
-                defaultValue={requirement.tolerance ?? "0"}
-                key={`t-${requirement.versionId}`}
-              />
-            </div>
+          )}
+          <div>
             <Button type="submit" disabled={pending}>
-              {t("changeOrders.amendSubmit")}
+              {t(
+                action === "withdraw" ? "changeOrders.withdrawSubmit" : "changeOrders.amendSubmit",
+              )}
             </Button>
           </div>
         </>

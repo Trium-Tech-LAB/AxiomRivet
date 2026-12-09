@@ -74,7 +74,7 @@ export async function smokeProject() {
     noteCvc: await imported(owner.db, entries.noteCvc, NOTE_PDF.file),
     drawing: await imported(owner.db, entries.drawing, EXECUTION_DRAWING.file),
     dpgf: await piece(owner.db, projectId, "dpgf", [DES], SMOKE_NOTE.dpgf),
-    schedule: await piece(owner.db, projectId, "schedule", [], SMOKE_NOTE.schedule),
+    schedule: await piece(owner.db, projectId, "equipment_schedule", [], SMOKE_NOTE.schedule),
     cctp: await piece(owner.db, projectId, "cctp", [DES], SMOKE_NOTE.requirementText),
   };
 

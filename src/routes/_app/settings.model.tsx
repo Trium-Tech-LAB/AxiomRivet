@@ -7,7 +7,9 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useT } from "@/i18n";
+import { useAction } from "@/components/use-action";
+import { useLocale, useT } from "@/i18n";
+import { getModelPrices, recordModelPrice } from "@/lib/model-settings/prices";
 import {
   getModelSettings,
   testModelConnection,
@@ -19,8 +21,9 @@ import { getTenderModelSetting } from "@/lib/tender/tender";
 
 export const Route = createFileRoute("/_app/settings/model")({
   loader: async () => {
-    const [model, tenderModel] = await Promise.all([getModelSettings(), getTenderModelSetting()]);
-    return { model, tenderModel };
+    const [loaded, tenderModel] = await Promise.all([getModelSettings(), getTenderModelSetting()]);
+    // The prices a quote reads: shown with the settings, to the administrators who record them.
+    return { loaded, tenderModel, prices: loaded.ok ? await getModelPrices() : [] };
   },
   component: ModelSettingsPage,
 });
@@ -30,12 +33,15 @@ type TestResult = Awaited<ReturnType<typeof testModelConnection>>;
 
 function ModelSettingsPage() {
   const t = useT();
-  const { model: loaded, tenderModel } = Route.useLoaderData();
+  const { loaded, prices, tenderModel } = Route.useLoaderData();
   return (
     <section className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-10">
       <h1 className="text-2xl font-semibold tracking-tight">{t("modelSettings.title")}</h1>
       {loaded.ok ? (
-        <SettingsForm settings={loaded.settings} />
+        <>
+          <SettingsForm settings={loaded.settings} />
+          <Prices prices={prices} />
+        </>
       ) : (
         <p className="text-sm">{t("modelSettings.forbidden")}</p>
       )}
@@ -323,5 +329,123 @@ function ConnectionTest() {
         </p>
       )}
     </div>
+  );
+}
+
+type Price = Awaited<ReturnType<typeof getModelPrices>>[number];
+
+/**
+ * The provider's list price of each model, recorded by a deployment administrator: what the
+ * quote of a baseline review multiplies its estimated tokens by. Without a price for a model the
+ * quote gives the calls and tokens and no cost.
+ */
+function Prices({ prices }: { prices: Price[] }) {
+  const t = useT();
+  const date = new Intl.DateTimeFormat(useLocale(), { dateStyle: "short" });
+  const record = useServerFn(recordModelPrice);
+  const { run, busy, errorAlert } = useAction<"forbidden" | "invalid">(
+    (error) => `modelSettings.prices.errors.${error}`,
+  );
+  const [saved, setSaved] = useState(false);
+  return (
+    <section aria-labelledby="prices-title" className="flex flex-col gap-3 border-t pt-6">
+      <h2 id="prices-title" className="text-lg font-semibold">
+        {t("modelSettings.prices.title")}
+      </h2>
+      <p className="text-sm text-muted-foreground">{t("modelSettings.prices.intro")}</p>
+      {prices.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("modelSettings.prices.none")}</p>
+      ) : (
+        <table className="w-full text-sm" data-testid="model-prices">
+          <thead className="text-left text-muted-foreground">
+            <tr>
+              <th className="py-1 pr-4 font-medium">{t("modelSettings.model")}</th>
+              <th className="py-1 pr-4 font-medium">{t("modelSettings.prices.input")}</th>
+              <th className="py-1 pr-4 font-medium">{t("modelSettings.prices.output")}</th>
+              <th className="py-1 pr-4 font-medium">{t("modelSettings.prices.currency")}</th>
+              <th className="py-1 font-medium">{t("modelSettings.prices.recordedOn")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {prices.map((p) => (
+              <tr key={p.model} className="border-t">
+                <td className="py-1 pr-4">{p.model}</td>
+                <td className="py-1 pr-4">{p.input}</td>
+                <td className="py-1 pr-4">{p.output}</td>
+                <td className="py-1 pr-4">{p.currency}</td>
+                <td className="py-1">{date.format(new Date(p.recordedAt))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {errorAlert}
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={async (event: FormEvent<HTMLFormElement>) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const data = new FormData(form);
+          setSaved(false);
+          const done = await run(() =>
+            record({
+              data: {
+                model: String(data.get("model") ?? ""),
+                input: String(data.get("input") ?? ""),
+                output: String(data.get("output") ?? ""),
+                currency: String(data.get("currency") ?? ""),
+              },
+            }),
+          );
+          if (done) {
+            form.reset();
+            setSaved(true);
+          }
+        }}
+      >
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="price-model">{t("modelSettings.prices.model")}</Label>
+          <Input id="price-model" name="model" required maxLength={200} className="w-56" />
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="price-input">{t("modelSettings.prices.input")}</Label>
+          <Input
+            id="price-input"
+            name="input"
+            required
+            inputMode="decimal"
+            pattern="[0-9]{1,6}([.,][0-9]{1,6})?"
+            className="w-28"
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="price-output">{t("modelSettings.prices.output")}</Label>
+          <Input
+            id="price-output"
+            name="output"
+            required
+            inputMode="decimal"
+            pattern="[0-9]{1,6}([.,][0-9]{1,6})?"
+            className="w-28"
+          />
+        </div>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="price-currency">{t("modelSettings.prices.currency")}</Label>
+          <Input
+            id="price-currency"
+            name="currency"
+            required
+            defaultValue="USD"
+            pattern="[A-Za-z]{3}"
+            maxLength={3}
+            className="w-20"
+          />
+        </div>
+        <Button type="submit" size="sm" variant="outline" disabled={busy}>
+          {t("modelSettings.prices.record")}
+        </Button>
+        {saved && <span role="status">{t("modelSettings.prices.recorded")}</span>}
+      </form>
+    </section>
   );
 }

@@ -729,6 +729,13 @@ export const en = {
     },
     location: "{sheet}, row {row}",
     notRead: "Listed, not read.",
+    receivedNotRead:
+      "Received, not read: this PDF has no text layer (a scan). Nothing of it is searched, quoted or checked.",
+    acceptUnread: "Receive a scanned PDF without reading it",
+    unreadHint:
+      "To keep this piece in the contract baseline as it is, tick \u201cReceive a scanned PDF without reading it\u201d and import it again.",
+    importedUnread:
+      "Piece received, not read: this PDF has no text layer. Nothing of it is searched, quoted or checked; the baseline review counts it as not read.",
     reconciliation: "{rows} rows: {read} read, {skipped} skipped",
   },
   import: {
@@ -1978,6 +1985,10 @@ export const en = {
       cancel: "Cancel",
     },
     amendedBy: "Amended by change order {number}",
+    appliesAmended:
+      "In force today: change order {number} sets {value}. The decision shown here was recorded later and does not replace it.",
+    appliesWithdrawn:
+      "In force today: change order {number} withdrew this requirement. The decision shown here was recorded later and does not replace it.",
     amendedByNotInForce:
       "Amended by change order {number}, not in force today: the earlier validated version applies.",
     open: "Requirements",
@@ -1993,8 +2004,18 @@ export const en = {
     noProvider: "No language model is configured: requirements cannot be proposed.",
     callCap:
       "The monthly cap on model calls is reached: requirements cannot be proposed this month.",
-    counts: { proposed: "Proposed", validated: "Validated", rejected: "Rejected" },
-    status: { proposed: "Proposed", validated: "Validated", rejected: "Rejected" },
+    counts: {
+      proposed: "Proposed",
+      validated: "Validated",
+      rejected: "Rejected",
+      withdrawn: "Withdrawn by a change order",
+    },
+    status: {
+      proposed: "Proposed",
+      validated: "Validated",
+      rejected: "Rejected",
+      withdrawn: "Withdrawn by a change order",
+    },
     version: "Version {version}",
     origin: { llm: "Proposed by the model", human: "Entered by a person" },
     fields: {
@@ -2264,6 +2285,69 @@ export const en = {
     precedenceNone: "No order recorded.",
     moveUp: "Move {kind} up",
     recordPrecedence: "Record this order",
+    corrections: {
+      open: "Correct",
+      openFor: "Correct {file}",
+      reason: "Reason",
+      outOfBaseline: "Out of the baseline.",
+      replacedBy: "Replaced by {file}.",
+      because: "Reason: {reason}",
+      withdraw: "Take out of the baseline",
+      withdrawHint:
+        "The piece is no longer in force. It stays readable, with what was read from it, and can be put back.",
+      withdrawSubmit: "Take out",
+      putBack: "Put back into the baseline",
+      putBackSubmit: "Put back",
+      replace: "Replaced by a later index",
+      replaceHint:
+        "This piece leaves the baseline and names the piece that replaces it. Import the later index first.",
+      noLaterIndex: "No other piece of this kind is in the baseline: import the later index first.",
+      replaceBy: "Replaced by",
+      replaceSubmit: "Record the replacement",
+      detach: "Detach from a work package",
+      detachHint:
+        "The accounts limited to that work package, and a design office that holds it, no longer read the piece through it.",
+      detachFrom: "Work package",
+      detachSubmit: "Detach",
+      confirmCommon:
+        "This is the last work package of the piece: once detached, every internal account of the project reads it.",
+      confirmCommonSubmit: "Detach and make it common",
+      kind: "Correct the kind",
+      kindHint:
+        "The kind decides which readings run on the piece and whether a design office reads it. What was already read stays.",
+      kindLabel: "Name of the kind",
+      kindSubmit: "Correct the kind",
+      kindExposure: "{parties} will read this piece once it has this kind.",
+      kindExposureConfirm: "Correct and give access",
+      tradeOpen: "Correct the trade",
+      trade: "Correct the trade of work package {code}",
+      tradeHint:
+        "The trade decides which accounts limited to a domain read the work package, and whether its requirements are fire safety ones.",
+      tradeSubmit: "Correct the trade",
+      confirmReaders:
+        "Accounts limited to the domain of the trade {trade} do not read this work package today and will read it, with its pieces, after the correction.",
+      confirmReadersSubmit: "Correct the trade and give them the reading",
+      errors: {
+        forbidden:
+          "Only an administrator or a change manager who reads every work package may correct this.",
+        reason: "A correction takes a reason.",
+        ranked: "The order of precedence ranks this piece by itself: its kind is kept.",
+        separation:
+          "Moving a work package out of a fire safety trade is for a change manager, a checker or an approver who neither set up nor ran a check of it.",
+        exposureChanged:
+          "What the parties read changed while you were confirming: start the correction again.",
+        smokeDeliverable:
+          "A check of this project sits on a deliverable without work package: give that deliverable a work package before the project has smoke control.",
+        confirmReaders:
+          "Confirm that the accounts limited to the domain of the new trade will read this work package.",
+        notReplaceable:
+          "Refused: the piece is already out of the baseline, or the other one is not its latest index in the baseline.",
+        confirmCommon: "Confirm that the piece becomes common to the project.",
+        inventoryRead:
+          "An inventory of this work package was already read under its trade: the trade is no longer corrected.",
+        invalid: "Refused.",
+      },
+    },
     errors: {
       forbidden: "Only an administrator or a change manager may change this.",
       duplicate: "This code is already used.",
@@ -2312,9 +2396,20 @@ export const en = {
       assessment: "Remark assessment",
       revision_transition: "Workflow decision",
     },
-    amendTitle: "Amend a requirement with {number}",
+    amendTitle: "Amend or withdraw a requirement with {number}",
     amendIntro:
-      "Choose the validated requirement this change order amends and cite its passage. The checks that used the earlier value turn to revalidate.",
+      "Choose the validated requirement this change order amends or withdraws and cite its passage. The checks that used the earlier value turn to revalidate.",
+    effect: "What the change order does to it",
+    effects: { amend: "It amends it", withdraw: "It withdraws it: it no longer applies" },
+    withdrawHint:
+      "From the effective date of this change order the requirement no longer applies: no check runs on it and its results turn to revalidate. Its earlier versions stay readable, and a later change order may bring it back.",
+    withdrawSubmit: "Record the withdrawal",
+    withdrawnMark: "withdrawn",
+    bringsBack:
+      "A change order withdrew this requirement. Validating a version from this change order brings it back from its effective date.",
+    withdrawn:
+      "Requirement withdrawn. Its checks are to revalidate and no new check can use it while this change order is in force.",
+    requiredClass: "Required class, scale {rank}",
     requirement: "Validated requirement",
     choose: "Choose",
     fragment: "Passage of the change order",
@@ -2324,7 +2419,7 @@ export const en = {
     tolerance: "Tolerance",
     amendSubmit: "Validate the amended version",
     amended: "Requirement amended. The checks that used the earlier value are to revalidate.",
-    noRequirement: "No validated requirement with a value to amend.",
+    noRequirement: "No validated or withdrawn requirement of the contract to amend.",
     remarksTitle: "Remarks flagged possibly outside the contract",
     remarksIntro: "Link a remark to the change order it led to.",
     remarksNone: "No remark validated as possibly outside the contract.",
@@ -2483,7 +2578,11 @@ export const en = {
       superseded: "Superseded by index {index}",
       unreadable: "Unreadable",
       unclassified: "Unclassified",
+      mayBeUnread: "May be a scan",
+      unread: "Received, not read",
     },
+    mayBeUnreadHint:
+      "The first page of this PDF has no text layer. If the whole file is a scan, it is received without being read: nothing of it is searched, quoted or checked.",
     confirm: { one: "Confirm {count} file", other: "Confirm {count} files" },
     result: "{imported} imported \u00b7 {failed} not imported",
     expired: "Expired: drop the file again.",
@@ -2497,7 +2596,8 @@ export const en = {
     ccap: "CCAP",
     dpgf: "DPGF",
     drawing: "Drawing",
-    schedule: "Schedule",
+    schedule: "Works planning",
+    equipment_schedule: "Equipment schedule or table",
     technical_note: "Technical note",
     meeting_minutes: "Meeting minutes",
     change_order: "Change order",
@@ -2624,12 +2724,12 @@ export const en = {
     open: "Precedence",
     title: "Precedence between regulations, standards and the contract",
     intro:
-      "Group the requirements that set a value for the same quantity on the same object: one from the contract (a signed piece, or a change order in force replacing its value), and those of regulations or standards. The tool proposes which value applies (regulation first, the contract where its value is more demanding) and a person records it. It is a proposal decided by a person, never a statement about the works.",
+      "Group the requirements that set a value for the same quantity on the same object: those of the signed pieces (with the change orders in force that replace their value), and those of regulations or standards. Between signed pieces, the order of precedence recorded on the contract screen says which one is read; the tool then proposes which value applies (regulation first, the contract where its value is more demanding) and a person records it. It is a proposal decided by a person, never a statement about the works.",
     create: "Group requirements",
     subject: "Object and quantity",
     subjectHint: "For example: supply duct of zone 2, air velocity.",
     members:
-      "Validated requirements: at most one from the contract, at least one from a regulation or standard",
+      "Validated requirements: of the signed pieces, of regulations or standards. A requirement a change order introduced is the only one of the contract in its group",
     noCandidates: "No validated requirement yet.",
     createSubmit: "Group",
     created: "Group recorded.",
@@ -2664,6 +2764,10 @@ export const en = {
       equal_values:
         "Equal values: the requirement of the regulation applies first, then that of the contract.",
       only_applicable: "The only requirement of this group that applies.",
+      higher_rank:
+        "The order of precedence of the contract puts the piece of this requirement before the others of the group.",
+      no_precedence_order:
+        "Several signed pieces and no order of precedence that ranks them: record the order on the contract screen, or a person decides.",
       none_applicable: "No requirement of this group applies.",
       edition_not_in_force: "A reference text is not in force today: a person decides.",
       edition_changed:
@@ -2689,7 +2793,7 @@ export const en = {
       forbidden:
         "Only a change manager, an approver or a regulatory officer who reads every work package records a precedence.",
       invalidGroup:
-        "Refused: group at least two requirements, at most one from the contract (a signed piece or a change order) and at least one from a regulation or standard.",
+        "Refused: group at least two validated requirements of signed pieces, regulations or standards. A requirement a change order introduced is not grouped with another one of the contract.",
       refused:
         "Refused: choose a requirement that applies, and say why when the rule does not decide.",
     },
@@ -2746,6 +2850,24 @@ export const en = {
     sourceSaved: "In use: the settings saved here.",
     sourceEnvironment:
       "In use: the server's environment variables (LLM_API, LLM_BASE_URL, LLM_API_KEY, LLM_MODEL).",
+    prices: {
+      title: "Model prices",
+      intro:
+        "The provider's list price of each model, per million tokens. The quote of a contract baseline review multiplies its estimated tokens by it; without a price for a model, the quote gives the calls and no cost. A new price is a new line: the earlier ones are kept.",
+      none: "No price recorded.",
+      model: "Model name, as set above",
+      input: "Input, per million tokens",
+      output: "Output, per million tokens",
+      currency: "Currency",
+      recordedOn: "Recorded on",
+      record: "Record the price",
+      recorded: "Price recorded.",
+      errors: {
+        forbidden: "Only a deployment administrator records a price.",
+        invalid:
+          "Refused: a price is a number with at most six decimals, a currency three letters.",
+      },
+    },
     forbidden: "Only a deployment administrator reads and changes these settings.",
     baseUrl: "Base URL of the API",
     baseUrlHint:
@@ -3916,6 +4038,8 @@ export const en = {
       notVerifiable: "Checks too close to decide: {count}",
       unread: "Tables that could not be read: {count}",
       engineUnavailable: "Checks not computed, the rule engine was unavailable: {count}",
+      roomRows:
+        "Rows of a single room stating a supply and an extract flow, not compared (a room is seldom balanced on its own; only totals, zones and systems are): {count}",
     },
     sheet: {
       title: "Reading sheet",
@@ -3999,6 +4123,31 @@ export const en = {
         values: "{kind} {comparator}: {values}",
         interface: "{subject}",
         table: "{rule}: computed {computed}, against {threshold}",
+      },
+    },
+    findingCheck: {
+      title: "Create the check",
+      hint: "The check is created on the requirement this finding was decided on. Each value the finding computed on becomes a proposed input citing its passage: the check gives a result only once a person has validated them.",
+      deliverable: "Deliverable",
+      noDeliverable: "No deliverable yet: create one on the checks screen.",
+      submit: "Create the check",
+      created:
+        "Checks created from this finding: {count}. Their inputs wait for a person's validation.",
+      openChecks: "Open the checks",
+      needsDecision:
+        "To create its check, first decide this finding through a requirement you validated.",
+      errors: {
+        forbidden: "Only a producer who reads every work package creates a check.",
+        ruleDoesNotApply:
+          "The computation of this finding does not apply to the requirement it was decided on: it takes a maximum deviation.",
+        notValidated: "The requirement this finding was decided on is no longer validated.",
+        noWorkPackage:
+          "This deliverable has no work package, which a project with smoke control asks for: give it one first.",
+        notDecided: "First decide this finding through a requirement you validated.",
+        already: "This finding already has its check on this deliverable.",
+        passages:
+          "Two values of this finding share one passage: create the check by hand on the checks screen.",
+        invalid: "Refused.",
       },
     },
     triage: {
@@ -4202,7 +4351,7 @@ export const en = {
     open: "Equipment tags",
     title: "Equipment tags on drawings",
     intro:
-      "The equipment tags found on the drawings of the register, by a pattern a person sets, set against the equipment listed in the works schedules, the bills of quantities (DPGF) and the calculation notes. Each line is a candidate for a person to read.",
+      "The equipment tags found on the drawings of the register, by a pattern a person sets, set against the equipment listed in the equipment schedules, the bills of quantities (DPGF) and the calculation notes. Each line is a candidate for a person to read.",
     indicative: "Not validated, indicative result",
     notProves: "What this does not show",
     notProvesText:
@@ -4276,7 +4425,11 @@ export const en = {
     page: "page {page}",
     ocr: "local OCR, confidence {confidence}",
     common: "every work package",
-    sources: { schedule: "works schedule", dpgf: "bill of quantities", note: "calculation note" },
+    sources: {
+      schedule: "equipment schedule",
+      dpgf: "bill of quantities",
+      note: "calculation note",
+    },
     errors: {
       noPattern: "Set a tag pattern first.",
       notDrawing: "This document is not a drawing of the register.",
@@ -4643,7 +4796,7 @@ export const en = {
     clear: { updated: "Updated", no_change: "No change needed" },
     origins: {
       manual: "by hand",
-      schedule: "works schedule",
+      schedule: "equipment schedule",
       dpgf: "bill of quantities",
       note: "calculation note",
       drawing: "drawing",

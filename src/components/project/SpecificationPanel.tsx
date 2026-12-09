@@ -109,6 +109,7 @@ export function SpecificationPanel({
               kind,
               kindLabel: kind === "other" ? values.get("kindLabel") : null,
               effectiveOn: values.get("effectiveOn") || null,
+              acceptUnread: values.get("acceptUnread") === "on",
               workPackageIds: values.getAll("workPackage"),
               dpgf: workbook
                 ? {
@@ -177,6 +178,12 @@ export function SpecificationPanel({
             <Label htmlFor={`${id}-on`}>{t("specification.effectiveOn")}</Label>
             <Input id={`${id}-on`} name="effectiveOn" type="date" className="w-auto" />
           </div>
+          {kind !== "drawing" && !workbook && (
+            <label className="flex h-9 items-center gap-2 self-end text-sm">
+              <input type="checkbox" name="acceptUnread" />
+              {t("specification.acceptUnread")}
+            </label>
+          )}
           {workPackages.length > 0 && (
             <fieldset className="flex flex-col gap-2">
               <legend className="mb-2 text-sm font-medium">
@@ -239,11 +246,16 @@ export function SpecificationPanel({
         <Alert variant={outcome.ok ? "default" : "destructive"} role="status">
           <AlertDescription>
             {outcome.ok
-              ? t.plural(
-                  outcome.duplicate ? "specification.duplicate" : "specification.imported",
-                  outcome.fragmentCount,
-                )
+              ? outcome.unread
+                ? t("specification.importedUnread")
+                : t.plural(
+                    outcome.duplicate ? "specification.duplicate" : "specification.imported",
+                    outcome.fragmentCount,
+                  )
               : t(`import.errors.${outcome.error}`)}
+            {!outcome.ok && outcome.error === "pdfWithoutText" && (
+              <> {t("specification.unreadHint")}</>
+            )}
           </AlertDescription>
         </Alert>
       )}
@@ -274,13 +286,15 @@ function PieceView({ document }: { document: Specifications[number] }) {
           )}
           {document.piece_kind === "drawing"
             ? t("specification.notRead")
-            : document.source_entry_count !== null
-              ? t("specification.reconciliation", {
-                  rows: document.source_entry_count,
-                  read: document.fragment.length,
-                  skipped: skipped.length,
-                })
-              : t.plural("specification.fragmentCount", document.fragment.length)}
+            : document.fragment.length === 0
+              ? t("specification.receivedNotRead")
+              : document.source_entry_count !== null
+                ? t("specification.reconciliation", {
+                    rows: document.source_entry_count,
+                    read: document.fragment.length,
+                    skipped: skipped.length,
+                  })
+                : t.plural("specification.fragmentCount", document.fragment.length)}
         </span>
       </h3>
       {skipped.length > 0 && (

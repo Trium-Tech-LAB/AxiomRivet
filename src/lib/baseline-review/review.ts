@@ -95,11 +95,11 @@ export function passApplies(pass: ReviewPass, kind: PieceKind): boolean {
     case "cctp_dpgf":
       return kind === "cctp" || kind === "dpgf";
     case "tags":
-      return kind === "drawing" || kind === "schedule" || kind === "dpgf";
+      return kind === "drawing" || kind === "equipment_schedule" || kind === "dpgf";
     case "indices":
       return kind !== "drawing";
     case "tables":
-      return kind === "schedule" || kind === "technical_note";
+      return kind === "equipment_schedule" || kind === "technical_note";
     case "requirements":
     case "differing_values":
     case "interfaces":

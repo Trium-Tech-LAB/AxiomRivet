@@ -294,6 +294,8 @@ describe("the catalog (design test 2)", () => {
         'transfer_project_ownership', 'transferable_projects', 'project_owner_changes',
         'record_note_examined', 'note_coverage', 'record_return_code',
         'record_replies_sent', 'entry_check_states', 'remark_returns', 'file_returns_code',
+        'replace_piece', 'unlink_document_work_package', 'kind_exposure', 'correct_piece_kind',
+        'correct_work_package_trade', 'create_check_from_finding',
         'tender_projects', 'reads_tender', 'writes_tender', 'names_tender_readers',
         'require_tender_writer', 'grant_tender_reader', 'withdraw_tender_reader',
         'tender_readers', 'import_tender_piece', 'record_tender_standing',
@@ -398,12 +400,14 @@ describe("the catalog (design test 2)", () => {
         "send_rework_package",
       ],
       // R13: our role and every work package, or an account of the order's party; the alert reads
-      // the caller's level and party.
+      // the caller's level and party. Audit lot 5: the pieces a later index replaces today, among
+      // the revisions the caller reads (the reading of piece_revision itself).
       orders: [
         "acknowledge_order",
         "decide_hours_clause",
         "order_input_changes",
         "record_piece_revision",
+        "revised_pieces",
         "send_order",
       ],
       // R14: an account of the question's party, or one of ours with every work package and a role.
@@ -490,6 +494,20 @@ describe("the catalog (design test 2)", () => {
       // Audit lot 4b: the return that holds each named remark (identifiers, for a project member), and whether a
       // named file is the return of a document code (a yes or a no).
       fileReturns: ["remark_returns", "file_returns_code"],
+      // Audit lot 5: corrections of a contract piece or of a work package, by an administrator or
+      // a change manager who reads every work package (require_role, require_full_access); the
+      // parties a corrected kind would newly show the piece to, told to those same accounts.
+      pieceCorrections: [
+        "correct_piece_kind",
+        "correct_work_package_trade",
+        "kind_exposure",
+        "replace_piece",
+        "unlink_document_work_package",
+      ],
+      // Audit lot 5: the check of a table finding decided on a validated requirement, for a
+      // producer who reads every work package; create_check and enter_check_input, called as the
+      // caller, test the role and the scope again.
+      findingCheck: ["create_check_from_finding"],
       // The changes of owner, for the accounts that read every work package of the project.
       ownership: ["project_owner_changes", "transfer_project_ownership", "transferable_projects"],
       // R35: an administrator or change manager of ours with every work package; a remark link,
