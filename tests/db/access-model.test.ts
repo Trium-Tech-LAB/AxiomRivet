@@ -171,6 +171,12 @@ function do1Expected(): Record<string, string[]> {
     "invitation",
     // R42: the days a digest was sent, claimed by the digest command alone (no grant).
     "digest_sent",
+    // R97: the event e-mails' outbox and records, the mail-events command's alone (no grant).
+    "mail_batch",
+    "mail_batch_failure",
+    "mail_delivery",
+    "mail_event",
+    "mail_event_handled",
     // R17: reference texts and the deployment's licence; this fixture holds none.
     "licence_declaration",
     // Pending links of imports: never read by an external party (import-external.test.ts).

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { type EngineRequest, runEngine } from "@/lib/checks/engine.server";
 import { checkWithLean, leanInputFor, PINNED_TOOLCHAIN } from "@/lib/checks/lean.server";
 import { SANDBOX, sandboxProblem } from "@/lib/checks/sandbox.server";
+import { mailEnabled } from "@/lib/mail.server";
 import { MODEL_ID, QDRANT_VERSION, qdrantUrl } from "@/lib/search/config";
 import { verifyModelFiles } from "@/lib/search/embedder.server";
 import { PINS } from "@/lib/search/pins";
@@ -23,6 +24,7 @@ export const STATUS_PARTS = [
   "sandbox",
   "engine",
   "lean",
+  "mail",
 ] as const;
 export type StatusPart = (typeof STATUS_PARTS)[number];
 
@@ -150,6 +152,9 @@ export async function deploymentStatus(
         throw new Error(`fixed check gave ${result.status} (${result.reason})`);
       return result.toolchain?.match(/version ([\w.-]+),/)?.[1] ?? result.toolchain;
     }),
+    // R31, R97: e-mail is a choice of the operator, not a failure: "off" says that nothing is
+    // sent (invitations, digest, event e-mails), and the page says it in the person's words.
+    part("mail", null, async () => (mailEnabled() ? "on" : "off")),
   ]);
   return { ok: parts.every((p) => p.ok), checkedAt: new Date().toISOString(), parts };
 }

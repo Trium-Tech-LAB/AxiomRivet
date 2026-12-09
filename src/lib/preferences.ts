@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { ACCENTS, parseAppearance, THEMES } from "./appearance";
+import { MAIL_EVENT_KINDS } from "./mail-events/build";
 import { rememberOnDevice } from "./preferences.server";
 import { requireUser } from "./supabase.server";
 
@@ -48,6 +49,22 @@ export const saveDigestPreference = createServerFn({ method: "POST" })
       .from("person_preference")
       .upsert(
         { digest: data.digest, updated_at: new Date().toISOString() },
+        { onConflict: "user_id" },
+      );
+    if (error) throw new Error(error.message);
+  });
+
+/**
+ * R97: the kinds of event the person wants no e-mail for. Their own row only, as above.
+ */
+export const saveMailOptOut = createServerFn({ method: "POST" })
+  .validator(z.object({ optOut: z.array(z.enum(MAIL_EVENT_KINDS)).max(MAIL_EVENT_KINDS.length) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase
+      .from("person_preference")
+      .upsert(
+        { mail_opt_out: [...new Set(data.optOut)], updated_at: new Date().toISOString() },
         { onConflict: "user_id" },
       );
     if (error) throw new Error(error.message);
