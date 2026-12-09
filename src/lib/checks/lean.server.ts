@@ -136,7 +136,7 @@ export const ALLOWED_AXIOMS = ["propext", "Classical.choice", "Quot.sound"] as c
  */
 export const PINNED_TOOLCHAIN = "leanprover/lean4:v4.36.0";
 export const PINNED_SOURCES: Record<string, string> = {
-  "Check/Rules.lean": "5291951338fa5e0fb69a4b079d42bc1538dbc8efc4a2afab44e875081a324ece",
+  "Check/Rules.lean": "e40c834bbbb253a8c472c438113f1b0798b1118be15cf8ca42d09f40fd11b8da",
   "templates/Holds.lean": "2a2e0f1a658345ec1a932a5916f5a9bdc53a2d9dc0cef2ce4766825d31c4b5b7",
   "templates/Refutes.lean": "3282505ddf713bde570b3545f11988fd276c8aefaeacddc5321eab2119080e06",
 };
@@ -268,6 +268,8 @@ const UNIT_CONSTRUCTORS: Record<string, string> = {
   h: "hour",
   min: "minute",
   s: "sec",
+  // R113: a breaking time in milliseconds.
+  ms: "msec",
   ah: "ah",
   mah: "mah",
   // R64: litres per minute, a density in mm/min or l/min/m2, the K factor of a head. The folded
@@ -1087,8 +1089,10 @@ export function leanInputFor(request: EngineRequest, outcome: EngineOutcome): Le
     // e; the largest deviation proves a maximum holds, the smallest that it fails.
     case "insulation_heat_loss_consistency": {
       // R106: the outer surface coefficient, when given, is the sixth fixed input.
-      const fixedIns = fixed();
+      const names = ["conductivity", "temperature_difference", "outer_diameter", "inner_diameter"];
+      const values = [...names, "stated"].map(input);
       const surface = input("surface_coefficient");
+      const fixedIns = values.every((v) => v !== null) ? (values as Written[]) : null;
       const ins = fixedIns && (surface ? [...fixedIns, surface] : fixedIns);
       const wit = outcome.witnesses;
       if (!ins || !wit) return null;

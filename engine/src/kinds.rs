@@ -939,6 +939,10 @@ fn covers(rule: &KindDef, request: &Request, inputs: &Inputs) -> Result<Computed
                     return Err(format!("non_positive_input:section.{}", i + 1));
                 }
             }
+            // A share of no voltage: a bound in percent over drops in volts is refused.
+            if dimension == Dimension::Voltage && threshold(request, dimension)?.1 {
+                return Err("dimension_mismatch:threshold".into());
+            }
             (sum(&drops), zero(), dimension)
         }
         // R114: the section of a neutral or a protective conductor against the minimum the
@@ -1314,6 +1318,13 @@ fn heat_loss(inputs: &Inputs) -> Result<BigRational, String> {
     if loss.is_zero() {
         // Nothing to compare a stated loss with, absolutely or relatively.
         return Err("zero_heat_loss".into());
+    }
+    // A sum whose sign is not the sign of t_inside - t_outside is a net gain where a loss is
+    // computed (or a net loss in summer): no stated loss is compared with it (expert review of
+    // lot 6). Without any far-side temperature the two signs always agree.
+    let reference = &inside - &outside;
+    if reference.is_zero() || total.is_positive() != reference.is_positive() {
+        return Err("net_heat_gain".into());
     }
     Ok(loss)
 }

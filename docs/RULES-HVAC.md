@@ -263,7 +263,10 @@ note that took a wall onto an unheated space at its own temperature. Without any
 temperature, the result of version 1. Lean receives such a wall as a `linearAt` term and adds the
 terms whose far side is not warmer than the room, then subtracts the others, each a difference of
 natural numbers. A heat-up allowance is not recomputed: the stated loss compared is the one
-before it.
+before it. When the signed sum and the inside-outside difference do not have the same sign (the
+neighbours give the room more heat than it loses), the room has no loss to recompute: the engine
+refuses the check (`net_heat_gain`) and Lean finds it ill-formed, rather than compare the stated
+value with the absolute value of a gain. A far-side temperature below absolute zero is refused.
 
 ## Calculation models after the 1.7 audit (R107, R108, R112, 2026-12-09)
 

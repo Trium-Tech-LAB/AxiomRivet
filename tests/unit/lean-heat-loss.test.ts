@@ -151,5 +151,11 @@ describe("the heat loss of a room in Lean (R29a)", () => {
         xs: xs.map((t) => (t.kind === "linearAt" ? { ...t, t: q("5", "m") } : t)),
       }),
     ).toEqual(rejected);
+    // A far side below absolute zero.
+    expect(
+      await status({
+        xs: xs.map((t) => (t.kind === "linearAt" ? { ...t, t: q("-300", "°C") } : t)),
+      }),
+    ).toEqual(rejected);
   });
 });

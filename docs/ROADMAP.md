@@ -2537,7 +2537,7 @@ checks a phase conductor and a protective conductor, each with its own k.
 
 **Done when**: on invented values of k, a conductor that withstands and one that does not, in both
 forms (I and t, or I²t), proved and refuted by Lean (tests). k is read in A·s^0.5/mm² or per m²,
-the energy in A²s or kA²s, the breaking time in any duration unit.
+the energy in A²s or kA²s, the breaking time in any duration unit, milliseconds included.
 
 ### R114 — Sections of the neutral and of the protective conductor (new)
 

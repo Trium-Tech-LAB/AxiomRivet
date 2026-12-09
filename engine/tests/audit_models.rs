@@ -129,7 +129,7 @@ fn cumulated_drop_in_percent_and_in_volts() {
     assert_eq!(state(&out), "violated", "{out}");
     // A percentage of nothing: a bound in percent over drops in volts is refused.
     let out = eval(req("cumulated_voltage_drop", "le", volts.clone(), q("3", "%")));
-    assert_eq!(state(&out), "not_verifiable", "{out}");
+    assert_eq!(reason(&out), "dimension_mismatch:threshold");
     // Volts and percents are not added.
     let mixed = with(volts.clone(), "section.3", q("1", "%"));
     let out = eval(req("cumulated_voltage_drop", "le", mixed, q("10", "V")));
@@ -268,6 +268,10 @@ fn thermal_withstand_of_a_conductor() {
     let neither = without(without(conductor(), "fault_current"), "breaking_time");
     let out = eval(req("conductor_thermal_withstand", "ge", neither, q("0", "%")));
     assert_eq!(reason(&out), "missing_input:let_through_energy");
+    // A breaking time in milliseconds: 40 ms is 0.04 s.
+    let ms = with(conductor(), "breaking_time", q("40", "ms"));
+    let out = eval(req("conductor_thermal_withstand", "ge", ms, q("0", "%")));
+    assert_eq!(rat(&out["effective_bound"]), r(40_000, 1), "{out}");
     // k per square metre: 115e6 A.s^0.5/m2 is the same factor.
     let si = with(conductor(), "adiabatic_factor", q("115000000", "A.s^0.5/m2"));
     let out = eval(req("conductor_thermal_withstand", "ge", si, q("0", "%")));

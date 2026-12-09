@@ -379,6 +379,8 @@ export const FIXED_INPUTS: Partial<Record<EngineRuleId, readonly string[]>> = {
     "outer_diameter",
     "inner_diameter",
     "stated",
+    // R106: optional, the sixth fixed input when given.
+    "surface_coefficient",
   ],
   coil_enthalpy_consistency: ["flow", "density", "enthalpy_in", "enthalpy_out", "stated"],
   valve_pressure_drop_consistency: ["flow", "kv", "stated"],
@@ -523,7 +525,13 @@ const REQUIRED_INPUTS: Record<EngineRuleId, readonly string[]> = {
   expansion_vessel: FIXED_INPUTS.expansion_vessel ?? [],
   domestic_simultaneity: FIXED_INPUTS.domestic_simultaneity ?? [],
   gravity_flow: FIXED_INPUTS.gravity_flow ?? [],
-  insulation_heat_loss_consistency: FIXED_INPUTS.insulation_heat_loss_consistency ?? [],
+  insulation_heat_loss_consistency: [
+    "conductivity",
+    "temperature_difference",
+    "outer_diameter",
+    "inner_diameter",
+    "stated",
+  ],
   coil_enthalpy_consistency: FIXED_INPUTS.coil_enthalpy_consistency ?? [],
   cumulated_voltage_drop: [],
   valve_pressure_drop_consistency: FIXED_INPUTS.valve_pressure_drop_consistency ?? [],

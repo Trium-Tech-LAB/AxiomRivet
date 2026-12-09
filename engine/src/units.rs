@@ -267,6 +267,8 @@ pub fn lookup(unit: &str) -> Option<(Dimension, u64, u64)> {
         "h" => (Duration, 1, 1),
         "min" => (Duration, 1, 60),
         "s" => (Duration, 1, 3600),
+        // R113: a breaking time as a protective device's data states it.
+        "ms" => (Duration, 1, 3_600_000),
         "ah" => (Charge, 1, 1),
         "mah" => (Charge, 1, 1000),
         // R64: sprinkler systems. A flow in litres per minute, a density in millimetres per

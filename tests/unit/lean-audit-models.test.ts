@@ -212,11 +212,19 @@ describe("calculation models after the 1.7 audit in Lean (R107 to R114)", () => 
     ).toEqual(rejected);
     expect(await status({ ...thermal, comparator: "le" })).toEqual(rejected);
 
+    // A breaking time in milliseconds proves the same (40 ms is 0.04 s).
+    expect(await status({ ...thermal, ins: [...ins.slice(0, 3), q("40", "ms")] })).toEqual([
+      "proved",
+      null,
+    ]);
+
     const valve = (await leanInput(example("valve drop from its Kv (R110)"))).input;
     const vins = valve.ins ?? [];
     // A Kv of zero.
     expect(await status({ ...valve, ins: [vins[0] as Q, q("0", "m3/h"), vins[2] as Q] })).toEqual(
       rejected,
     );
+    // A minimum on a deviation.
+    expect(await status({ ...valve, comparator: "ge" })).toEqual(rejected);
   });
 });

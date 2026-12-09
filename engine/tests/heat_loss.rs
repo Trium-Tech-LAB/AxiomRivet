@@ -148,3 +148,27 @@ fn a_room_colder_than_outside_keeps_the_loss_of_version_one() {
     assert_eq!(out["state"], "satisfied", "{out}");
     assert_eq!(rat(&out["computed"]), r(158, 1));
 }
+
+/// Expert review of lot 6: an interior room at 18 °C, 17 °C outside, one wall of 10 W/K to the
+/// outside and one of 10 W/K to a neighbour at 22 °C: +10 - 40 = -30 W, a net gain. No stated
+/// loss is compared with it, neither 30 W nor 0 W.
+#[test]
+fn a_net_gain_is_no_loss() {
+    let inputs = |stated: &str| {
+        json!({
+            "temperature_inside": q("18", "°C"),
+            "temperature_outside": q("17", "°C"),
+            "stated": q(stated, "W"),
+            "wall.1.transmittance": q("1", "W/(m2.K)"),
+            "wall.1.area": q("10", "m2"),
+            "wall.2.transmittance": q("1", "W/(m2.K)"),
+            "wall.2.area": q("10", "m2"),
+            "wall.2.temperature_beyond": q("22", "°C"),
+        })
+    };
+    for stated in ["30", "0"] {
+        let out = eval(req(inputs(stated), q("0", "W")));
+        assert_eq!(out["state"], "not_verifiable", "{out}");
+        assert_eq!(out["reason"], "net_heat_gain", "{out}");
+    }
+}

@@ -46,7 +46,7 @@ inductive U where
   | w_m2 | kg_m3 | j_kgK | kj_kgK | kelvin | degC | degCNeg | pa_m | rank
   | amp | kamp | mamp | volt | kvolt | va | kva | lux
   | ohm_mm2_m | ohm_m | ohm_m_len | mohm_m_len | ohm_km_len | ohm | mohm
-  | unit | hour | minute | sec | ah | mah
+  | unit | hour | minute | sec | msec | ah | mah
   | lmin | mm_min | l_min_m2 | k_lmin_bar
   | mbar | kpa_m | bar_m | mbar_m
   | mce | mm_m | cm_m | w_m
@@ -87,7 +87,7 @@ def U.dim : U → Dim
   | .w_mK => .linearTransmittance
   | .j_m3K | .kj_m3K | .wh_m3K => .volumetricHeatCapacity
   | .unit => .number
-  | .hour | .minute | .sec => .duration
+  | .hour | .minute | .sec | .msec => .duration
   | .ah | .mah => .charge
   | .lmin => .volumeFlow
   | .mm_min | .l_min_m2 => .flowPerArea
@@ -125,6 +125,7 @@ def U.factor : U → Nat × Nat
   | .j_m3K => (1, 1) | .kj_m3K => (1000, 1) | .wh_m3K => (3600, 1)
   -- R57: devices in units, durations in hours, charges in ampere-hours.
   | .unit => (1, 1) | .hour => (1, 1) | .minute => (1, 60) | .sec => (1, 3600)
+  | .msec => (1, 3600000)
   | .ah => (1, 1) | .mah => (1, 1000)
   -- R64: litres per minute (also per square metre: a density in mm/min) and the K factor of a
   -- sprinkler head in litres per minute per square root of bar, in its own unit.
@@ -290,8 +291,11 @@ def Term.dim : Term → Option Dim
     if (p.hasDim .power || p.hasDim .apparentPower) && u.hasDim .ratio && s.hasDim .ratio
     then some p.unit.dim else none
   | .band l c => if l.isLevel && c.isLevel then some .soundLevel else none
+  -- Only a conductance has a far side (expert review of lot 6: a flow times a duration written
+  -- this way would lose its 3600).
   | .linearAt r l t =>
-    if t.hasDim .temperature then linearDim r l else none
+    if t.hasDim .temperature && linearDim r l == some .conductance then some .conductance
+    else none
 
 def Term.isFitting : Term → Bool
   | .fitting _ _ => true
@@ -321,7 +325,8 @@ def Term.valid : Term → Bool
   | .weighted p u s => p.valid && u.valid && s.valid
   -- A band's correction may be negative (`dBNeg`); its level may not.
   | .band l c => l.valid && (c.valid || c.unit == .dBNeg)
-  | .linearAt r l t => r.valid && l.valid && (t.valid || t.unit == .degCNeg)
+  -- `Qty.valid` already takes a negative Celsius temperature down to absolute zero, no lower.
+  | .linearAt r l t => r.valid && l.valid && t.valid
 
 /-- The value of a term in SI, the density `rho` used by fittings only. -/
 def Term.val (rho : Qty) : Term → Nat × Nat
@@ -440,20 +445,15 @@ def Problem.coilPowerSides (p : Problem) : (Nat × Nat) × (Nat × Nat) :=
     (fdist stated.si c, relBound p.bound c)
   | _ => ((0, 1), (0, 1))
 
-/-- R29a: (sum of U A and psi L over `xs` + air flow x volumetric heat capacity when given) x
+/- R29a: (sum of U A and psi L over `xs` + air flow x volumetric heat capacity when given) x
 |t_inside - t_outside|, against the stated loss. The fixed inputs are the inside and outside
 temperatures and the stated loss, then the air flow and its heat capacity.
 
 R106 (version 2): a wall or a bridge written `linearAt` gives the temperature on its far side; its
 term is its conductance times t_inside less that temperature, the others and the air term taking
 the outdoor temperature. The loss is the absolute value of the signed sum: the terms whose far
-side is not warmer than the room are added (`heatGain` false), the others subtracted, each with a
+side is not warmer than the room are added (`heatSide` false), the others subtracted, each with a
 difference of natural numbers. -/
-def Problem.heatConductance (p : Problem) : Nat × Nat :=
-  let walls := fsum (p.xs.map (Term.val p.a))
-  match p.ins with
-    | [_, _, _, q, c] => fadd walls (fmul q.si c.si)
-    | _ => walls
 
 /-- The far side of a term: its own temperature, or the outdoor one. -/
 def Problem.farSide (p : Problem) : Term → Nat × Nat
@@ -821,7 +821,7 @@ def Problem.simCount (p : Problem) : Bool :=
 /-- R106: an outlet is a plain flow, or a group whose number is a positive whole number. -/
 def Term.isOutlet : Term → Bool
   | .q _ => true
-  | .linear _ l => l.num > 0 && (l.si.1 % l.si.2 == 0)
+  | .linear _ l => l.hasDim .number && l.num > 0 && (l.si.1 % l.si.2 == 0)
   | _ => false
 
 /-- The flow plus the threshold, or times one plus it (R76): the demand a gravity pipe carries. -/
@@ -1179,7 +1179,14 @@ def Problem.wellFormed (p : Problem) : Bool :=
       (dimsAre p.ins [.temperature, .temperature, .power] ||
         (dimsAre p.ins [.temperature, .temperature, .power, .volumeFlow, .volumetricHeatCapacity] &&
           (p.ins.getD 4 p.a).num > 0)) &&
-      boundOf p.bound .power && (!p.bound.hasDim .ratio || p.heatLossValue.1 > 0)
+      boundOf p.bound .power && (!p.bound.hasDim .ratio || p.heatLossValue.1 > 0) &&
+      -- A net gain is no loss: the signed sum has the sign of t_inside - t_outside (the engine's
+      -- `net_heat_gain`).
+      (let ti := (p.ins.getD 0 p.a).si
+       let te := (p.ins.getD 1 p.a).si
+       if flt te ti then fle (p.heatSide true) (p.heatSide false)
+       else if flt ti te then fle (p.heatSide false) (p.heatSide true)
+       else false)
   | .statedDuct =>
     p.tol.num == 0 && dimsAre p.ins [.volumeFlow, .area, .velocity] &&
       (p.ins.getD 1 p.a).num > 0 && boundOf p.bound .velocity
@@ -1308,11 +1315,11 @@ def Problem.wellFormed (p : Problem) : Bool :=
       p.capacityRoundedDown
   | .insulationUpper | .insulationLower => p.insulationInputs && p.insulationWitnesses
   | .coilEnthalpy =>
-    p.tol.num == 0 && p.xs.isEmpty && p.ys.isEmpty &&
+    p.tol.num == 0 && p.cmp.isMax && p.xs.isEmpty && p.ys.isEmpty &&
       dimsAre p.ins [.volumeFlow, .density, .specificEnthalpy, .specificEnthalpy, .power] &&
       (p.ins.getD 1 p.a).num > 0 && boundOf p.bound .power
   | .valveDrop =>
-    p.tol.num == 0 && p.xs.isEmpty && p.ys.isEmpty &&
+    p.tol.num == 0 && p.cmp.isMax && p.xs.isEmpty && p.ys.isEmpty &&
       dimsAre p.ins [.volumeFlow, .volumeFlow, .pressure] &&
       (p.ins.getD 1 p.a).num > 0 && boundOf p.bound .pressure
   | .dropSum =>
