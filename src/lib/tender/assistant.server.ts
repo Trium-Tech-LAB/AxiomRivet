@@ -20,7 +20,12 @@ import type { Database } from "../database.types";
 import { type AssistantModel, CallCapError, LlmError } from "../llm";
 import { AMOUNT_CONTEXT, maskForReading } from "./amounts";
 import { offerAssistantPrompt } from "./assistant-prompt";
-import { MAX_OFFER_PASSAGES, OFFER_ASSISTANT_VERSION, TenderTextWithheld } from "./kinds";
+import {
+  MAX_OFFER_PASSAGES,
+  OFFER_ASSISTANT_VERSION,
+  priceTableText,
+  TenderTextWithheld,
+} from "./kinds";
 import type { OfferCitation, OfferSentence } from "./offer-exchanges.server";
 
 type Db = SupabaseClient<Database>;
@@ -54,10 +59,14 @@ async function offerPassages(db: Db, rows: OfferRow[]): Promise<OfferPassage[]> 
   const at = (piece: string, ordinal: number) =>
     around.find((f) => f.piece_id === piece && f.ordinal === ordinal)?.text ?? "";
   return rows.map((r) => {
-    const masked = maskForReading(r.text, {
-      before: `${at(r.piece_id, r.ordinal - 1).slice(-AMOUNT_CONTEXT)}\n`,
-      after: `\n${at(r.piece_id, r.ordinal + 1).slice(0, AMOUNT_CONTEXT)}`,
-    });
+    const masked = maskForReading(
+      r.text,
+      {
+        before: `${at(r.piece_id, r.ordinal - 1).slice(-AMOUNT_CONTEXT)}\n`,
+        after: `\n${at(r.piece_id, r.ordinal + 1).slice(0, AMOUNT_CONTEXT)}`,
+      },
+      { numbers: priceTableText(r.kind, r.piece_kind, r.row_number) },
+    );
     return {
       original: r.text,
       span: masked.span,

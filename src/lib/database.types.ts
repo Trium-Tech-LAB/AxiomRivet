@@ -7993,7 +7993,7 @@ isOneToOne: false
                            },
 "tender_assistant_search":
 { Args: { "p_limit"?: number,"p_min_matched"?: number,"p_project_id": string,"p_question": string }; Returns: {
-              "dated_on": string,"file_name": string,"fragment_id": string,"kind": Database["public"]['Enums']["tender_kind"],"matched": number,"ordinal": number,"piece_id": string,"rank": number,"standing": Database["public"]['Enums']["tender_standing"],"text": string
+              "dated_on": string,"file_name": string,"fragment_id": string,"kind": Database["public"]['Enums']["tender_kind"],"matched": number,"ordinal": number,"piece_id": string,"piece_kind": Database["public"]['Enums']["piece_kind"],"rank": number,"row_number": number,"standing": Database["public"]['Enums']["tender_standing"],"text": string
             }[]
                            },
 "tender_audit_population":

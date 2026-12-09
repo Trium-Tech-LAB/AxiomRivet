@@ -2226,7 +2226,8 @@ As built, R92a (the two panels, 2026-12-09), the points this section left open:
 
 Known limits of R92a: a remark whose assessment cites no fragment, or cites fragments with no
 article number and no tag, shows the panel with nothing to match; rows of a take-off or of a quote
-workbook are not listed (pricing studies only); quantities shown are as written, never compared.
+workbook are not listed (pricing studies only); quantities shown are as written, an amount in
+them masked, never compared.
 
 As built, R92b (the assistant's source group, 2026-12-09):
 
@@ -2241,7 +2242,12 @@ As built, R92b (the assistant's source group, 2026-12-09):
   the offer itself, and setting suppliers' quotes side by side is excluded (D3). Each fragment
   reaches the model with its amounts masked (`maskForReading`, read with its neighbours, R91); a
   citation of the masked text is mapped back to the fragment's own text, which the database checks
-  as an exact passage and the screen masks again.
+  as an exact passage and the screen masks again, by the same rule, with the same neighbours and
+  on the same shadow (`shownPassage`). A fragment of a pricing study, a takeoff or a DPGF read as
+  text (not as rows) writes its prices with no sign: there every number is masked, in the prompt
+  and on screen. The question and the lead of a sentence are shown with their amounts masked. The
+  database refuses a passage of a quote, sent or cited, and the fixed "no opinion" answer with a
+  passage of the offer.
 - **Labels.** The database writes the labels of a citation of the offer itself: phase `offer`, the
   piece's standing (`internal` or `submitted`), its file and its date; the screen shows "Offer,
   internal" or "Offer, submitted" with the file and the date. The prompt tells the model to say in
@@ -2260,7 +2266,12 @@ As built, R92b (the assistant's source group, 2026-12-09):
 
 Known limits of R92b: an amount written without a currency or a tax mark reaches the model as
 written (R90's rule of an amount); a fragment longer than R43's cap is sent cut, as R43 sends one;
-the offer is searched by words, not through the hybrid search of step 28.
+the offer is searched by words, not through the hybrid search of step 28; a call already sent
+when the setting is turned off is not recalled, and its exchange is still stored (the server reads
+the setting just before the call, the database checks it at the insert: an exchange refused there
+leaves a call with no row); the exchange carries no digest of its content, on purpose (a digest
+of private tender rows would let a non-reader test a guess against it); the lead of a sentence is
+the model's own words, kept as R43 keeps them, with its amounts masked at display only.
 
 ### R93 — Measurement M-tender on a real tender file (new)
 

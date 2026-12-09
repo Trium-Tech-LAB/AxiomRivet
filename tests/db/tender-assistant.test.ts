@@ -387,6 +387,37 @@ describe("the offer as a source group of the assistant (R92b)", () => {
       piece: "internal",
       number: OFFER_ASSISTANT.memo,
     });
+    // A supplier's quote is never a source of the assistant, even sent by hand.
+    const quoteFragment = ownerSql(
+      `select f.id from public.tender_fragment f join public.tender_piece p on p.id = f.piece_id
+        where p.project_id = '${b.projectId}' and p.kind = 'supplier_quote' limit 1`,
+    ).trim();
+    expect(quoteFragment).not.toBe("");
+    const quoteText = ownerSql(
+      `select text from public.tender_fragment where id = '${quoteFragment}'`,
+    ).trim();
+    const quoted = await reader.db.from("tender_assistant_exchange").insert({
+      ...base,
+      tender_passages: [quoteFragment],
+      sentences: [
+        {
+          lead: "",
+          text: "",
+          citations: [{ tender_fragment_id: quoteFragment, passage: quoteText.slice(0, 30) }],
+        },
+      ],
+    });
+    expect(quoted.error?.code).toBe("42501");
+    // The fixed "no opinion" answer is sent nothing of the offer.
+    const noOpinion = await reader.db
+      .from("tender_assistant_exchange")
+      .insert({ ...base, status: "answered", fixed: ["no_opinion"], sentences: [] });
+    expect(noOpinion.error?.code).toBe("23514");
+    // The asker is the account that writes: no column names another one.
+    const otherAsker = await reader.db
+      .from("tender_assistant_exchange")
+      .insert({ ...base, asked_by: member.userId, sentences: [cite(fragment.text.slice(0, 40))] });
+    expect(otherAsker.error?.code).toBe("42501");
     // Another account's exchange cannot be written in its name.
     const other = await member.db.from("tender_assistant_exchange").insert(base);
     expect(other.error).not.toBeNull();

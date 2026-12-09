@@ -127,6 +127,7 @@ export function shadow(text: string): string {
 export function maskForReading(
   text: string,
   around: { before?: string; after?: string } = {},
+  options: { numbers?: boolean } = {},
 ): {
   text: string;
   span: (start: number, end: number) => [number, number];
@@ -146,7 +147,9 @@ export function maskForReading(
   // seen at their own place.
   const before = around.before ?? "";
   const whole = shadow(`${before}${text}${around.after ?? ""}`);
-  for (const found of whole.matchAll(new RegExp(AMOUNT, "giu"))) {
+  // R92b: a price table read as text writes its amounts with no sign: there every number goes.
+  const rule = options.numbers ? `${AMOUNT}|${NUMBER}` : AMOUNT;
+  for (const found of whole.matchAll(new RegExp(rule, "giu"))) {
     const from = Math.max(found.index - before.length, at);
     const to = Math.min(found.index + found[0].length - before.length, text.length);
     if (to <= from) continue;
@@ -171,4 +174,36 @@ export function maskForReading(
       return [from, end > start ? Math.max(from, original(end, true)) : from];
     },
   };
+}
+
+/**
+ * R92b: a stored passage as a screen shows it, masked by the very rule it was read under
+ * (`maskForReading`): on the shadow of the text, with what its fragment and the neighbouring
+ * fragments write around it, every number gone when `numbers` is set. A passage the fragment
+ * writes more than once is read at every place, and the reading that masks the most is shown.
+ */
+export function shownPassage(
+  fragment: string,
+  passage: string,
+  around: { before?: string; after?: string } = {},
+  options: { numbers?: boolean } = {},
+) {
+  const read = (before: string, after: string) =>
+    maskAmounts(
+      maskForReading(
+        passage,
+        { before: before.slice(-2 * AMOUNT_CONTEXT), after: after.slice(0, 2 * AMOUNT_CONTEXT) },
+        options,
+      ).text,
+    );
+  let shown = read("", "");
+  if (passage === "") return shown;
+  for (let at = fragment.indexOf(passage); at >= 0; at = fragment.indexOf(passage, at + 1)) {
+    const here = read(
+      `${around.before ?? ""}${fragment.slice(0, at)}`,
+      `${fragment.slice(at + passage.length)}${around.after ?? ""}`,
+    );
+    if (masks(here) > masks(shown)) shown = here;
+  }
+  return shown;
 }

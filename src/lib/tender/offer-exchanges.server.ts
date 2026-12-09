@@ -9,7 +9,8 @@ import type {
   StoredRemoval,
 } from "../assistant/values";
 import type { Database } from "../database.types";
-import { maskPassageIn } from "./amounts";
+import { maskAmounts, shownPassage } from "./amounts";
+import { priceTableText, type TenderKind } from "./kinds";
 
 type Db = SupabaseClient<Database>;
 
@@ -95,29 +96,63 @@ export async function showOfferExchanges(db: Db, rows: Row[]) {
     offerIds.size > 0
       ? db
           .from("tender_fragment")
-          .select("id, text")
+          .select("id, piece_id, ordinal, text, row_number, tender_piece(kind, piece_kind)")
           .in("id", [...offerIds])
       : Promise.resolve({ data: [], error: null }),
   ]);
+  const cited = must(offer);
+  // What the neighbouring fragments write around each one: a passage is shown masked by the
+  // rule it was read under (R92b review).
+  const near =
+    cited.length > 0
+      ? must(
+          await db
+            .from("tender_fragment")
+            .select("piece_id, ordinal, text")
+            .in("piece_id", [...new Set(cited.map((f) => f.piece_id))])
+            .in("ordinal", [...new Set(cited.flatMap((f) => [f.ordinal - 1, f.ordinal + 1]))]),
+        )
+      : [];
+  const at = (piece: string, ordinal: number) =>
+    near.find((f) => f.piece_id === piece && f.ordinal === ordinal)?.text ?? "";
+  const show = new Map(
+    cited.map((f) => {
+      const piece = f.tender_piece as { kind: TenderKind; piece_kind: string | null } | null;
+      const shown = (passage: string) =>
+        shownPassage(
+          f.text,
+          passage,
+          {
+            before: `${at(f.piece_id, f.ordinal - 1)}\n`,
+            after: `\n${at(f.piece_id, f.ordinal + 1)}`,
+          },
+          { numbers: piece === null || priceTableText(piece.kind, piece.piece_kind, f.row_number) },
+        );
+      return [f.id, shown] as const;
+    }),
+  );
   const fileOf = new Map(
     must(contract).map((f) => [
       f.id,
       (f.document as { file_name: string } | null)?.file_name ?? null,
     ]),
   );
-  const textOf = new Map(must(offer).map((f) => [f.id, f.text]));
-  for (const e of exchanges)
-    e.sentences = e.sentences.map((s) => ({
-      ...s,
+  for (const e of exchanges) {
+    // The question and the model's own words are shown with their amounts masked too.
+    e.question = maskAmounts(e.question);
+    e.sentences = e.sentences.map((x) => ({
+      ...x,
+      lead: maskAmounts(x.lead),
       text: "",
-      citations: s.citations.map((c): OfferCitation => {
+      citations: x.citations.map((c): OfferCitation => {
         if ("tender_fragment_id" in c) {
-          const text = textOf.get(c.tender_fragment_id);
-          return { ...c, passage: text === undefined ? "" : maskPassageIn(text, c.passage) };
+          const shown = show.get(c.tender_fragment_id);
+          return { ...c, passage: shown ? shown(c.passage) : "" };
         }
         return fileOf.has(c.fragment_id) ? c : { ...c, passage: "" };
       }),
     }));
+  }
   return { exchanges, fileOfFragment: Object.fromEntries(fileOf) };
 }
 

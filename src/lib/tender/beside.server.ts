@@ -186,8 +186,8 @@ export async function readOfferBeside(
       // The row's designation, its amounts masked: a price is never shown, only what its cell
       // holds (filled, empty, a mention, unread).
       designation: maskAmounts(tenderDesignation(r.text, r.quantity, r.unit)),
-      unit: r.unit,
-      quantity: r.quantity,
+      unit: r.unit === null ? null : maskAmounts(r.unit),
+      quantity: r.quantity === null ? null : maskAmounts(r.quantity),
       priceState: r.price_state,
       priceMention: r.price_mention,
       match: r.match,
@@ -249,8 +249,8 @@ export async function readTenderRows(
       row: r.row_number as number,
       article: r.article,
       designation: maskAmounts(tenderDesignation(r.text, r.quantity, r.unit)),
-      unit: r.unit,
-      quantity: r.quantity,
+      unit: r.unit === null ? null : maskAmounts(r.unit),
+      quantity: r.quantity === null ? null : maskAmounts(r.quantity),
       priceState: r.price_state,
       priceMention: r.price_mention,
     })),

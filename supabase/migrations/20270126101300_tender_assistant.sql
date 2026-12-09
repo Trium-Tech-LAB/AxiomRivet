@@ -27,7 +27,7 @@ create function public.tender_assistant_search(p_project_id uuid, p_question tex
   p_min_matched integer default 1, p_limit integer default 4)
 returns table (fragment_id uuid, piece_id uuid, ordinal integer, text text, matched integer,
   rank real, file_name text, standing public.tender_standing, dated_on date,
-  kind public.tender_kind)
+  kind public.tender_kind, piece_kind public.piece_kind, row_number integer)
 language sql stable security invoker set search_path = '' as $$
   with words as (
     select
@@ -46,6 +46,7 @@ language sql stable security invoker set search_path = '' as $$
     from words w
   ), read as (
     select f.id, f.piece_id, f.text, f.ordinal, p.file_name, p.dated_on, p.kind, p.seq,
+      p.piece_kind, f.row_number,
       case p.language when 'english' then to_tsvector('english'::regconfig, f.text)
         else to_tsvector('french'::regconfig, f.text) end as search,
       p.language
@@ -55,6 +56,7 @@ language sql stable security invoker set search_path = '' as $$
       and p.kind not in ('supplier_quote', 'subcontractor_quote')
   ), hits as (
     select r.id, r.piece_id, r.text, r.ordinal, r.file_name, r.dated_on, r.kind, r.seq,
+      r.piece_kind, r.row_number,
       case r.language when 'english' then ts_rank_cd(r.search, t.q_en)
         else ts_rank_cd(r.search, t.q_fr) end as rank,
       cardinality(array(select unnest(tsvector_to_array(r.search))
@@ -67,7 +69,7 @@ language sql stable security invoker set search_path = '' as $$
   select h.id, h.piece_id, h.ordinal, h.text, h.matched, h.rank, h.file_name,
     coalesce((select s.standing from public.tender_piece_standing s
       where s.piece_id = h.piece_id order by s.seq desc limit 1), 'internal'),
-    h.dated_on, h.kind
+    h.dated_on, h.kind, h.piece_kind, h.row_number
   from hits h
   where h.matched >= greatest(p_min_matched, 1)
   order by h.matched desc, h.rank desc, h.seq, h.ordinal
@@ -99,7 +101,9 @@ create table public.tender_assistant_exchange (
   contradictions jsonb not null default '[]' check (jsonb_typeof(contradictions) = 'array'),
   searched jsonb,
   check (model_called = (model is not null)),
-  check (status = 'answered' or sentences = '[]'::jsonb)
+  check (status = 'answered' or sentences = '[]'::jsonb),
+  -- The answer to a question asking for a verdict quotes the contract's sources only.
+  check (not 'no_opinion' = any (fixed) or tender_passages = '{}')
 );
 create index tender_assistant_exchange_asker on public.tender_assistant_exchange
   (project_id, asked_by, seq desc);
@@ -165,9 +169,13 @@ begin
       select 1 from public.fragment f
       where f.id = p.id and f.project_id = new.project_id and v_sources ? f.document_id::text)
   ) or exists (
-    select 1 from unnest(new.tender_passages) p(id)
+    select 1 from unnest(new.tender_passages) x(id)
     where not exists (
-      select 1 from public.tender_fragment f where f.id = p.id and f.project_id = new.project_id)
+      select 1 from public.tender_fragment f
+      join public.tender_piece p on p.id = f.piece_id
+      where f.id = x.id and f.project_id = new.project_id
+        -- The offer itself: never a supplier's or subcontractor's quote (D3).
+        and p.kind not in ('supplier_quote', 'subcontractor_quote'))
   ) then
     raise exception 'a passage sent is not a source of this question'
       using errcode = 'insufficient_privilege';
@@ -204,7 +212,8 @@ begin
           into v_text, v_document, v_labels
         from public.tender_fragment f join public.tender_piece p on p.id = f.piece_id
         where f.id = (v_citation ->> 'tender_fragment_id')::uuid
-          and f.project_id = new.project_id;
+          and f.project_id = new.project_id
+          and p.kind not in ('supplier_quote', 'subcontractor_quote');
       end if;
       if v_text is null or v_passage is null or strpos(v_text, v_passage) = 0
         or char_length(regexp_replace(v_passage, '\s', '', 'g')) < 20 then

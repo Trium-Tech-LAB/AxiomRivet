@@ -215,6 +215,14 @@ export async function readTenderQuotes(supabase: Client, projectId: string) {
     ),
   ]);
   const fragmentOf = new Map(fragments.map((f) => [f.id, f]));
+  // What the neighbouring fragments of a piece write around one, as the reading saw it.
+  const indexOf = new Map(fragments.map((f, i) => [f.id, i]));
+  const around = (id: string) => {
+    const i = indexOf.get(id) ?? -1;
+    const near = (j: number) =>
+      fragments[j]?.piece_id === fragments[i]?.piece_id ? (fragments[j]?.text ?? "") : "";
+    return { before: `${near(i - 1)}\n`, after: `\n${near(i + 1)}` };
+  };
   const equipmentOf = new Map(list.equipment.map((e) => [e.id, e]));
   const priced = list.equipment.filter((e) => referenceOf.get(e.id)?.reference);
   const submitted = await submittedText(
@@ -329,7 +337,7 @@ export async function readTenderQuotes(supabase: Client, projectId: string) {
                   r.passage === null
                     ? null
                     : fragment
-                      ? shownQuotePassage(fragment.text, r.passage)
+                      ? shownQuotePassage(fragment.text, r.passage, around(fragment.id))
                       : "",
                 page: fragment?.page ?? null,
                 article: fragment?.article ?? null,

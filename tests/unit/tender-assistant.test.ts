@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { findBannedWords } from "@/i18n/banned-words";
 import type { KeptAnswer } from "@/lib/assistant/answer";
-import { maskForReading } from "@/lib/tender/amounts";
+import { maskForReading, shownPassage } from "@/lib/tender/amounts";
 import { storedOfferAnswer } from "@/lib/tender/assistant.server";
 import { offerAssistantPrompt } from "@/lib/tender/assistant-prompt";
-import { TenderTextWithheld } from "@/lib/tender/kinds";
+import { priceTableText, TenderTextWithheld } from "@/lib/tender/kinds";
 
 // R92b: what the offer's exchange stores of a kept answer, and its prompt.
 
@@ -116,5 +116,37 @@ describe("the offer's exchange (R92b)", () => {
     const prompt = offerAssistantPrompt("Quel débit ?", [], { tenderModel: true });
     expect(prompt.system).toContain("offer");
     expect(findBannedWords(prompt.system)).toEqual([]);
+  });
+});
+
+describe("a stored passage as a screen shows it (R92b review)", () => {
+  it("masks an amount split between two fragments, as the reading did", () => {
+    // The amount starts at the end of the fragment before and ends in this one.
+    const before = "La CTA-01 est chiffrée pour 48 ";
+    const fragment = "250,00 € HT, pose et mise en service comprises.";
+    const passage = "250,00 € HT, pose et mise en service comprises";
+    const shown = shownPassage(fragment, passage, { before });
+    expect(shown).not.toMatch(/250/);
+    expect(shown).toContain("pose et mise en service");
+  });
+
+  it("masks an amount written in another script's digits", () => {
+    const fragment = "Prix de la CTA-01 : ٤٨٢٥٠ € HT, livraison comprise.";
+    const shown = shownPassage(fragment, fragment);
+    expect(shown).not.toMatch(/\p{Nd}{3,}/u);
+    expect(shown).toContain("livraison comprise");
+  });
+
+  it("masks every number of a price table read as text, and only there", () => {
+    const fragment = "CTA-01 double flux 1 u 48250 6 600 m3/h";
+    expect(priceTableText("pricing_study", null, null)).toBe(true);
+    expect(priceTableText("tender_document", "dpgf", null)).toBe(true);
+    expect(priceTableText("tender_document", "technical_memo", null)).toBe(false);
+    expect(priceTableText("pricing_study", null, 12)).toBe(false);
+    const table = shownPassage(fragment, fragment, {}, { numbers: true });
+    expect(table).not.toMatch(/48250|6 600/);
+    expect(table).toContain("double flux");
+    // A memo keeps its figures: a bare number there is not an amount the rule recognises.
+    expect(shownPassage(fragment, fragment)).toContain("6 600");
   });
 });
