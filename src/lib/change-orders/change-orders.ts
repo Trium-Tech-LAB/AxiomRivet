@@ -4,6 +4,7 @@ import { COMPARATORS, QUANTITY_KINDS, THRESHOLD_PATTERN } from "../requirements/
 import { readUpload } from "../specification/import.server";
 import { requireUser } from "../supabase.server";
 import { all, allIn } from "../tags/tags.server";
+import { latestClasses } from "./classes.server";
 import {
   type ChangeOrderImportResult,
   changeOrderSchema,
@@ -149,6 +150,12 @@ export const getChangeOrders = createServerFn({ method: "GET" })
         .map((r) => r.id),
     );
     const classOf = new Map(classes.map((c) => [c.requirement_version_id, c]));
+    // A withdrawn class requirement has no class row of its own: it is brought back on the
+    // classes it had before (the latest version that had them).
+    const withdrawnIds = versions
+      .filter((v) => v.status === "withdrawn" && !classOf.has(v.id as string))
+      .map((v) => v.requirement_id as string);
+    const classBefore = await latestClasses(supabase, withdrawnIds);
     const history = new Map<string, NonNullable<typeof statuses.data>>();
     for (const s of statuses.data ?? [])
       history.set(s.document_id, [...(history.get(s.document_id) ?? []), s]);
@@ -206,7 +213,9 @@ export const getChangeOrders = createServerFn({ method: "GET" })
       requirements: versions
         .filter((v) => ofContract.has(v.requirement_id as string))
         .map((v) => {
-          const required = classOf.get(v.id as string);
+          const required =
+            classOf.get(v.id as string) ??
+            (v.status === "withdrawn" ? classBefore.get(v.requirement_id as string) : undefined);
           return {
             versionId: v.id as string,
             requirementId: v.requirement_id as string,
@@ -326,13 +335,27 @@ export const amendRequirementFn = createServerFn({ method: "POST" })
         .eq("requirement_version_id", data.versionId)
         .maybeSingle();
       if (current.error) return outcome(current.error);
-      if (!current.data) return { ok: false as const, error: "invalid" as const };
+      let scales = current.data?.scales;
+      if (!scales) {
+        // A withdrawn class requirement is brought back on the scales it had before.
+        const version = await supabase
+          .from("requirement_version")
+          .select("requirement_id, status")
+          .eq("id", data.versionId)
+          .single();
+        if (version.error) return outcome(version.error);
+        if (version.data.status === "withdrawn")
+          scales = (await latestClasses(supabase, [version.data.requirement_id])).get(
+            version.data.requirement_id,
+          )?.scales;
+      }
+      if (!scales) return { ok: false as const, error: "invalid" as const };
       const { error } = await supabase.rpc("decide_class_requirement", {
         p_revises_id: data.versionId,
         p_text: data.text,
         p_passage: data.passage.normalize("NFC"),
         p_required: data.required,
-        p_scales: current.data.scales,
+        p_scales: scales,
         p_fragment_id: data.fragmentId,
       });
       if (error?.code === "AR003") return { ok: false as const, error: "superseded" as const };

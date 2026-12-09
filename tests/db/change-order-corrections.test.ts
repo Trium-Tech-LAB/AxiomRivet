@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { latestClasses } from "@/lib/change-orders/classes.server";
 import { runCheck } from "@/lib/checks/run.server";
 import { piece } from "./access-setup";
 import { done, ductCheck, ok, projectWithAirVelocity } from "./checks-setup";
@@ -290,6 +291,54 @@ describe("a change order withdraws a requirement (audit J15)", { timeout: 120_00
       id: restored,
       status: "validated",
     });
+  });
+
+  it("keeps the classes of a class requirement it withdraws, for a later change order to bring back", async () => {
+    const owner = await newUser();
+    const s = await projectWithAirVelocity(owner.db);
+    const base = await current(owner.db, s.requirementId);
+    const scales = [
+      ["F200", "F300", "F400"],
+      ["30", "60", "120"],
+    ];
+    ok(
+      await owner.db.rpc("decide_class_requirement", {
+        p_revises_id: base.id as string,
+        p_text: "Fabricated fan class",
+        p_passage: base.passage as string,
+        p_required: ["F300", "60"],
+        p_scales: scales,
+        ...(base.fragment_id && { p_fragment_id: base.fragment_id }),
+      }),
+    );
+    const text = "Article 2.1 supprimé : la classe du ventilateur ne s'applique plus.";
+    const withdrawal = await importOrder(owner.db, s.projectId, "FM-07", text);
+    await accept(owner.db, withdrawal.documentId, day(0));
+    const withdrawn = ok(
+      await owner.db.rpc("decide_requirement", {
+        p_revises_id: (await current(owner.db, s.requirementId)).id as string,
+        p_status: "withdrawn",
+        p_text: "Fabricated fan class",
+        p_passage: "ne s'applique plus",
+        p_fragment_id: withdrawal.fragmentId,
+      }),
+    );
+    // The withdrawal itself has no class row: the classes are read from the version before it.
+    expect(
+      ok(
+        await owner.db
+          .from("requirement_class")
+          .select("requirement_version_id")
+          .eq("requirement_version_id", withdrawn),
+      ),
+    ).toEqual([]);
+    expect((await latestClasses(owner.db, [s.requirementId])).get(s.requirementId)).toEqual({
+      required: ["F300", "60"],
+      scales,
+    });
+    // An outsider reads nothing.
+    const outsider = await newUser();
+    expect((await latestClasses(outsider.db, [s.requirementId])).size).toBe(0);
   });
 
   it("is a decision on a requirement only: no input of a check takes it", async () => {
