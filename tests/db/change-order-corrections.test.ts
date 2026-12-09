@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { latestClasses } from "@/lib/change-orders/classes.server";
+import { classesBeforeWithdrawal } from "@/lib/change-orders/classes.server";
 import { runCheck } from "@/lib/checks/run.server";
 import { piece } from "./access-setup";
 import { done, ductCheck, ok, projectWithAirVelocity } from "./checks-setup";
@@ -332,13 +332,59 @@ describe("a change order withdraws a requirement (audit J15)", { timeout: 120_00
           .eq("requirement_version_id", withdrawn),
       ),
     ).toEqual([]);
-    expect((await latestClasses(owner.db, [s.requirementId])).get(s.requirementId)).toEqual({
+    expect(
+      (await classesBeforeWithdrawal(owner.db, [s.requirementId])).get(s.requirementId),
+    ).toEqual({
       required: ["F300", "60"],
       scales,
     });
     // An outsider reads nothing.
     const outsider = await newUser();
-    expect((await latestClasses(outsider.db, [s.requirementId])).size).toBe(0);
+    expect((await classesBeforeWithdrawal(outsider.db, [s.requirementId])).size).toBe(0);
+  });
+
+  it("brings back no class when the decision a withdrawal ended was a quantity", async () => {
+    const owner = await newUser();
+    const s = await projectWithAirVelocity(owner.db);
+    const base = await current(owner.db, s.requirementId);
+    ok(
+      await owner.db.rpc("decide_class_requirement", {
+        p_revises_id: base.id as string,
+        p_text: "Fabricated fan class",
+        p_passage: base.passage as string,
+        p_required: ["F300"],
+        p_scales: [["F200", "F300", "F400"]],
+        ...(base.fragment_id && { p_fragment_id: base.fragment_id }),
+      }),
+    );
+    // Decided again as a quantity, then withdrawn.
+    ok(
+      await owner.db.rpc("decide_requirement", {
+        p_revises_id: (await current(owner.db, s.requirementId)).id as string,
+        p_status: "validated",
+        p_text: "Fabricated velocity, decided again.",
+        p_passage: base.passage as string,
+        p_quantity_kind: "velocity",
+        p_comparator: "le",
+        p_threshold: "5",
+        p_unit: "m/s",
+        p_tolerance: "0",
+        ...(base.fragment_id && { p_fragment_id: base.fragment_id }),
+      }),
+    );
+    const text = "Article 2.1 supprimé : la vitesse ne s'applique plus.";
+    const withdrawal = await importOrder(owner.db, s.projectId, "FM-08", text);
+    await accept(owner.db, withdrawal.documentId, day(0));
+    ok(
+      await owner.db.rpc("decide_requirement", {
+        p_revises_id: (await current(owner.db, s.requirementId)).id as string,
+        p_status: "withdrawn",
+        p_text: "Fabricated velocity, decided again.",
+        p_passage: "ne s'applique plus",
+        p_fragment_id: withdrawal.fragmentId,
+      }),
+    );
+    expect((await classesBeforeWithdrawal(owner.db, [s.requirementId])).size).toBe(0);
   });
 
   it("is a decision on a requirement only: no input of a check takes it", async () => {

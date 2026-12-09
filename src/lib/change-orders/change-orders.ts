@@ -4,7 +4,7 @@ import { COMPARATORS, QUANTITY_KINDS, THRESHOLD_PATTERN } from "../requirements/
 import { readUpload } from "../specification/import.server";
 import { requireUser } from "../supabase.server";
 import { all, allIn } from "../tags/tags.server";
-import { latestClasses } from "./classes.server";
+import { classesBeforeWithdrawal } from "./classes.server";
 import {
   type ChangeOrderImportResult,
   changeOrderSchema,
@@ -155,7 +155,7 @@ export const getChangeOrders = createServerFn({ method: "GET" })
     const withdrawnIds = versions
       .filter((v) => v.status === "withdrawn" && !classOf.has(v.id as string))
       .map((v) => v.requirement_id as string);
-    const classBefore = await latestClasses(supabase, withdrawnIds);
+    const classBefore = await classesBeforeWithdrawal(supabase, withdrawnIds);
     const history = new Map<string, NonNullable<typeof statuses.data>>();
     for (const s of statuses.data ?? [])
       history.set(s.document_id, [...(history.get(s.document_id) ?? []), s]);
@@ -345,7 +345,7 @@ export const amendRequirementFn = createServerFn({ method: "POST" })
           .single();
         if (version.error) return outcome(version.error);
         if (version.data.status === "withdrawn")
-          scales = (await latestClasses(supabase, [version.data.requirement_id])).get(
+          scales = (await classesBeforeWithdrawal(supabase, [version.data.requirement_id])).get(
             version.data.requirement_id,
           )?.scales;
       }
