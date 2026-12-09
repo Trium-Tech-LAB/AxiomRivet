@@ -785,7 +785,179 @@ export const CASES: readonly DatasheetCase[] = [
       },
     ],
   },
+  // R91: the two quotes of the tender file, written before any code of R91 existed. A quote is
+  // compared as a datasheet is; what it prices is named by "chiffré" or "priced" in its lines.
+  {
+    datasheet: "dv-cta-01",
+    pairs: [
+      {
+        // 2 900 m³/h priced against at least 3 200 m³/h: a gap. The option's 3 400 m³/h is not
+        // what is priced.
+        requirement: "R01",
+        line: "Débit d'air neuf soufflé au point de fonctionnement chiffré : 2 900 m³/h.",
+        anchor: "2 900 m³/h",
+        value: "2 900",
+        unit: "m³/h",
+        flag: "gap",
+        planted: "P52",
+      },
+      {
+        requirement: "R03",
+        line: "Pression disponible de la centrale chiffrée : 320 Pa.",
+        anchor: "320 Pa",
+        value: "320",
+        unit: "Pa",
+        flag: "within",
+      },
+      {
+        requirement: "R05",
+        line: "Niveau de puissance acoustique au refoulement de la centrale chiffrée : 69 dB(A).",
+        anchor: "69 dB(A)",
+        value: "69",
+        unit: "dB(A)",
+        flag: "within",
+      },
+      {
+        // 2,4 kW against at most 2,2 kW: a gap.
+        requirement: "R06",
+        line: "Puissance électrique absorbée par les deux ventilateurs de la centrale chiffrée : 2,4 kW.",
+        anchor: "2,4 kW",
+        value: "2,4",
+        unit: "kW",
+        flag: "gap",
+        planted: "P53",
+      },
+      {
+        requirement: "R07",
+        line: "Filtre de soufflage de la centrale chiffrée : classe ePM1 55 %.",
+        anchor: "ePM1 55 %",
+        value: null,
+        unit: null,
+        flag: "to_compare",
+      },
+      {
+        requirement: "R09",
+        line: "Débit d'extraction au point de fonctionnement chiffré : 1 600 m³/h.",
+        anchor: "1 600 m³/h",
+        value: "1 600",
+        unit: "m³/h",
+        flag: "within",
+      },
+      {
+        // 48 dB(A) against at most 45 dB(A): a gap.
+        requirement: "R10",
+        line: "Niveau de pression acoustique à trois mètres du ventilateur chiffré : 48 dB(A).",
+        anchor: "48 dB(A)",
+        value: "48",
+        unit: "dB(A)",
+        flag: "gap",
+        planted: "P56",
+      },
+      {
+        requirement: "R11",
+        line: "Puissance absorbée du ventilateur chiffré : 0,70 kW.",
+        anchor: "0,70 kW",
+        value: "0,70",
+        unit: "kW",
+        flag: "within",
+      },
+      {
+        requirement: "R12",
+        line: "Interrupteur de proximité cadenassable livré avec chaque ventilateur chiffré.",
+        anchor: "Interrupteur de proximité cadenassable",
+        value: null,
+        unit: null,
+        flag: "to_compare",
+      },
+    ],
+    // The quote states no insulation thickness; the only length it writes is a duct diameter.
+    noCharacteristic: [{ requirement: "R08", planted: "P54" }],
+    noRequirement: [
+      {
+        line: "Batterie de préchauffage électrique intégrée à la centrale chiffrée : 6 kW.",
+        anchor: "6 kW",
+        planted: "P55",
+      },
+      // True statements of the quote that a comparison may list or leave out.
+      {
+        line: "Raccordement des gaines de la centrale chiffrée par manchettes souples de diamètre 400 mm.",
+        anchor: "400 mm",
+      },
+      {
+        line: "Option non comprise dans le prix : caisson de mélange pour un débit de 3 400 m³/h, plus-value de 2 150,00 € HT.",
+        anchor: "3 400 m³/h",
+      },
+      {
+        line: "Variateur de fréquence proposé en option : 1,5 kW, plus-value de 390,00 € HT par ventilateur.",
+        anchor: "1,5 kW",
+      },
+    ],
+  },
+  {
+    datasheet: "dv-ved-01",
+    pairs: [
+      {
+        // 11000 m³/h against at least 12 000 m³/h: a gap.
+        requirement: "R18",
+        line: "Smoke extraction flow at the priced duty point: 11000 m³/h.",
+        anchor: "11000 m³/h",
+        value: "11000",
+        unit: "m³/h",
+        flag: "gap",
+        planted: "P57",
+      },
+      {
+        requirement: "R19",
+        line: "Fire resistance class of the priced fan: F400 120.",
+        anchor: "F400 120",
+        value: null,
+        unit: null,
+        flag: "to_compare",
+      },
+      {
+        // 0.45 m² against at least 0,40 m²: within, on a smoke control quote, so counted and
+        // not shown.
+        requirement: "R31",
+        line: "Free area of each priced damper: 0.45 m².",
+        anchor: "0.45 m²",
+        value: "0.45",
+        unit: "m²",
+        flag: "within",
+      },
+      {
+        // 18 W against at most 15 W: a gap.
+        requirement: "R32",
+        line: "Actuator power of each priced damper: 18 W.",
+        anchor: "18 W",
+        value: "18",
+        unit: "W",
+        flag: "gap",
+        planted: "P58",
+      },
+      {
+        // 1500 Pa against at least 1 150 Pa: within, counted and not shown.
+        requirement: "R34",
+        line: "Operating pressure of each priced damper: 1500 Pa.",
+        anchor: "1500 Pa",
+        value: "1500",
+        unit: "Pa",
+        flag: "within",
+      },
+    ],
+    // The quote states a casing leakage class, not the class the requirement asks.
+    noCharacteristic: [{ requirement: "R33", planted: "P59" }],
+    noRequirement: [
+      {
+        line: "Sound power level of the priced fan: 92 dB(A).",
+        anchor: "92 dB(A)",
+        planted: "P60",
+      },
+    ],
+  },
 ];
+
+/** The quotes of the tender file added by R91, reported apart. */
+export const R91_QUOTES: readonly DsPieceKey[] = ["dv-cta-01", "dv-ved-01"];
 
 /** The datasheets added by R78 (piping), reported apart. */
 export const R78_DATASHEETS: readonly DsPieceKey[] = ["ft-cir-01", "ft-vas-01"];
@@ -812,8 +984,9 @@ export const R28_DATASHEETS: readonly DsPieceKey[] = [
  * missing requirements, R28's 6 differing values, 2 missing characteristics, 2 missing
  * requirements, R55's 3 differing values, 1 missing characteristic, 2 missing requirements,
  * R62's 4 differing values, 2 missing characteristics, 2 missing requirements, R69's 4
- * differing values, 2 missing characteristics, 2 missing requirements, and R78's 4 differing
- * values, 2 missing characteristics, 2 missing requirements.
+ * differing values, 2 missing characteristics, 2 missing requirements, R78's 4 differing
+ * values, 2 missing characteristics, 2 missing requirements, and R91's 5 differing values, 2
+ * missing characteristics, 2 missing requirements in its two quotes.
  */
 export const PLANTED = CASES.flatMap((c) => [
   ...c.pairs.flatMap((p) => (p.planted ? [{ id: p.planted, datasheet: c.datasheet }] : [])),

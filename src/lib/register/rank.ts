@@ -127,6 +127,8 @@ export type RegisterRow = {
   latestSubmit: LatestSubmission | null;
   /** The client's return of the current index, when it came back. */
   returnDocumentId?: string | null;
+  /** The files returned for the current index whose remarks to rework are not sent yet. */
+  returnsToSend?: number;
 };
 
 /** A recorded status wins over the derived one, which stays shown beside it. */

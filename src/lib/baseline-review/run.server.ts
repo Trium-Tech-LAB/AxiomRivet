@@ -24,7 +24,7 @@ import { compareCitedIndices } from "./indices";
 import { comparePieceList, type ListLine, type Piece } from "./piece-list";
 import { pieceReferences } from "./references.server";
 import { MODEL_PASSES, PASS_ORDER, type PieceKind, type ReviewPass } from "./review";
-import { sheetTables, type TableCheck, tableChecks } from "./tables";
+import { roomRowsNotBalanced, sheetTables, type TableCheck, tableChecks } from "./tables";
 import { findDifferingValues, type StatedRequirement } from "./values";
 
 type Client = SupabaseClient<Database>;
@@ -599,13 +599,14 @@ async function articlesPass(ctx: Context): Promise<PassOutcome> {
   return { done: true, counts: totals };
 }
 
-// R80, pass 3: tags on the drawings of the run against the schedules and the DPGF of the run.
+// R80, pass 3: tags on the drawings of the run against the equipment schedules and the DPGF of
+// the run. A works planning (kind `schedule`) lists no equipment: it is not read here.
 async function tagsPass(ctx: Context): Promise<PassOutcome> {
   const pattern = await currentPattern(ctx.user, ctx.run.project_id);
   if (!pattern) return { done: true, reason: "nothing_to_do", counts: { noPattern: 1 } };
   const regex = tagRegex(pattern);
   const listingIds = ctx.documents
-    .filter((d) => d.piece_kind === "schedule" || d.piece_kind === "dpgf")
+    .filter((d) => d.piece_kind === "equipment_schedule" || d.piece_kind === "dpgf")
     .map((d) => d.document_id);
   const drawingIds = ctx.documents
     .filter((d) => d.piece_kind === "drawing")
@@ -1128,7 +1129,7 @@ async function tablesPass(ctx: Context): Promise<PassOutcome> {
   );
   const next = ctx.documents.find(
     (d) =>
-      (d.piece_kind === "schedule" || d.piece_kind === "technical_note") &&
+      (d.piece_kind === "equipment_schedule" || d.piece_kind === "technical_note") &&
       !handled.has(d.document_id),
   );
   if (!next) {
@@ -1150,6 +1151,7 @@ async function tablesPass(ctx: Context): Promise<PassOutcome> {
     engineUnavailable: 0,
     uncited: 0,
     unread: 0,
+    roomRows: 0,
   };
   const bytes = doc ? await download(ctx.user, doc.storage_path) : null;
   let reading: Awaited<ReturnType<typeof readCalculationNote>> | null = null;
@@ -1189,6 +1191,7 @@ async function tablesPass(ctx: Context): Promise<PassOutcome> {
   const stored = await fragmentsOf(ctx.user, [next.document_id]);
   const checks = tableChecks(reading.values, reading.unreadable, sheetTables(reading.fragments));
   counts.checks = checks.length;
+  counts.roomRows = roomRowsNotBalanced(reading.values);
   for (const check of checks) {
     const cites = check.cites.flatMap((v) => {
       // The value with its row's label when they stand close together ("Total ... 300 m3/h"),

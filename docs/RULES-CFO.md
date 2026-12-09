@@ -285,6 +285,28 @@ dimension, and the database computes it again before it stores a row (migration
   Whether emergency lighting should show possible gaps only is the open point of R54, the
   maintainer's decision.
 
+### Calculation models after the 1.7 audit (R109, R113, R114, 2026-12-09)
+
+Not validated by any practitioner (R5a). No figure of NF C 15-100 or of any standard is in the
+repository: k and the minimum sections are values a person reads in the table the deployment
+imported (R17) and enters with their source; the tests use invented values.
+
+- **Voltage drop cumulated from the origin (`cumulated_voltage_drop`, R109).** Inputs
+  `section.N`, the validated drop of each section from the origin (feeder, sub-feeder, final
+  circuit), all in volts or all as a share of the voltage, never mixed. A = their sum, B = the
+  bound; maximum. A bound in percent over drops in volts is refused (no reference voltage). Each
+  section's own drop stays checked by R52; this rule only adds them, exactly, so Lean needs no
+  bracket.
+- **Thermal withstand (`conductor_thermal_withstand`, R113).** A = (k S)², B = I² t (t read in any
+  duration unit, × 3600 since durations are stored in hours), or the let-through energy of the
+  device in A²s or kA²s, plus the margin (an energy, or a ratio of B); minimum. Either the energy,
+  or the current and the time: both, or a part, is refused (`unexpected_input`,
+  `missing_input`). k is read in A·s^0.5/mm² (or per m²). The same rule checks a phase or a
+  protective conductor, each with its own k.
+- **Section of the neutral or the protective conductor (`conductor_section_vs_table`, R114).**
+  A = the section, B = the minimum of the table row a person chose and validated, plus the
+  reserve (a section or a ratio); minimum. The tool chooses no row.
+
 ## Tests
 
 - `engine/tests/electrical.rs`: worked examples satisfied and violated, reserves as a quantity

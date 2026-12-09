@@ -72,6 +72,7 @@ describe("M-piping thresholds (R78)", () => {
       "domestic_simultaneity",
       "gravity_flow",
       "insulation_heat_loss_consistency",
+      "valve_pressure_drop_consistency",
     ]);
     // Every piping rule is measured and judged at zero misses, none is left out.
     for (const key of RULE_GROUPS.piping) {

@@ -4,6 +4,7 @@ import { FileSearch } from "lucide-react";
 import { useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { useOpenSource } from "@/components/source/SourceViewer";
+import { OFFER_FIELD, OfferHistory, OfferSourceToggle } from "@/components/tender/OfferAssistant";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,14 +25,24 @@ import {
   MAX_QUESTION_CHARS,
   type StoredCitation,
 } from "@/lib/assistant/values";
+import { askOfferFn, getOfferAssistant, type OfferAskError } from "@/lib/tender/offer-assistant";
 import { selectClass } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/assistant")({
-  loader: ({ params }) => assistantScreen({ data: { projectId: params.projectId } }),
+  loader: async ({ params }) => {
+    // R92b: the offer's source group, null for an account that does not read the tender file.
+    const [screen, offer] = await Promise.all([
+      assistantScreen({ data: { projectId: params.projectId } }),
+      getOfferAssistant({ data: { projectId: params.projectId } }),
+    ]);
+    return { ...screen, offer };
+  },
   component: AssistantScreen,
 });
 
-type Screen = Awaited<ReturnType<typeof assistantScreen>>;
+type Screen = Awaited<ReturnType<typeof assistantScreen>> & {
+  offer: Awaited<ReturnType<typeof getOfferAssistant>>;
+};
 
 /** Today in Paris: the default date a question is asked at. */
 const today = () =>
@@ -50,6 +61,7 @@ function AssistantScreen() {
       {internal && <QuestionForm data={data} />}
       <PresetForm data={data} />
       <History data={data} />
+      <OfferHistory offer={data.offer} />
     </section>
   );
 }
@@ -58,21 +70,27 @@ function QuestionForm({ data }: { data: Screen }) {
   const t = useT();
   const router = useRouter();
   const ask = useServerFn(askFn);
+  const askOffer = useServerFn(askOfferFn);
   const params = Route.useParams();
   const hydrated = useHydrated();
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<AskError | null>(null);
+  const [error, setError] = useState<AskError | OfferAskError | null>(null);
   return (
     <form
       className="flex flex-col gap-3"
       onSubmit={async (event) => {
         event.preventDefault();
-        const form = new FormData(event.currentTarget);
+        const element = event.currentTarget;
+        const form = new FormData(element);
         const value = (key: string) => String(form.get(key) ?? "") || null;
+        // The offer is a source of this question only: the box is cleared once it is asked.
+        const withOffer = form.get(OFFER_FIELD) === "1";
+        const box = element.elements.namedItem(OFFER_FIELD);
+        if (box instanceof HTMLInputElement) box.checked = false;
         setPending(true);
         setError(null);
         try {
-          const result = await ask({
+          const result = await (withOffer ? askOffer : ask)({
             data: {
               projectId: params.projectId,
               question: String(form.get("question") ?? ""),
@@ -142,6 +160,7 @@ function QuestionForm({ data }: { data: Screen }) {
           </select>
         </label>
       </div>
+      <OfferSourceToggle offer={data.offer} />
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={pending || !hydrated}>
           {pending ? t("assistant.asking") : t("assistant.ask")}
@@ -152,7 +171,9 @@ function QuestionForm({ data }: { data: Screen }) {
       </div>
       {error && (
         <p role="alert" className="text-sm text-destructive">
-          {t(`assistant.errors.${error}`)}
+          {error === "settingOff"
+            ? t("tender.offerAssistant.errors.settingOff")
+            : t(`assistant.errors.${error}`)}
         </p>
       )}
     </form>

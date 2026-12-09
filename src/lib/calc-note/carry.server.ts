@@ -111,18 +111,26 @@ export async function readNoteCarry(
     carriedItemId: r.carried_item_id,
     word: r.word,
   }));
-  const later: LaterItem[] = items.map((i) => ({
-    itemId: i.item_id,
-    rowId: i.row_id,
-    status: i.status,
-    origin: i.origin,
-    quantity: i.quantity,
-    value: i.value,
-    unit: i.unit,
-    passage: i.passage,
-    fragmentId: i.fragment_id,
-    carried: carriedItems.has(i.item_id),
-  }));
+  // `withdrawn` is a decision on a requirement by a change order (audit lot 5), never on a line
+  // of a note's inventory: such a status is not a line of B.
+  const later: LaterItem[] = items.flatMap((i) =>
+    i.status === "withdrawn"
+      ? []
+      : [
+          {
+            itemId: i.item_id,
+            rowId: i.row_id,
+            status: i.status,
+            origin: i.origin,
+            quantity: i.quantity,
+            value: i.value,
+            unit: i.unit,
+            passage: i.passage,
+            fragmentId: i.fragment_id,
+            carried: carriedItems.has(i.item_id),
+          },
+        ],
+  );
   return {
     earlierIndex: rows[0]?.earlier_index ?? "",
     lists: matchCarry(earlier, readingA.values, readingB.values, fragments, later),

@@ -74,7 +74,7 @@ export async function lightingProject() {
     noteCvc: await imported(entries.noteCvc, NOTE_PDF.file),
     drawing: await imported(entries.drawing, EXECUTION_DRAWING.file),
     dpgf: await piece(owner.db, projectId, "dpgf", [CFO], LIGHTING_NOTE.dpgf),
-    schedule: await piece(owner.db, projectId, "schedule", [], LIGHTING_NOTE.schedule),
+    schedule: await piece(owner.db, projectId, "equipment_schedule", [], LIGHTING_NOTE.schedule),
   };
   const internal = await must(
     owner.db.from("party").select("id").eq("project_id", projectId).eq("kind", "internal").single(),

@@ -49,9 +49,10 @@ export const getOrders = createServerFn({ method: "GET" })
         .eq("project_id", data.projectId)
         .eq("type", "specification")
         .order("file_name"),
-      supabase.from("piece_revision").select("document_id").eq("project_id", data.projectId),
+      // The pieces a later index replaces today: a replacement undone is not among them.
+      supabase.rpc("revised_pieces", { p_project_id: data.projectId }),
     ]);
-    const revised = new Set(must(revisions).map((r) => r.document_id));
+    const revised = new Set(must(revisions));
     // The database decides; this only hides the forms from those it would refuse.
     const canSend = must(roles).some((r) => r === "administrator" || r === "change_manager");
     const choices = canSend

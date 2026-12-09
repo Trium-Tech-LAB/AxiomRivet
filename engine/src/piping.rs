@@ -97,7 +97,9 @@ fn root_lower(x: &BigRational, k: u32) -> BigRational {
 /// R75: the probable flow of the outlets of a domestic water network, Qp = c S / sqrt(n - 1), c
 /// the simultaneity coefficient the note states (a pure number), S the sum of the base flows of
 /// the n outlets listed, n the stated count (a whole number, two at least, equal to the number
-/// of outlets listed). The stated design flow (A) must cover Qp plus the validated reserve. With E
+/// of outlets listed). Version 2 (R106): a group of identical outlets counts its number of
+/// outlets in n and its base flow times that number in S, so that a main is not cut at the 100
+/// items of a list. The stated design flow (A) must cover Qp plus the validated reserve. With E
 /// the design flow less the reserve (or over one plus it), E >= Qp holds iff E >= 0 and
 /// E^2 (n - 1) >= c^2 S^2, strictly for `gt`: squares, no root. The probable flow shown is rounded
 /// up to 12 digits (`root_upper`).
@@ -109,13 +111,32 @@ pub(crate) fn simultaneity(request: &Request, inputs: &Inputs) -> Result<Compute
         // One outlet has no simultaneity: the formula divides by n - 1.
         return Err("out_of_range:count".into());
     }
-    let (_, outlets) = plain_list(inputs, "outlet", Some(Dimension::VolumeFlow))?;
-    for (i, flow) in outlets.iter().enumerate() {
-        if !flow.is_positive() {
-            return Err(format!("non_positive_input:outlet.{}", i + 1));
-        }
+    // R106: outlets one by one, and groups of identical outlets, a base flow and a number each;
+    // either list may be empty, not both.
+    let singles = inputs.count("outlet", true)?;
+    let groups = inputs.count("group", true)?;
+    if singles + groups == 0 {
+        return Err("missing_input:outlet.1".into());
     }
-    if BigRational::from_integer(BigInt::from(outlets.len())) != count {
+    let mut outlets = Vec::with_capacity(singles + groups);
+    let mut listed = BigRational::from_integer(BigInt::from(singles));
+    for i in 1..=singles {
+        let name = format!("outlet.{i}");
+        let flow = inputs.read(&name, Dimension::VolumeFlow)?;
+        if !flow.is_positive() {
+            return Err(format!("non_positive_input:{name}"));
+        }
+        outlets.push(flow);
+    }
+    for i in 1..=groups {
+        let flow = inputs.positive(&format!("group.{i}.flow"), Dimension::VolumeFlow)?;
+        let name = format!("group.{i}.outlets");
+        let number = inputs.positive(&name, Dimension::Number)?;
+        whole(&number, &name)?;
+        outlets.push(flow * &number);
+        listed += number;
+    }
+    if listed != count {
         // A stated count that is not the number of outlets listed: the sum and the count do not
         // describe one network.
         return Err("count_mismatch:count".into());
@@ -236,7 +257,9 @@ fn deviation(stated: &BigRational, j: &BigRational, relative: bool) -> BigRation
 /// R77: the stated loss per metre of an insulated pipe (W/m) against q = 2 pi lambda dT /
 /// ln(De / Di), lambda the conductivity of the insulation the note states, dT the temperature
 /// difference between the fluid and the ambient it states, De and Di the outer (with the
-/// insulation) and inner diameters. The stated loss S is compared with every q of the bracket
+/// insulation) and inner diameters. Version 2 (R106): with the outer surface coefficient h, when
+/// the note states one, q = 2 pi lambda dT / (ln(De / Di) + 2 lambda / (h De)), the same as
+/// pi dT / (ln(De / Di) / (2 lambda) + 1 / (h De)). The stated loss S is compared with every q of the bracket
 /// [q_lo, q_hi] the witnesses give: |S - q| (or |S - q| / q) at most the threshold for all of them
 /// proves that the requirement holds, above it for all of them that it fails; otherwise the
 /// bracket is refined, then the result is `too_close_to_decide`.
@@ -249,6 +272,14 @@ pub(crate) fn insulation(request: &Request, inputs: &Inputs) -> Result<Computed,
     if outer <= inner {
         return Err("outer_diameter_not_above_inner".into());
     }
+    // R106: the outer surface resistance 1 / (h De), as 2 lambda / (h De) added to ln(De / Di) in
+    // q = 2 pi lambda dT / (ln(De / Di) + 2 lambda / (h De)); zero without h (R77 unchanged).
+    let shift = if inputs.map.contains_key("surface_coefficient") {
+        let h = inputs.positive("surface_coefficient", Dimension::ThermalTransmittance)?;
+        int(2) * &conductivity / (h * &outer)
+    } else {
+        BigRational::zero()
+    };
     let (t, relative) = threshold(request, Dimension::PowerPerLength)?;
     let unit = if relative {
         Dimension::Ratio.si_unit()
@@ -284,8 +315,10 @@ pub(crate) fn insulation(request: &Request, inputs: &Inputs) -> Result<Computed,
             // No lower bound of the logarithm: the loss has no upper bound at this step.
             continue;
         }
-        let lo = &two_lambda_dt * rational(PI_LOW) * int(q) / int(upper);
-        let hi = &two_lambda_dt * rational(PI_HIGH) * int(q) / int(p);
+        let log_lo = BigRational::new(BigInt::from(p), BigInt::from(q));
+        let log_hi = BigRational::new(BigInt::from(upper), BigInt::from(q));
+        let lo = &two_lambda_dt * rational(PI_LOW) / (log_hi + &shift);
+        let hi = &two_lambda_dt * rational(PI_HIGH) / (log_lo + &shift);
         let (dev_lo, dev_hi) = (
             deviation(&stated, &lo, relative),
             deviation(&stated, &hi, relative),
