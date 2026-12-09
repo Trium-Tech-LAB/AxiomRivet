@@ -135,6 +135,20 @@ const sameSet = (a: string[], b: string[]) =>
  * the tender file: what a person recorded of each, the lines it is linked to and those the
  * rules propose, and its latest comparison with every cited passage of the quote masked.
  */
+
+/**
+ * The lines each quote is linked to now, every page of them in a fixed order (a project may hold
+ * more links than one page), only those of one quote when it is named.
+ */
+const quoteLinks = (supabase: Client, projectId: string, pieceId?: string) =>
+  all((from, to) => {
+    const query = supabase.rpc("tender_quote_links", { p_project_id: projectId });
+    return (pieceId === undefined ? query : query.eq("piece_id", pieceId))
+      .order("piece_id")
+      .order("equipment_id")
+      .range(from, to);
+  }).then((data) => ({ data, error: null }));
+
 export async function readTenderQuotes(supabase: Client, projectId: string) {
   const reads = await supabase.rpc("reads_tender", { p_project_id: projectId });
   if (reads.error || reads.data !== true) return null;
@@ -160,7 +174,7 @@ export async function readTenderQuotes(supabase: Client, projectId: string) {
           .order("seq")
           .range(from, to),
       ),
-      supabase.rpc("tender_quote_links", { p_project_id: projectId }),
+      quoteLinks(supabase, projectId),
       all((from, to) =>
         supabase
           .from("tender_priced_reference")
@@ -498,7 +512,7 @@ export async function runQuoteComparison(
     ),
     supabase.rpc("baseline_in_force", { p_project_id: projectId }),
     readRegister(supabase, projectId),
-    supabase.rpc("tender_quote_links", { p_project_id: projectId }),
+    quoteLinks(supabase, projectId, pieceId),
     equipmentLines(supabase, projectId),
   ]);
   fail("baseline", baseline.error);
