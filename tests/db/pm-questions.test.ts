@@ -86,7 +86,7 @@ const state = (
     p_due_on: extra.due,
   });
 
-const visible = async (db: Db, table: "pm_question" | "pm_question_event") =>
+const visible = async (db: Db, table: "pm_question" | "pm_question_event" | "register_entry") =>
   (await must(db.from(table).select("id").eq("project_id", t.projectId))).map((r) => r.id);
 
 beforeAll(async () => {
@@ -442,6 +442,27 @@ describe("R94 the relay of a design office's question", () => {
       "question_id",
       "relayed_on",
     ]);
+  });
+
+  it("never shows a limited account a waiting badge from a relay it cannot read", async () => {
+    // An entry of package A with only a relayed question: the limited account reads the entry,
+    // not the relay (full accounts only), so the badge must not tell it the relay exists.
+    const entry = await newEntry(t.owner.db, t.projectId, "NDC-PM-A2", { work_package_id: t.A });
+    await must(t.owner.db.rpc("assign_register_entry", { p_entry_id: entry, p_party_id: t.X }));
+    const asked = await must(
+      t.do1.db.rpc("ask_question", {
+        p_party_id: t.X,
+        p_body: "Quel débit ?",
+        p_due_on: inDays(7),
+        p_entry_id: entry,
+      }),
+    );
+    await must(raise(t.owner.db, { relay: asked }, [t.A], inDays(4), "Quel débit retenir ?"));
+    const args = { p_project_id: t.projectId };
+    expect(await must(t.owner.db.rpc("pm_waiting_entries", args))).toContain(entry);
+    // It reads the entry itself, so only the relay's own reading can hide the badge.
+    expect(await visible(t.limitedA.db, "register_entry")).toContain(entry);
+    expect(await must(t.limitedA.db.rpc("pm_waiting_entries", args))).not.toContain(entry);
   });
 });
 

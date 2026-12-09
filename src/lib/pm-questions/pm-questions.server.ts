@@ -224,7 +224,12 @@ export async function readPmQuestions(
       status,
       dueOn,
       overdue: isOverdue(status, dueOn, today),
-      sentOn: lastOf(own, (e) => e.status === "sent")?.stated_on ?? null,
+      // Sent in the current round only: a reopened question has not been sent again yet.
+      sentOn:
+        lastOf(
+          own.slice(own.map((e) => e.status).lastIndexOf("open") + 1),
+          (e) => e.status === "sent",
+        )?.stated_on ?? null,
       answer: lastAnswer
         ? {
             body: lastAnswer.body ?? "",

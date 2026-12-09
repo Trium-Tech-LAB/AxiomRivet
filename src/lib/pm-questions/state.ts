@@ -7,6 +7,14 @@ export const PM_SOURCES = ["passage", "remark", "entry", "finding", "relay"] as 
 export type PmSource = (typeof PM_SOURCES)[number];
 export const PM_FILTERS = ["waiting", "overdue", "contract"] as const;
 export type PmFilter = (typeof PM_FILTERS)[number];
+/** The roles that raise a question and record its states (pm_question_actor in the database). */
+export const PM_ACTOR_ROLES = [
+  "administrator",
+  "change_manager",
+  "producer",
+  "checker",
+  "approver",
+];
 
 export type PmEvent = {
   status: PmStatus;

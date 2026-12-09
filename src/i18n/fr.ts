@@ -4842,6 +4842,7 @@ export const fr: Messages = {
       remarks_overdue: "Remarques en retard",
       remarks_due_soon: "Remarques à échéance proche (fenêtre de chaque projet)",
       interfaces_overdue: "Éléments d'interface en retard",
+      pm_questions_overdue: "Questions au maître d'œuvre en retard",
     },
   },
   library: {

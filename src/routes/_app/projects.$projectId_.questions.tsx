@@ -131,6 +131,7 @@ function QuestionsPage() {
           question={q}
           side={side}
           relay={loaded.relays[q.id] ?? null}
+          canRelay={loaded.canRelay}
           projectId={loaded.project.id}
         />
       ))}
@@ -276,11 +277,13 @@ function QuestionCard({
   question: q,
   side,
   relay,
+  canRelay,
   projectId,
 }: {
   question: Question;
   side: QuestionSide | null;
   relay: { relayedOn: string; answerReceivedOn: string | null } | null;
+  canRelay: boolean;
   projectId: string;
 }) {
   const t = useT();
@@ -363,7 +366,7 @@ function QuestionCard({
             ` · ${t("pmQuestions.answerReceived", { date: day(relay.answerReceivedOn) })}`}
         </p>
       )}
-      {side === "contractor" && q.askedBy === "party" && !relay && (
+      {canRelay && q.askedBy === "party" && !relay && (
         <div>
           <Link
             to="/projects/$projectId/pm-questions"

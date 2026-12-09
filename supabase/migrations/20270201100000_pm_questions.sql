@@ -298,7 +298,7 @@ create policy pm_answer_contract_select on public.pm_answer_contract for select
   to authenticated using (public.pm_question_readable(question_id));
 create policy pm_question_change_order_select on public.pm_question_change_order for select
   to authenticated using (public.pm_question_readable(question_id)
-    and public.can_read_document(document_id));
+    and document_id in (select public.readable_documents()));
 -- The answer's passage: a reader of the question who also reads the piece it is cited from.
 create policy pm_answer_source_select on public.pm_answer_source for select to authenticated
   using (
@@ -676,9 +676,10 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 /**
- * The register entries of a project that wait for an answer of the project manager: the caller
- * reads the entry (our accounts only), and a question raised from it, or relayed from a design
- * office's question about it, is `open` or `sent`. Derived from the rows, never typed; ids only.
+ * The register entries of a project that wait for an answer of the project manager: a question
+ * the caller reads (our accounts only), raised from the entry or relayed from a design office's
+ * question about it, is `open` or `sent`, and the caller reads the entry too. A question the
+ * caller cannot read never shows through this badge. Derived from the rows, never typed; ids only.
  */
 create function public.pm_waiting_entries(p_project_id uuid) returns setof uuid
 language sql stable security definer set search_path = '' as $$
@@ -687,7 +688,7 @@ language sql stable security definer set search_path = '' as $$
   left join public.question r on r.id = p.relayed_question_id
   join public.register_entry e on e.id = coalesce(p.entry_id, r.entry_id)
   where p.project_id = p_project_id
-    and public.access_level(p_project_id) in ('full', 'limited')
+    and public.pm_question_readable(p.id)
     and public.pm_question_status_of(p.id) in ('open', 'sent')
     and public.can_read_entry(e.id);
 $$;

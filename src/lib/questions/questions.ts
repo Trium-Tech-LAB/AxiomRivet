@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { must } from "../orders/orders.server";
 import { readRelayStates } from "../pm-questions/pm-questions.server";
+import { PM_ACTOR_ROLES } from "../pm-questions/state";
 import { requireUser } from "../supabase.server";
 import { readQuestions } from "./questions.server";
 import { countQuestions, QUESTION_FILTERS, type QuestionSide } from "./state";
@@ -108,6 +109,8 @@ export const getQuestions = createServerFn({ method: "GET" })
         : null,
       questions,
       relays: Object.fromEntries(relays),
+      // A relay source is read by full accounts with a role that raises a question (R94).
+      canRelay: side === "contractor" && must(roles).some((r) => PM_ACTOR_ROLES.includes(r)),
     };
   });
 

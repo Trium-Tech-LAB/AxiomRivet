@@ -171,7 +171,7 @@ function SearchScreen() {
           )}
           <ol className="flex flex-col divide-y rounded-md border" aria-label={t("search.title")}>
             {hits.map((hit) => (
-              <HitItem key={hit.id} hit={hit} codeOf={codeOf} />
+              <HitItem key={hit.id} hit={hit} codeOf={codeOf} internal={!external} />
             ))}
           </ol>
         </div>
@@ -181,7 +181,16 @@ function SearchScreen() {
 }
 
 /** One hit, title first: the piece, then the passage, then where it sits. Opens the source. */
-function HitItem({ hit, codeOf }: { hit: Hit; codeOf: Map<string, string> }) {
+function HitItem({
+  hit,
+  codeOf,
+  internal,
+}: {
+  hit: Hit;
+  codeOf: Map<string, string>;
+  /** R94: only our accounts ask the project manager; a design office never does. */
+  internal: boolean;
+}) {
   const t = useT();
   const locale = useLocale();
   const open = useOpenSource();
@@ -250,7 +259,7 @@ function HitItem({ hit, codeOf }: { hit: Hit; codeOf: Map<string, string> }) {
           <MessageCircleQuestionMark aria-hidden className="size-4" />
         </Link>
       )}
-      {citable && (
+      {citable && internal && (
         <Link
           to="/projects/$projectId/pm-questions"
           params={params}

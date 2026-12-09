@@ -8,7 +8,7 @@ import { requireUser } from "../supabase.server";
 import { exportPmQuestions, fillPmSheet } from "./export.server";
 import { readPmQuestions } from "./pm-questions.server";
 import { pmSheetColumnsSchema } from "./sheet";
-import { countPmQuestions, PM_FILTERS } from "./state";
+import { countPmQuestions, PM_ACTOR_ROLES, PM_FILTERS } from "./state";
 
 // R94: questions to the project manager, raised by one of our accounts from a passage, a remark,
 // a deliverable, a finding of the baseline review or a design office's question (the relay). The
@@ -193,10 +193,9 @@ export const getPmQuestions = createServerFn({ method: "GET" })
         readSource(supabase, data.source),
       ]);
     const myRoles = new Set(must(roles) as string[]);
-    const actorRoles = ["administrator", "change_manager", "producer", "checker", "approver"];
     const internal = level.data === "full" || level.data === "limited";
     // The database decides; this only hides the forms from those it would refuse.
-    const canRaise = internal && actorRoles.some((r) => myRoles.has(r));
+    const canRaise = internal && PM_ACTOR_ROLES.some((r) => myRoles.has(r));
     const canMap = internal && (myRoles.has("administrator") || myRoles.has("change_manager"));
     const scoped = new Set(must(access).flatMap((a) => a.work_package_ids));
     const choosable = must(packages).filter((w) => level.data === "full" || scoped.has(w.id));

@@ -269,6 +269,15 @@ function do1Expected(): Record<string, string[]> {
     // R43: the number of a contract piece and the kinds a requirement concerns; this fixture
     // records none (assistant.test.ts).
     "piece_reference",
+    // R94: the questions to the project manager, read by internal accounts only
+    // (pm-questions.test.ts).
+    "pm_answer_contract",
+    "pm_answer_source",
+    "pm_question",
+    "pm_question_change_order",
+    "pm_question_event",
+    "pm_question_package",
+    "pm_question_sheet_template",
     "requirement_concern",
     // R21: equipment tags, read by our accounts only (tags.test.ts).
     "tag_occurrence",

@@ -1,4 +1,4 @@
-import { createFileRoute, useHydrated } from "@tanstack/react-router";
+import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
 import { SourceButton } from "@/components/source/SourceViewer";
@@ -239,7 +239,8 @@ function RaiseForm({
   const raise = useServerFn(raisePmQuestionFn);
   const { run, error, busy } = useAction<PmRefusal>();
   const [passage, setPassage] = useState(source.kind === "passage" ? (source.text ?? "") : "");
-  const [body, setBody] = useState(source.kind === "relay" ? (source.text ?? "") : "");
+  // A relay starts empty: what goes up is our own question, the office's text is shown above only.
+  const [body, setBody] = useState("");
   const [due, setDue] = useState("");
   const [packages, setPackages] = useState<string[]>(
     source.workPackageIds.filter((w) => loaded.packages.some((p) => p.id === w)),
@@ -674,6 +675,17 @@ function ContractMark({ q }: { q: PmQuestion }) {
   );
 }
 
+const SHEET_ERRORS = new Set([
+  "forbidden",
+  "sameHeader",
+  "noTemplate",
+  "layoutChanged",
+  "unreadable",
+  "missingFile",
+  "fileTooLarge",
+  "unsupportedFormat",
+]);
+
 /** The project's own question sheet: its columns mapped once, then a copy filled on demand. */
 function SheetPanel({ loaded }: { loaded: Loaded }) {
   const t = useT();
@@ -681,6 +693,7 @@ function SheetPanel({ loaded }: { loaded: Loaded }) {
   const preview = useServerFn(previewReplyTemplate);
   const save = useServerFn(savePmSheetTemplateFn);
   const fill = useServerFn(fillPmSheetFn);
+  const router = useRouter();
   const hydrated = useHydrated();
   const [sheets, setSheets] = useState<TemplateSheet[] | null>(null);
   const [sheetIndex, setSheetIndex] = useState(0);
@@ -695,7 +708,12 @@ function SheetPanel({ loaded }: { loaded: Loaded }) {
     body.set("file", file);
     return body;
   };
-  const error = (code: string) => setFailure(t(`pmQuestions.sheet.errors.${code}` as MessageKey));
+  // The reader's refusals this panel names; any other one (an archive refused, an old format)
+  // reads as a file that could not be read, never as a raw key.
+  const error = (code: string) =>
+    setFailure(
+      t(`pmQuestions.sheet.errors.${SHEET_ERRORS.has(code) ? code : "unreadable"}` as MessageKey),
+    );
   return (
     <section
       aria-label={t("pmQuestions.sheet.title")}
@@ -745,6 +763,8 @@ function SheetPanel({ loaded }: { loaded: Loaded }) {
                 });
                 if (!saved.ok) return error(saved.error);
                 setMessage(t("pmQuestions.sheet.saved"));
+                // The fill control appears once the mapping is part of the page data.
+                await router.invalidate();
               }}
             >
               {sheets.length > 1 && (

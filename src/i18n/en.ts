@@ -4779,6 +4779,7 @@ export const en = {
       remarks_overdue: "Overdue remarks",
       remarks_due_soon: "Remarks due soon (each project's window)",
       interfaces_overdue: "Overdue interface items",
+      pm_questions_overdue: "Overdue questions to the project manager",
     },
   },
   library: {

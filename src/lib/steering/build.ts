@@ -221,7 +221,8 @@ const interfaceItem = (i: InterfaceIn): Item => ({
 const pmQuestionItem = (q: PmQuestionIn): Item => ({
   kind: "pm_question",
   id: q.id,
-  label: `Q-${q.number} ${q.body.slice(0, 200)}`,
+  // The question's own words: its reference (Q-n) is a catalog format, shown on its own screen.
+  label: q.body.slice(0, 200),
   detail: null,
   on: q.dueOn,
   workPackageIds: q.workPackageIds,

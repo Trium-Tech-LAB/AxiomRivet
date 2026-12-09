@@ -118,9 +118,10 @@ for (const locale of ["en", "fr"] as const) {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("pmQuestions.title"));
     await page.waitForLoadState("networkidle");
     const relay = page.getByRole("form", { name: t("pmQuestions.raiseTitle") });
-    await expect(relay.getByLabel(t("pmQuestions.body"))).toHaveValue(
-      "Le clapet coupe-feu est-il à notre charge ?",
-    );
+    // The office's text is shown for reference; what goes up is our own question.
+    await expect(relay.getByText("Le clapet coupe-feu est-il à notre charge ?")).toBeVisible();
+    await expect(relay.getByLabel(t("pmQuestions.body"))).toHaveValue("");
+    await relay.getByLabel(t("pmQuestions.body")).fill("Le clapet coupe-feu est-il au lot CVC ?");
     await relay.getByLabel(t("pmQuestions.due")).fill(TODAY);
     await relay.getByRole("button", { name: t("pmQuestions.raise") }).click();
     await expect(page.getByTestId("pm-question")).toHaveCount(2);
