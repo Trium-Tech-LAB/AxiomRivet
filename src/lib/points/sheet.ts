@@ -12,8 +12,10 @@ import type { FragmentDraft } from "../specification/split";
 type Shown = { column: string; text: string | null; merged: boolean };
 export type SheetRow = { sheet: string; rowNumber: number; cells: Shown[] };
 
-/** Why a row of a sheet was not read at import. */
-export type RowsNotRead = { reason: "rowsNotRead"; sheet: string; fromRow: number; toRow: number };
+/** What of a sheet was not read at import: rows past the reader's limit, cells past its columns. */
+export type RowsNotRead =
+  | { reason: "rowsNotRead"; sheet: string; fromRow: number; toRow: number }
+  | { reason: "cellsNotRead"; sheet: string; cells: number };
 
 const columnLetters = (n: number) => {
   let out = "";
@@ -35,6 +37,7 @@ export function sheetRows(workbook: ExcelJS.Workbook): {
   const rows: SheetRow[] = [];
   const notRead: RowsNotRead[] = [];
   for (const sheet of workbook.worksheets) {
+    let cellsNotRead = 0;
     for (let r = 1; r <= sheet.rowCount; r++) {
       const row = sheet.getRow(r);
       if (!row.hasValues) continue;
@@ -49,13 +52,18 @@ export function sheetRows(workbook: ExcelJS.Workbook): {
       }
       const cells: Shown[] = [];
       row.eachCell({ includeEmpty: false }, (cell, column) => {
-        if (column > XLSX_LIMITS.columns) return;
+        if (column > XLSX_LIMITS.columns) {
+          cellsNotRead++;
+          return;
+        }
         const merged = cell.type === ExcelJS.ValueType.Merge;
         cells.push({ column: columnLetters(column), text: merged ? "" : shown(cell), merged });
       });
       if (cells.some((c) => c.text)) rows.push({ sheet: sheet.name, rowNumber: r, cells });
     }
-    if (rows.length >= XLSX_LIMITS.rows && notRead.length > 0) break;
+    // Every sheet past the limit is said so, each with its rows.
+    if (cellsNotRead > 0)
+      notRead.push({ reason: "cellsNotRead", sheet: sheet.name, cells: cellsNotRead });
   }
   return { rows, notRead };
 }

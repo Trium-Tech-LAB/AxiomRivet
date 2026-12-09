@@ -54,6 +54,9 @@ create table public.points_row (
   unique (reading_id, row_number)
 );
 create index points_row_project_idx on public.points_row (project_id);
+-- A reading compares the rows given with the sheet's rows: by document, sheet and row.
+create index fragment_sheet_row_idx on public.fragment (document_id, sheet, row_number)
+  where sheet is not null;
 
 do $$
 declare
@@ -88,7 +91,8 @@ language sql stable security definer set search_path = '' as $$
       and public.can_read_document(r.document_id)
       and (public.access_level(r.project_id) = 'full'
         or (public.access_level(r.project_id) = 'limited'
-          and e.work_package_id = any (public.my_work_packages(r.project_id)))));
+          and (e.work_package_id is null
+            or e.work_package_id = any (public.my_work_packages(r.project_id))))));
 $$;
 
 create policy points_reading_select on public.points_reading for select to authenticated
@@ -98,7 +102,8 @@ create policy points_row_select on public.points_row for select to authenticated
 
 /**
  * A person records a reading of a points list: one of ours with a role, within the entry's work
- * package (require_equipment_writer), who reads the document. `p_rows` is the server's parse of
+ * package (require_equipment_writer; for an entry common to every package, the role alone), who
+ * reads the document. `p_rows` is the server's parse of
  * the stored file with this mapping: [{row_number, cell, tag_text | null, skip_reason | null}].
  */
 create function public.record_points_reading(
@@ -113,8 +118,7 @@ language plpgsql security definer set search_path = '' as $$
 declare
   v_doc record;
   v_id uuid;
-  v_given integer;
-  v_expected integer;
+  v_check record;
 begin
   perform public.require_aal2();
   select d.id, d.project_id, e.work_package_id into v_doc
@@ -123,7 +127,15 @@ begin
   if v_doc.id is null or not public.can_read_document(p_document_id) then
     raise exception 'document not found' using errcode = 'insufficient_privilege';
   end if;
-  perform public.require_equipment_writer(v_doc.work_package_id);
+  if v_doc.work_package_id is not null then
+    perform public.require_equipment_writer(v_doc.work_package_id);
+  elsif coalesce(public.access_level(v_doc.project_id), 'none') not in ('full', 'limited') then
+    raise exception 'only a person of the internal party reads a points list'
+      using errcode = 'insufficient_privilege';
+  else
+    perform public.require_role(v_doc.project_id,
+      array['producer', 'change_manager', 'checker', 'approver']::public.project_role[]);
+  end if;
   if p_scope is null or cardinality(p_scope) = 0 or exists (
       select 1 from unnest(p_scope) s(id)
       where not exists (select 1 from public.work_package w
@@ -137,32 +149,34 @@ begin
     raise exception 'a reading names its sheet, header row and tag column'
       using errcode = 'invalid_parameter_value';
   end if;
-  -- The rows given are exactly the rows of the sheet below the header, each once.
-  select count(*), count(distinct (r ->> 'row_number')) into v_given, v_expected
-  from jsonb_array_elements(p_rows) r;
-  if v_given <> v_expected or exists (
-      select 1 from jsonb_array_elements(p_rows) r
-      where jsonb_typeof(r -> 'row_number') <> 'number'
-        or not exists (select 1 from public.fragment f
-          where f.document_id = p_document_id and f.sheet = p_sheet
-            and f.row_number = (r ->> 'row_number')::integer
-            and f.row_number > p_header_row)
-        or coalesce(r ->> 'cell', '') <> p_tag_column || (r ->> 'row_number'))
-     or exists (
-      select 1 from public.fragment f
-      where f.document_id = p_document_id and f.sheet = p_sheet and f.row_number > p_header_row
-        and not exists (select 1 from jsonb_array_elements(p_rows) r
-          where (r ->> 'row_number')::integer = f.row_number))
-     or not exists (select 1 from public.fragment f
-       where f.document_id = p_document_id and f.sheet = p_sheet) then
+  -- The rows given are exactly the rows of the sheet below the header, each once, each tag text
+  -- in its row: one comparison of the two sets (set-based, under the statement timeout).
+  with given as (
+    select (r ->> 'row_number')::integer as n, r ->> 'cell' as cell, r ->> 'tag_text' as tag,
+      r ->> 'skip_reason' as skip
+    from jsonb_array_elements(p_rows) r
+    where jsonb_typeof(r -> 'row_number') = 'number'
+  ), rows as (
+    select f.row_number as n, f.text from public.fragment f
+    where f.document_id = p_document_id and f.sheet = p_sheet and f.row_number > p_header_row
+  )
+  select
+    (select count(*) from given) as given,
+    (select count(distinct n) from given) as distinct_given,
+    count(*) filter (where g.n is null or w.n is null) as unmatched,
+    count(*) filter (where g.n is not null and g.cell is distinct from p_tag_column || g.n)
+      as wrong_cell,
+    count(*) filter (where g.tag is not null and w.n is not null
+      and (position(g.tag in w.text) = 0 or g.skip is not null)) as not_in_row,
+    exists (select 1 from public.fragment f
+      where f.document_id = p_document_id and f.sheet = p_sheet) as sheet_found
+  into v_check
+  from given g full join rows w on w.n = g.n;
+  if v_check.given <> jsonb_array_length(p_rows) or v_check.distinct_given <> v_check.given
+     or v_check.unmatched > 0 or v_check.wrong_cell > 0 or not v_check.sheet_found then
     raise exception 'the rows read are not the rows of the sheet' using errcode = 'AR221';
   end if;
-  if exists (
-      select 1 from jsonb_array_elements(p_rows) r
-      join public.fragment f on f.document_id = p_document_id and f.sheet = p_sheet
-        and f.row_number = (r ->> 'row_number')::integer
-      where (r ->> 'tag_text') is not null
-        and (position(r ->> 'tag_text' in f.text) = 0 or (r ->> 'skip_reason') is not null)) then
+  if v_check.not_in_row > 0 then
     raise exception 'a tag read is not in its row' using errcode = 'AR222';
   end if;
   insert into public.points_reading (project_id, document_id, sheet, header_row, tag_column, scope,
@@ -261,7 +275,7 @@ begin
   else
     select * into v_equipment from public.equipment q where q.id = p_anchor_id;
     if v_equipment.id is null or not public.reads_equipment(p_anchor_id)
-       or v_equipment.tag <> v_tag then
+       or v_equipment.tag is distinct from v_tag then
       raise exception 'result not found' using errcode = 'insufficient_privilege';
     end if;
     v_project := v_equipment.project_id;

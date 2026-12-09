@@ -3258,6 +3258,7 @@ export const en = {
       title: "Points lists read",
       none: "No current document of the register is a control points list that you read.",
       notMapped: "Its tag column is not chosen yet: the list is not read.",
+      unknownPackage: "a package you do not read",
       reading:
         "Read on sheet {sheet}, tags in column {column}, header on row {header}; expected to name the equipment of {packages}.",
     },
@@ -3277,6 +3278,7 @@ export const en = {
       rowsDiffer:
         "The rows read are not the rows of the sheet as imported: the reading is refused.",
       noRows: "No row below the header row holds a value.",
+      noScope: "Tick at least one package whose equipment the list should name.",
     },
     counts: {
       title: "Counted",

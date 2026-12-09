@@ -14,14 +14,19 @@ export const recordPointsReadingFn = createServerFn({ method: "POST" })
   .validator(
     z.object({
       documentId: z.uuid(),
-      sheet: z.string().trim().min(1).max(100),
+      // As the workbook names it: a sheet name may begin or end with a space.
+      sheet: z
+        .string()
+        .min(1)
+        .max(100)
+        .refine((s) => s.trim() !== ""),
       headerRow: z.number().int().min(0).max(1_048_576),
       tagColumn: z
         .string()
         .trim()
         .toUpperCase()
         .regex(/^[A-Z]{1,3}$/),
-      scope: z.array(z.uuid()).min(1).max(200),
+      scope: z.array(z.uuid()).max(200),
     }),
   )
   .handler(async ({ data }) => {

@@ -1,8 +1,9 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { importExecutionFile } from "@/lib/execution/import.server";
 import { pointsOverview, recordPointsReading } from "@/lib/points/points.server";
 import type { Db } from "./helpers";
-import { type PointsProject, pointsProject, readPoints } from "./points-setup";
-import { must } from "./register-setup";
+import { type PointsProject, pointsProject, pointsWorkbook, readPoints } from "./points-setup";
+import { event, must, newEntry } from "./register-setup";
 
 // R100, part 2, on a fabricated project: a control points list imported as an execution
 // document, its tag column chosen by a person, set against the equipment list in both
@@ -233,5 +234,37 @@ describe("R100 control points list against the equipment list", () => {
     expect(new Set(rows.map((x) => x.subject_key))).toEqual(
       new Set(["trade_points_reconciliation"]),
     );
+  });
+  it("reads a list common to every package, and refuses a reading naming no package", async () => {
+    const entryId = await newEntry(t.owner.db, t.projectId, "LDP-ALL-001", { kind: "points_list" });
+    await must(event(t.owner.db, entryId, "drafted", { index: "A" }));
+    const imported = await importExecutionFile(
+      t.owner.db,
+      t.projectId,
+      { name: "liste-commune.xlsx", type: "", bytes: await pointsWorkbook("Liste commune") },
+      { entryId, index: "A" },
+    );
+    if (!imported.ok) throw new Error(imported.error);
+    const input = {
+      documentId: imported.documentId,
+      sheet: "Points",
+      headerRow: 1,
+      tagColumn: "A",
+    };
+    expect(await recordPointsReading(t.owner.db, { ...input, scope: [] })).toEqual({
+      ok: false,
+      error: "noScope",
+    });
+    expect((await recordPointsReading(t.owner.db, { ...input, scope: [t.wp.CVC] })).ok).toBe(true);
+    // A feedback on a line names its tag.
+    const vex = await must(
+      t.owner.db.from("equipment").select("id").eq("project_id", t.projectId).eq("tag", "VEX-03"),
+    );
+    const noTag = await t.owner.db.rpc("send_points_feedback", {
+      p_anchor_id: vex[0]?.id as string,
+      p_locator: { list: "shared_tag", tag: null },
+      p_category: "wrong",
+    });
+    expect(noTag.error?.code).toBe("42501");
   });
 });

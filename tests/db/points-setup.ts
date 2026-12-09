@@ -12,7 +12,7 @@ import { event, must, newEntry } from "./register-setup";
 // A second sheet "Notes" holds one row. All content is fabricated.
 
 /** The fabricated points list as an .xlsx. */
-export async function pointsWorkbook() {
+export async function pointsWorkbook(note = "Liste fabriquée pour les tests") {
   const workbook = new ExcelJS.Workbook();
   const points = workbook.addWorksheet("Points");
   points.addRow(["Repère", "Désignation", "Type"]);
@@ -22,7 +22,7 @@ export async function pointsWorkbook() {
   points.addRow(["VEX-09", "Ventilateur des locaux", "TOR"]);
   points.addRow([null, "Commentaire de la liste", null]);
   points.addRow(["Point général", "Défaut général", "TOR"]);
-  workbook.addWorksheet("Notes").addRow(["Liste fabriquée pour les tests"]);
+  workbook.addWorksheet("Notes").addRow([note]);
   return new Uint8Array(await workbook.xlsx.writeBuffer());
 }
 

@@ -143,7 +143,8 @@ export function reconcilePoints(
       continue;
     }
     const key = tagKey(line.tag);
-    const rows = named.get(key) ?? [];
+    // Only a list that covers the line's package finds it.
+    const rows = (named.get(key) ?? []).filter((r) => r.list.scope.includes(line.workPackageId));
     if (rows.length === 0) out.line_not_in_points.push(line);
     else if ((linesOf.get(key) ?? []).length > 1)
       out.shared_tag.push({ line, rows: rows.map(({ list, row }) => ({ list, row })) });

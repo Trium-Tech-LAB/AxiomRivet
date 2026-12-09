@@ -3301,6 +3301,7 @@ export const fr: Messages = {
       title: "Listes de points lues",
       none: "Aucun document en vigueur du registre que vous lisez n'est une liste de points.",
       notMapped: "Sa colonne des repères n'est pas encore choisie : la liste n'est pas lue.",
+      unknownPackage: "un lot que vous ne lisez pas",
       reading:
         "Lue sur la feuille {sheet}, repères en colonne {column}, en-tête en ligne {header} ; doit nommer les équipements de {packages}.",
     },
@@ -3320,6 +3321,7 @@ export const fr: Messages = {
       rowsDiffer:
         "Les lignes lues ne sont pas celles de la feuille telle qu'importée : la lecture est refusée.",
       noRows: "Aucune ligne sous la ligne d'en-tête ne contient de valeur.",
+      noScope: "Cochez au moins un lot dont la liste doit nommer les équipements.",
     },
     counts: {
       title: "Comptés",

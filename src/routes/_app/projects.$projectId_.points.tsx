@@ -76,7 +76,9 @@ function Lists({ data }: { data: Data }) {
                   sheet: d.reading.sheet,
                   column: d.reading.tagColumn,
                   header: d.reading.headerRow,
-                  packages: d.reading.scope.map((s) => data.packages[s] ?? "?").join(", "),
+                  packages: d.reading.scope
+                    .map((s) => data.packages[s] ?? t("points.lists.unknownPackage"))
+                    .join(", "),
                 })
               : t("points.lists.notMapped")}
           </p>

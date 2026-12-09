@@ -65,6 +65,16 @@ describe("R100 points list reading", () => {
       tag_text: null,
       skip_reason: "merged",
     });
+    // A cell past the reader's columns is counted as not read.
+    const wide = new ExcelJS.Workbook();
+    wide.addWorksheet("Large").getCell(1, 201).value = "CTA-09";
+    const far = await readPointsList(new Uint8Array(await wide.xlsx.writeBuffer()));
+    expect(far).toEqual({
+      fragments: [],
+      notRead: [{ reason: "cellsNotRead", sheet: "Large", cells: 1 }],
+    });
+    const { notRead } = sheetRows(wide);
+    expect(notRead).toEqual([{ reason: "cellsNotRead", sheet: "Large", cells: 1 }]);
     // Each tag text is in its row's fragment.
     for (const r of pointsColumn(rows, "Points", 1, "A"))
       if (r.tag_text) {
@@ -147,6 +157,18 @@ describe("R100 points list reconciliation", () => {
       r.counts.tags,
     );
     expect(r.counts.rowsWithTag + r.row_not_read.length).toBe(r.counts.rows);
+  });
+
+  it("finds a line only in a list that covers its package", () => {
+    const other = { ...list([row("VEX-03")], ["DES"]), documentId: "d2", document: "LDP-DES A" };
+    const r = reconcilePoints(lines, [list(rows), other], pattern);
+    // VEX-03 is named by the DES list only: still missing from the list that covers CVC; CTA-01
+    // of DES, now covered, is named by no DES list.
+    expect(r.line_not_in_points.map((l) => l.id)).toEqual([
+      "DES/CTA-01",
+      "CVC/VEX-03",
+      "SMK/DSF-04",
+    ]);
   });
 
   it("without a list read looks for nothing; without a pattern reads no tag", () => {

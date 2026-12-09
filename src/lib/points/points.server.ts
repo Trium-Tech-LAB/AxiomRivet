@@ -65,6 +65,7 @@ export async function pointsOverview(db: Client, projectId: string) {
         .from("fragment")
         .select("document_id, sheet, ordinal")
         .in("document_id", chunk)
+        .order("document_id")
         .order("ordinal")
         .range(from, to),
     ),
@@ -86,11 +87,15 @@ export async function pointsOverview(db: Client, projectId: string) {
   );
   const textOf = new Map(fragments.map((f) => [f.id, f.text]));
   const rowsOf = new Map<string, typeof rows>();
-  for (const r of rows) rowsOf.set(r.reading_id, [...(rowsOf.get(r.reading_id) ?? []), r]);
-  const sheetsOf = new Map<string, string[]>();
+  for (const r of rows) {
+    const held = rowsOf.get(r.reading_id);
+    if (held) held.push(r);
+    else rowsOf.set(r.reading_id, [r]);
+  }
+  const sheetsOf = new Map<string, Set<string>>();
   for (const f of sheets)
-    if (f.sheet && !(sheetsOf.get(f.document_id) ?? []).includes(f.sheet))
-      sheetsOf.set(f.document_id, [...(sheetsOf.get(f.document_id) ?? []), f.sheet]);
+    if (f.sheet)
+      sheetsOf.set(f.document_id, (sheetsOf.get(f.document_id) ?? new Set()).add(f.sheet));
 
   const lists: ListIn[] = documents.flatMap((d) => {
     const r = latest.get(d.id);
@@ -137,7 +142,7 @@ export async function pointsOverview(db: Client, projectId: string) {
         id: d.id,
         label: d.label,
         workPackageId: d.workPackageId,
-        sheets: sheetsOf.get(d.id) ?? [],
+        sheets: [...(sheetsOf.get(d.id) ?? [])],
         reading: r
           ? {
               sheet: r.sheet,
@@ -167,7 +172,7 @@ export type ReadingOutcome =
   | { ok: true; readingId: string; rows: number }
   | {
       ok: false;
-      error: "forbidden" | "unreadableFile" | "unknownSheet" | "rowsDiffer" | "noRows";
+      error: "forbidden" | "unreadableFile" | "unknownSheet" | "rowsDiffer" | "noRows" | "noScope";
     };
 
 /** Parses the stored file with the person's mapping and records the reading. */
@@ -175,6 +180,7 @@ export async function recordPointsReading(
   db: Client,
   input: ReadingInput,
 ): Promise<ReadingOutcome> {
+  if (input.scope.length === 0) return { ok: false, error: "noScope" };
   const { data: document, error } = await db
     .from("document")
     .select("storage_path, register_entry(kind)")
