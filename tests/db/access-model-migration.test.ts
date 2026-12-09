@@ -295,7 +295,10 @@ describe("the catalog (design test 2)", () => {
         'record_note_examined', 'note_coverage', 'record_return_code',
         'record_replies_sent', 'entry_check_states', 'remark_returns', 'file_returns_code',
         'replace_piece', 'unlink_document_work_package', 'kind_exposure', 'correct_piece_kind',
-        'correct_work_package_trade', 'create_check_from_finding'])
+        'correct_work_package_trade', 'create_check_from_finding',
+        'tender_projects', 'reads_tender', 'writes_tender', 'names_tender_readers',
+        'require_tender_writer', 'grant_tender_reader', 'withdraw_tender_reader',
+        'tender_readers', 'import_tender_piece', 'record_tender_standing'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -626,6 +629,20 @@ describe("the catalog (design test 2)", () => {
         "release_review_lease",
         "start_baseline_review",
         "triage_baseline_finding",
+      ],
+      // 1.8, the tender file: the owner, an administrator with full access, or an internal
+      // member with full access named one by one (account_reads_tender); a writer is one of
+      // them with a role that imports; the owner or an administrator names the readers.
+      tenderFile: [
+        "grant_tender_reader",
+        "import_tender_piece",
+        "names_tender_readers",
+        "reads_tender",
+        "record_tender_standing",
+        "tender_projects",
+        "tender_readers",
+        "withdraw_tender_reader",
+        "writes_tender",
       ],
       // Deployment-wide, or no project data.
       deployment: [
