@@ -4789,6 +4789,27 @@ export const en = {
       standingOf: "Whether {file} was internal or submitted",
       forbidden: "This piece can no longer be read with your account.",
     },
+    // One label per kind of finding, whichever reading wrote it (R87, R88).
+    findingKinds: {
+      piece_differs: "The two pieces differ",
+      piece_only_in_tender: "Piece only in the tender file",
+      piece_only_in_baseline: "Piece only in the baseline",
+      article_only_in_tender: "Article only in the piece as priced",
+      article_only_in_baseline: "Article only in the piece as signed",
+      article_changed: "Article whose text changed",
+      row_only_in_tender: "Row only in the piece as priced",
+      row_only_in_baseline: "Row only in the piece as signed",
+      row_quantity_changed: "Row whose quantity or unit changed",
+      quantity_not_compared: "Quantity not compared: not one written number",
+      row_designation_differs: "Row found by its number, designation written otherwise",
+      article_without_pricing_line: "Article or row of the baseline without a pricing row",
+      pricing_line_without_price: "Pricing row whose price cell is empty",
+      pricing_line_with_mention: "Pricing row with a mention in place of a price",
+      pricing_line_without_article: "Pricing row no article of the baseline carries",
+      quantity_differs: "Quantity that differs from the signed bill of quantities",
+      quantity_units_differ: "Quantities in units that are not compared",
+      pricing_quantity_not_compared: "Quantity not compared: not one written number",
+    },
     comparison: {
       title: "As priced against as signed",
       intro:
@@ -4862,19 +4883,6 @@ export const en = {
         nothingCompared:
           "No pair of two different pieces is confirmed: nothing was compared line by line.",
         columns: { kind: "Finding", tender: "As priced", baseline: "As signed" },
-        kinds: {
-          piece_differs: "The two pieces differ",
-          piece_only_in_tender: "Piece only in the tender file",
-          piece_only_in_baseline: "Piece only in the baseline",
-          article_only_in_tender: "Article only in the piece as priced",
-          article_only_in_baseline: "Article only in the piece as signed",
-          article_changed: "Article whose text changed",
-          row_only_in_tender: "Row only in the piece as priced",
-          row_only_in_baseline: "Row only in the piece as signed",
-          row_quantity_changed: "Row whose quantity or unit changed",
-          quantity_not_compared: "Quantity not compared: not one written number",
-          row_designation_differs: "Row found by its number, designation written otherwise",
-        },
         article: "Article {article}",
         indices: "As priced: index {tender}. As signed: index {baseline}.",
         quantities: "As priced: {tender}. As signed: {baseline}.",
@@ -4892,6 +4900,98 @@ export const en = {
         pairsChanged: "A pair was decided otherwise meanwhile. Run the comparison again.",
         tooManyFindings:
           "The comparison found more differences than one reading holds. Check that the pieces paired are the right ones.",
+      },
+    },
+    coverage: {
+      title: "Pricing coverage",
+      intro:
+        "The rows of the pricing studies and of the take-offs are set against the baseline in force on the day shown above, work package by work package and by article number: an article or a row of the signed bill of quantities that no pricing row carries, a pricing row whose price cell is empty or holds a mention, and quantities written differently. A price is never read: only whether its cell is filled. What cannot be matched is counted, never reported as missing.",
+      notValidated:
+        "Not validated: indicative result. Every finding is to be checked on the pieces it cites.",
+      run: "Read the coverage",
+      forbidden: "Your role reads the coverage and does not run it.",
+      reading: {
+        title: "Latest reading",
+        none: "No coverage reading was run yet.",
+        of: "Run on {date}, against the baseline in force on {day}.",
+        countsTable: "Counts of the latest coverage reading",
+        counts: {
+          groups: "Groups of baseline pieces read (one per work package)",
+          groups_without_pricing: "Groups without a pricing study",
+          pricing_without_numbers: "Groups whose pricing study carries no article number",
+          pieces_without_work_package: "Pieces of the tender file left out: no work package",
+          pieces_without_baseline:
+            "Pieces of the tender file left out: no specification or bill of quantities in force for their work package",
+          reference_rows: "Rows of the signed bills of quantities",
+          rows_without_number: "Rows of the signed bills of quantities without a number",
+          leaf_articles: "Articles of the specifications, at their lowest level",
+          general_articles: "General provisions (articles and rows), not expected in the pricing",
+          articles_without_number: "Passages of the specifications without a number",
+          articles_other_numbering:
+            "Articles and rows of a piece fewer than half of whose numbers the pricing study carries",
+          pricing_rows: "Rows of the pricing studies",
+          pricing_rows_without_number: "Rows of the pricing studies without a number",
+          pricing_rows_other_numbering:
+            "Rows of a pricing study that follows the numbering of no piece",
+          takeoff_rows: "Rows of the take-offs",
+          prices_unread: "Price cells that could not be told filled or empty",
+          quantities_compared: "Quantities set side by side",
+          quantities_identical: "Quantities that are the same",
+          quantities_one_side: "Quantities written on one side only: nothing to set them against",
+          rows_ambiguous: "Rows sharing their number or designation with another: not matched",
+        },
+        withoutPricing: {
+          one: "{count} group of baseline pieces has no pricing study: nothing is said of its articles.",
+          other:
+            "{count} groups of baseline pieces have no pricing study: nothing is said of their articles.",
+        },
+        withoutNumbers: {
+          one: "The pricing study of {count} group carries no article number: no article is called missing there, and only the quantities a designation matches are set side by side.",
+          other:
+            "The pricing studies of {count} groups carry no article number: no article is called missing there, and only the quantities a designation matches are set side by side.",
+        },
+        piecesLeftOut: {
+          one: "{count} pricing study or take-off names no work package while the baseline holds several: it was not read.",
+          other:
+            "{count} pricing studies or take-offs name no work package while the baseline holds several: they were not read.",
+        },
+        otherNumbering: {
+          one: "{count} article or row belongs to a piece fewer than half of whose numbers the pricing study carries: the study numbers otherwise, or leaves most of that piece unpriced. It is not listed: check that piece by hand.",
+          other:
+            "{count} articles or rows belong to a piece fewer than half of whose numbers the pricing study carries: the study numbers otherwise, or leaves most of that piece unpriced. None is listed: check that piece by hand.",
+        },
+        piecesWithoutBaseline: {
+          one: "{count} pricing study or take-off was not read: no specification and no bill of quantities is in force for its work package on that day.",
+          other:
+            "{count} pricing studies or take-offs were not read: no specification and no bill of quantities is in force for their work package on that day.",
+        },
+        numbers:
+          "A row of a signed bill of quantities is known by the number that opens its designation. A bill whose numbers sit in a column of their own is read without numbers: its rows are then matched by their designation only, and counted above.",
+      },
+      findings: {
+        title: "Findings",
+        table: "Gaps of the latest coverage reading",
+        empty:
+          "The reading found no gap in what it could match. The counts above say what it could not match.",
+        informativeTitle: "For information",
+        informativeIntro:
+          "Listed to be read, not as gaps: a mention in a price cell, a row of the estimator's own, quantities that cannot be compared.",
+        informativeTable: "Rows listed for information by the latest coverage reading",
+        columns: {
+          kind: "Finding",
+          tender: "Pricing study or take-off",
+          baseline: "Baseline in force",
+        },
+        workPackage: "Work package {code}",
+        common: "Pieces common to every work package",
+        mention: "Written in the price cell: {mention}",
+        absentTender: "No row of the pricing study carries it",
+        absentBaseline: "No article or row of the baseline carries it",
+      },
+      errors: {
+        forbidden: "Your role does not let you do this on the tender file.",
+        tooManyFindings:
+          "The reading lists more rows than one reading holds. Check the work package of each piece and the columns mapped at import.",
       },
     },
     errors: {
