@@ -5,9 +5,9 @@ import ExcelJS from "exceljs";
 import { type Locale, type MessageKey, translate, translatePlural } from "@/i18n";
 import type { Database } from "../database.types";
 import { validatedFeatures } from "../validation/features";
-import { maskPassageIn } from "./amounts";
 import { offerItems } from "./items.server";
 import { PRICED_EQUIPMENT_PROMPT_VERSION, QUOTE_KINDS } from "./kinds";
+import { shownQuotePassage } from "./quotes";
 import { pricedEquipment } from "./quotes.server";
 import { all, allIn, type Client, type FindingKind, type TenderPass } from "./reading.server";
 import {
@@ -200,16 +200,36 @@ export async function withSources<T extends { id: string }>(
     (chunk, from, to) =>
       supabase
         .from("tender_fragment")
-        .select("id, text")
+        .select("id, piece_id, ordinal, text")
         .in("id", chunk)
         .order("id")
         .range(from, to),
   );
-  const textOf = new Map(fragments.map((f) => [f.id, f.text]));
+  // What the neighbouring fragments of the piece write around each one: an amount split between
+  // two fragments is masked as the comparison masked it (R92 review).
+  const ordinals = [...new Set(fragments.flatMap((f) => [f.ordinal - 1, f.ordinal + 1]))];
+  const near =
+    fragments.length === 0
+      ? []
+      : await allIn([...new Set(fragments.map((f) => f.piece_id))], (chunk, from, to) =>
+          supabase
+            .from("tender_fragment")
+            .select("id, piece_id, ordinal, text")
+            .in("piece_id", chunk)
+            .in("ordinal", ordinals)
+            .order("id")
+            .range(from, to),
+        );
+  const at = new Map(near.map((f) => [`${f.piece_id}:${f.ordinal}`, f.text]));
+  const fragmentOf = new Map(fragments.map((f) => [f.id, f]));
   const shown = (s: (typeof sources)[number]) => {
     if (s.passage === null || !quotes.has(s.piece_id ?? "")) return s.passage;
-    const text = textOf.get(s.tender_fragment_id ?? "");
-    return text === undefined ? "" : maskPassageIn(text, s.passage);
+    const f = fragmentOf.get(s.tender_fragment_id ?? "");
+    if (f === undefined) return "";
+    return shownQuotePassage(f.text, s.passage, {
+      before: `${at.get(`${f.piece_id}:${f.ordinal - 1}`) ?? ""}\n`,
+      after: `\n${at.get(`${f.piece_id}:${f.ordinal + 1}`) ?? ""}`,
+    });
   };
   return rows.map((r) => ({
     ...r,
