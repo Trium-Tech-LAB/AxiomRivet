@@ -424,11 +424,15 @@ declare
 begin
   perform public.require_aal2();
   perform public.require_tender_writer(p_project_id);
-  if p_pass is null or p_effective_on is null or p_effective_on > (now() at time zone 'utc')::date
+  -- This function records the one pass it knows; a later pass has its own.
+  if p_pass is null or p_pass::text <> 'documents_as_priced' or p_effective_on is null
+      or p_effective_on > (now() at time zone 'utc')::date
       + 3650 then
     raise exception 'a reading has a pass and a day' using errcode = 'invalid_parameter_value';
   end if;
-  if jsonb_typeof(coalesce(p_findings, '[]')) <> 'array' or jsonb_array_length(p_findings) > 5000
+  -- Each finding is checked and stored by itself: 1500 is what fits, with a margin, in the few
+  -- seconds a call of an account has (2000 took 3.4 s where this was measured, 5000 ran out).
+  if jsonb_typeof(coalesce(p_findings, '[]')) <> 'array' or jsonb_array_length(p_findings) > 1500
       or jsonb_typeof(coalesce(p_compared, '[]')) <> 'array'
       or jsonb_array_length(p_compared) > 5000
       or not public.tender_counts_ok(coalesce(p_counts, '{}'))
@@ -438,7 +442,7 @@ begin
           'unnumbered_unmatched_tender', 'unnumbered_unmatched_baseline', 'rows_compared',
           'rows_identical', 'quantities_not_compared', 'rows_designation_differs',
           'rows_unmatched_tender', 'rows_unmatched_baseline', 'pairs_not_compared'])) then
-    raise exception 'findings are a list of at most 5000, counts are whole numbers by name'
+    raise exception 'findings are a list of at most 1500, counts are whole numbers by name'
       using errcode = 'invalid_parameter_value';
   end if;
   perform pg_advisory_xact_lock(hashtextextended('tender_pair:' || p_project_id::text, 0));

@@ -417,6 +417,29 @@ describe("what a reading takes from its caller", () => {
     };
   });
 
+  it("records as many findings as one reading holds within a call, and refuses one more", async () => {
+    const pair = cited(article);
+    const findings = Array.from({ length: 1501 }, (_, i) => ({
+      kind: "article_changed",
+      piece_id: piece.cctp,
+      document_id: signed.cctp,
+      ref: `9.${i + 1}`,
+      detail: { article: `9.${i + 1}` },
+      ...pair,
+    }));
+    // A call of an account is cut after eight seconds (statement_timeout).
+    const started = Date.now();
+    const recorded = await record(findings.slice(0, 1500));
+    expect(recorded.error).toBeNull();
+    expect(Date.now() - started).toBeLessThan(6000);
+    // Beside the findings on whole pieces, which the database works out itself.
+    expect(
+      count(`public.tender_finding where reading_id = '${recorded.data}'
+        and kind = 'article_changed'`),
+    ).toBe(1500);
+    expect((await record(findings)).error?.code).toBe("22023");
+  }, 60_000);
+
   it("names the pair's own pieces in every source, whatever the caller says of them", async () => {
     const pair = cited(article);
     const recorded = await record([
