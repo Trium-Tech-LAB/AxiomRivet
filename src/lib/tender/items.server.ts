@@ -15,7 +15,7 @@ import {
 } from "../llm";
 import { resolveModel } from "../model-settings/settings.server";
 import { featureIndicative, validatedFeatures } from "../validation/features";
-import { holdsAmount, maskPassage, maskPassageIn } from "./amounts";
+import { holdsAmount, maskPassage, maskPassageIn, shownPassage } from "./amounts";
 import {
   FATED_KINDS,
   guardOfferItems,
@@ -26,8 +26,13 @@ import {
   type TenderItemStatus,
 } from "./items";
 import { buildOfferItemsPrompt, OFFER_ITEMS_PROMPT_VERSION } from "./items-prompt";
-import type { TenderItemKind, TenderKind, TenderStanding } from "./kinds";
-import { all, allIn, type Client } from "./reading.server";
+import {
+  SENT_FRAGMENT_CHARS,
+  type TenderItemKind,
+  type TenderKind,
+  type TenderStanding,
+} from "./kinds";
+import { all, allIn, type Client, fragmentsAround } from "./reading.server";
 
 /** Calls made per request: the screen asks again while it stays open. */
 export const RUN_BATCH = 4;
@@ -144,7 +149,22 @@ export async function offerItems(supabase: Client, projectId: string): Promise<O
   fail("rows", rows.error);
   fail("people", people.error);
   const email = new Map((people.data ?? []).map((p) => [p.user_id, p.email]));
-  return ((rows.data ?? []) as unknown as Row[]).map((r) => {
+  const list = (rows.data ?? []) as unknown as Row[];
+  // A passage is shown read with the neighbouring fragments of its piece too: an amount split
+  // between two fragments is masked (R92 review).
+  const fragmentOf = await fragmentsAround(
+    supabase,
+    list.flatMap((r) => (r.fragment && r.passage ? [r.fragment.id] : [])),
+  );
+  const shownSource = (r: Row, passage: string) => {
+    const f = r.fragment ? fragmentOf.get(r.fragment.id) : undefined;
+    return f
+      ? shownPassage(f.text, passage, f.around)
+      : r.repeated
+        ? maskPassageIn(r.repeated, passage)
+        : maskPassage(passage, r.around?.before, r.around?.after);
+  };
+  return list.map((r) => {
     const fated = r.version.status === "validated" && FATED_KINDS.includes(r.version.kind);
     return {
       id: r.id,
@@ -166,9 +186,7 @@ export async function offerItems(supabase: Client, projectId: string): Promise<O
               page: r.fragment?.page ?? null,
               sheet: r.fragment?.sheet ?? null,
               row: r.fragment?.row_number ?? null,
-              passage: r.repeated
-                ? maskPassageIn(r.repeated, r.passage)
-                : maskPassage(r.passage, r.around?.before, r.around?.after),
+              passage: shownSource(r, r.passage),
             }
           : null,
       status: r.version.status,
@@ -459,7 +477,14 @@ export async function recordOfferFate(
 
 // --- The model, behind the setting ---------------------------------------------------------------
 
-export type RunError = "forbidden" | "settingOff" | "noProvider" | "nothingLeft" | "cap" | "failed";
+export type RunError =
+  | "forbidden"
+  | "settingOff"
+  | "noProvider"
+  | "nothingLeft"
+  | "modelChanged"
+  | "cap"
+  | "failed";
 
 type RunFragment = {
   id: string;
@@ -510,6 +535,7 @@ async function scopeOf(supabase: Client, projectId: string, pieceIds: string[], 
   return {
     pieces: kinds.size,
     fragments: fragments.length,
+    all: fragments as RunFragment[],
     left: (fragments as RunFragment[]).filter((f) => !examined.has(f.id)),
     kinds,
   };
@@ -562,6 +588,9 @@ export async function quoteOfferItems(
     pieces: scope.pieces,
     fragments: scope.fragments,
     examined: scope.fragments - scope.left.length,
+    // The model reads a fragment's first SENT_FRAGMENT_CHARS only: what comes after is examined
+    // by no run, and the screen says how many fragments that leaves in part to a person.
+    cut: scope.all.filter((f) => f.text.length > SENT_FRAGMENT_CHARS).length,
     ...quoteOfferRun(sizes, price.data ?? null),
   };
 }
@@ -583,9 +612,14 @@ export async function startOfferRun(
   pieceIds: string[],
   callCap: number,
   resolve: Resolver = defaultResolver,
+  quotedModel?: string,
 ): Promise<{ ok: true; runId: string } | { ok: false; error: RunError }> {
   const model = await modelName(resolve);
   if (!model) return { ok: false, error: "noProvider" };
+  // The run starts under the model the person saw estimated, or not at all (the screen always
+  // says which one it was).
+  if (quotedModel !== undefined && model !== quotedModel)
+    return { ok: false, error: "modelChanged" };
   const { data, error } = await supabase.rpc("start_tender_item_run", {
     p_project_id: projectId,
     p_piece_ids: pieceIds,

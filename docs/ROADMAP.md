@@ -2068,7 +2068,11 @@ As built (2026-12-09), the points this section left open:
   by the model; it is still only `proposed`, and its passage is still checked. A person's
   passage may be as short as three characters. A `retained` fate stays shown after its piece
   leaves the baseline. Whether the setting is on is readable by any signed-in account. One
-  page lists every item of the project.
+  page lists every item of the project. The model reads the first 6,000 characters of a
+  fragment: what a longer fragment writes after them is examined by no run, and the fragment
+  counts as examined. The quote says how many fragments of the chosen pieces are longer, for a
+  person to read their rest (review of 2026-12-09; reading a long fragment in parts would need a
+  scan per part).
 
 **Done when**: on the fabricated memo, quotes and consultation answers with planted items (an
 exclusion, a reserve, a variant, a supplier's condition), each is proposed with its passage and
@@ -2206,6 +2210,76 @@ reply sheet and the exports to the client hold no tender passage (test); the lin
 right row (E2E); an assistant answer citing the offer labels it, and an answer without the
 source group cites no tender fragment (tests on the assistant bench's fixtures extended with a
 fabricated tender piece); the panels pass the banned-word check in both languages (E2E).
+
+As built, R92a (the two panels, 2026-12-09), the points this section left open:
+
+- **What is matched.** On the contract side, the fragments the remark's current assessment cites,
+  or every fragment of the change order; their article numbers (the fragment's own, or one opening
+  its text, read as R88 reads them: "03.2." is "3.2") and the tags of the equipment list their text
+  names (R21's test). On the offer side, the items of the register a person validated (R90) and the
+  rows of the pieces of kind `pricing_study` (R88). An article matches only the same number, never a
+  finer or coarser one; a tag matches when the row's or item's text names it, or the item's own tag
+  is it. At most 50 of each list are shown, with their count.
+- **What is shown.** For an item, its kind, text, piece and standing; for a row, its number,
+  designation, quantity, unit, piece, sheet, row, standing and what its price cell holds (filled,
+  empty, a mention, not read), never a value; texts pass through R90's mask of amounts. Each line
+  says which article or tag it shares.
+- **The link.** A row opens in the source viewer of R8a among the 30 rows before and after it, as
+  the tender file holds them (the columns a person mapped at import), not the workbook's own cells:
+  reading the workbook again would read its prices. The viewer says so.
+- **Who.** `readOfferBeside` and `readTenderRows` read through the caller's session and answer an
+  account that does not read the tender file with nothing; the panel is then absent. The modules
+  that build an assessment's prompt, a reply, the reply sheet and the exports import nothing of the
+  tender file (separation test); the panel's server function is the only reader.
+
+Known limits of R92a: a remark whose assessment cites no fragment, or cites fragments with no
+article number and no tag, shows the panel with nothing to match; rows of a take-off or of a quote
+workbook are not listed (pricing studies only); quantities shown are as written, an amount in
+them masked, never compared.
+
+As built, R92b (the assistant's source group, 2026-12-09):
+
+- **When it is offered.** A box "Include the offer (internal, not contractual)" under the question,
+  shown only to an account that reads the tender file and only while the deployment's setting of
+  R90 is on (otherwise the screen says the setting is off); unticked for each new question, and
+  cleared once a question is asked. The server refuses the question while the setting is off, and
+  reads the setting again just before the call.
+- **What is searched.** The contract's sources exactly as R43 searches them (at most eight), and
+  beside them at most four fragments of the tender file holding the question's words, in the
+  piece's language. The quotes of suppliers and subcontractors are left out: the source group is
+  the offer itself, and setting suppliers' quotes side by side is excluded (D3). Each fragment
+  reaches the model with its amounts masked (`maskForReading`, read with its neighbours, R91); a
+  citation of the masked text is mapped back to the fragment's own text, which the database checks
+  as an exact passage and the screen masks again, by the same rule, with the same neighbours and
+  on the same shadow (`shownPassage`). A fragment of a pricing study, a takeoff or a DPGF read as
+  text (not as rows) writes its prices with no sign: there every number is masked, in the prompt
+  and on screen. The question and the lead of a sentence are shown with their amounts masked. The
+  database refuses a passage of a quote, sent or cited, and the fixed "no opinion" answer with a
+  passage of the offer.
+- **Labels.** The database writes the labels of a citation of the offer itself: phase `offer`, the
+  piece's standing (`internal` or `submitted`), its file and its date; the screen shows "Offer,
+  internal" or "Offer, submitted" with the file and the date. The prompt tells the model to say in
+  the sentence that it is the offer and never to present it as the contract. No difference is
+  ever named between a citation of the offer and anything else: the database refuses one.
+- **A question asking for a verdict** with the box ticked gets R43's answer: the contract's
+  sources and the fixed "no opinion" sentence, no call, no passage of the offer.
+- **Kept apart.** The exchange is a row of `tender_assistant_exchange` (inserted rows only, its
+  own policies), never of `assistant_exchange`; read by its asker while that account reads the
+  tender file, and by the accounts that audit the tender file (an administrator or a regulatory
+  officer who reads it: the reviewers of its sampled audit; the section said "the
+  administrators"). Listed on the assistant's screen under its own heading.
+- **Continuous improvement.** Feature `tender_assistant`, version 1, "not validated, indicative
+  result" on each answer, feedback from its asker or an auditor, and the sampled audit of the
+  tender file (`evals/AUDIT.md`).
+
+Known limits of R92b: an amount written without a currency or a tax mark reaches the model as
+written (R90's rule of an amount); a fragment longer than R43's cap is sent cut, as R43 sends one;
+the offer is searched by words, not through the hybrid search of step 28; a call already sent
+when the setting is turned off is not recalled, and its exchange is still stored (the server reads
+the setting just before the call, the database checks it at the insert: an exchange refused there
+leaves a call with no row); the exchange carries no digest of its content, on purpose (a digest
+of private tender rows would let a non-reader test a guess against it); the lead of a sentence is
+the model's own words, kept as R43 keeps them, with its amounts masked at display only.
 
 ### R93 — Measurement M-tender on a real tender file (new)
 

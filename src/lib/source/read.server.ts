@@ -6,6 +6,7 @@ import type { Database } from "../database.types";
 import { isStandardKind } from "../reference/kinds";
 import { readReferenceSettings } from "../reference/settings.server";
 import { browserUrl } from "../supabase-config";
+import { readTenderRows, type TenderRowsView } from "../tender/beside.server";
 import { cleanText } from "../text";
 
 type Db = SupabaseClient<Database>;
@@ -15,27 +16,31 @@ export type Source =
   | { fragmentId: string; passage?: string }
   | { documentId: string; page?: number; rect?: number[] }
   | { intakeFileId: string }
-  | { indexFileId: string };
+  | { indexFileId: string }
+  /** R92: a row of a pricing study of the tender file, for an account that reads it. */
+  | { tenderFragmentId: string };
 
-export type SourceView = { fileName: string } & (
-  | {
-      kind: "pdf";
-      url: string;
-      page: number;
-      passage: string;
-      fragmentText: string;
-      rect: number[] | null;
-    }
-  | {
-      kind: "sheet";
-      sheet: string;
-      firstRow: number;
-      rows: string[][];
-      row: number | null;
-      column: number | null;
-    }
-  | { kind: "text"; text: string; passage: string }
-);
+export type SourceView =
+  | TenderRowsView
+  | ({ fileName: string } & (
+      | {
+          kind: "pdf";
+          url: string;
+          page: number;
+          passage: string;
+          fragmentText: string;
+          rect: number[] | null;
+        }
+      | {
+          kind: "sheet";
+          sheet: string;
+          firstRow: number;
+          rows: string[][];
+          row: number | null;
+          column: number | null;
+        }
+      | { kind: "text"; text: string; passage: string }
+    ));
 
 /** Rows of a sheet sent around the cited row, and columns sent at most. */
 const ROWS_AROUND = 200;
@@ -56,7 +61,10 @@ type Target = {
 };
 
 /** Every read goes through the caller's client: rows and files under row-level security. */
-async function resolve(db: Db, source: Source): Promise<Target | null> {
+async function resolve(
+  db: Db,
+  source: Exclude<Source, { tenderFragmentId: string }>,
+): Promise<Target | null> {
   const none = { page: null, rect: null, sheet: null, row: null, cell: null, text: null };
   if ("fragmentId" in source) {
     const { data } = await db
@@ -193,6 +201,7 @@ async function sheetView(bytes: Uint8Array, target: Target, db: Db) {
 
 /** What the viewer shows of a source, or null when the account may not read it. */
 export async function readSource(db: Db, source: Source): Promise<SourceView | null> {
+  if ("tenderFragmentId" in source) return readTenderRows(db, source.tenderFragmentId);
   const target = await resolve(db, source);
   if (!target) return null;
   const { fileName } = target;

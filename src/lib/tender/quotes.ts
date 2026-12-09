@@ -11,7 +11,7 @@ import {
 } from "../datasheet/fire-safety";
 import type { DatasheetInput, DocumentLanguage } from "../datasheet/values";
 import type { DatasheetModel, Prompt } from "../llm";
-import { AMOUNT_CONTEXT, holdsAmount, maskForReading, maskPassageIn } from "./amounts";
+import { AMOUNT_CONTEXT, holdsAmount, maskForReading, shownPassage } from "./amounts";
 
 /** A cited passage as the database keeps it. */
 const MAX_PASSAGE_CHARS = 4000;
@@ -319,6 +319,12 @@ export async function compareQuote(
   };
 }
 
-/** A passage of a quote as a screen or an export shows it: its amounts masked (R90's rule). */
-export const shownQuotePassage = (fragmentText: string, passage: string) =>
-  maskPassageIn(fragmentText, passage);
+/**
+ * A passage of a quote as a screen or an export shows it: its amounts masked by the rule it was
+ * read under (R92b review: on the shadow, with the neighbouring fragments around it).
+ */
+export const shownQuotePassage = (
+  fragmentText: string,
+  passage: string,
+  around: { before?: string; after?: string } = {},
+) => shownPassage(fragmentText, passage, around);

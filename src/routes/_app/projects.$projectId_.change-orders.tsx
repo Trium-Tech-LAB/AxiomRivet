@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { PendingLinks, type PendingPiece } from "@/components/project/PendingLinks";
 import { FragmentLocation } from "@/components/project/piece";
 import { SourceButton } from "@/components/source/SourceViewer";
+import { OfferBeside } from "@/components/tender/OfferBeside";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -204,6 +205,7 @@ function ChangeOrderCard({
   onNotice: (n: Notice) => void;
 }) {
   const t = useT();
+  const { projectId } = Route.useParams();
   const title = t("changeOrders.numbered", { number: order.number });
   const packages = data.workPackages.filter((wp) => order.workPackageIds.includes(wp.id));
   return (
@@ -272,6 +274,8 @@ function ChangeOrderCard({
           ))}
         </ol>
       </details>
+      {/* R92: for a reader of the tender file only. */}
+      <OfferBeside projectId={projectId} target={{ changeOrderId: order.documentId }} />
       {(order.status === "accepted" || order.retroactive.length > 0) && (
         <Retroactive order={order} />
       )}
