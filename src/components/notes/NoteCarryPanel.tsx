@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { useAction } from "@/components/use-action";
@@ -13,6 +13,7 @@ import {
 } from "@/lib/calc-note/carry-over";
 import { addNoteItem } from "@/lib/calc-note/notes";
 import type { RuleId } from "@/lib/checks/rules";
+import { readLatest } from "@/lib/latest-reading";
 import { selectClass } from "@/lib/utils";
 
 type Refusal = ReturnType<typeof carryRefusal> | "notUnchanged" | "notRun" | "unread";
@@ -54,18 +55,23 @@ export function NoteCarryPanel({
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const [failed, setFailed] = useState(false);
-  const load = async () => {
+  // Only the latest reading is shown: one started before an action may answer after the one
+  // started after it, and would show the action as still to do.
+  const latest = useRef(0);
+  const load = () => {
     setLoading(true);
     setFailed(false);
-    try {
-      setCarry((await getNoteCarry({ data: { documentId } })).carry);
-      setSelected(new Set());
-    } catch {
-      setFailed(true);
-    } finally {
-      setLoading(false);
-    }
+    return readLatest(latest, () => getNoteCarry({ data: { documentId } }), {
+      result: ({ carry }) => {
+        setCarry(carry);
+        setSelected(new Set());
+      },
+      error: () => setFailed(true),
+      settled: () => setLoading(false),
+    });
   };
+  // No action on lists being read again: they may no longer be what the server holds.
+  const locked = busy || loading;
   const after = async (outcome: { ok: boolean; error?: Refusal }) => {
     // A check set up whose run failed is set up all the same: reload to show it.
     if (outcome.ok || outcome.error === "notRun") await load();
@@ -191,7 +197,7 @@ export function NoteCarryPanel({
                 ))}
               </ul>
               <div>
-                <Button type="submit" disabled={busy || selected.size === 0}>
+                <Button type="submit" disabled={locked || selected.size === 0}>
                   {t("notes.carry.carry", { count: selected.size })}
                 </Button>
               </div>
@@ -217,7 +223,7 @@ export function NoteCarryPanel({
                       type="button"
                       size="sm"
                       variant="outline"
-                      disabled={busy}
+                      disabled={locked}
                       onClick={() =>
                         void act(() =>
                           recordCarryWord({
@@ -240,7 +246,7 @@ export function NoteCarryPanel({
                       type="button"
                       size="sm"
                       variant="outline"
-                      disabled={busy}
+                      disabled={locked}
                       onClick={() =>
                         void act(() =>
                           addNoteItem({
@@ -264,7 +270,7 @@ export function NoteCarryPanel({
                     documentId={documentId}
                     item={c.earlier}
                     lines={lines}
-                    busy={busy}
+                    busy={locked}
                     act={act}
                     after={after}
                   />
@@ -296,7 +302,7 @@ export function NoteCarryPanel({
                           documentId={documentId}
                           item={item}
                           lines={lines}
-                          busy={busy}
+                          busy={locked}
                           act={act}
                           after={after}
                         />
@@ -343,7 +349,7 @@ export function NoteCarryPanel({
                       <Button
                         type="button"
                         size="sm"
-                        disabled={busy}
+                        disabled={locked}
                         onClick={() =>
                           void act(() =>
                             setUpCarriedCheck({

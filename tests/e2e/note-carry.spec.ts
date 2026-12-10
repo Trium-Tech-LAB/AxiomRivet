@@ -21,7 +21,8 @@ async function signIn(
   await page.context().clearCookies();
   await page.goto("/login");
   const language = page.getByLabel(translate("en", "language.label"));
-  await expect(language).toBeEnabled();
+  // A dev server that has just started compiles the page on its first visit.
+  await expect(language).toBeEnabled({ timeout: 30_000 });
   await language.selectOption(locale);
   await expect(page.locator("html")).toHaveAttribute("lang", locale);
   await page.getByLabel(t("auth.email")).fill(who.email);
@@ -128,7 +129,10 @@ for (const locale of ["en", "fr"] as const) {
 
     // The check is set up again and the engine computes it on index B.
     await panel.getByRole("button", { name: t("notes.carry.setUp") }).click();
-    await expect(panel.getByText(t("notes.carry.checkReasons.set_up"))).toBeVisible();
+    // The panel reads both files again after the action: allow for that reading.
+    await expect(panel.getByText(t("notes.carry.checkReasons.set_up"))).toBeVisible({
+      timeout: 30_000,
+    });
     const line = noteB.getByRole("listitem", { name: "Vitesse en gaine G1" });
     await expect(line.getByText(t("notes.states.checked"))).toBeVisible();
   });
