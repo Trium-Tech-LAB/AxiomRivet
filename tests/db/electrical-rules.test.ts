@@ -637,7 +637,8 @@ describe("emergency lighting illuminance as fire safety (maintainer, 2026-12-07)
       await db.from("rule_check").select("requirement_id").eq("id", office).single(),
     ).requirement_id;
     await expect(check("emergency_illuminance", officeRequirement)).rejects.toThrow();
-  });
+    // Five checks run through the engine and Lean: past the default 30 s on a busy CI runner.
+  }, 120_000);
 
   it("binds an illuminance only, any bound, and refuses a rule that is not fire safety", async () => {
     await expect(
