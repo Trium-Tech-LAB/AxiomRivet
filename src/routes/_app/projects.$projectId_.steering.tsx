@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useHydrated, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
+import { Hint } from "@/components/Hint";
 import { ReviewerFilter } from "@/components/reviewers/ReviewerFilter";
 import { ItemLink } from "@/components/steering/ItemLink";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -83,8 +84,10 @@ function SteeringPage() {
   return (
     <section className="mx-auto flex max-w-6xl flex-col gap-8 px-6 pt-2 pb-10">
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("steering.title")}</h1>
-        {data.allowed && <p className="text-sm text-muted-foreground">{t("steering.intro")}</p>}
+        <div className="flex items-center gap-2">
+          <h1 className="text-2xl font-semibold tracking-tight">{t("steering.title")}</h1>
+          {data.allowed && <Hint>{t("steering.intro")}</Hint>}
+        </div>
         {data.allowed && data.reviewers.length > 0 && (
           <div className="flex flex-wrap items-center gap-3">
             <ReviewerFilter reviewers={data.reviewers} value={search.reviewer} />
@@ -246,61 +249,72 @@ function Figures({ data }: { data: Data }) {
     column === TOTAL ? data.lists[f] : itemsIn(data.lists[f], column);
   const open = columns.find((c) => c.key === wp);
   const opened = figure && open ? listOf(figure, open.column) : null;
+  // A line that counts nothing anywhere is left out: the table shows what needs looking at.
+  const shownGroups = FIGURE_GROUPS.map(({ group, figures }) => ({
+    group,
+    figures: figures.filter((f) => data.lists[f].length > 0),
+  })).filter((g) => g.figures.length > 0);
   return (
     <section aria-labelledby="steering-figures" className="flex flex-col gap-3">
       <h2 id="steering-figures" className="text-lg font-semibold">
         {t("steering.figures.title")}
       </h2>
-      <div className="overflow-x-auto rounded-xl border">
-        <table className="w-full text-sm" aria-label={t("steering.figures.title")}>
-          <thead className="bg-muted text-left text-xs text-muted-foreground">
-            <tr>
-              <th className="px-3 py-2.5 font-semibold">{t("steering.figures.figure")}</th>
-              {columns.map((c) => (
-                <th key={c.key} className="px-3 py-2.5 text-right font-semibold">
-                  {c.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          {FIGURE_GROUPS.map(({ group, figures }) => (
-            <tbody key={group} className="border-t">
+      {shownGroups.length === 0 ? (
+        <p className="text-sm text-muted-foreground" data-testid="figures-none">
+          {t("steering.figures.none")}
+        </p>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border">
+          <table className="w-full text-sm" aria-label={t("steering.figures.title")}>
+            <thead className="bg-muted text-left text-xs text-muted-foreground">
               <tr>
-                <th
-                  colSpan={columns.length + 1}
-                  scope="colgroup"
-                  className="bg-muted/40 px-3 py-1.5 text-left text-xs font-semibold"
-                >
-                  {t(`steering.groups.${group as "documents"}`)}
-                </th>
-              </tr>
-              {figures.map((f) => (
-                <tr key={f} className="border-t">
-                  <th scope="row" className="px-3 py-2 text-left font-normal">
-                    {figureLabel(f, data.dueSoonDays)}
+                <th className="px-3 py-2.5 font-semibold">{t("steering.figures.figure")}</th>
+                {columns.map((c) => (
+                  <th key={c.key} className="px-3 py-2.5 text-right font-semibold">
+                    {c.label}
                   </th>
-                  {columns.map((c) => (
-                    <td key={c.key} className="px-3 py-2 text-right tabular-nums">
-                      <Link
-                        to="/projects/$projectId/steering"
-                        params={{ projectId }}
-                        search={{ figure: f, wp: c.key }}
-                        className={cn(
-                          "hover:underline",
-                          figure === f && wp === c.key && "font-semibold",
-                        )}
-                        data-testid={`figure-${f}-${c.key}`}
-                      >
-                        {listOf(f, c.column).length}
-                      </Link>
-                    </td>
-                  ))}
+                ))}
+              </tr>
+            </thead>
+            {shownGroups.map(({ group, figures }) => (
+              <tbody key={group} className="border-t">
+                <tr>
+                  <th
+                    colSpan={columns.length + 1}
+                    scope="colgroup"
+                    className="bg-muted/40 px-3 py-1.5 text-left text-xs font-semibold"
+                  >
+                    {t(`steering.groups.${group as "documents"}`)}
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          ))}
-        </table>
-      </div>
+                {figures.map((f) => (
+                  <tr key={f} className="border-t">
+                    <th scope="row" className="px-3 py-2 text-left font-normal">
+                      {figureLabel(f, data.dueSoonDays)}
+                    </th>
+                    {columns.map((c) => (
+                      <td key={c.key} className="px-3 py-2 text-right tabular-nums">
+                        <Link
+                          to="/projects/$projectId/steering"
+                          params={{ projectId }}
+                          search={{ figure: f, wp: c.key }}
+                          className={cn(
+                            "hover:underline",
+                            figure === f && wp === c.key && "font-semibold",
+                          )}
+                          data-testid={`figure-${f}-${c.key}`}
+                        >
+                          {listOf(f, c.column).length}
+                        </Link>
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            ))}
+          </table>
+        </div>
+      )}
       <p className="text-xs text-muted-foreground">{t("steering.figures.shared")}</p>
       {figure && open && opened && (
         <section aria-label={t("steering.list")} className="rounded-xl border p-4 text-sm">

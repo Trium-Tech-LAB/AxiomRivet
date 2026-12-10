@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Check, X } from "lucide-react";
 import { useState } from "react";
 import { ExportButton } from "@/components/ExportButton";
+import { Hint } from "@/components/Hint";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
 import { GUIDE_STEPS, type GuideStep, type getGuideProgress } from "@/lib/guide";
@@ -62,15 +63,34 @@ export function FirstProjectGuide({
     <section
       aria-labelledby={GUIDE_TITLE_ID}
       data-testid="first-project-guide"
-      className="mx-5 mb-3 flex flex-col gap-3 rounded-xl border bg-background p-4"
+      className="mx-5 mb-3 flex flex-col gap-2 rounded-xl border bg-background px-4 py-2.5"
     >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      {/* One compact row: the guide stays out of the way of the screen it sits above. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h2 id={GUIDE_TITLE_ID} tabIndex={-1} className="text-sm font-semibold outline-none">
           {t("guide.title")}
         </h2>
         <span className="text-sm text-muted-foreground">
           {t("guide.stepOf", { step: number, total: GUIDE_STEPS.length })}
         </span>
+        <div className="flex flex-wrap items-center gap-2" data-step={current}>
+          <h3 className="text-sm font-medium">{t(`guide.steps.${current}.title`)}</h3>
+          <Hint>{t(`guide.steps.${current}.text`)}</Hint>
+          {current === "export" ? (
+            <>
+              <ExportButton projectId={projectId} />
+              <Button size="sm" disabled={!hydrated || pending} onClick={() => void hide()}>
+                {t("guide.finish")}
+              </Button>
+            </>
+          ) : (
+            <Button asChild size="sm">
+              <Link to={TARGET[current].to} params={{ projectId }} hash={TARGET[current].hash}>
+                {t(`guide.steps.${current}.action`)}
+              </Link>
+            </Button>
+          )}
+        </div>
         <span className="flex-1" />
         <Button
           variant="ghost"
@@ -81,26 +101,6 @@ export function FirstProjectGuide({
           <X aria-hidden />
           {t("guide.hide")}
         </Button>
-      </div>
-      <div className="flex flex-col gap-2" data-step={current}>
-        <h3 className="text-[0.9375rem] font-semibold">{t(`guide.steps.${current}.title`)}</h3>
-        <p className="max-w-prose text-sm">{t(`guide.steps.${current}.text`)}</p>
-        <div className="flex flex-wrap gap-2">
-          {current === "export" ? (
-            <>
-              <ExportButton projectId={projectId} />
-              <Button disabled={!hydrated || pending} onClick={() => void hide()}>
-                {t("guide.finish")}
-              </Button>
-            </>
-          ) : (
-            <Button asChild>
-              <Link to={TARGET[current].to} params={{ projectId }} hash={TARGET[current].hash}>
-                {t(`guide.steps.${current}.action`)}
-              </Link>
-            </Button>
-          )}
-        </div>
       </div>
       <details className="text-sm">
         <summary className="w-fit cursor-pointer rounded text-link focus-visible:outline-2 focus-visible:outline-ring">

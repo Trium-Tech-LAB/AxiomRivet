@@ -312,7 +312,7 @@ async function expectReviewIn(page: Page, c: Messages) {
   await expandMenu(page, { name: c.nav.project, exact: true });
   await expect(page.getByRole("link", { name: c.nav.project, exact: true })).toBeVisible();
   // The shortcuts sit behind the "?", which stays as the previous call left it.
-  await expect(page.getByLabel(c.help)).toBeVisible();
+  await expect(page.getByRole("main").getByLabel(c.help)).toBeVisible();
   await expect(page.locator("#shortcuts")).toHaveText(c.review.shortcuts);
   await expect(page.getByRole("main").getByRole("button", { name: c.export.button })).toBeVisible();
   const filter = page.getByRole("combobox", { name: c.review.filter });

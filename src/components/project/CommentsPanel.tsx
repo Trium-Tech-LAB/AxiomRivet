@@ -30,11 +30,16 @@ function kindOf(name: string): FileKind | null {
   return null;
 }
 
-export function AnchorLabel({ anchor }: { anchor: Anchor }) {
+/**
+ * Where a remark sits in its source. `short` leaves out a BCF topic's identifier, a long code that
+ * means nothing in a list; the detail, the skipped entries and the exports keep it.
+ */
+export function AnchorLabel({ anchor, short = false }: { anchor: Anchor; short?: boolean }) {
   const t = useT();
   if (anchor.kind === "cell")
     return <>{t("anchor.cell", { sheet: anchor.sheet, cell: anchor.cell })}</>;
   if (anchor.kind === "pdf") return <>{t("anchor.pdf", { page: anchor.page })}</>;
+  if (short) return <>{t("anchor.bcfShort")}</>;
   return <>{t("anchor.bcf", { topic: anchor.topic })}</>;
 }
 
