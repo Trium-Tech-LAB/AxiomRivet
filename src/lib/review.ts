@@ -21,6 +21,11 @@ export const countRemarksToDecide = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
+    // An external party reads the remarks of the returns shared with it but no assessment: it
+    // sorts nothing here, as on the register (sortReader).
+    const level = await supabase.rpc("access_level", { p_project_id: data.projectId });
+    if (level.error) throw new Error(level.error.message);
+    if (level.data !== "full" && level.data !== "limited") return 0;
     const [remarks, decided] = await Promise.all([
       supabase
         .from("comment")

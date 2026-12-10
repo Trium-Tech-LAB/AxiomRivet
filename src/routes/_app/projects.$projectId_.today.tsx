@@ -23,10 +23,10 @@ export const Route = createFileRoute("/_app/projects/$projectId_/today")({
     const [project, register, dashboard, toSort] = await Promise.all([
       getProject({ data }),
       getRegister({ data }),
-      // The counts of checks: an account without a role on them has none.
-      getDashboard({ data }).catch(() => ({ allowed: false as const })),
-      // Remarks no person decided yet; an account that cannot read them has none.
-      countRemarksToDecide({ data }).catch(() => 0),
+      // The counts of checks: an account without a role on them is not allowed and has none.
+      getDashboard({ data }),
+      // Remarks no person decided yet; an account that does not sort them has none.
+      countRemarksToDecide({ data }),
     ]);
     const count = (metric: string, key: string) =>
       dashboard.allowed
