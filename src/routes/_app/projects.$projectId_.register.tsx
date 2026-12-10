@@ -189,7 +189,13 @@ function RegisterScreen() {
                 )}
               </div>
 
-              <div className="overflow-x-auto rounded-xl border">
+              {/* Scrolls sideways on its own on a narrow screen, reachable with the keyboard. */}
+              <section
+                className="overflow-x-auto rounded-xl border"
+                aria-label={t("register.scrollLabel")}
+                // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must take focus to scroll by keyboard.
+                tabIndex={0}
+              >
                 <table className="w-full text-sm" aria-label={t("register.listLabel")}>
                   <thead className="bg-muted text-left text-xs text-muted-foreground">
                     <tr>
@@ -299,7 +305,7 @@ function RegisterScreen() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </section>
 
               <table className="w-full max-w-2xl text-sm" aria-label={t("register.countsLabel")}>
                 <thead className="text-left text-xs text-muted-foreground">

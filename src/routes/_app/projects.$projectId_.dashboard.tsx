@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { Hint } from "@/components/Hint";
 import { useT } from "@/i18n";
 import { getDashboard, METRICS, type Metric } from "@/lib/dashboard/dashboard";
 import { getProject } from "@/lib/projects";
@@ -39,14 +40,14 @@ function DashboardPage() {
   };
   return (
     <section className="mx-auto flex max-w-5xl flex-col gap-6 px-6 pt-2 pb-10">
-      <div>
+      <div className="flex items-center gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">{t("dashboard.title")}</h1>
+        {dashboard.allowed && <Hint>{t("dashboard.intro")}</Hint>}
       </div>
       {!dashboard.allowed ? (
         <p className="text-sm">{t("dashboard.forbidden")}</p>
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">{t("dashboard.intro")}</p>
           <div className="grid gap-4 md:grid-cols-2">
             {METRICS.map((m) => (
               <section

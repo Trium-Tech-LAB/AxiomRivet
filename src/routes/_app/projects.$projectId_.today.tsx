@@ -1,9 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { FolderUp } from "lucide-react";
+import { Hint } from "@/components/Hint";
 import { PARTY_ICON, partyColor } from "@/components/Party";
 import { HolderChip } from "@/components/register/Lifecycle";
 import { buttonVariants } from "@/components/ui/button";
 import { useLocale, useT } from "@/i18n";
+import { getDashboard } from "@/lib/dashboard/dashboard";
 import { getProject } from "@/lib/projects";
 import { HOLDERS, isLate, type RegisterRow, STEPS } from "@/lib/register/rank";
 import { getRegister } from "@/lib/register/register";
@@ -17,8 +19,25 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_app/projects/$projectId_/today")({
   loader: async ({ params }) => {
     const data = { projectId: params.projectId };
-    const [project, register] = await Promise.all([getProject({ data }), getRegister({ data })]);
-    return { project, register };
+    const [project, register, dashboard] = await Promise.all([
+      getProject({ data }),
+      getRegister({ data }),
+      // The counts of remarks and checks: an account without a role on them has none.
+      getDashboard({ data }).catch(() => ({ allowed: false as const })),
+    ]);
+    const count = (metric: string, key: string) =>
+      dashboard.allowed
+        ? dashboard.counts
+            .filter((c) => c.metric === metric && c.key === key)
+            .reduce((n, c) => n + c.count, 0)
+        : 0;
+    return {
+      project,
+      register,
+      // Remarks nobody sorted yet (no assessment), and checks whose inputs changed since.
+      toSort: count("remarks_by_signal", "not_assessed"),
+      toRevalidate: count("to_revalidate", "check"),
+    };
   },
   component: TodayPage,
 });
@@ -31,7 +50,7 @@ const LIST = 8;
 function TodayPage() {
   const t = useT();
   const locale = useLocale();
-  const { project, register } = Route.useLoaderData();
+  const { project, register, toSort, toRevalidate } = Route.useLoaderData();
   const { rows, today } = register;
   const open = rows.filter((r) => r.step !== "done");
   const late = rows.filter((r) => isLate(r, today));
@@ -103,9 +122,11 @@ function TodayPage() {
           </Link>
         </li>
       </ul>
-      <p className="-mt-4 text-xs text-muted-foreground" data-testid="today-office-hint">
-        {t("today.designOfficeHint")}
-      </p>
+      <div className="-mt-5 flex justify-end">
+        <Hint align="right">
+          <span data-testid="today-office-hint">{t("today.designOfficeHint")}</span>
+        </Hint>
+      </div>
 
       <div className="grid gap-6 md:grid-cols-2">
         <section aria-labelledby="today-steps" className="flex flex-col gap-2">
@@ -157,10 +178,38 @@ function TodayPage() {
         <h2 id="today-list" className="text-lg font-semibold">
           {t("today.todo")}
         </h2>
-        {first.length === 0 ? (
+        {first.length === 0 && toSort === 0 && toRevalidate === 0 ? (
           <p className="text-sm text-muted-foreground">{t("today.nothingOurs")}</p>
         ) : (
           <ul className="flex flex-col divide-y rounded-xl border">
+            {toSort > 0 && (
+              <li className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
+                <span className="min-w-0 flex-1 font-medium" data-testid="today-to-sort">
+                  {t.plural("today.toSort", toSort)}
+                </span>
+                <Link
+                  to="/projects/$projectId/review"
+                  params={params}
+                  className={buttonVariants({ size: "sm" })}
+                >
+                  {t("today.actions.sort")}
+                </Link>
+              </li>
+            )}
+            {toRevalidate > 0 && (
+              <li className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
+                <span className="min-w-0 flex-1 font-medium" data-testid="today-to-revalidate">
+                  {t.plural("today.toRevalidate", toRevalidate)}
+                </span>
+                <Link
+                  to="/projects/$projectId/checks"
+                  params={params}
+                  className={buttonVariants({ size: "sm", variant: "outline" })}
+                >
+                  {t("today.actions.revalidate")}
+                </Link>
+              </li>
+            )}
             {first.map((row: RegisterRow) => (
               <li key={row.entryId} className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
                 <span className="flex min-w-0 flex-1 flex-col">
@@ -186,7 +235,7 @@ function TodayPage() {
                   search={{ entry: row.entryId }}
                   className={buttonVariants({ size: "sm", variant: "outline" })}
                 >
-                  {t("today.openEntry")}
+                  {t(`today.actions.${row.step}`)}
                 </Link>
               </li>
             ))}

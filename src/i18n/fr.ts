@@ -547,7 +547,7 @@ export const fr: Messages = {
     general: "Général",
     recurring: "Remarques récurrentes",
     main: "Projet",
-    project: "Imports",
+    project: "Ajouter des documents",
     withDesignOffice: "Chez le BE",
     withProjectManager: "Chez le MOE",
     groups: {
@@ -557,6 +557,7 @@ export const fr: Messages = {
       contract: "Pièces du marché",
       steering: "Suivi du projet",
       access: "Accès et qualité",
+      more: "Plus d'outils",
       settings: "Réglages",
     },
     projects: "Projets",
@@ -615,12 +616,12 @@ export const fr: Messages = {
     meetingOn: "Date de la réunion",
     file: "Fichier",
     import: "Importer le fichier",
-    imported: { one: "Importé : {count} fragment.", other: "Importé : {count} fragments." },
+    imported: { one: "Importé : {count} passage.", other: "Importé : {count} passages." },
     duplicate: {
-      one: "Déjà importé ({count} fragment). Rien n'a été dupliqué.",
-      other: "Déjà importé ({count} fragments). Rien n'a été dupliqué.",
+      one: "Déjà importé ({count} passage). Rien n'a été dupliqué.",
+      other: "Déjà importé ({count} passages). Rien n'a été dupliqué.",
     },
-    fragments: { one: "{count} fragment", other: "{count} fragments" },
+    fragments: { one: "{count} passage", other: "{count} passages" },
     entries: "{count} annotations",
     notRead: "{count} non lus",
     unknownEntry: "Choisissez un livrable et l'un de ses indices enregistrés.",
@@ -716,18 +717,18 @@ export const fr: Messages = {
     failed:
       "L'import n'a pas abouti. Réessayez ; si l'échec se répète, utilisez le bouton Un problème ?.",
     title: "Pièces du marché",
-    fragments: "Fragments",
+    fragments: "Passages",
     file: "Fichier (PDF, .docx, .xlsx)",
     import: "Importer",
     imported: {
-      one: "Pièce importée : {count} fragment.",
-      other: "Pièce importée : {count} fragments.",
+      one: "Pièce importée : {count} passage.",
+      other: "Pièce importée : {count} passages.",
     },
     duplicate: {
-      one: "Ce fichier a déjà été importé ({count} fragment). Rien n'a été dupliqué.",
-      other: "Ce fichier a déjà été importé ({count} fragments). Rien n'a été dupliqué.",
+      one: "Ce fichier a déjà été importé ({count} passage). Rien n'a été dupliqué.",
+      other: "Ce fichier a déjà été importé ({count} passages). Rien n'a été dupliqué.",
     },
-    fragmentCount: { one: "{count} fragment", other: "{count} fragments" },
+    fragmentCount: { one: "{count} passage", other: "{count} passages" },
     section: "Section",
     page: "Emplacement",
     excerpt: "Texte",
@@ -944,6 +945,7 @@ export const fr: Messages = {
     cell: "{sheet}, cellule {cell}",
     pdf: "page {page}",
     bcf: "sujet BCF {topic}",
+    bcfShort: "Sujet de la maquette (BCF)",
   },
   assessment: {
     technicalMerit: {
@@ -1249,6 +1251,8 @@ export const fr: Messages = {
     markedBy: "{mark} par {who}",
   },
   followUp: {
+    edit: "Modifier",
+    editClose: "Fermer",
     open: "Suivi des remarques",
     title: "Suivi des remarques",
     intro:
@@ -1628,6 +1632,13 @@ export const fr: Messages = {
     },
   },
   checks: {
+    firstSteps: {
+      title: "Comment démarre une vérification",
+      requirements: "Valider les exigences à vérifier",
+      values: "Valider les valeurs de la note de calcul",
+      object:
+        "Ajouter ci-dessous ce qui est vérifié (une note, un équipement), puis lancer ses vérifications",
+    },
     asOf: "Lire à la date du",
     asOfApply: "Afficher",
     asOfNow: "Revenir à maintenant",
@@ -2007,7 +2018,7 @@ export const fr: Messages = {
     source: "Source",
     sources: { passage: "Passage cité", drawing_zone: "Zone de plan", manual: "Saisie manuelle" },
     note: "Provenance du chiffre",
-    fragment: "Fragment",
+    fragment: "Passage",
     passage: "Passage exact",
     enter: "Saisir la valeur",
     validate: "Valider",
@@ -2083,13 +2094,13 @@ export const fr: Messages = {
     open: "Exigences",
     title: "Registre des exigences",
     intro:
-      "Le modèle peut proposer une exigence à partir de chaque fragment des pièces du marché. Validez, corrigez ou rejetez chaque proposition : seule une exigence validée peut servir à une vérification.",
-    fragments: "Fragments des pièces du marché",
+      "Le modèle peut proposer une exigence à partir de chaque passage des pièces du marché. Validez, corrigez ou rejetez chaque proposition : seule une exigence validée peut servir à une vérification.",
+    fragments: "Passages des pièces du marché",
     list: "Exigences",
     propose: "Proposer des exigences",
     proposing: "Proposition en cours…",
     proposalResult:
-      "{proposed} proposées, {examined} fragments examinés, {refused} refusées, {remaining} fragments restants.",
+      "{proposed} proposées, {examined} passages examinés, {refused} refusées, {remaining} passages restants.",
     noProvider: "Aucun modèle de langage n'est configuré : impossible de proposer des exigences.",
     callCap:
       "Le plafond mensuel d'appels au modèle est atteint : impossible de proposer des exigences ce mois-ci.",
@@ -2109,7 +2120,7 @@ export const fr: Messages = {
     origin: { llm: "Proposée par le modèle", human: "Saisie par une personne" },
     fields: {
       text: "Exigence",
-      passage: "Passage cité (texte exact du fragment)",
+      passage: "Passage cité (texte exact du passage)",
       kind: "Grandeur",
       comparator: "Comparateur",
       threshold: "Seuil",
@@ -2172,7 +2183,7 @@ export const fr: Messages = {
         "Seul un responsable des modifications, un approbateur ou un responsable réglementaire l'enregistre.",
     },
     errors: {
-      passageNotInFragment: "Le passage cité n'est pas un extrait exact du fragment.",
+      passageNotInFragment: "Le passage cité n'est pas un extrait exact du passage.",
       forbidden: "Vous n'avez pas le droit de décider des exigences de ce projet.",
       superseded:
         "Cette exigence a changé entre-temps. Rechargez la page et décidez sur sa version actuelle.",
@@ -2714,7 +2725,7 @@ export const fr: Messages = {
     csv: {
       title: "Importer un CSV de références, d'articles et de valeurs",
       intro:
-        "Pour les références seules : une ligne par article, saisie depuis votre propre exemplaire sous licence. Une exigence sur une ligne est proposée, puis validée sur l'écran Exigences. Ne collez jamais le texte d'une norme. Le format est décrit dans docs/DEPLOY.md.",
+        "Pour les références seules : une ligne par article, saisie depuis votre propre exemplaire sous licence. Une exigence sur une ligne est proposée, puis validée sur l'écran Exigences. Ne collez jamais le texte d'une norme. Le format est décrit dans le guide de l'exploitant.",
       columns:
         "kind; reference; title; edition_on; in_force_on; withdrawn_on; clause; requirement; quantity_kind; comparator; threshold; unit",
       file: "Fichier CSV (virgule ou point-virgule)",
@@ -2794,7 +2805,7 @@ export const fr: Messages = {
     withdrawnOn: "Date d'annulation",
     submit: "Importer",
     importing: "Import en cours\u2026",
-    imported: "{reference} importé : {clauses} clauses, {fragments} fragments.",
+    imported: "{reference} importé : {clauses} clauses, {passages} passages.",
     importedReferencesOnly:
       "{reference} enregistré en références seules : {clauses} clauses gardées ; ni le fichier ni son texte n'ont été conservés.",
     duplicate: "Ce fichier a déjà été importé.",
@@ -3085,6 +3096,7 @@ export const fr: Messages = {
     holderFilter: "Détenteur",
     countsLabel: "Décompte par lot",
     listLabel: "Documents",
+    scrollLabel: "Liste du registre, défilement horizontal",
     detailLabel: "Document",
     more: "Plus",
     nextIndex: "indice suivant",
@@ -3140,7 +3152,7 @@ export const fr: Messages = {
       c3Missing: "Sans valeur : {durations}.",
       c3Indicative: "Délais calibrés : non validé, résultat indicatif.",
       c4: "Remarques à reprendre : {value}",
-      c5: "Départage par date puis code : {value}",
+      c5: "Ordre habituel (date, puis code) : {value}",
     },
     durations: {
       client_review: "délai de visa",
@@ -3166,6 +3178,7 @@ export const fr: Messages = {
     },
     actions: {
       awaitedRole: "Attend un compte qui a le rôle {roles} ; le vôtre ne le permet pas.",
+      whoHasRole: "Rôles des membres",
       or: " ou ",
       index: "Indice",
       recordIndex: "Enregistrer l'indice",
@@ -4234,7 +4247,7 @@ export const fr: Messages = {
   today: {
     open: "Aujourd'hui",
     title: "Aujourd'hui",
-    imports: "Imports",
+    imports: "Ajouter des documents",
     figures: "Entrées ouvertes du registre par détenteur, et entrées en retard",
     holders: {
       us: "Chez nous",
@@ -4253,7 +4266,25 @@ export const fr: Messages = {
     index: "indice {index}",
     due: "prévu le {date}",
     lateOne: "En retard",
-    openEntry: "Ouvrir",
+    toSort: {
+      one: "{count} remarque du client à trier",
+      other: "{count} remarques du client à trier",
+    },
+    toRevalidate: {
+      one: "{count} vérification à revoir : ses valeurs ont changé",
+      other: "{count} vérifications à revoir : leurs valeurs ont changé",
+    },
+    actions: {
+      drafting: "Rédiger",
+      verification: "Vérifier",
+      approval: "Approuver",
+      deposit: "Déposer",
+      visa: "Suivre",
+      sort: "Trier",
+      code: "Saisir le code",
+      done: "Ouvrir",
+      revalidate: "Revoir",
+    },
     more: { one: "{count} autre au registre", other: "{count} autres au registre" },
   },
   validations: {
@@ -4265,7 +4296,7 @@ export const fr: Messages = {
     you: "Votre compte a le rôle de validateur.",
     youFireSafety: "Votre compte a le rôle de validateur, sécurité incendie comprise.",
     notValidator:
-      "Votre compte n'a pas le rôle de validateur : l'exploitant l'attribue (docs/DEPLOY.md). Vous lisez les statuts.",
+      "Votre compte n'a pas le rôle de validateur : demandez-le à l'administrateur du serveur. Vous lisez les statuts.",
     kinds: { rule: "Règle", feature: "Fonction fondée sur le modèle" },
     version: "version {version}",
     fireSafety: "Sécurité incendie",
@@ -4352,6 +4383,7 @@ export const fr: Messages = {
       supplies: "Approvisionnements longs",
     },
     figures: {
+      none: "Rien à compter pour l'instant.",
       title: "Par lot",
       figure: "Compte",
       shared:
@@ -4500,8 +4532,8 @@ export const fr: Messages = {
       quoting: "Comptage…",
       inForce: { one: "{count} pièce en vigueur", other: "{count} pièces en vigueur" },
       fragments: {
-        one: "{count} fragment dans le périmètre du modèle",
-        other: "{count} fragments dans le périmètre du modèle",
+        one: "{count} passage dans le périmètre du modèle",
+        other: "{count} passages dans le périmètre du modèle",
       },
       notAllowed:
         "Votre rôle sur ce projet ne permet pas d'enregistrer ces propositions : la passe ne sera pas faite.",
@@ -4552,8 +4584,8 @@ export const fr: Messages = {
         left_by_person: "{pass} : le reste laissé par une personne au plafond d'appels.",
       },
       remaining: {
-        one: "{count} fragment reste à examiner.",
-        other: "{count} fragments restent à examiner.",
+        one: "{count} passage reste à examiner.",
+        other: "{count} passages restent à examiner.",
       },
     },
     counts: {
@@ -4563,7 +4595,7 @@ export const fr: Messages = {
       uncited: "Constats écartés faute de source exacte : {count}",
       leafArticles: "Articles du CCTP comparés : {count}",
       generalArticles: "Articles généraux, non attendus en DPGF : {count}",
-      articlesWithoutNumber: "Fragments du CCTP sans numéro d'article : {count}",
+      articlesWithoutNumber: "Passages du CCTP sans numéro d'article : {count}",
       rows: "Lignes de DPGF comparées : {count}",
       rowsWithoutNumber: "Lignes de DPGF sans numéro : {count}",
       listed: "Repères listés dans les tableaux et la DPGF : {count}",
@@ -4595,7 +4627,7 @@ export const fr: Messages = {
         one: "{count} page sans texte, non lue",
         other: "{count} pages sans texte, non lues",
       },
-      fragments: { one: "{count} fragment", other: "{count} fragments" },
+      fragments: { one: "{count} passage", other: "{count} passages" },
       rows: "{read} lignes lues, {skipped} ignorées",
       notReadYet: "Pas encore lue",
       unreadable: {
@@ -5444,7 +5476,7 @@ export const fr: Messages = {
       "Que les valeurs écrites dans la note, telles qu'une personne les a validées, respectent les exigences validées auxquelles elles sont confrontées, avec un calcul exact et, quand la règle le permet, une preuve Lean.",
     notProves: "Ce que cela ne montre pas",
     notProvesText:
-      "Que la méthode, les hypothèses ou les logiciels du bureau d'études sont justes. Seules les règles qu'une étape du plan nomme sont appliquées : pertes de charge, bilans thermiques, dimensionnement ou acoustique au-delà demandent de nouvelles règles, chacune validée par un praticien. Un élément qu'aucune règle ne couvre est revu par une personne, jamais par le moteur.",
+      "Que la méthode, les hypothèses ou les logiciels du bureau d'études sont justes. Seuls les calculs que l'outil sait refaire sont vérifiés, chacun avec sa règle ; un élément qu'aucune règle ne couvre est revu par une personne.",
     indicative: "Non validée, résultat indicatif",
     none: "Aucune note de calcul pour l'instant. Importez-en une comme document d'exécution d'une entrée du registre de type note de calcul (page du projet).",
     producer: "Produite par {name}",
@@ -5481,7 +5513,7 @@ export const fr: Messages = {
       cancel: "Annuler",
     },
     proposed:
-      "{proposed} éléments proposés depuis {examined} fragments, {refused} refusés, {remaining} fragments restants.",
+      "{proposed} éléments proposés depuis {examined} passages, {refused} refusés, {remaining} passages restants.",
     more: "Continuer",
     value: "Valeur",
     unit: "Unité",
@@ -6560,22 +6592,22 @@ export const fr: Messages = {
       model: {
         title: "Propositions par le modèle",
         off: "Sur ce déploiement, aucun texte d'une pièce du dossier d'offre n'est envoyé à un modèle : le registre se remplit à la main. Un administrateur du déploiement peut activer le réglage dans les réglages du modèle.",
-        on: "Le réglage du déploiement est activé : le texte des pièces que vous choisissez ici, prix compris, est envoyé au fournisseur de modèle configuré, un appel par fragment. Le modèle ne fait que proposer des éléments avec leur passage ; le serveur vérifie chaque passage, et une personne valide.",
+        on: "Le réglage du déploiement est activé : le texte des pièces que vous choisissez ici, prix compris, est envoyé au fournisseur de modèle configuré, un appel par passage. Le modèle ne fait que proposer des éléments avec leur passage ; le serveur vérifie chaque passage, et une personne valide.",
         pieces: "Pièces à lire",
         quote: "Estimer les appels",
         quoteTitle: "Estimation, avant tout appel",
         modelName: "Modèle : {model}",
         scope:
-          "{pieces} pièces, {fragments} fragments, dont {examined} déjà examinés avec ce modèle.",
+          "{pieces} pièces, {passages} passages, dont {examined} déjà examinés avec ce modèle.",
         calls: { one: "{count} appel au plus.", other: "{count} appels au plus." },
         tokens: "Entrée : {low} à {high} jetons. Sortie : {outLow} à {outHigh} jetons.",
         cost: "Coût des appels : {low} à {high} {currency}, d'après les prix enregistrés pour ce modèle.",
         noCost: "Aucun prix n'est enregistré pour ce modèle : aucun coût n'est affiché.",
-        nothingLeft: "Tous les fragments de ces pièces ont déjà été examinés avec ce modèle.",
+        nothingLeft: "Tous les passages de ces pièces ont déjà été examinés avec ce modèle.",
         cut: {
-          one: "{count} fragment dépasse {chars} caractères : le modèle n'en lit que les {chars} premiers, et la suite n'est examinée par aucun lancement. Lisez-la à la main.",
+          one: "{count} passage dépasse {chars} caractères : le modèle n'en lit que les {chars} premiers, et la suite n'est examinée par aucun lancement. Lisez-la à la main.",
           other:
-            "{count} fragments dépassent {chars} caractères : le modèle n'en lit que les {chars} premiers, et la suite n'est examinée par aucun lancement. Lisez-la à la main.",
+            "{count} passages dépassent {chars} caractères : le modèle n'en lit que les {chars} premiers, et la suite n'est examinée par aucun lancement. Lisez-la à la main.",
         },
         cap: "Plafond d'appels de ce lancement",
         confirm: "Confirmer et lancer",
@@ -6588,7 +6620,7 @@ export const fr: Messages = {
         results:
           "{proposed} proposés, {refused} refusés (passage non retrouvé ou texte non repris), {known} déjà au registre, {unanswered} appels sans réponse exploitable.",
         ended: {
-          done: "Tous les fragments des pièces choisies ont été examinés.",
+          done: "Tous les passages des pièces choisies ont été examinés.",
           cap: "Le lancement s'est arrêté à son plafond.",
           stopped_by_person: "Le lancement a été arrêté par une personne.",
           superseded: "Le lancement a été remplacé par un lancement plus récent.",
@@ -6639,7 +6671,7 @@ export const fr: Messages = {
         "Une campagne prend les constats apparus depuis la campagne précédente, et ce qu'un modèle a proposé ou reçu depuis, jusqu'à maintenant. Sa période et sa graine sont celles de la base : personne ne les choisit, et rien n'entre deux fois dans un tirage.",
       shouldBeGaps: "auraient dû être des écarts",
       withMisses:
-        "Pour les hypothèses de l'offre qu'un modèle propose, l'échantillon contient aussi des fragments envoyés au modèle dans lesquels il n'a rien proposé. Le taux y est la part de ces fragments qui écrivent bien un élément. Ce n'est pas la part de tous les éléments que le modèle a manqués : un élément manqué dans un fragment où le modèle en a proposé un autre ne se voit pas. Un élément est jugé tel que le modèle l'a écrit, avant toute correction par une personne.",
+        "Pour les hypothèses de l'offre qu'un modèle propose, l'échantillon contient aussi des passages envoyés au modèle dans lesquels il n'a rien proposé. Le taux y est la part de ces passages qui écrivent bien un élément. Ce n'est pas la part de tous les éléments que le modèle a manqués : un élément manqué dans un passage où le modèle en a proposé un autre ne se voit pas. Un élément est jugé tel que le modèle l'a écrit, avant toute correction par une personne.",
       assistant: "Réponses de l'assistant qui ont utilisé l'offre",
       exchange: "Réponse {order}",
       withAnswers:
@@ -6663,11 +6695,11 @@ export const fr: Messages = {
       },
       offerItems: "Hypothèses de l'offre proposées par un modèle",
       proposal: "Proposition {order}",
-      fragment: "Fragment {order}",
+      fragment: "Passage {order}",
       itemStrata: {
         finding: "Élément proposé",
-        no_gap: "Fragment sans proposition",
-        other: "Fragment dont la réponse a été refusée",
+        no_gap: "Passage sans proposition",
+        other: "Passage dont la réponse a été refusée",
         all: "Tous",
       },
       proposalHints: {
@@ -6679,11 +6711,11 @@ export const fr: Messages = {
       },
       fragmentHints: {
         agreed:
-          "Le fragment n'écrit ni hypothèse, ni exclusion, ni réserve, ni variante, ni option, ni condition d'un fournisseur.",
-        missed: "Le fragment en écrit au moins un.",
+          "Le passage n'écrit ni hypothèse, ni exclusion, ni réserve, ni variante, ni option, ni condition d'un fournisseur.",
+        missed: "Le passage en écrit au moins un.",
       },
       sent: "Texte envoyé au modèle ({model}) ; tous les nombres sont masqués sur cet écran",
-      sentCut: "Le fragment est plus long : seul ce début a été envoyé.",
+      sentCut: "Le passage est plus long : seul ce début a été envoyé.",
       refusedItems:
         "Éléments de la réponse du modèle refusés par le serveur (passage introuvable mot pour mot, ou champ non gardé) : {count}",
       forbidden:

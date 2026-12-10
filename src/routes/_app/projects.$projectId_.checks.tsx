@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ElectricalStatement } from "@/components/electrical/ElectricalStatement";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
@@ -131,6 +131,33 @@ function ChecksPage() {
         <h1 className="text-2xl font-semibold tracking-tight">{t("checks.title")}</h1>
       </div>
       <p className="max-w-3xl text-sm text-muted-foreground">{t("checks.intro")}</p>
+      {checks.deliverables.length === 0 && (
+        <ol
+          className="flex max-w-3xl list-decimal flex-col gap-1 rounded-xl border p-4 pl-9 text-sm"
+          aria-label={t("checks.firstSteps.title")}
+          data-testid="checks-first-steps"
+        >
+          <li>
+            <Link
+              to="/projects/$projectId/requirements"
+              params={{ projectId: project.id }}
+              className="text-link hover:underline"
+            >
+              {t("checks.firstSteps.requirements")}
+            </Link>
+          </li>
+          <li>
+            <Link
+              to="/projects/$projectId/notes"
+              params={{ projectId: project.id }}
+              className="text-link hover:underline"
+            >
+              {t("checks.firstSteps.values")}
+            </Link>
+          </li>
+          <li>{t("checks.firstSteps.object")}</li>
+        </ol>
+      )}
       {checks.workPackages.some((w) => w.trade === "electrical_power") && <ElectricalStatement />}
       <form
         className="flex flex-wrap items-end gap-3"
@@ -167,7 +194,7 @@ function ChecksPage() {
         </Button>
       </form>
       {errorAlert}
-      <AsOfPanel asOf={asOf} reading={reading} />
+      {(reading || checks.deliverables.length > 0) && <AsOfPanel asOf={asOf} reading={reading} />}
       {!reading &&
         checks.deliverables.map((deliverable) => (
           <section

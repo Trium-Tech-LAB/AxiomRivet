@@ -224,6 +224,9 @@ function RemarkCard({ remark, data }: { remark: Remark; data: Data }) {
   const id = useId();
   const { act, busy, errorAlert } = useAction(refusalKey);
   const [due, setDue] = useState(remark.dueSource === "manual" ? (remark.dueOn ?? "") : "");
+  // The fields that change a remark stay folded: the list reads as one line per remark.
+  const [editing, setEditing] = useState(false);
+  const editPanel = `${id}-edit`;
   const late = isLate(remark.dueOn, remark.status, data.today);
   const minutesLabel = (documentId: string | null) => {
     const m = data.minutes.find((x) => x.id === documentId);
@@ -288,74 +291,18 @@ function RemarkCard({ remark, data }: { remark: Remark; data: Data }) {
         </Alert>
       )}
       {errorAlert}
-      <div className="grid gap-3 md:grid-cols-3">
-        <div className="flex flex-col gap-1">
-          <Label htmlFor={`${id}-wp`}>{t("followUp.workPackage")}</Label>
-          {data.canSetWorkPackage ? (
-            <select
-              id={`${id}-wp`}
-              className={selectClass}
-              value={remark.workPackageId ?? ""}
-              disabled={busy}
-              onChange={(e) =>
-                e.target.value &&
-                void act(() =>
-                  setRemarkWorkPackageFn({
-                    data: { commentId: remark.id, workPackageId: e.target.value },
-                  }),
-                )
-              }
-            >
-              <option value="" disabled>
-                {t("followUp.noWorkPackage")}
-              </option>
-              {data.workPackages.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {w.code} · {w.name}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <span id={`${id}-wp`}>
-              {data.workPackages.find((w) => w.id === remark.workPackageId)?.code ??
-                t("followUp.noWorkPackage")}
-            </span>
-          )}
-          {!remark.workPackageId && remark.mappedWorkPackage && (
-            <span className="text-xs text-muted-foreground">
-              {t("followUp.sheetSaid", { text: remark.mappedWorkPackage })}
-            </span>
-          )}
-        </div>
-        <div className="flex flex-col gap-1">
-          <Label htmlFor={`${id}-assignee`}>{t("followUp.assignee")}</Label>
-          {data.canFollow ? (
-            <select
-              id={`${id}-assignee`}
-              className={selectClass}
-              value={remark.assigneeId ?? ""}
-              disabled={busy}
-              onChange={(e) =>
-                void act(() =>
-                  assignRemarkFn({
-                    data: { commentId: remark.id, assigneeId: e.target.value || null },
-                  }),
-                )
-              }
-            >
-              <option value="">{t("followUp.nobody")}</option>
-              {data.members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.email}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <span id={`${id}-assignee`}>{remark.assignee ?? t("followUp.nobody")}</span>
-          )}
-        </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-sm font-medium">{t("followUp.dueOn")}</span>
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-1">
+        <span>
+          <span className="text-muted-foreground">{t("followUp.workPackage")} </span>
+          {data.workPackages.find((w) => w.id === remark.workPackageId)?.code ??
+            t("followUp.noWorkPackage")}
+        </span>
+        <span>
+          <span className="text-muted-foreground">{t("followUp.assignee")} </span>
+          {remark.assignee ?? t("followUp.nobody")}
+        </span>
+        <div className="flex gap-1">
+          <span className="text-muted-foreground">{t("followUp.dueOn")}</span>
           <p data-testid="follow-due">
             {remark.dueOn ?? t("followUp.noDue")}
             {remark.dueSource && (
@@ -368,94 +315,183 @@ function RemarkCard({ remark, data }: { remark: Remark; data: Data }) {
               </span>
             )}
           </p>
-          {remark.proposedOn && (
-            <div className="flex flex-wrap items-center gap-2" data-testid="due-proposal">
-              <span>
-                {t("followUp.proposal", {
-                  date: remark.proposedOn,
-                  days: remark.proposedDays ?? 0,
-                  from: remark.proposedFrom ?? "",
-                })}
-              </span>
-              {data.canFollow && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
+        </div>
+        {(data.canSetWorkPackage || data.canFollow) && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="ml-auto"
+            aria-expanded={editing}
+            aria-controls={editPanel}
+            onClick={() => setEditing((open) => !open)}
+          >
+            {t(editing ? "followUp.editClose" : "followUp.edit")}
+          </Button>
+        )}
+      </div>
+      {editing && (
+        <div id={editPanel} className="flex flex-col gap-3 rounded-md bg-muted/40 p-3">
+          <div className="grid gap-3 md:grid-cols-3">
+            <div className="flex flex-col gap-1">
+              <Label htmlFor={`${id}-wp`}>{t("followUp.workPackage")}</Label>
+              {data.canSetWorkPackage ? (
+                <select
+                  id={`${id}-wp`}
+                  className={selectClass}
+                  value={remark.workPackageId ?? ""}
                   disabled={busy}
-                  onClick={() =>
+                  onChange={(e) =>
+                    e.target.value &&
                     void act(() =>
-                      acceptDueProposalFn({
-                        data: { commentId: remark.id, expectedOn: remark.proposedOn as string },
+                      setRemarkWorkPackageFn({
+                        data: { commentId: remark.id, workPackageId: e.target.value },
                       }),
                     )
                   }
                 >
-                  {t("followUp.acceptProposal")}
-                </Button>
+                  <option value="" disabled>
+                    {t("followUp.noWorkPackage")}
+                  </option>
+                  {data.workPackages.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.code} · {w.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span id={`${id}-wp`}>
+                  {data.workPackages.find((w) => w.id === remark.workPackageId)?.code ??
+                    t("followUp.noWorkPackage")}
+                </span>
+              )}
+              {!remark.workPackageId && remark.mappedWorkPackage && (
+                <span className="text-xs text-muted-foreground">
+                  {t("followUp.sheetSaid", { text: remark.mappedWorkPackage })}
+                </span>
               )}
             </div>
-          )}
-          {data.canFollow &&
-            remark.dueOn &&
-            (remark.dueSource === "delay" || remark.dueSource === "calibrated") && (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="w-fit"
-                disabled={busy}
-                onClick={() =>
-                  void act(() => confirmRemarkDueFn({ data: { commentId: remark.id } }))
-                }
-              >
-                {t("followUp.confirmDue")}
-              </Button>
-            )}
-          {/* What the sheet wrote, whenever it is not the date shown as written (31/01 or 01/31). */}
-          {remark.mappedDueText && remark.mappedDueText !== remark.dueOn && (
-            <span className="text-xs text-muted-foreground">
-              {t("followUp.sheetSaid", { text: remark.mappedDueText })}
-            </span>
-          )}
-          {data.canFollow && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
-                type="date"
-                aria-label={t("followUp.dueOn")}
-                className="w-40"
-                value={due}
-                onChange={(e) => setDue(e.target.value)}
-              />
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={busy || !due}
-                onClick={() =>
-                  void act(() => setRemarkDueFn({ data: { commentId: remark.id, dueOn: due } }))
-                }
-              >
-                {t("followUp.saveDue")}
-              </Button>
-              {remark.dueSource === "manual" && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
+            <div className="flex flex-col gap-1">
+              <Label htmlFor={`${id}-assignee`}>{t("followUp.assignee")}</Label>
+              {data.canFollow ? (
+                <select
+                  id={`${id}-assignee`}
+                  className={selectClass}
+                  value={remark.assigneeId ?? ""}
                   disabled={busy}
-                  onClick={() => {
-                    setDue("");
-                    void act(() => setRemarkDueFn({ data: { commentId: remark.id, dueOn: null } }));
-                  }}
+                  onChange={(e) =>
+                    void act(() =>
+                      assignRemarkFn({
+                        data: { commentId: remark.id, assigneeId: e.target.value || null },
+                      }),
+                    )
+                  }
                 >
-                  {t("followUp.clearDue")}
-                </Button>
+                  <option value="">{t("followUp.nobody")}</option>
+                  {data.members.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.email}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span id={`${id}-assignee`}>{remark.assignee ?? t("followUp.nobody")}</span>
               )}
             </div>
-          )}
+            <div className="flex flex-col gap-1">
+              {remark.proposedOn && (
+                <div className="flex flex-wrap items-center gap-2" data-testid="due-proposal">
+                  <span>
+                    {t("followUp.proposal", {
+                      date: remark.proposedOn,
+                      days: remark.proposedDays ?? 0,
+                      from: remark.proposedFrom ?? "",
+                    })}
+                  </span>
+                  {data.canFollow && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() =>
+                        void act(() =>
+                          acceptDueProposalFn({
+                            data: { commentId: remark.id, expectedOn: remark.proposedOn as string },
+                          }),
+                        )
+                      }
+                    >
+                      {t("followUp.acceptProposal")}
+                    </Button>
+                  )}
+                </div>
+              )}
+              {data.canFollow &&
+                remark.dueOn &&
+                (remark.dueSource === "delay" || remark.dueSource === "calibrated") && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="w-fit"
+                    disabled={busy}
+                    onClick={() =>
+                      void act(() => confirmRemarkDueFn({ data: { commentId: remark.id } }))
+                    }
+                  >
+                    {t("followUp.confirmDue")}
+                  </Button>
+                )}
+              {/* What the sheet wrote, whenever it is not the date shown as written (31/01 or 01/31). */}
+              {remark.mappedDueText && remark.mappedDueText !== remark.dueOn && (
+                <span className="text-xs text-muted-foreground">
+                  {t("followUp.sheetSaid", { text: remark.mappedDueText })}
+                </span>
+              )}
+              {data.canFollow && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    type="date"
+                    aria-label={t("followUp.dueOn")}
+                    className="w-40"
+                    value={due}
+                    onChange={(e) => setDue(e.target.value)}
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={busy || !due}
+                    onClick={() =>
+                      void act(() => setRemarkDueFn({ data: { commentId: remark.id, dueOn: due } }))
+                    }
+                  >
+                    {t("followUp.saveDue")}
+                  </Button>
+                  {remark.dueSource === "manual" && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={busy}
+                      onClick={() => {
+                        setDue("");
+                        void act(() =>
+                          setRemarkDueFn({ data: { commentId: remark.id, dueOn: null } }),
+                        );
+                      }}
+                    >
+                      {t("followUp.clearDue")}
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+          {data.canFollow && <StatusForm remark={remark} data={data} act={act} busy={busy} />}
         </div>
-      </div>
+      )}
       <p data-testid="follow-recorded">
         {remark.recorded
           ? t("followUp.recorded", {
@@ -474,7 +510,6 @@ function RemarkCard({ remark, data }: { remark: Remark; data: Data }) {
             .join(" · ")}
         </p>
       )}
-      {data.canFollow && <StatusForm remark={remark} data={data} act={act} busy={busy} />}
     </li>
   );
 }

@@ -284,7 +284,7 @@ function ReviewScreen() {
   }
 
   return (
-    <div className="review flex h-[calc(100vh-4rem-var(--preview-h))] flex-col">
+    <div className="review flex flex-col lg:h-[calc(100vh-4rem-var(--preview-h))]">
       <div className="flex flex-wrap items-center gap-4 border-b px-6 pb-3">
         <h1 className="text-2xl font-semibold tracking-tight">{t("review.title")}</h1>
         <label className="flex items-center gap-2 text-sm">
@@ -356,8 +356,11 @@ function ReviewScreen() {
         </Alert>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(240px,300px)_1fr_minmax(320px,400px)]">
-        <nav aria-label={t("review.listLabel")} className="min-h-0 overflow-y-auto border-r">
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(240px,300px)_1fr_minmax(320px,400px)]">
+        <nav
+          aria-label={t("review.listLabel")}
+          className="max-h-72 min-h-0 overflow-y-auto border-b lg:max-h-none lg:border-r lg:border-b-0"
+        >
           {visible.length === 0 ? (
             <p className="p-4 text-sm text-muted-foreground">{t("review.empty")}</p>
           ) : (
@@ -371,7 +374,7 @@ function ReviewScreen() {
                     className="flex w-full flex-col gap-1 border-b px-4 py-3 text-left text-sm hover:bg-muted aria-[current=true]:bg-[var(--selected)]"
                   >
                     <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                      <AnchorLabel anchor={comment.anchor} />
+                      <AnchorLabel anchor={comment.anchor} short />
                       <StatusMark status={reviewStatus(comment)} />
                     </span>
                     <span className="line-clamp-2">{comment.text}</span>
@@ -382,7 +385,10 @@ function ReviewScreen() {
           )}
         </nav>
 
-        <section aria-label={t("review.sourceLabel")} className="min-h-0 overflow-y-auto p-6">
+        <section
+          aria-label={t("review.sourceLabel")}
+          className="min-h-0 min-w-0 overflow-y-auto p-4 lg:p-6"
+        >
           {current && (
             <div className="flex flex-col gap-6">
               <div>
@@ -464,7 +470,7 @@ function ReviewScreen() {
 
         <aside
           aria-label={t("review.proposalLabel")}
-          className="min-h-0 overflow-y-auto border-l p-6"
+          className="min-h-0 overflow-y-auto border-t p-6 lg:border-t-0 lg:border-l"
           data-status={status}
         >
           {current && !assessment && (

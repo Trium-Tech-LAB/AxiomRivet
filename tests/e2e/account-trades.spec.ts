@@ -52,8 +52,9 @@ for (const locale of ["en", "fr"] as const) {
     await signIn(page, locale, member);
     await page.goto(`/projects/${project.projectId}/today`);
     await expect(page.getByLabel(t("language.label"))).toBeEnabled();
-    // The group is a disclosure: Enter on its button opens it and says so.
-    const group = page.getByRole("button", { name: t("nav.groups.verification") });
+    // The screens beyond the everyday ones sit in one disclosure: Enter on its button opens it
+    // and says so.
+    const group = page.getByRole("button", { name: t("nav.groups.more") });
     await expect(group).toHaveAttribute("aria-expanded", "false");
     await expect(page.getByRole("link", { name: t("smoke.open") })).toBeHidden();
     await group.focus();

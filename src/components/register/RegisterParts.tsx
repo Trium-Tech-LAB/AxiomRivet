@@ -729,7 +729,7 @@ export function RowAction({
   else if (row.step === "drafting" && has(roles, "producer"))
     action = (
       <form
-        className="flex gap-1"
+        className="flex flex-wrap gap-1"
         onSubmit={(e) => {
           e.preventDefault();
           void (indexFile ? draftWithFile(indexFile) : act("drafted", { index }));
@@ -789,7 +789,7 @@ export function RowAction({
   else if (row.step === "deposit" && has(roles, "producer", "change_manager"))
     action = (
       <form
-        className="flex gap-1"
+        className="flex flex-wrap gap-1"
         onSubmit={(e) => {
           e.preventDefault();
           const deposited = row.index;
@@ -831,7 +831,7 @@ export function RowAction({
     action = (
       <div className="flex flex-col gap-1">
         <form
-          className="flex gap-1"
+          className="flex flex-wrap gap-1"
           data-testid="return-code"
           onSubmit={(e) => {
             e.preventDefault();
@@ -866,7 +866,15 @@ export function RowAction({
         <span className="text-xs text-muted-foreground" data-testid="awaited-role">
           {t("register.actions.awaitedRole", {
             roles: awaited.map((r) => t(`workflow.roles.${r}`)).join(t("register.actions.or")),
-          })}
+          })}{" "}
+          <Link
+            to="/projects/$projectId"
+            params={{ projectId }}
+            hash="members-title"
+            className="text-link hover:underline"
+          >
+            {t("register.actions.whoHasRole")}
+          </Link>
         </span>
       )}
       <Refusal error={error} />
@@ -1007,7 +1015,7 @@ function ReturnImport({ projectId, entryId }: { projectId: string; entryId: stri
         </div>
       )}
       {file && (!isSheet || sheets) && (
-        <div className="flex gap-1">
+        <div className="flex flex-wrap gap-1">
           {!(isSheet && mapping.codeCell) && (
             <Input
               aria-label={t("register.actions.reviewCode")}

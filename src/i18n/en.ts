@@ -550,7 +550,7 @@ export const en = {
     status: "Status",
     appearance: "Appearance",
     notifications: "E-mails",
-    project: "Imports",
+    project: "Add documents",
     withDesignOffice: "With the design office",
     withProjectManager: "With the project manager",
     groups: {
@@ -560,6 +560,7 @@ export const en = {
       contract: "Contract documents",
       steering: "Project tracking",
       access: "Access and quality",
+      more: "More tools",
       settings: "Settings",
     },
   },
@@ -611,12 +612,12 @@ export const en = {
     meetingOn: "Meeting date",
     file: "File",
     import: "Import file",
-    imported: { one: "Imported: {count} fragment.", other: "Imported: {count} fragments." },
+    imported: { one: "Imported: {count} passage.", other: "Imported: {count} passages." },
     duplicate: {
-      one: "Already imported ({count} fragment). Nothing was duplicated.",
-      other: "Already imported ({count} fragments). Nothing was duplicated.",
+      one: "Already imported ({count} passage). Nothing was duplicated.",
+      other: "Already imported ({count} passages). Nothing was duplicated.",
     },
-    fragments: { one: "{count} fragment", other: "{count} fragments" },
+    fragments: { one: "{count} passage", other: "{count} passages" },
     entries: "{count} annotations",
     notRead: "{count} not read",
     unknownEntry: "Choose a deliverable and one of its recorded indices.",
@@ -710,18 +711,18 @@ export const en = {
     failed:
       "The import did not go through. Try again; if it fails again, use the “A problem?” button.",
     title: "Contract documents",
-    fragments: "Fragments",
+    fragments: "Passages",
     file: "File (PDF, .docx, .xlsx)",
     import: "Import",
     imported: {
-      one: "Piece imported: {count} fragment.",
-      other: "Piece imported: {count} fragments.",
+      one: "Piece imported: {count} passage.",
+      other: "Piece imported: {count} passages.",
     },
     duplicate: {
-      one: "This file was already imported ({count} fragment). Nothing was duplicated.",
-      other: "This file was already imported ({count} fragments). Nothing was duplicated.",
+      one: "This file was already imported ({count} passage). Nothing was duplicated.",
+      other: "This file was already imported ({count} passages). Nothing was duplicated.",
     },
-    fragmentCount: { one: "{count} fragment", other: "{count} fragments" },
+    fragmentCount: { one: "{count} passage", other: "{count} passages" },
     section: "Section",
     page: "Location",
     excerpt: "Text",
@@ -937,6 +938,7 @@ export const en = {
     cell: "{sheet}, cell {cell}",
     pdf: "page {page}",
     bcf: "BCF topic {topic}",
+    bcfShort: "BIM model topic (BCF)",
   },
   assessment: {
     technicalMerit: {
@@ -1236,6 +1238,8 @@ export const en = {
     markedBy: "{mark} by {who}",
   },
   followUp: {
+    edit: "Change",
+    editClose: "Close",
     open: "Remark follow-up",
     title: "Remark follow-up",
     intro:
@@ -1609,6 +1613,12 @@ export const en = {
     },
   },
   checks: {
+    firstSteps: {
+      title: "How a check starts",
+      requirements: "Validate the requirements to check",
+      values: "Validate the values of the calculation note",
+      object: "Add below what is checked (a note, an equipment), then run its checks",
+    },
     asOf: "Read as of",
     asOfApply: "Show",
     asOfNow: "Back to now",
@@ -1977,7 +1987,7 @@ export const en = {
     source: "Source",
     sources: { passage: "Cited passage", drawing_zone: "Drawing zone", manual: "Manual entry" },
     note: "Where the figure comes from",
-    fragment: "Fragment",
+    fragment: "Passage",
     passage: "Exact passage",
     enter: "Enter value",
     validate: "Validate",
@@ -2052,13 +2062,13 @@ export const en = {
     open: "Requirements",
     title: "Requirements register",
     intro:
-      "The model may propose a requirement from each fragment of the contract documents. Validate, correct or reject each proposal: only a validated requirement can be used by a check.",
-    fragments: "Fragments of the contract documents",
+      "The model may propose a requirement from each passage of the contract documents. Validate, correct or reject each proposal: only a validated requirement can be used by a check.",
+    fragments: "Passages of the contract documents",
     list: "Requirements",
     propose: "Propose requirements",
     proposing: "Proposing\u2026",
     proposalResult:
-      "{proposed} proposed, {examined} fragments examined, {refused} refused, {remaining} fragments left.",
+      "{proposed} proposed, {examined} passages examined, {refused} refused, {remaining} passages left.",
     noProvider: "No language model is configured: requirements cannot be proposed.",
     callCap:
       "The monthly cap on model calls is reached: requirements cannot be proposed this month.",
@@ -2078,7 +2088,7 @@ export const en = {
     origin: { llm: "Proposed by the model", human: "Entered by a person" },
     fields: {
       text: "Requirement",
-      passage: "Cited passage (exact text of the fragment)",
+      passage: "Cited passage (exact text of the passage)",
       kind: "Quantity",
       comparator: "Comparator",
       threshold: "Threshold",
@@ -2140,7 +2150,7 @@ export const en = {
       forbidden: "Only a change manager, an approver or a regulatory officer records this.",
     },
     errors: {
-      passageNotInFragment: "The cited passage is not an exact extract of the fragment.",
+      passageNotInFragment: "The cited passage is not an exact extract of the passage.",
       forbidden: "You are not allowed to decide on requirements in this project.",
       superseded:
         "This requirement changed in the meantime. Reload the page and decide on its current version.",
@@ -2675,7 +2685,7 @@ export const en = {
     csv: {
       title: "Import a CSV of references, clauses and values",
       intro:
-        "For references only: one line per clause, typed from your own licensed copy. A requirement on a line is proposed, then validated on the Requirements screen. Never paste the text of a standard. The format is described in docs/DEPLOY.md.",
+        "For references only: one line per clause, typed from your own licensed copy. A requirement on a line is proposed, then validated on the Requirements screen. Never paste the text of a standard. The format is described in the operator guide.",
       columns:
         "kind; reference; title; edition_on; in_force_on; withdrawn_on; clause; requirement; quantity_kind; comparator; threshold; unit",
       file: "CSV file (comma or semicolon)",
@@ -2754,7 +2764,7 @@ export const en = {
     withdrawnOn: "Date withdrawn",
     submit: "Import",
     importing: "Importing\u2026",
-    imported: "{reference} imported: {clauses} clauses, {fragments} fragments.",
+    imported: "{reference} imported: {clauses} clauses, {passages} passages.",
     importedReferencesOnly:
       "{reference} recorded as references only: {clauses} clauses kept; the file and its words were not stored.",
     duplicate: "This file was already imported.",
@@ -3039,6 +3049,7 @@ export const en = {
     holderFilter: "Holder",
     countsLabel: "Counts per work package",
     listLabel: "Documents",
+    scrollLabel: "Register list, scrolls sideways",
     detailLabel: "Document",
     more: "More",
     nextIndex: "next index",
@@ -3094,7 +3105,7 @@ export const en = {
       c3Missing: "No value: {durations}.",
       c3Indicative: "Calibrated delays: not validated, indicative result.",
       c4: "Rework remarks: {value}",
-      c5: "Tie broken by date, then code: {value}",
+      c5: "Usual order (date, then code): {value}",
     },
     durations: {
       client_review: "client review delay",
@@ -3120,6 +3131,7 @@ export const en = {
     },
     actions: {
       awaitedRole: "Waits for an account with the role {roles}; yours does not allow it.",
+      whoHasRole: "Roles of the members",
       or: " or ",
       index: "Index",
       recordIndex: "Record index",
@@ -4163,7 +4175,7 @@ export const en = {
   today: {
     open: "Today",
     title: "Today",
-    imports: "Imports",
+    imports: "Add documents",
     figures: "Open register entries per holder, and late entries",
     holders: {
       us: "With us",
@@ -4182,7 +4194,22 @@ export const en = {
     index: "index {index}",
     due: "planned {date}",
     lateOne: "Late",
-    openEntry: "Open",
+    toSort: { one: "{count} client remark to sort", other: "{count} client remarks to sort" },
+    toRevalidate: {
+      one: "{count} check to look at again: its inputs changed",
+      other: "{count} checks to look at again: their inputs changed",
+    },
+    actions: {
+      drafting: "Draft",
+      verification: "Check",
+      approval: "Approve",
+      deposit: "Deposit",
+      visa: "Follow",
+      sort: "Sort",
+      code: "Enter the code",
+      done: "Open",
+      revalidate: "Look again",
+    },
     more: { one: "{count} more in the register", other: "{count} more in the register" },
   },
   validations: {
@@ -4194,7 +4221,7 @@ export const en = {
     you: "Your account holds the validator role.",
     youFireSafety: "Your account holds the validator role, fire safety included.",
     notValidator:
-      "Your account does not hold the validator role: the operator grants it (docs/DEPLOY.md). You read the statuses.",
+      "Your account does not hold the validator role: ask the server administrator for it. You read the statuses.",
     kinds: { rule: "Rule", feature: "Model-based feature" },
     version: "version {version}",
     fireSafety: "Fire safety",
@@ -4278,6 +4305,7 @@ export const en = {
       supplies: "Long-lead supplies",
     },
     figures: {
+      none: "Nothing to count yet.",
       title: "Per work package",
       figure: "Figure",
       shared:
@@ -4425,8 +4453,8 @@ export const en = {
       quoting: "Counting…",
       inForce: { one: "{count} piece in force", other: "{count} pieces in force" },
       fragments: {
-        one: "{count} fragment in the model's scope",
-        other: "{count} fragments in the model's scope",
+        one: "{count} passage in the model's scope",
+        other: "{count} passages in the model's scope",
       },
       notAllowed: "Your role on this project cannot record these proposals: the pass will not run.",
       noProvider: "No model provider is configured: the pass will stop at once.",
@@ -4476,8 +4504,8 @@ export const en = {
         left_by_person: "{pass}: the rest left by a person at the call cap.",
       },
       remaining: {
-        one: "{count} fragment left to examine.",
-        other: "{count} fragments left to examine.",
+        one: "{count} passage left to examine.",
+        other: "{count} passages left to examine.",
       },
     },
     counts: {
@@ -4487,7 +4515,7 @@ export const en = {
       uncited: "Findings left out for want of an exact source: {count}",
       leafArticles: "CCTP articles compared: {count}",
       generalArticles: "General articles, not expected in the DPGF: {count}",
-      articlesWithoutNumber: "CCTP fragments without an article number: {count}",
+      articlesWithoutNumber: "CCTP passages without an article number: {count}",
       rows: "DPGF rows compared: {count}",
       rowsWithoutNumber: "DPGF rows without a number: {count}",
       listed: "Tags listed in schedules and DPGF: {count}",
@@ -4518,7 +4546,7 @@ export const en = {
         one: "{count} page without text, not read",
         other: "{count} pages without text, not read",
       },
-      fragments: { one: "{count} fragment", other: "{count} fragments" },
+      fragments: { one: "{count} passage", other: "{count} passages" },
       rows: "{read} rows read, {skipped} skipped",
       notReadYet: "Not read yet",
       unreadable: {
@@ -5367,7 +5395,7 @@ export const en = {
       "That the values written in the note, as validated by a person, meet the validated requirements they are checked against, with the arithmetic computed exactly and, where the rule supports it, proved by Lean.",
     notProves: "What this does not show",
     notProvesText:
-      "That the design office's method, assumptions or software are right. Only the rules a plan step names are applied: pressure drops, heat loads, sizing or acoustics beyond them need new rules, each validated by a practitioner. An item no rule covers is reviewed by a person, never by the engine.",
+      "That the design office's method, assumptions or software are right. Only the calculations the tool can redo are checked, each by its rule; an item no rule covers is reviewed by a person.",
     indicative: "Not validated, indicative result",
     none: "No calculation note yet. Import one as an execution document of a register entry of kind calculation note (project page).",
     producer: "Produced by {name}",
@@ -5402,7 +5430,7 @@ export const en = {
       cancel: "Cancel",
     },
     proposed:
-      "{proposed} items proposed from {examined} fragments, {refused} refused, {remaining} fragments left.",
+      "{proposed} items proposed from {examined} passages, {refused} refused, {remaining} passages left.",
     more: "Continue",
     value: "Value",
     unit: "Unit",
@@ -6469,22 +6497,21 @@ export const en = {
       model: {
         title: "Proposals by the model",
         off: "On this deployment, no text of a tender piece is sent to a model: the register takes entries by hand. A deployment administrator can turn the setting on in the model settings.",
-        on: "The deployment's setting is on: the text of the pieces you choose here, prices included, is sent to the configured model provider, one call per fragment. The model only proposes items with their passage; the server checks each passage, and a person validates.",
+        on: "The deployment's setting is on: the text of the pieces you choose here, prices included, is sent to the configured model provider, one call per passage. The model only proposes items with their passage; the server checks each passage, and a person validates.",
         pieces: "Pieces to read",
         quote: "Estimate the calls",
         quoteTitle: "Estimate, before any call",
         modelName: "Model: {model}",
-        scope:
-          "{pieces} pieces, {fragments} fragments, {examined} already examined with this model.",
+        scope: "{pieces} pieces, {passages} passages, {examined} already examined with this model.",
         calls: { one: "{count} call at most.", other: "{count} calls at most." },
         tokens: "Input: {low} to {high} tokens. Output: {outLow} to {outHigh} tokens.",
         cost: "Cost of the calls: {low} to {high} {currency}, from the prices recorded for this model.",
         noCost: "No price is recorded for this model: no cost is shown.",
-        nothingLeft: "Every fragment of these pieces was already examined with this model.",
+        nothingLeft: "Every passage of these pieces was already examined with this model.",
         cut: {
-          one: "{count} fragment is longer than {chars} characters: the model reads only its first {chars}, and the rest of it is examined by no run. Read it by hand.",
+          one: "{count} passage is longer than {chars} characters: the model reads only its first {chars}, and the rest of it is examined by no run. Read it by hand.",
           other:
-            "{count} fragments are longer than {chars} characters: the model reads only their first {chars}, and the rest of them is examined by no run. Read them by hand.",
+            "{count} passages are longer than {chars} characters: the model reads only their first {chars}, and the rest of them is examined by no run. Read them by hand.",
         },
         cap: "Cap on the calls of this run",
         confirm: "Confirm and start",
@@ -6497,7 +6524,7 @@ export const en = {
         results:
           "{proposed} proposed, {refused} refused (passage not found or text not kept), {known} already in the register, {unanswered} calls without a usable answer.",
         ended: {
-          done: "Every fragment of the chosen pieces was examined.",
+          done: "Every passage of the chosen pieces was examined.",
           cap: "The run stopped at its cap.",
           stopped_by_person: "The run was stopped by a person.",
           superseded: "The run was replaced by a later one.",
@@ -6547,7 +6574,7 @@ export const en = {
         "A campaign takes the findings that first appeared since the previous campaign, and what a model proposed or was sent since then, up to now. Its period and its seed are the database's: nobody chooses them, so nothing is drawn from twice.",
       shouldBeGaps: "should have been gaps",
       withMisses:
-        "For the offer assumptions a model proposes, the sample also holds fragments the model was sent and proposed nothing in. There the rate is the share of those fragments that do write an item. It is not the share of all the items the model missed: an item missed in a fragment where the model proposed another one is not seen. An item is judged as the model wrote it, before any correction by a person.",
+        "For the offer assumptions a model proposes, the sample also holds passages the model was sent and proposed nothing in. There the rate is the share of those passages that do write an item. It is not the share of all the items the model missed: an item missed in a passage where the model proposed another one is not seen. An item is judged as the model wrote it, before any correction by a person.",
       assistant: "Answers of the assistant that used the offer",
       exchange: "Answer {order}",
       withAnswers:
@@ -6571,11 +6598,11 @@ export const en = {
       },
       offerItems: "Offer assumptions proposed by a model",
       proposal: "Proposal {order}",
-      fragment: "Fragment {order}",
+      fragment: "Passage {order}",
       itemStrata: {
         finding: "Proposed item",
-        no_gap: "Fragment with nothing proposed",
-        other: "Fragment whose answer was refused",
+        no_gap: "Passage with nothing proposed",
+        other: "Passage whose answer was refused",
         all: "All",
       },
       proposalHints: {
@@ -6585,11 +6612,11 @@ export const en = {
       },
       fragmentHints: {
         agreed:
-          "The fragment writes no assumption, exclusion, reserve, variant, option or supplier's condition.",
-        missed: "The fragment writes at least one.",
+          "The passage writes no assumption, exclusion, reserve, variant, option or supplier's condition.",
+        missed: "The passage writes at least one.",
       },
       sent: "Text sent to the model ({model}); every number is masked on this screen",
-      sentCut: "The fragment is longer: only this beginning was sent.",
+      sentCut: "The passage is longer: only this beginning was sent.",
       refusedItems:
         "Items of the model's answer that the server refused (passage not found word for word, or a field not kept): {count}",
       forbidden:

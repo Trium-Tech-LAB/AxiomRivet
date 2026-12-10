@@ -141,6 +141,18 @@ body {
   html {
     @apply font-sans;
   }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  /* On a touch screen every control is at least 44 px, as a fingertip is less precise than a
+     pointer (WCAG 2.5.5); links inside sentences keep their size. */
+  @media (pointer: coarse) {
+    :where(button, select, input:not([type="checkbox"], [type="radio"]), nav a) {
+      min-block-size: 44px;
+    }
+  }
 }
 
 /* AxiomRivet brand: night-blue ink on slate white, sky-blue fills with night-blue text. Sky blue is
