@@ -148,6 +148,13 @@ function do1Expected(): Record<string, string[]> {
     // R103: the archives of a project, read by its owner and a deployment administrator only.
     "project_archive",
     "project_archive_download",
+    // R104: the snag list of the handover, ours only; this fixture imports none (snags.test.ts).
+    "snag_sheet_mapping",
+    "snag_list",
+    "snag",
+    "snag_line",
+    "snag_assignment",
+    "snag_state",
     "feedback",
     "feedback_triage",
     "checklist_item",
