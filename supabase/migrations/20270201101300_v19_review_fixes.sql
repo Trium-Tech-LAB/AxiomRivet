@@ -73,13 +73,17 @@ select pg_temp.patch(
     return 'not_reproducible';
   end if;$new$);
 
--- R96: the note's lock, after its items' as everywhere, so that no later index arrives between
--- the check of the note being current and the check being set up.
+-- R96: the note's lock before its items', as carry_note_items takes them, so that no line is
+-- carried between the reason computed here and the check set up, and the two cannot deadlock.
 select pg_temp.patch(
   'public.set_up_carried_check(uuid, uuid)',
-  $old$  v_reason := public.note_carry_check_reason(p_document_id, p_earlier_check_id);$old$,
-  $new$  perform pg_advisory_xact_lock(hashtextextended('axr.note:' || p_document_id::text, 0));
-  v_reason := public.note_carry_check_reason(p_document_id, p_earlier_check_id);$new$);
+  $old$  -- The items of B first, in one order, as validated_note_item takes them before the note's lock.
+  for v_item in$old$,
+  $new$  -- The note's lock first, as carry_note_items takes it before the items'. validated_note_item
+  -- takes an item's before the note's: a deadlock between those two is refused by the database.
+  perform pg_advisory_xact_lock(hashtextextended('axr.note:' || p_document_id::text, 0));
+  -- Then the items of B, in one order.
+  for v_item in$new$);
 
 -- R103: the 15-minute window after part 0's download has its own code, so that the server says
 -- the window ran out instead of refusing the owner as if they had no right to archive.
