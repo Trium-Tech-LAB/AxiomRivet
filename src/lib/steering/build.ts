@@ -9,6 +9,7 @@ import type { FollowStatus } from "../follow-up/follow-up";
 import type { LateReturn, ReviewSource } from "../late-returns/build";
 import { CAUSES, filterRefusals, type RefusalFilter, type RefusalRow } from "../refusals/list";
 import type { Status } from "../register/rank";
+import { awaitingAnswer, overdue, type SnagCounted, toClear } from "../snags/state";
 import { type Supply, supplyLists } from "../supplies/build";
 
 /** The figures per work package, in the order of decision D6. */
@@ -37,6 +38,9 @@ export const FIGURES = [
   "pm_questions_overdue",
   "supplies_order_late",
   "supplies_to_order_soon",
+  "snags_to_clear",
+  "snags_awaiting_answer",
+  "snags_overdue",
 ] as const;
 export type Figure = (typeof FIGURES)[number];
 
@@ -49,6 +53,7 @@ export const FIGURE_GROUPS = [
   { group: "interfaces", figures: FIGURES.slice(18, 20) },
   { group: "pmQuestions", figures: FIGURES.slice(20, 22) },
   { group: "supplies", figures: FIGURES.slice(22, 24) },
+  { group: "snags", figures: FIGURES.slice(24, 27) },
 ] as const satisfies readonly { group: string; figures: readonly Figure[] }[];
 
 /** The section a figure is under. */
@@ -78,7 +83,8 @@ export type ItemKind =
   | "check"
   | "interface"
   | "pm_question"
-  | "equipment";
+  | "equipment"
+  | "snag";
 
 /**
  * One line of a list. `workPackageIds` are the packages it is counted under; empty means it
@@ -198,6 +204,16 @@ export type SteeringInput = {
   lateReturns: LateReturn[];
   /** R98: the supplies in force of the equipment the reader reads. */
   supplies: Supply[];
+  /** R104: the snags of the handover the reader reads. */
+  snags: SnagIn[];
+};
+
+/** R104: a snag with what is in force; one absent from the latest list is not counted. */
+export type SnagIn = SnagCounted & {
+  id: string;
+  reference: string;
+  description: string;
+  workPackageId: string | null;
 };
 
 /** `day` (yyyy-mm-dd) moved by `days`, in UTC calendar arithmetic. */
@@ -261,6 +277,15 @@ const supplyItem = (s: Supply): Item => ({
   detail: null,
   on: s.latestOrderOn,
   workPackageIds: [s.workPackageId],
+});
+
+const snagItem = (s: SnagIn): Item => ({
+  kind: "snag",
+  id: s.id,
+  label: `${s.reference} ${s.description}`.slice(0, 200),
+  detail: null,
+  on: s.dueOn,
+  workPackageIds: one(s.workPackageId),
 });
 
 const lateReturnItem = (r: LateReturn): Item => ({
@@ -351,6 +376,9 @@ export function steeringLists(input: SteeringInput): Record<Figure, Item[]> {
       .map(pmQuestionItem),
     supplies_order_late: supplies.order_late.map(supplyItem),
     supplies_to_order_soon: supplies.to_order_soon.map(supplyItem),
+    snags_to_clear: input.snags.filter(toClear).map(snagItem),
+    snags_awaiting_answer: input.snags.filter(awaitingAnswer).map(snagItem),
+    snags_overdue: input.snags.filter((s) => overdue(s, today)).map(snagItem),
   };
 }
 

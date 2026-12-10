@@ -8,6 +8,7 @@ import {
   Calculator,
   ChevronRight,
   ClipboardCheck,
+  ClipboardList,
   Compass,
   Cpu,
   Droplets,
@@ -133,6 +134,7 @@ const PROJECT_GROUPS: ProjectGroup[] = [
       p("refusals", "refusals.open", Ban),
       p("reviewers", "reviewers.open", UserCheck),
       p("as-built", "asBuilt.open", Archive),
+      p("snags", "snags.open", ClipboardList),
     ],
   },
   {

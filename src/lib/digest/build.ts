@@ -39,14 +39,16 @@ export function digestProject(projectId: string, input: SteeringInput): DigestPr
 
 /**
  * A project is in the digest when something needs attention: an alert, a remark due soon, a
- * question to the project manager overdue (R94), or a supply to order soon (R98).
+ * question to the project manager overdue (R94), a supply to order soon (R98) or an overdue
+ * snag of the handover (R104).
  * A project where nothing moves sends nothing, rather than the same figures every morning.
  */
 export const needsAttention = (p: DigestProject) =>
   ALERTS.some((k) => p.alerts[k] > 0) ||
   p.figures.remarks_due_soon > 0 ||
   p.figures.pm_questions_overdue > 0 ||
-  p.figures.supplies_to_order_soon > 0;
+  p.figures.supplies_to_order_soon > 0 ||
+  p.figures.snags_overdue > 0;
 
 /** The figures listed under a project: the non-zero ones, in the view's order. */
 const shownFigures = (p: DigestProject) => FIGURES.filter((f) => p.figures[f] > 0);
