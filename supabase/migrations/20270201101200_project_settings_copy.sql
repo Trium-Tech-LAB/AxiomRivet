@@ -85,6 +85,11 @@ begin
      or exists (select 1 from public.remark_due_rule x where x.project_id = p_target)
      or exists (select 1 from public.steering_setting x where x.project_id = p_target)
      or exists (select 1 from public.calibration_setting x where x.project_id = p_target)
+     -- Nor over a project-wide setting this copy does not offer.
+     or exists (select 1 from public.duration_override x where x.project_id = p_target)
+     or exists (select 1 from public.pm_question_sheet_template x where x.project_id = p_target)
+     or exists (select 1 from public.approval_form_template x where x.project_id = p_target)
+     or exists (select 1 from public.snag_sheet_mapping x where x.project_id = p_target)
   then
     raise exception 'settings are taken only by a project being created' using errcode = 'AR232';
   end if;

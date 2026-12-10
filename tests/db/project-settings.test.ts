@@ -259,6 +259,17 @@ describe("R105 taking settings from an earlier project", () => {
     // Taken once: never over a setting the new project already holds.
     await must(take(t.owner.db, target, ["steering_windows"]));
     expect(code(await take(t.owner.db, target, ["tag_pattern"]))).toBe(STARTED);
+    // Nor over a project-wide setting the copy does not offer (here a duration set by hand).
+    const overridden = await newProject(t.owner.db);
+    await must(
+      t.owner.db.rpc("set_duration_override", {
+        p_project_id: overridden,
+        p_duration: "client_review",
+        p_value: 20,
+        p_reason: "Client review agreed at the kick-off",
+      }),
+    );
+    expect(code(await take(t.owner.db, overridden, ["tag_pattern"]))).toBe(STARTED);
     // A role granted to someone else: no longer a project being created.
     const granted = await newProject(t.owner.db);
     await must(
