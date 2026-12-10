@@ -29,7 +29,10 @@ Two results take feedback but are **not drawn**, because they are computed when 
 and never stored, so no seed could draw the same population again: a calibrated duration (R40,
 `duration_calibration`) and an item of the smoke control reconciliation (R27,
 `smoke_reconciliation`, fire safety) or of the emergency lighting reconciliation (R54,
-`lighting_reconciliation`, treated as fire safety). Their reports keep what was displayed (`feedback.detail`),
+`lighting_reconciliation`, treated as fire safety). The electrical loads reconciled between
+trades (R100, `trade_loads_reconciliation`) and the control points list set against the equipment
+list (R100, `trade_points_reconciliation`) are the same: computed when read, reported through
+`send_loads_feedback` and `send_points_feedback`, not drawn. Their reports keep what was displayed (`feedback.detail`),
 checked again by the server, except the tag of a listing row that no zone names (`schedules_extra`),
 kept as the person reported it because the listing is parsed only when the screen reads it.
 Measuring the calibrated durations would take a backtest of calibrated against observed delays, a

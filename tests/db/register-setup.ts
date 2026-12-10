@@ -1,3 +1,4 @@
+import type { RegisterKind } from "@/lib/register/kinds";
 import { type Db, newUser, storedAt } from "./helpers";
 
 /** Today in Paris: the latest date a deposit may state, and never before its approval. */
@@ -41,7 +42,7 @@ export async function newEntry(
   extra: {
     planned_on?: string;
     work_package_id?: string;
-    kind?: "drawing" | "calculation_note" | "datasheet" | "method_statement" | "other";
+    kind?: RegisterKind;
   } = {},
 ) {
   const row = await must(

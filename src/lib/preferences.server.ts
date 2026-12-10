@@ -3,6 +3,7 @@ import { getCookie, getRequestHeader, setCookie } from "@tanstack/react-start/se
 import { LOCALE_COOKIE, negotiateLocale } from "@/i18n";
 import { APPEARANCE_COOKIE, parseAppearance } from "./appearance";
 import type { Database } from "./database.types";
+import type { MailEventKind } from "./mail-events/build";
 
 const YEAR = 60 * 60 * 24 * 365;
 
@@ -22,7 +23,7 @@ export function rememberOnDevice(appearance: { theme: string; accent: string }) 
 export async function readPreferences(supabase: SupabaseClient<Database>) {
   const { data, error } = await supabase
     .from("person_preference")
-    .select("theme, accent, guide_hidden, digest, locale")
+    .select("theme, accent, guide_hidden, digest, locale, mail_opt_out")
     .maybeSingle();
   // A signed-in person without a row has the defaults, never the device's last person's choice.
   if (!error) {
@@ -42,8 +43,14 @@ export async function readPreferences(supabase: SupabaseClient<Database>) {
       ...appearance,
       guideHidden: data?.guide_hidden ?? false,
       digest: data?.digest ?? true,
+      mailOptOut: (data?.mail_opt_out ?? []) as MailEventKind[],
     };
   }
   const [theme, accent] = (getCookie(APPEARANCE_COOKIE) ?? "").split(".");
-  return { ...parseAppearance({ theme, accent }), guideHidden: false, digest: true };
+  return {
+    ...parseAppearance({ theme, accent }),
+    guideHidden: false,
+    digest: true,
+    mailOptOut: [] as MailEventKind[],
+  };
 }

@@ -13,10 +13,12 @@ import {
   itemsIn,
   type NoteIn,
   refusalCounts,
+  type SnagIn,
   type SteeringInput,
   steeringAlerts,
   steeringLists,
 } from "@/lib/steering/build";
+import { type SupplyIn, supplyOf } from "@/lib/supplies/build";
 
 // R41 (step 50 of docs/PLAN-v3.md): every figure is the length of the list it opens, per work
 // package and in total; each alert appears and disappears with its cause. Fabricated inputs.
@@ -36,6 +38,40 @@ const pm = (
   dueOn: null,
   changesContractWithoutOrder: false,
   ...over,
+});
+
+/** R98: a supply, its two days derived as the server derives them. */
+const supply = (equipmentId: string, workPackageId: string, over: Partial<SupplyIn> = {}) =>
+  supplyOf(
+    {
+      equipmentId,
+      tag: `CTA-${equipmentId}`,
+      designation: "Air handling unit",
+      workPackageId,
+      neededOn: "2026-07-01",
+      leadWeeks: 4,
+      orderedOn: null,
+      datasheet: null,
+      datasheetHidden: false,
+      durations: {},
+      ...over,
+    },
+    false,
+  );
+
+const snag = (
+  id: string,
+  workPackageId: string | null,
+  state: SnagIn["state"],
+  dueOn: string | null,
+): SnagIn => ({
+  id,
+  reference: id.toUpperCase(),
+  description: "Snag",
+  workPackageId,
+  state,
+  dueOn,
+  inLatestList: true,
 });
 
 function input(over: Partial<SteeringInput> = {}): SteeringInput {
@@ -185,6 +221,50 @@ function input(over: Partial<SteeringInput> = {}): SteeringInput {
       // Answered, nothing pending.
       pm("q4", ["C"], { waiting: false, dueOn: "2026-06-01" }),
     ],
+    // R95: one index whose review return is five days over (computed in late-returns/build).
+    lateReturns: [
+      {
+        entryId: "d2",
+        code: "N-2",
+        title: "Note B",
+        kind: "drawing",
+        workPackageId: "B",
+        index: "B",
+        depositedOn: "2026-05-26",
+        reviewDays: 15,
+        reviewLevel: "contract",
+        missing: [],
+        source: "contract",
+        indicative: false,
+        dueOn: "2026-06-10",
+        daysOver: 5,
+      },
+    ],
+    supplies: [
+      // Latest day to order 2026-06-03, passed, no order: late.
+      supply("e1", "A"),
+      // The same, ordered: in neither list.
+      supply("e2", "A", { orderedOn: "2026-06-01" }),
+      // Latest day to order today (2026-08-10 minus 8 weeks), no datasheet: to order soon.
+      supply("e3", "B", { neededOn: "2026-08-10", leadWeeks: 8 }),
+      // The same with an approved datasheet: in neither list.
+      supply("e4", "B", {
+        neededOn: "2026-08-10",
+        leadWeeks: 8,
+        datasheet: { entryId: "d3", code: "FT-1", title: "Sheet", approved: true },
+      }),
+      // Latest day to order 2026-06-23, past the 7-day window: in neither list.
+      supply("e5", "B", { neededOn: "2026-08-18", leadWeeks: 8 }),
+    ],
+    // R104: a snag to clear and overdue on A, one cleared on B, one accepted, one of no package,
+    // one absent from the latest list (in no figure).
+    snags: [
+      snag("s1", "A", "open", "2026-06-01"),
+      snag("s2", "B", "cleared", "2026-06-01"),
+      snag("s3", "A", "accepted", "2026-06-01"),
+      snag("s4", null, "refused", null),
+      { ...snag("s5", "A", "open", "2026-06-01"), inLatestList: false },
+    ],
     ...over,
   };
 }
@@ -245,6 +325,42 @@ describe("R41 steering figures", () => {
     expect(linked.answers_changing_contract_without_change_order).toEqual([]);
   });
 
+  it("R95: lists each overdue review return with its days, as the figure and the alert", () => {
+    const lists = steeringLists(input());
+    expect(lists.documents_review_overdue.map((i) => i.id)).toEqual(["d2"]);
+    expect(itemsIn(lists.documents_review_overdue, "B").map((i) => i.id)).toEqual(["d2"]);
+    expect(lists.documents_review_overdue[0]?.review).toEqual({
+      index: "B",
+      depositedOn: "2026-05-26",
+      reviewDays: 15,
+      source: "contract",
+      indicative: false,
+      daysOver: 5,
+    });
+    const alerts = steeringAlerts(input()).filter((a) => a.alert === "review_overdue");
+    expect(alerts.map((a) => a.id)).toEqual(lists.documents_review_overdue.map((i) => i.id));
+    // A recorded return takes it out of the input: both go.
+    expect(steeringLists(input({ lateReturns: [] })).documents_review_overdue).toEqual([]);
+    expect(has(input({ lateReturns: [] }), "review_overdue", "d2")).toBe(false);
+  });
+
+  it("R98: lists the supplies to order late and soon, as the figures and the alert", () => {
+    const lists = steeringLists(input());
+    expect(lists.supplies_order_late.map((i) => i.id)).toEqual(["e1"]);
+    expect(lists.supplies_to_order_soon.map((i) => i.id)).toEqual(["e3"]);
+    expect(itemsIn(lists.supplies_to_order_soon, "B").map((i) => i.on)).toEqual(["2026-06-15"]);
+    expect(lists.supplies_order_late[0]?.kind).toBe("equipment");
+    const alerts = steeringAlerts(input()).filter((a) => a.alert === "supply_order_late");
+    expect(alerts.map((a) => a.id)).toEqual(lists.supplies_order_late.map((i) => i.id));
+    // The window the project sets widens the soon list; an order day empties the late one.
+    expect(
+      steeringLists(input({ dueSoonDays: 8 })).supplies_to_order_soon.map((i) => i.id),
+    ).toEqual(["e3", "e5"]);
+    const ordered = input({ supplies: [supply("e1", "A", { orderedOn: "2026-06-14" })] });
+    expect(steeringLists(ordered).supplies_order_late).toEqual([]);
+    expect(has(ordered, "supply_order_late", "e1")).toBe(false);
+  });
+
   it("follows the due-soon window the project sets", () => {
     expect(steeringLists(input({ dueSoonDays: 15 })).remarks_due_soon.map((i) => i.id)).toEqual([
       "r2",
@@ -258,6 +374,7 @@ describe("R41 alerts appear and disappear with their cause", () => {
     expect(kinds(input())).toEqual(
       [
         "late_document:d1",
+        "review_overdue:d2",
         "overdue_remark:r1",
         "raised_again_after_closed:r4",
         "due_date_proposed:r5",
@@ -265,6 +382,7 @@ describe("R41 alerts appear and disappear with their cause", () => {
         "change_order_amends_validated:c1",
         "retroactive_change_order:c1",
         "out_of_scope_without_change_order:r1",
+        "supply_order_late:e1",
       ].sort(),
     );
     expect(new Set(steeringAlerts(input()).map((a) => a.alert))).toEqual(new Set(ALERTS));

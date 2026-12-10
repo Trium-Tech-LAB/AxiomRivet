@@ -27,6 +27,10 @@ export const en = {
     checkedAt: "Checked at {time}",
     allHealthy: "Every part is healthy.",
     someFailed: "Some parts are not healthy: run sudo axr status on the server.",
+    mail: {
+      on: "A mail server is set up: invitations and codes are sent, and the daily digest and event e-mails unless the operator turned them off.",
+      off: "No mail server is set up: no e-mail is sent, neither the daily digest nor the event e-mails.",
+    },
     parts: {
       application: "Application",
       database: "Database",
@@ -37,6 +41,7 @@ export const en = {
       sandbox: "Sandbox of the checks",
       engine: "Rule engine",
       lean: "Lean checker",
+      mail: "E-mail",
     },
   },
   language: {
@@ -544,7 +549,7 @@ export const en = {
     referenceSettings: "Standards settings",
     status: "Status",
     appearance: "Appearance",
-    notifications: "Daily e-mail",
+    notifications: "E-mails",
     project: "Imports",
     withDesignOffice: "With the design office",
     withProjectManager: "With the project manager",
@@ -623,6 +628,35 @@ export const en = {
     name: "Project name",
     create: "Create project",
     empty: "No project yet. Create one to import contract documents.",
+    settingsFrom: {
+      title: "Settings taken from an earlier project",
+      intro:
+        "Take, one by one, settings of a project you administer. Each is written in the new project in your name; nothing links the two projects afterwards.",
+      source: "Earlier project",
+      none: "None",
+      settings: {
+        review_codes: "Meanings of the review codes",
+        review_sheet_mapping: "Mapping of the review sheet",
+        reply_sheet_template: "Template of the reply sheet",
+        tag_pattern: "Equipment tag pattern",
+        durations: "Durations entered by a person",
+        remark_due_rule: "Rule for remark due dates",
+        steering_windows: "Steering windows",
+        calibration: "Calibration settings",
+      },
+      never:
+        "Never taken: documents, requirements, parties, accounts, tender pieces, a duration read in that project's contract, calibrated from its history or overridden over a calibrated one, and the codes and mappings of a named reviewer.",
+      taken: "Project {name} created. Settings taken:",
+      listSeparator: "; ",
+      separator: ": ",
+      rows: "taken ({count})",
+      nothingTaken: "nothing taken",
+      left: "left in the earlier project: {count} (read in its contract, or held for a named reviewer)",
+      notSet: "not set in the earlier project, nothing taken",
+      failed:
+        "Project {name} created, but its settings could not be taken. Open it and set them on its pages.",
+      open: "Open the project",
+    },
   },
   appearance: {
     title: "Appearance",
@@ -642,10 +676,15 @@ export const en = {
     failed: "Your choice could not be saved. Try again.",
   },
   notifications: {
-    title: "Daily e-mail",
+    title: "E-mails",
     intro:
       "Each morning, AxiomRivet can send you the counts of the steering view of each project that needs your attention: alerts, remarks due soon or late, documents waiting. It holds no document content and no project name, only counts and links. Nothing is sent on a day with nothing to report, nor when e-mail is not set up on this server.",
     digest: "Send me the daily e-mail",
+    events: "E-mails on events",
+    eventsIntro:
+      "An e-mail tells you of each event below in the projects you take part in, a few minutes after it, grouped: its kind, a count and a link, never a title, a name or a passage. Untick the events you do not want an e-mail for. Nothing is sent when e-mail is not set up on this server.",
+    officeKinds: "When you work for a design office",
+    ourKinds: "On the contractor's side",
     failed: "Your choice could not be saved. Try again.",
   },
   guide: {
@@ -740,6 +779,10 @@ export const en = {
   },
   import: {
     errors: {
+      reviewerNotOffered:
+        "The reviewer chosen is withdrawn or is not of this project: nothing was imported.",
+      otherReviewer:
+        "This file already names another reviewer: change it on the entry, or choose that reviewer.",
       referenceText:
         "This looks like a standard: import it on the Regulations and standards screen. It was not sent to the model.",
       pdfWithoutText:
@@ -1448,6 +1491,7 @@ export const en = {
       revalidation: "To revalidate",
     },
     resultBeforeChange: "Result before the change: {state}",
+    carriedInputs: "Inputs carried over from index {index}, computed again by the engine",
     button: "Export the response sheet",
     sheetName: "Response sheet",
     fileNameStem: "response-sheet",
@@ -2190,6 +2234,8 @@ export const en = {
       lighting_reconciliation_item: "Emergency lighting reconciliation item",
       fire_detection_reconciliation_item: "Fire safety system reconciliation item",
       sprinkler_reconciliation_item: "Sprinkler installations reconciliation item",
+      load_reconciliation_item: "Electrical loads reconciliation item",
+      points_reconciliation_item: "Control points list reconciliation item",
       baseline_finding: "Finding of a baseline review",
       tender_finding: "Finding of the tender file",
       tender_item: "Proposed item of the offer assumptions register",
@@ -3090,6 +3136,7 @@ export const en = {
       calculation_note: "Calculation note",
       datasheet: "Datasheet",
       method_statement: "Method statement",
+      points_list: "Control points list",
       other: "Other",
     },
     events: {
@@ -3332,6 +3379,12 @@ export const en = {
       duplicate: "This code is already in the register.",
       notAwaitingReturn:
         "This index takes no return: it is not deposited, the entry has moved on to a later index, or this file is already one of its returns.",
+      reviewerNotOffered:
+        "The reviewer chosen is withdrawn or is not of this project: nothing was imported.",
+      otherReviewer:
+        "This file already names another reviewer: change it on the entry, or choose that reviewer.",
+      labelTaken: "Another reviewer of the project already has this name.",
+      reviewerWithdrawn: "This reviewer is withdrawn or is not of this project.",
       linkRule: "Refused: the link is withdrawn, or the package of this return is already sent.",
       prerequisiteSelf: "A document cannot wait on itself.",
       prerequisiteDuplicate: "This prerequisite is already recorded.",
@@ -3477,6 +3530,192 @@ export const en = {
       notSubstring: "Refused: the cited passage is not an exact extract of the piece.",
       questionRule: "Refused: this question is answered or closed already.",
       invalid: "Refused: check the due date (today or later) and the fields.",
+    },
+  },
+  supplies: {
+    title: "Long-lead supplies",
+    intro:
+      "For equipment made to order: the day it is needed on site, the lead time and, once placed, the day of the order. The latest day to order is the day needed minus the lead time; the latest day to send the datasheet is that day minus the project manager's review duration and the resubmission margin. Three dates: no price, no supplier, no order document.",
+    column: "Supply",
+    lists: {
+      order_late: "Latest day to order passed, no order recorded",
+      to_order_soon: "To order soon, datasheet not approved",
+      to_order_soon_days: {
+        one: "To order within {count} day, datasheet not approved",
+        other: "To order within {count} days, datasheet not approved",
+      },
+    },
+    none: "None.",
+    noSupply: "No supply dates.",
+    recorded: "Needed on site on {needed} · lead time {weeks}",
+    orderedOn: "ordered on {date}",
+    notOrdered: "not ordered",
+    latestOrder: "Latest day to order: {date} (needed on {needed}, lead time {weeks})",
+    latestSend: "Latest day to send the datasheet: {date} (review {review}; margin {margin})",
+    noDuration: "none set",
+    days: { one: "{count} day", other: "{count} days" },
+    weeks: { one: "{count} week", other: "{count} weeks" },
+    approved: "Datasheet {code} approved",
+    notApproved: "Datasheet {code} not approved",
+    noDatasheet: "No datasheet on the line",
+    datasheetHidden: "Datasheet outside your access: counted as not approved",
+    form: {
+      open: "Supply dates",
+      title: "Supply dates of {tag}",
+      neededOn: "Needed on site on",
+      leadWeeks: "Lead time (weeks)",
+      orderedOn: "Order placed on (optional)",
+      save: "Save the dates",
+    },
+    errors: {
+      forbidden:
+        "Only one of the contractor's accounts with a role on this work package records them.",
+      futureOrder: "The order date must be today or earlier.",
+      invalid: "Refused: check the dates and the lead time (1 to 260 weeks).",
+    },
+  },
+  loads: {
+    open: "Electrical loads between trades",
+    title: "Electrical loads reconciled between trades",
+    intro:
+      "Each piece of equipment of another trade stating an electrical power, in a validated item of a current note of its package or in a datasheet value a person validated, is looked for by its tag in the validated items of the current notes of the electrical power packages (the power balance). The written powers are compared as written, value and unit, by the server and never by the rule engine: nothing here is a check result. Only possible gaps are listed, each with its sources; what is found is counted, never listed.",
+    indicative: "Not validated, indicative result: a person reviews each line.",
+    fireSafety:
+      "The equipment of a smoke control, fire detection or sprinkler package is listed the same way: possible gaps only.",
+    external: "The reconciliation is read by the contractor's accounts on this project.",
+    noBalance:
+      "You read no validated power of a current note of an electrical power package: nothing is looked for in the power balance.",
+    noPattern:
+      "No tag pattern is set for this project: no tag is read, every equipment stating a power is listed as not looked for.",
+    origins: { note: "note", datasheet: "datasheet" },
+    source: "{origin} {document}: {value} {unit}",
+    counts: {
+      title: "Counted",
+      stating: "{count} equipment of other trades stating a power",
+      found: "{count} named in the power balance",
+      sameValue: "{count} with the same written power (not listed: possible gaps only)",
+      notCompared:
+        "{count} found but not compared (no power of the same kind, or a power shared by several tags)",
+      notElectrical:
+        "{count} powers in W or kW set aside: the item or the requirement does not name an electrical power (absorbed, electrical, motor, supply)",
+      balance: "{items} power balance items, {tagged} naming a tag",
+    },
+    lists: {
+      empty: "Nothing listed by this comparison, which does not mean that there is no gap.",
+      stated_not_in_balance: "Stating a power, not named in the power balance",
+      powers_differ: "Written powers that differ",
+      balance_not_on_list: "Named in the power balance, not on the equipment list you read",
+      not_sought: "Tag the project's pattern cannot read: not looked for",
+    },
+  },
+  points: {
+    open: "Control points list",
+    title: "Control points list against the equipment list",
+    intro:
+      "Each current control points list (building management system) is read by the column of tags a person chose, then set against the equipment list in both directions, for the presence of each tag only: a line of the packages the list covers that no row names, and a tag a row names that is on no line you read. A tag is read from the tag column alone. Only possible gaps are listed, each with its sources; what is found is counted, never listed; nothing here is a check result.",
+    indicative: "Not validated, indicative result: a person reviews each line.",
+    fireSafety:
+      "The equipment of a smoke control, fire detection or sprinkler package is listed the same way: possible gaps only.",
+    external:
+      "The points list reconciliation is read by the contractor's accounts on this project.",
+    noPattern:
+      "No tag pattern is set for this project: no tag is read, every row is listed as not read and every line as not looked for.",
+    noReading:
+      "You read no current points list whose tag column was chosen: nothing is looked for in a points list.",
+    source: "{document}, cell {cell}",
+    lists: {
+      title: "Points lists read",
+      none: "No current document of the register is a control points list that you read.",
+      notMapped: "Its tag column is not chosen yet: the list is not read.",
+      unknownPackage: "a package you do not read",
+      reading:
+        "Read on sheet {sheet}, tags in column {column}, header on row {header}; expected to name the equipment of {packages}.",
+    },
+    form: {
+      title: "Read {document}",
+      sheet: "Sheet",
+      headerRow: "Header row (0: none)",
+      tagColumn: "Tag column",
+      scope: "Equipment it should name",
+      record: "Read the list",
+    },
+    errors: {
+      forbidden:
+        "You cannot read this list: a person of the contractor with a role on its package can.",
+      unreadableFile: "The stored file could not be read.",
+      unknownSheet: "The file has no sheet of that name holding a value.",
+      rowsDiffer:
+        "The rows read are not the rows of the sheet as imported: the reading is refused.",
+      noRows: "No row below the header row holds a value.",
+      noScope: "Tick at least one package whose equipment the list should name.",
+    },
+    counts: {
+      title: "Counted",
+      inScope: "{count} equipment lines of the packages the lists cover",
+      found: "{count} named in a list",
+      outOfScope: "{count} lines of other packages, not looked for",
+      rows: "{count} rows read, {tagged} with a tag",
+      tags: "{count} tags named, {onList} on a line you read",
+    },
+    gaps: {
+      empty: "Nothing listed by this comparison, which does not mean that there is no gap.",
+      line_not_in_points: "On the equipment list, in no points list",
+      points_not_on_list: "In a points list, on no line of the equipment list you read",
+      shared_tag: "Named in a points list, a tag shared by lines of several packages",
+      row_not_read: "Rows whose tag cell was not read",
+      not_sought: "Tag the project's pattern cannot read: not looked for",
+    },
+    reasons: {
+      no_tag: "No tag the project's pattern reads in the tag cell",
+      empty: "Tag cell empty",
+      merged: "Tag cell merged with another",
+      unreadable: "Tag cell unreadable (an error value, or too long)",
+    },
+  },
+  lateReturns: {
+    open: "Late review returns",
+    title: "The project manager's late review returns",
+    intro:
+      "The indices deposited and still awaiting the project manager's return, longer than the project's review duration. The tool counts days; it says nothing on who is responsible for a delay.",
+    forbidden: "The late review returns are read by the contractor's accounts on this project.",
+    overdue: "Return overdue",
+    none: "No review return is overdue.",
+    apart: "Awaiting their return, not judged",
+    apartIntro:
+      "These indices await their return but cannot be judged: they are never counted as overdue.",
+    noneApart: "None.",
+    reasons: {
+      no_review_duration: "No review duration set",
+      no_deposit_date: "No deposit date",
+    },
+    sources: {
+      contract: "read in the contract",
+      entered: "entered",
+      calibrated: "calibrated from the project's history",
+      override: "set by a person",
+      document: "set for this document",
+    },
+    indicative: "not validated, indicative result",
+    line: "Index {index} · deposited on {deposited} · review duration {duration}, {source} · due on {due}",
+    duration: { one: "{count} day", other: "{count} days" },
+    daysOver: { one: "{count} day over", other: "{count} days over" },
+    noIndex: "—",
+    short: "Index {index}, deposited on {deposited}, review duration {duration}, {source}",
+    export: {
+      button: "Export to Excel",
+      sheet: "Late review returns",
+      fileName: "late-review-returns",
+      columns: {
+        document: "Document",
+        workPackage: "Work package",
+        index: "Index",
+        depositedOn: "Deposited on",
+        reviewDays: "Review duration (days)",
+        source: "Duration source",
+        dueOn: "Return due on",
+        daysOver: "Days over",
+        awaiting: "Still awaited from",
+      },
     },
   },
   pmQuestions: {
@@ -3691,6 +3930,318 @@ export const en = {
       invalid: "Refused.",
     },
   },
+  snags: {
+    open: "Handover snag list",
+    title: "Handover snag list",
+    intro:
+      "The snags the project manager listed at the handover, imported from their own sheet with no model. A person assigns each snag and records its states; the states can then be written back into a copy of the sheet. The tool sends nothing.",
+    empty: "No snag list imported yet.",
+    none: "No snag in this list.",
+    count: { one: "{count} snag", other: "{count} snags" },
+    show: "Show",
+    workPackage: "Work package",
+    noPackage: "No work package",
+    notMatched: "{text} (no package with this code)",
+    all: "All",
+    filters: {
+      toClear: "To clear",
+      awaitingAnswer: "Cleared, waiting for the project manager",
+      overdue: "Overdue",
+      accepted: "Clearance accepted",
+      absent: "Not in the latest list",
+      all: "All",
+    },
+    states: {
+      open: "Open",
+      cleared: "Cleared",
+      accepted: "Clearance accepted",
+      refused: "Clearance refused",
+      reopened: "Reopened",
+    },
+    actions: {
+      cleared: "Record as cleared",
+      accepted: "Record the acceptance",
+      refused: "Record the refusal",
+      reopened: "Reopen",
+    },
+    stateOn: "{state} on {date}",
+    location: "Location",
+    due: "Due on",
+    asWritten: "As written in the sheet: {text}",
+    overdue: "Overdue",
+    absent: "Not in the latest list",
+    row: "Row {row} of {file}",
+    assignee: "Assigned to",
+    nobody: "Nobody",
+    assign: "Save the assignment",
+    statedOn: "Date",
+    note: "Note (optional)",
+    record: "Record",
+    cancel: "Cancel",
+    list: {
+      title: "Latest list",
+      summary:
+        "{file}, imported on {date}: {source} rows below the header, {read} read, {unread} not read.",
+      unreadTitle: "Rows not read",
+      unreadRow: "Row {row}: {reason}",
+    },
+    unread: {
+      missingReference: "no reference",
+      missingDescription: "no description",
+      duplicateReference: "the same reference on several rows",
+      mergedCell: "a merged cell",
+      unreadableCell: "a cell whose value cannot be read",
+      tooLong: "a text longer than the tool keeps",
+    },
+    import: {
+      title: "Import a snag list",
+      intro:
+        "Map the columns of the project manager's sheet; the mapping is kept for the next list. A list imported again keeps the states and assignments of the snags it names by the same reference.",
+      file: "Snag sheet (.xlsx)",
+      sheet: "Sheet",
+      headerRow: "Header row",
+      fields: {
+        reference: "Reference (required)",
+        description: "Description (required)",
+        location: "Location",
+        workPackage: "Work package",
+        due: "Due date",
+        status: "State (written back)",
+        statusDate: "Date of the state (written back)",
+      },
+      notMapped: "Not mapped",
+      submit: "Import",
+      done: "{source} rows below the header: {read} read, {unread} not read. {added} new snags, {carried} found again, {absent} of the previous list absent.",
+    },
+    writeBack: {
+      button: "Write the states back into the sheet",
+      intro:
+        "A copy of the imported sheet with the state and its date written in the mapped cells of each snag whose state was recorded; no other cell changes.",
+      noStatus: "The mapping of this list has no state column: nothing to write back.",
+      done: "{written} states written; {untouched} snags with no state recorded left as they were.",
+      notWritten: "Cells left as they were: {cells}",
+      replaced:
+        "Cells where the sheet said something else, now written over: check them before returning the file: {cells}",
+      replacedCell: "{cell} (was “{before}”)",
+    },
+    errors: {
+      forbidden: "Your role does not allow this.",
+      state: "This state does not follow the current one.",
+      counts: "The rows read and not read do not add up to the sheet's rows.",
+      assignee: "This account cannot hold a snag of this work package.",
+      invalid: "This value is not valid.",
+      unreadable: "This file cannot be read as a workbook.",
+      unknownSheet: "This sheet is not in the file.",
+      layoutChanged: "A mapped column's header differs from the mapping: map the columns again.",
+      tooManyRows: "The sheet holds more snags than one list can.",
+      failed: "The file could not be produced. Try again.",
+      noStatusColumn: "The mapping of this list has no state column.",
+      fileChanged: "The stored sheet is not the one imported.",
+      missingFile: "Choose a file.",
+      fileTooLarge: "This file is too large.",
+      unsupportedFormat: "This file cannot be read as a workbook.",
+    },
+  },
+  archive: {
+    title: "Archive of the project",
+    intro:
+      "One archive of the whole project, to keep as evidence: its stored files named by their SHA-256, its rows and registers, its rows of the audit trail and a manifest. The request and each download are recorded in the audit trail. It is not a format the tool imports back.",
+    request: "Ask for an archive",
+    none: "No archive asked for yet.",
+    requested: "Archive asked for on {date}",
+    rowsPart: "Part 0: rows, registers, audit trail and manifest",
+    filesPart: "Part {part}: {files} files, {size}, work package {package}",
+    common: "common to the project",
+    download: "Download part {part}",
+    errors: {
+      forbidden: "Only the project's owner or a deployment administrator archives a project.",
+      noPart: "This archive has no such part.",
+      failed: "The archive could not be built. Try again.",
+    },
+    fileName: "project-archive-{id}-part-{part}.zip",
+    adminTitle: "Archive a project",
+    adminIntro: "As a deployment administrator, you can archive any project of the deployment.",
+    chooseProject: "Project",
+    manifest: {
+      title: "Archive of a project",
+      requested:
+        "Asked for on {date} (UTC). The files are those stored at that instant; the rows and the audit trail are read when this part is downloaded.",
+      parts: "Parts: {count}. Part 0 holds this manifest; the other parts hold the files.",
+      contentTitle: "Content",
+      files:
+        "- files/<SHA-256>: each stored file of the project, named by its digest, with SHA256SUMS in each part. part.json lists a file that could not be read or whose digest differs.",
+      rows: "- data/<table>.jsonl: every row of each table of the project, one JSON object per line. Column names are the database's own identifiers.",
+      registers:
+        "- registers/*.xlsx: the registers, one sheet per table, with the same rows; a cell longer than 32,767 characters is cut there, the JSON lines hold it whole.",
+      indicative:
+        "- A result of a rule or of a model-based feature that no practitioner validated is not validated, indicative result: see the columns validation_status, indicative and displayed_state of displayed_check_result, and the status of each proposal.",
+      auditTitle: "Audit trail",
+      audit:
+        "audit/events.jsonl holds the project's rows of the audit chain, read after the rows, up to sequence {seq}. Each row's hash is the SHA-256 of the previous hash followed by its payload, and can be checked alone. Tying them to the rest of the chain needs the deployment's whole chain (pnpm audit:verify on the server).",
+      anchors:
+        "audit/anchors.jsonl holds the anchors of the deployment recorded after the first of these rows: heads of the whole chain, which the archive alone does not prove.",
+      noAnchorFile:
+        "No anchor file was found on the server: anchors are often kept on another machine.",
+      noAnchorAfter:
+        "The server's anchor file holds no anchor recorded after the first of these rows: the next anchor will cover them.",
+      leftOutTitle: "Left out of every archive",
+      leftOut: {
+        tender:
+          "the tender file (its files, its rows, and their rows in the audit trail and in feedback);",
+        standards:
+          "the text of a standard held under a licence (its files, its fragments and the passages copied from them);",
+        feedback: "the comments written with feedback;",
+        secrets: "every setting or token that holds a secret;",
+        deployment:
+          "what belongs to the deployment rather than to the project (accounts, settings, e-mail deliveries).",
+      },
+      quotes:
+        "A reply, a proposal or a note written by a person or proposed by the model may quote a passage it cites, a standard's included: such text is kept as it was written.",
+      listsTitle: "Files listed apart",
+      unlisted:
+        "Stored under the project but named by no row (a drop nobody confirmed, for instance), not included: {count}. They are named in manifest.json.",
+      addedAfter:
+        "Named by a row read after the request but not in its files: {count}. They are named in manifest.json; ask for a new archive to include them.",
+      tooLarge:
+        "Larger than a part, so not served through the browser: {count}. They are named in manifest.json with their SHA-256; the operator copies them from the server's storage.",
+      notImported: "This archive is evidence to keep; the tool does not import it back.",
+    },
+  },
+  depositCheck: {
+    title: "Possible gaps in the form of this index's files (listed only, the deposit stands):",
+    none: {
+      one: "{count} file of this index read: code and index found as the register states them.",
+      other: "{count} files of this index read: code and index found as the register states them.",
+    },
+    noFile: "No file is attached to this index.",
+    notRead:
+      "{file}: its text could not be read (scan, protected file or a format without text), check its title block yourself.",
+    failed:
+      "The deposit is recorded; its files could not be checked. Check their names and title blocks yourself.",
+    fileName: {
+      codeMissing: "{file}: the file name does not show the code {code}.",
+      indexMissing: "{file}: the file name shows no index (expected {index}).",
+      indexDiffers: "{file}: the file name shows index {found}, the register expects {index}.",
+    },
+    titleBlock: {
+      codeMissing: "{file}: the code {code} was not found in the text of the file.",
+      indexMissing: "{file}: no index was found in the text of the file (expected {index}).",
+      indexDiffers:
+        "{file}: the text of the file shows index {found}, the register expects {index}.",
+    },
+    unchecked: {
+      one: "{count} more file was not checked (only the first 30 are).",
+      other: "{count} more files were not checked (only the first 30 are).",
+    },
+    neverBlocks: "This check reads the file names and their text only; it never refuses a deposit.",
+  },
+  transmittal: {
+    title: "Transmittal slip",
+    intro:
+      "Select the deposited indices to list on a slip. You send the slip and the files yourself: the tool sends nothing.",
+    empty: "No index has been deposited yet.",
+    failed: "The deposited indices or the slip could not be read. Try again.",
+    tooMany: "At most 500 indices on one slip: select fewer.",
+    line: "{code} {title}, index {index}, deposited on {date}, files: {files}",
+    button: {
+      one: "Download the slip ({count} index)",
+      other: "Download the slip ({count} indices)",
+    },
+    errors: {
+      notDeposited:
+        "One of the selected indices is no longer deposited. Reload the page and select again.",
+    },
+    sheet: "Transmittal",
+    fileName: "transmittal-slip",
+    columns: {
+      code: "Code",
+      title: "Title",
+      index: "Index",
+      date: "Deposited on",
+      files: "Files",
+    },
+  },
+  approvalForm: {
+    open: "Approval request form",
+    title: "Approval request form",
+    intro:
+      "The project manager's form for a datasheet, filled from the comparison with the contract. Each proposed line is yours to validate with your own text, or to drop: only validated lines are written, and nothing else of the form changes. The tool fills no opinion cell.",
+    noTemplate:
+      "The project's form is not mapped yet: an administrator or a change manager maps it once.",
+    toComparison: "See the comparison of this datasheet",
+    lines: "Lines of the form",
+    noLines: "No line to propose: compare the datasheet first, or no requirement applies.",
+    validate: "Validate this line",
+    drop: "Leave this line out",
+    statuses: {
+      toDecide: "To decide",
+      validated: "Validated",
+      dropped: "Left out",
+      verdictWords: "Holds a verdict word",
+    },
+    cells: {
+      designation: "Designation",
+      makeModel: "Make and model",
+      reference: "Our reference (cell)",
+    },
+    columns: {
+      article: "Contract article",
+      required: "Required characteristic",
+      proposed: "Proposed characteristic",
+      difference: "Difference",
+    },
+    template: {
+      title: "Map the project's form",
+      intro:
+        "Give the blank form, the sheet, the cells of the header and the columns of the lines between their first and last row. The header of each column is read on the row above the first line.",
+      change: "Map the form again",
+      file: "Blank form (.xlsx)",
+      sheet: "Sheet",
+      firstRow: "First line row",
+      lastRow: "Last line row",
+      save: "Save the mapping",
+      saved: "Mapping saved.",
+    },
+    request: {
+      title: "Datasheet details",
+      save: "Save the details",
+      saved: "Details saved",
+    },
+    export: {
+      title: "Fill the form",
+      intro:
+        "Give the blank form: the validated lines and the details are written into it, and you download it. The tool sends nothing.",
+      file: "Blank form (.xlsx)",
+      button: "Fill and download",
+    },
+    errors: {
+      invalid: "This could not be saved: check the values.",
+      forbidden: "Your role does not allow this.",
+      notALine: "This line is no longer part of the form: reload the page.",
+      stale: "The requirement of this line was decided again: compare the datasheet again.",
+      missingText: "A validated line needs the article and the required characteristic.",
+      verdictWords: "A line or a detail holds a verdict word: write it without a verdict.",
+      cellInLines: "A header cell lies inside the line area: choose another cell.",
+      unknownSheet: "This sheet is not in the form.",
+      headerMissing: "A mapped column has no header on the row above the first line.",
+      verdictHeader:
+        "A mapped column or cell asks for a verdict or an opinion: the tool never fills it.",
+      unreadable: "This file cannot be read as an Excel workbook.",
+      missingFile: "Choose a file.",
+      fileTooLarge: "This file is too large.",
+      unsupportedFormat: "This file is not an Excel workbook.",
+      noTemplate: "Map the project's form first.",
+      noRequest: "Save the datasheet details first.",
+      layoutChanged: "This form does not have the mapped sheet or headers: map it again.",
+      noLines: "No validated line: nothing to write.",
+      linesUnread:
+        "Validated lines in work packages you do not read: {count}. Someone with access to them fills the form.",
+      linesOutdated:
+        "Validated lines no longer shown by the comparison: {count}. Decide the lines again.",
+      formTooShort: "The form holds {count} lines, fewer than the validated lines.",
+      cellsNotEmpty: "Cells of the form already hold something: use a blank form.",
+    },
+  },
   datasheets: {
     open: "Datasheets",
     title: "Datasheets compared with the contract",
@@ -3820,6 +4371,7 @@ export const en = {
       duration_calibration: "Calibrated durations",
       interface_proposal: "Proposed interface items",
       note_inventory: "Calculation-note inventory",
+      note_carry_over: "Calculation-note lines carried over to the next index",
       piece_classification: "Classification of imported pieces",
       precedence: "Precedence decided by the rule",
       requirement_proposal: "Proposed requirements",
@@ -3827,6 +4379,8 @@ export const en = {
       lighting_reconciliation: "Emergency lighting reconciliation",
       fire_detection_reconciliation: "Fire safety system reconciliation",
       sprinkler_reconciliation: "Sprinkler installations reconciliation",
+      trade_loads_reconciliation: "Electrical loads reconciled between trades",
+      trade_points_reconciliation: "Control points list set against the equipment list",
       tag_reading: "Tags read on a drawing",
       remark_sort: "Proposed sort of returned remarks",
       baseline_cctp_dpgf: "Baseline review: CCTP articles against DPGF rows",
@@ -3862,6 +4416,8 @@ export const en = {
       checks: "Checks",
       interfaces: "Interface items",
       pmQuestions: "Questions to the project manager",
+      supplies: "Long-lead supplies",
+      snags: "Handover snags",
     },
     figures: {
       title: "Per work package",
@@ -3872,6 +4428,7 @@ export const en = {
       documents_in_progress: "In progress",
       documents_validated: "Validated",
       documents_late: "Late",
+      documents_review_overdue: "Review return overdue (project manager)",
       remarks_open: "Open",
       remarks_overdue: "Overdue",
       remarks_due_soon: "Due soon",
@@ -3890,6 +4447,11 @@ export const en = {
         "Answer changing the contract, no change order",
       pm_questions_waiting: "Waiting for an answer",
       pm_questions_overdue: "Overdue",
+      supplies_order_late: "Latest day to order passed, not ordered",
+      supplies_to_order_soon: "To order soon, datasheet not approved",
+      snags_to_clear: "To clear",
+      snags_awaiting_answer: "Cleared, waiting for the project manager",
+      snags_overdue: "Overdue",
     },
     alerts: {
       title: "Alerts",
@@ -3898,6 +4460,7 @@ export const en = {
       kind: "Alert",
       kinds: {
         late_document: "Late document",
+        review_overdue: "Review return overdue (project manager)",
         overdue_remark: "Overdue remark",
         overdue_interface: "Overdue interface item",
         raised_again_after_closed: "Raised again after closed",
@@ -3906,11 +4469,12 @@ export const en = {
         retroactive_change_order: "Retroactive change order",
         due_date_proposed: "Recalibrated due date proposed",
         out_of_scope_without_change_order: "Out-of-scope flag with no change order",
+        supply_order_late: "Latest day to order passed, not ordered",
       },
     },
     settings: {
       title: "Windows of this project",
-      dueSoonDays: "Remarks due within (days)",
+      dueSoonDays: "Due soon window, remarks and supplies (days)",
       outOfScopeDays: "Out-of-scope alert after (days)",
       save: "Save",
       errors: {
@@ -4260,6 +4824,44 @@ export const en = {
       failed: "The list could not be recorded.",
       proposed: "Proposed by the tool from the clause: check every line and its match.",
     },
+  },
+  reviewers: {
+    open: "Reviewers",
+    title: "Reviewers",
+    intro:
+      "The people and bodies that return their own opinion on our documents, each with its own review codes. Each returned file names its reviewer; the tool gives no opinion more weight than another and says nothing of what one binds.",
+    forbidden: "The reviewers are read by the members of our side only.",
+    empty: 'No reviewer yet: returned files read "reviewer not recorded".',
+    label: "Name",
+    kind: "Kind",
+    kinds: {
+      project_manager: "Project manager",
+      technical_inspector: "Technical inspector",
+      architect: "Architect",
+      fire_safety_coordinator: "Fire safety system coordinator",
+      client_adviser: "Client's adviser",
+      other: "Other",
+    },
+    expected: "Every index deposited from now on awaits this reviewer's return",
+    expectedBadge: "Awaited on every index",
+    withdrawnBadge: "Withdrawn",
+    edit: "Change",
+    save: "Save",
+    add: "Add the reviewer",
+    withdraw: "Withdraw",
+    restore: "Put back",
+    codesOf: "Codes of",
+    projectTable: "The project's own table (reviewer not recorded)",
+    startFromProject: "Start this reviewer's table from the project's",
+    ofFile: "Reviewer of the file",
+    ofFiles: "Reviewer of these files",
+    notRecorded: "Reviewer not recorded",
+    choose: "Choose the reviewer",
+    filter: "Reviewer",
+    all: "All reviewers",
+    steeringScope:
+      "The filter applies to the documents, the remarks, the late returns and the refusals; the other figures are not about a reviewer.",
+    awaiting: "Still awaited from: {reviewers}",
   },
   refusals: {
     open: "Refusals",
@@ -5011,6 +5613,78 @@ export const en = {
       "This number can be read two ways: the point or the comma is a decimal mark, or it groups thousands. Choose the value the note means:",
     readAs: "Validate {value} {unit}",
     rounded: "Stored in the workbook with more than 12 decimals: rounded to 12.",
+    carriedFrom: "carried over from index {index}",
+    carry: {
+      open: "Carry over from index {index}",
+      openAny: "Carry over from the previous index",
+      close: "Close",
+      loading: "Reading both indices\u2026",
+      none: "Nothing to carry over: the previous index has no single note with validated lines, or this file is not the only file of its index.",
+      intro:
+        "The decided lines of index {index} were looked for in this note, without a model. Nothing is carried over until you confirm it, and every check is computed again by the engine, never copied.",
+      caution: "An unchanged line may rest on an assumption that changed elsewhere in the note.",
+      pending: {
+        one: "{count} line of the previous index still needs to be carried over or given a word: the note does not leave internal checking until then.",
+        other:
+          "{count} lines of the previous index still need to be carried over or given a word: the note does not leave internal checking until then.",
+      },
+      unchanged: "Unchanged",
+      unchangedNone: "No line found unchanged.",
+      selectAll: "Select all",
+      carry: "Carry over the selection ({count})",
+      overlaps: "A proposal of this index overlaps this line: reject it if it is the same value.",
+      onProposal: "The proposal of this index on this passage is decided with it.",
+      changed: "Changed",
+      changedLine: "{quantity}: {before} at index {index}, {after} here",
+      readsTwoWays: "reads two ways here",
+      found: "Found: this index's line",
+      proposeHere: "Propose this value here",
+      repeated: "Found more than once",
+      byHand: "Not traced in the previous index's reading",
+      gone: "Not found in this index",
+      byHandIntro: "Find these lines by hand, or record that the author withdrew them.",
+      withdrawn: "Withdrawn by the author",
+      foundAs: "Found as",
+      choose: "Choose a line of this index",
+      record: "Record",
+      added: "New in this index",
+      addedNone: "No new line.",
+      checks: "Checks of the previous index",
+      checksNone: "The previous index has no check.",
+      setUp: "Set up and compute again",
+      setUpDone: "Set up again on this index",
+      checkReasons: {
+        set_up: "Set up again on this index.",
+        not_computed: "Its result was not computed by the engine: it stays to revalidate.",
+        stale:
+          "Its requirement or rule changed, or a value was revalidated: it stays to revalidate.",
+        other_package: "Its requirement is in another work package: it stays to revalidate.",
+        input_by_hand: "An input was entered by hand: it stays to revalidate.",
+        input_not_carried: "An input's line is not carried over yet.",
+        input_changed: "An input's line changed on this index: it stays to revalidate.",
+        not_reproducible:
+          "It cannot be opened again from its lines: set it up on the checks screen.",
+        not_of_note: "Not a check of the previous index.",
+      },
+      errors: {
+        noEarlier: "Refused: this note has no single note at its previous index.",
+        notUnchanged:
+          "Refused: a selected line is no longer found unchanged. Look at the lists again.",
+        stale: "A line of the previous index changed in the meantime: look at the lists again.",
+        alreadyCarried: "Refused: a line is already carried over.",
+        ambiguous: "Refused: a value reads two ways on this index.",
+        notCurrent: "Refused: this note is no longer the current file of its index.",
+        notEligible: "Refused: this check cannot be set up again any more.",
+        decided: "Refused: a line of this index on that passage is already decided.",
+        citation: "Refused: the passage is not an exact quotation of this note.",
+        forbidden: "Only a person of our party with a producer or checker role does this.",
+        invalid: "Refused.",
+        unread:
+          "The two indices could not be read: nothing was carried over. Try again, or ask an administrator.",
+        notRun:
+          "The check is set up again, but the engine could not compute it: run it from the checks screen.",
+      },
+    },
   },
   assistant: {
     open: "Assistant",
@@ -5169,6 +5843,9 @@ export const en = {
       remarks_due_soon: "Remarks due soon (each project's window)",
       interfaces_overdue: "Overdue interface items",
       pm_questions_overdue: "Overdue questions to the project manager",
+      snags_overdue: "Overdue handover snags",
+      supplies_to_order_soon:
+        "Supplies to order soon, datasheet not approved (each project's window)",
     },
   },
   library: {
@@ -6088,6 +6765,33 @@ export const en = {
     invitation: {
       subject: "Invitation to a project on AxiomRivet",
       body: "Hello,\n\n{inviter} invites you to join a project on AxiomRivet.\n\nOpen this link to accept the invitation:\n{link}\n\nThe link can be used once and expires on {expires}. If you did not expect this invitation, ignore this e-mail.\n",
+    },
+    events: {
+      subject: {
+        one: "AxiomRivet: {count} new event in your projects",
+        other: "AxiomRivet: {count} new events in your projects",
+      },
+      intro: {
+        one: "Hello,\n\nThere is {count} new event in the projects you take part in. Each link opens the screen where it is. This e-mail holds no document content.",
+        other:
+          "Hello,\n\nThere are {count} new events in the projects you take part in. Each link opens the screen where they are. This e-mail holds no document content.",
+      },
+      project: "Project {n} of {total}:",
+      line: "- {label}: {count}\n  {link}",
+      footer: "To choose which events send you an e-mail, open your settings: {link}",
+      kinds: {
+        order_sent: "Orders sent to you",
+        index_returned: "Indices returned to you",
+        rework_sent: "Rework packages sent to you",
+        question_asked: "Questions asked to you",
+        question_answered: "Your questions answered",
+        question_closed: "Questions closed",
+        index_deposited: "Indices deposited by a design office",
+        order_acknowledged: "Orders acknowledged by a design office",
+        clause_decided: "Hours clauses decided by a design office",
+        party_question_asked: "Questions asked by a design office",
+        party_question_answered: "Questions answered by a design office",
+      },
     },
     digest: {
       subject: "AxiomRivet: what needs attention, {date}",

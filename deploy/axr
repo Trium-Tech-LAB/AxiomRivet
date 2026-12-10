@@ -36,6 +36,7 @@ usage: axr <command>
   audit-verify       pnpm audit:verify; anchors read from standard input when it is not a terminal
   digest [--dry-run] send today's daily digest (run each morning by axiomrivet-digest.timer);
                      --dry-run reads as each person and sends nothing
+  mail-events        send the event e-mails of the last minutes (run by axiomrivet-mail-events.timer)
   second-factor [on|off|status]
                      whether every account must pass its TOTP second factor (default: on);
                      each change enters the audit chain
@@ -302,6 +303,23 @@ cmd_digest() {
 		pnpm -s digest "$@"
 }
 
+# R97: the event e-mails, the same way as the digest: a one-shot container that alone holds the
+# signing secret, to check that each person reads each event's object under their own policies.
+cmd_mail_events() {
+	if [ "${AXR_MAIL_EVENTS:-on}" = off ]; then
+		echo "mail-events: off (AXR_MAIL_EVENTS=off in axiomrivet.conf)"
+		return 0
+	fi
+	local secret
+	secret=$(sed -n 's/^JWT_SECRET=//p' "$ETC/stack.env")
+	[ -n "$secret" ] || {
+		echo "axr: no JWT_SECRET in $ETC/stack.env" >&2
+		exit 1
+	}
+	AXR_DIGEST_JWT_SECRET="$secret" compose run --rm --no-deps -T -e AXR_DIGEST_JWT_SECRET \
+		-e AXR_MAIL_WINDOW_MINUTES="${AXR_MAIL_WINDOW_MINUTES:-15}" app pnpm -s mail:events
+}
+
 command=${1:-}
 [ $# -gt 0 ] && shift
 case "$command" in
@@ -316,6 +334,7 @@ restore) cmd_restore "$@" ;;
 audit-export) in_app pnpm -s audit:export ;;
 audit-verify) cmd_audit_verify ;;
 digest) cmd_digest "$@" ;;
+mail-events) cmd_mail_events ;;
 second-factor) cmd_second_factor "$@" ;;
 pnpm) in_app pnpm "$@" ;;
 selftest) "$APP/deploy/selftest.sh" ;;

@@ -44,7 +44,7 @@ create function auth.jwt() returns jsonb language sql stable as $$
 create schema storage;
 create table storage.buckets (id text primary key, name text, public boolean);
 create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text,
-  name text);
+  name text, metadata jsonb);
 alter table storage.objects enable row level security;
 grant usage on schema auth, storage to anon, authenticated, service_role;
 grant all on storage.objects to authenticated;
@@ -307,7 +307,15 @@ describe("the catalog (design test 2)", () => {
         'record_tender_item', 'decide_tender_item', 'record_tender_item_fate',
         'tender_item_people', 'record_tender_quote_detail', 'set_tender_quote_line',
         'record_tender_priced_reference', 'claim_tender_quote_call',
-        'record_tender_quote_comparison'])
+        'record_tender_quote_comparison', 'keeps_reviewers', 'keep_reviewer',
+        'name_file_reviewer', 'start_reviewer_codes', 'save_approval_form_template',
+        'save_approval_form_request', 'decide_approval_form_line', 'approval_form_lines_unread',
+        'require_project_archiver', 'request_project_archive', 'project_archive_part',
+        'project_archive_results', 'require_archive_reader', 'project_archive_revision_checks',
+        'snag_reader', 'snag_actor', 'snag_importer', 'snag_package', 'snag_readable',
+        'save_snag_sheet_mapping', 'snag_may_import', 'record_snag_list', 'assign_snag',
+        'record_snag_state', 'snag_rows', 'snag_sheet_writeback', 'settings_source_projects',
+        'copy_project_settings', 'administers_project'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -453,7 +461,14 @@ describe("the catalog (design test 2)", () => {
       // R68: the same, on a document of a sprinkler package (the note or the valve set schedule).
       sprinklerInstallations: ["record_sprinkler_installation_row"],
       // R22b: one of ours with a role, within the line's work package and the scope of its source.
-      equipment: ["clear_equipment_flag", "place_equipment_tag", "record_equipment_line"],
+      // R98: the supply dates of a piece of equipment, by the same writers.
+      equipment: [
+        "clear_equipment_flag",
+        "place_equipment_tag",
+        "record_equipment_line",
+        "record_equipment_supply",
+        "record_points_reading",
+      ],
       // R28: one of ours with a role that compares datasheets, within the entry's scope.
       fireSafety: [
         "set_fire_safety_equipment",
@@ -593,6 +608,10 @@ describe("the catalog (design test 2)", () => {
         "send_feedback",
         "send_fire_detection_feedback",
         "send_item_feedback",
+        // R100: an item of the electrical loads reconciliation the caller reads.
+        "send_loads_feedback",
+        // R100, part 2: an item of the control points reconciliation the caller reads.
+        "send_points_feedback",
         "send_sprinkler_feedback",
       ],
       // The caller's own access, called by the policies.
@@ -608,6 +627,8 @@ describe("the catalog (design test 2)", () => {
         "may_import",
         "readable_replies",
         "reads_reply",
+        // R100, part 2: the policy of the points lists' readings.
+        "reads_points_reading",
         "external_return_entries",
         "external_returns",
         "full_projects",
@@ -722,6 +743,58 @@ describe("the catalog (design test 2)", () => {
         "record_pm_question_state",
         "save_pm_question_sheet_template",
       ],
+      // 1.9, R96: a note's inventory carried over to its next index. Each starts from
+      // require_note_checker of the new note (our producer or checker, in scope) and
+      // require_scope_of on the previous note; setting a check up again also requires a producer.
+      noteCarry: [
+        "carry_note_items",
+        "note_carry_checks",
+        "note_carry_sources",
+        "record_note_carry_word",
+        "set_up_carried_check",
+      ],
+      // 1.9, R99: the project's reviewers and the reviewer of a returned file are kept by an
+      // administrator or a change manager of a full-access project (keeps_reviewers); the first
+      // naming, at the import, is attach_review_return's (the importer's act).
+      reviewers: ["keep_reviewer", "keeps_reviewers", "name_file_reviewer", "start_reviewer_codes"],
+      // 1.9, R101: the form's mapping is kept by an administrator or a change manager of ours
+      // (require_role, require_approval_form_actor); a datasheet's request and lines by the roles
+      // that compare datasheets, within the datasheet's scope (require_scope_of on the document,
+      // its entry and the row); the count of unread lines checks the document's scope.
+      approvalForm: [
+        "approval_form_lines_unread",
+        "decide_approval_form_line",
+        "save_approval_form_request",
+        "save_approval_form_template",
+      ],
+      // 1.9, R103: the archive of a project is asked for and each part downloaded by its current
+      // owner or a deployment administrator (require_project_archiver), checked again at each
+      // part, an active account only.
+      projectArchive: [
+        "project_archive_part",
+        "project_archive_results",
+        "project_archive_revision_checks",
+        "request_project_archive",
+      ],
+      // 1.9, R104: the snag list of the handover. Our accounts read a snag (snag_readable: full
+      // access, or limited and the snag's package one of their own); our roles that deal with
+      // documents assign it and record its states (snag_actor), an assignee who reads the
+      // package (snag_assignable); a full-access administrator or change manager maps, imports
+      // and writes back the sheet (snag_importer).
+      snags: [
+        "assign_snag",
+        "record_snag_list",
+        "record_snag_state",
+        "save_snag_sheet_mapping",
+        "snag_may_import",
+        "snag_readable",
+        "snag_rows",
+        "snag_sheet_writeback",
+      ],
+      // R105: the projects whose settings a new project may take (the caller holds the
+      // administrator role there), and the copy into the caller's own project still without a
+      // document.
+      projectSettings: ["copy_project_settings", "settings_source_projects"],
       // Deployment-wide, or no project data.
       deployment: [
         "claim_totp_code",

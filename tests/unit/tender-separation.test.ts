@@ -65,9 +65,11 @@ describe("the tender file in the source", () => {
     // R92: the source viewer opens a row of a pricing study through one function of the tender
     // file, and the assessment and change order screens show its panel, one component. R92b: the
     // assistant's screen shows the offer's source group, one component and two server functions.
+    // R103: the archive's catalog of tables names the tender file's tables to leave them out.
     expect(naming).toEqual([
       "components/nav/SideNav.tsx",
       "components/steering/ItemLink.tsx",
+      "lib/archive/tables.ts",
       "lib/deadlines/build.ts",
       "lib/deadlines/deadlines.server.ts",
       "lib/feedback/values.ts",

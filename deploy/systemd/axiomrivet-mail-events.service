@@ -1,0 +1,7 @@
+[Unit]
+Description=AxiomRivet event e-mails
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/axr mail-events

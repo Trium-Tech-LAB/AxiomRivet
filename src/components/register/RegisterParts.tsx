@@ -1,6 +1,7 @@
 import { Link, useHydrated, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useId, useState } from "react";
+import { createContext, useContext, useEffect, useId, useState } from "react";
+import { FormCheckList } from "@/components/deposit-check/DepositCheck";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { LinksPanel } from "@/components/links/LinksPanel";
 import {
@@ -21,12 +22,15 @@ import { useAction } from "@/components/use-action";
 import { type MessageKey, useLocale, useT } from "@/i18n";
 import { previewReviewSheet, type SavedMapping } from "@/lib/comments/import";
 import type { SheetPreview } from "@/lib/comments/xlsx";
+import { getFormCheck } from "@/lib/deposit-check/deposit-check";
+import type { FormCheck } from "@/lib/deposit-check/deposit-check.server";
 import { dictionaryOf } from "@/lib/dictionary/dictionary";
 import { decideImpact, type EntryLinks } from "@/lib/links/links";
 import { decideRemarkLink, readDepositFn, returnIndex, sendRework } from "@/lib/office/office";
 import { markChecklistItemFn } from "@/lib/recurring/recurring";
 import { CAUSES } from "@/lib/refusals/list";
 import { refuseRemark } from "@/lib/refusals/refusals";
+import { REGISTER_KINDS } from "@/lib/register/kinds";
 import { NEEDS, nextIndexName, type RegisterRow, STATUSES } from "@/lib/register/rank";
 import {
   assignEntry,
@@ -44,6 +48,8 @@ import {
   sortRemarks,
 } from "@/lib/register/register";
 import type { NoteChecks as NoteChecksData } from "@/lib/register/register.server";
+import { nameFileReviewer, startReviewerCodes } from "@/lib/reviewers/manage";
+import { NOT_RECORDED, offeredReviewers, type Reviewer } from "@/lib/reviewers/reviewers";
 import { selectClass } from "@/lib/utils";
 import type { ProjectRole } from "@/lib/workflow/workflow";
 
@@ -52,7 +58,7 @@ type Entry = NonNullable<Register["entry"]>;
 type Office = Register["offices"][string];
 type Outcome = { ok: true } | { ok: false; error: string };
 
-const KINDS = ["drawing", "calculation_note", "datasheet", "method_statement", "other"] as const;
+const KINDS = REGISTER_KINDS;
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 export function Refusal({ error }: { error: string | null }) {
@@ -450,15 +456,140 @@ export function ListImport({ projectId }: { projectId: string }) {
   );
 }
 
-export function CodesPanel({ projectId, codes }: { projectId: string; codes: Register["codes"] }) {
+/** R99: the project's reviewers, for the import of a returned file and the entry screen. */
+export const ReviewersContext = createContext<{ reviewers: Reviewer[]; keeps: boolean }>({
+  reviewers: [],
+  keeps: false,
+});
+
+/**
+ * R102: the form check of the indices deposited from this screen. Kept above the rows: a row's
+ * action is mounted again when its step changes, which the deposit does.
+ */
+/** The check of a deposited index; `check` null when it could not run. */
+type KeptCheck = { index: string; check: FormCheck | null };
+const FormChecksContext = createContext<{
+  checks: Record<string, KeptCheck>;
+  keep: (entryId: string, check: KeptCheck) => void;
+}>({ checks: {}, keep: () => {} });
+
+export function FormChecks({ children }: { children: React.ReactNode }) {
+  const [checks, setChecks] = useState<Record<string, KeptCheck>>({});
+  return (
+    <FormChecksContext.Provider
+      value={{ checks, keep: (entryId, check) => setChecks((c) => ({ ...c, [entryId]: check })) }}
+    >
+      {children}
+    </FormChecksContext.Provider>
+  );
+}
+
+/** The reviewer of a returned file; who keeps the reviewers changes it here. */
+function FileReviewer({
+  projectId,
+  documentId,
+  current,
+}: {
+  projectId: string;
+  documentId: string;
+  current: string | null;
+}) {
+  const t = useT();
+  const { reviewers, keeps } = useContext(ReviewersContext);
+  const name = useServerFn(nameFileReviewer);
+  const { run, error } = useAction();
+  const label = reviewers.find((r) => r.id === current)?.label;
+  void projectId;
+  return (
+    <span className="ml-2 inline-flex items-center gap-1" data-testid="index-return-reviewer">
+      {keeps && reviewers.length > 0 ? (
+        <select
+          aria-label={t("reviewers.ofFile")}
+          className={selectClass}
+          value={current ?? NOT_RECORDED}
+          onChange={(e) =>
+            run(() =>
+              name({
+                data: {
+                  documentId,
+                  reviewerId: e.target.value === NOT_RECORDED ? null : e.target.value,
+                },
+              }),
+            )
+          }
+        >
+          <option value={NOT_RECORDED}>{t("reviewers.notRecorded")}</option>
+          {reviewers
+            .filter((r) => !r.withdrawn || r.id === current)
+            .map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.label}
+              </option>
+            ))}
+        </select>
+      ) : (
+        <span className="text-muted-foreground">{label ?? t("reviewers.notRecorded")}</span>
+      )}
+      <Refusal error={error} />
+    </span>
+  );
+}
+
+export function CodesPanel({
+  projectId,
+  codes,
+  reviewers,
+  keeps,
+}: {
+  projectId: string;
+  codes: Register["codes"];
+  reviewers: Register["reviewers"];
+  /** Whether the person keeps the reviewers (and may start a reviewer's table). */
+  keeps: boolean;
+}) {
   const t = useT();
   const id = useId();
   const map = useServerFn(mapReviewCode);
+  const start = useServerFn(startReviewerCodes);
   const { run, error } = useAction();
   const [added, setAdded] = useState("");
+  // R99: the table shown, one per reviewer; "" is the project's own, for files whose reviewer is
+  // not recorded.
+  const [table, setTable] = useState("");
+  const reviewerId = table || null;
+  const shown = codes.filter((c) => (c.reviewerId ?? "") === table);
   const meanings = ["accepted", "resubmit", "refused"] as const;
   return (
     <div className="flex flex-col gap-3 rounded-md border p-4">
+      {reviewers.length > 0 && (
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={`${id}-table`}>{t("reviewers.codesOf")}</Label>
+            <select
+              id={`${id}-table`}
+              className={selectClass}
+              value={table}
+              onChange={(e) => setTable(e.target.value)}
+            >
+              <option value="">{t("reviewers.projectTable")}</option>
+              {reviewers.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          {keeps && reviewerId && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => run(() => start({ data: { reviewerId } }))}
+            >
+              {t("reviewers.startFromProject")}
+            </Button>
+          )}
+        </div>
+      )}
       <table className="text-sm" aria-label={t("register.codes.open")}>
         <thead className="text-left text-muted-foreground">
           <tr>
@@ -467,7 +598,7 @@ export function CodesPanel({ projectId, codes }: { projectId: string; codes: Reg
           </tr>
         </thead>
         <tbody>
-          {codes.map((c) => (
+          {shown.map((c) => (
             <tr key={c.code} className="border-t">
               <td className="py-1 pr-6 font-medium">{c.code}</td>
               <td className="py-1">
@@ -482,6 +613,7 @@ export function CodesPanel({ projectId, codes }: { projectId: string; codes: Reg
                           projectId,
                           code: c.code,
                           meaning: e.target.value as (typeof meanings)[number],
+                          reviewerId,
                         },
                       }),
                     )
@@ -503,7 +635,11 @@ export function CodesPanel({ projectId, codes }: { projectId: string; codes: Reg
         className="flex items-end gap-2"
         onSubmit={async (event) => {
           event.preventDefault();
-          if (await run(() => map({ data: { projectId, code: added, meaning: "accepted" } })))
+          if (
+            await run(() =>
+              map({ data: { projectId, code: added, meaning: "accepted", reviewerId } }),
+            )
+          )
             setAdded("");
         }}
       >
@@ -549,6 +685,10 @@ export function RowAction({
   const record = useServerFn(recordIndexEvent);
   const recordWithFile = useServerFn(recordIndexWithFileFn);
   const send = useServerFn(sendRework);
+  const checkForm = useServerFn(getFormCheck);
+  // R102: the form of the deposited index's files, listed after the deposit, never blocking it.
+  const formChecks = useContext(FormChecksContext);
+  const formCheck = formChecks.checks[row.entryId];
   const { run, error, pending } = useAction();
   // A click before hydration would submit the form natively and be lost.
   const hydrated = useHydrated();
@@ -652,7 +792,15 @@ export function RowAction({
         className="flex gap-1"
         onSubmit={(e) => {
           e.preventDefault();
-          void act("deposited", { occurredOn: date });
+          const deposited = row.index;
+          void act("deposited", { occurredOn: date }).then(async (ok) => {
+            if (!ok || !deposited) return;
+            // A check that cannot run is said so, never left silent (read as "nothing found").
+            const check = await checkForm({
+              data: { entryId: row.entryId, index: deposited },
+            }).catch(() => null);
+            formChecks.keep(row.entryId, { index: deposited, check });
+          });
         }}
       >
         <Input
@@ -722,6 +870,14 @@ export function RowAction({
         </span>
       )}
       <Refusal error={error} />
+      {formCheck?.index === row.index &&
+        (formCheck.check ? (
+          <FormCheckList check={formCheck.check} />
+        ) : (
+          <p className="text-sm" role="status">
+            {t("depositCheck.failed")}
+          </p>
+        ))}
     </div>
   );
 }
@@ -752,6 +908,9 @@ function ReturnImport({ projectId, entryId }: { projectId: string; entryId: stri
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const isSheet = file?.name.toLowerCase().endsWith(".xlsx") ?? false;
+  // R99: the file's reviewer, chosen by the person; proposed from the saved mapping of a sheet.
+  const offered = offeredReviewers(useContext(ReviewersContext).reviewers);
+  const [reviewer, setReviewer] = useState("");
 
   return (
     <form
@@ -764,6 +923,7 @@ function ReturnImport({ projectId, entryId }: { projectId: string; entryId: stri
         data.set("entryId", entryId);
         data.set("file", file);
         if (code.trim()) data.set("reviewCode", code.trim());
+        if (reviewer && reviewer !== NOT_RECORDED) data.set("reviewer", reviewer);
         data.set(
           "source",
           JSON.stringify(isSheet ? sheetSource(sheet, mapping) : { type: "annotated_pdf" }),
@@ -793,6 +953,8 @@ function ReturnImport({ projectId, entryId }: { projectId: string; entryId: stri
           setFile(chosen);
           setSheets(null);
           setError(null);
+          // Another file is another sheet: the reviewer is chosen again, never carried over.
+          setReviewer("");
           if (!chosen?.name.toLowerCase().endsWith(".xlsx")) return;
           const data = new FormData();
           data.set("projectId", projectId);
@@ -802,6 +964,8 @@ function ReturnImport({ projectId, entryId }: { projectId: string; entryId: stri
           const initial = initialMapping(preview.sheets, preview.saved);
           setSheets(preview.sheets);
           setSaved(preview.saved);
+          const proposed = preview.saved?.reviewerId;
+          if (proposed && offered.some((r) => r.id === proposed)) setReviewer(proposed);
           setSheet(initial.sheet);
           setMapping(initial.mapping);
         }}
@@ -817,6 +981,30 @@ function ReturnImport({ projectId, entryId }: { projectId: string; entryId: stri
           mapping={mapping}
           onMapping={setMapping}
         />
+      )}
+      {file && (!isSheet || sheets) && offered.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={`${id}-reviewer`} className="text-xs">
+            {t("reviewers.ofFile")}
+          </Label>
+          <select
+            id={`${id}-reviewer`}
+            className={selectClass}
+            required
+            value={reviewer}
+            onChange={(e) => setReviewer(e.target.value)}
+          >
+            <option value="" disabled>
+              {t("reviewers.choose")}
+            </option>
+            {offered.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.label}
+              </option>
+            ))}
+            <option value={NOT_RECORDED}>{t("reviewers.notRecorded")}</option>
+          </select>
+        </div>
       )}
       {file && (!isSheet || sheets) && (
         <div className="flex gap-1">
@@ -1100,10 +1288,25 @@ export function EntryDetail({
                 {r.code
                   ? t("register.indexReturns.code", { code: r.code })
                   : t("register.indexReturns.noCode")}
+                {r.code && (
+                  <span data-testid="index-return-meaning">
+                    {" · "}
+                    {r.meaning
+                      ? t(`register.codes.meanings.${r.meaning}`)
+                      : t("register.codes.notMapped")}
+                  </span>
+                )}
                 {entry.returns.length > 1 && r.deciding && (
                   <Badge variant="outline" className="ml-2" data-testid="index-return-deciding">
                     {t("register.indexReturns.deciding")}
                   </Badge>
+                )}
+                {internal && (
+                  <FileReviewer
+                    projectId={projectId}
+                    documentId={r.documentId}
+                    current={r.reviewerId}
+                  />
                 )}
               </li>
             ))}

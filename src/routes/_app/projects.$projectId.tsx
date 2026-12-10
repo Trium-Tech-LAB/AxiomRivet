@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { ProjectArchive } from "@/components/archive/ProjectArchive";
 import { ExportButton } from "@/components/ExportButton";
 import { ChainsPanel } from "@/components/project/ChainsPanel";
 import { CommentsPanel } from "@/components/project/CommentsPanel";
@@ -15,6 +16,7 @@ import { getPhaseSources } from "@/lib/execution/execution";
 import { getIntake } from "@/lib/intake/intake";
 import { getProject } from "@/lib/projects";
 import { getReplyTemplate } from "@/lib/reply-sheet/functions";
+import { getReviewers } from "@/lib/reviewers/manage";
 import { listSpecifications } from "@/lib/specification/import";
 import { listOwnerChanges, listTransferable } from "@/lib/workflow/ownership";
 import { getWorkflow } from "@/lib/workflow/workflow";
@@ -34,6 +36,7 @@ export const Route = createFileRoute("/_app/projects/$projectId")({
       pendingLinks,
       transferable,
       ownerChanges,
+      reviewers,
     ] = await Promise.all([
       getProject({ data }),
       listSpecifications({ data }),
@@ -46,6 +49,7 @@ export const Route = createFileRoute("/_app/projects/$projectId")({
       listPendingLinks({ data }),
       listTransferable(),
       listOwnerChanges({ data }),
+      getReviewers({ data }),
     ]);
     const workflow = await getWorkflow({ data });
     return {
@@ -62,6 +66,8 @@ export const Route = createFileRoute("/_app/projects/$projectId")({
       // Set for the owner of the project, and for a deployment administrator who is a member.
       ownership: transferable.find((p) => p.projectId === params.projectId) ?? null,
       ownerChanges,
+      // R99: the reviewers a returned drawing of a chain may name.
+      reviewers: reviewers.reviewers,
     };
   },
   component: ProjectPage,
@@ -69,6 +75,7 @@ export const Route = createFileRoute("/_app/projects/$projectId")({
 
 function ProjectPage() {
   const {
+    reviewers,
     project,
     specifications,
     commentSources,
@@ -103,7 +110,7 @@ function ProjectPage() {
         template={replyTemplate}
         reviewSheets={commentSources.filter((s) => s.type === "review_sheet")}
       />
-      <ChainsPanel projectId={project.id} chains={chains} />
+      <ChainsPanel projectId={project.id} chains={chains} reviewers={reviewers} />
       <MembersPanel projectId={project.id} ownerId={project.owner_id} workflow={workflow} />
       {(ownership || ownerChanges.length > 0) && (
         <section aria-labelledby="ownership-title" className="flex flex-col gap-3">
@@ -119,6 +126,8 @@ function ProjectPage() {
           {ownerChanges.length > 0 && <OwnerChanges changes={ownerChanges} />}
         </section>
       )}
+      {/* R103: the owner, or a deployment administrator who is a member, archives the project. */}
+      {ownership && <ProjectArchive projectId={project.id} />}
     </section>
   );
 }

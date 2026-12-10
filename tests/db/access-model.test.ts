@@ -54,6 +54,7 @@ const KEY: Record<string, (r: Record<string, unknown>) => unknown> = {
   register_index_event: (r) => r.entry_id,
   register_entry_state: (r) => r.entry_id,
   review_return: (r) => r.document_id,
+  review_return_state: (r) => r.document_id,
   remark_sort_state: (r) => r.comment_id,
 };
 
@@ -130,6 +131,30 @@ function do1Expected(): Record<string, string[]> {
     "equipment_flag_clearance",
     "equipment_line",
     "equipment_placement",
+    // R98: the supply dates of the equipment, likewise (supplies.test.ts).
+    "equipment_supply",
+    "points_reading",
+    "points_row",
+    // R99: the reviewers and the reviewer of each file, read by our accounts only.
+    "reviewer",
+    "reviewer_version",
+    "review_file_reviewer",
+    "review_file_reviewer_state",
+    "reviewer_state",
+    // R101: the approval request form of a datasheet, ours only.
+    "approval_form_template",
+    "approval_form_request",
+    "approval_form_line",
+    // R103: the archives of a project, read by its owner and a deployment administrator only.
+    "project_archive",
+    "project_archive_download",
+    // R104: the snag list of the handover, ours only; this fixture imports none (snags.test.ts).
+    "snag_sheet_mapping",
+    "snag_list",
+    "snag",
+    "snag_line",
+    "snag_assignment",
+    "snag_state",
     "feedback",
     "feedback_triage",
     "checklist_item",
@@ -171,6 +196,12 @@ function do1Expected(): Record<string, string[]> {
     "invitation",
     // R42: the days a digest was sent, claimed by the digest command alone (no grant).
     "digest_sent",
+    // R97: the event e-mails' outbox and records, the mail-events command's alone (no grant).
+    "mail_batch",
+    "mail_batch_failure",
+    "mail_delivery",
+    "mail_event",
+    "mail_event_handled",
     // R17: reference texts and the deployment's licence; this fixture holds none.
     "licence_declaration",
     // Pending links of imports: never read by an external party (import-external.test.ts).
@@ -287,6 +318,12 @@ function do1Expected(): Record<string, string[]> {
     "pm_question_package",
     "pm_question_sheet_template",
     "requirement_concern",
+    // R96: a note's lines carried over to its next index, read by our accounts only
+    // (note-carry.test.ts); the deployment's moment of the step, read by no account.
+    "note_carry_setting",
+    "note_carry_word",
+    "note_check_carry",
+    "note_item_carry",
     // R21: equipment tags, read by our accounts only (tags.test.ts).
     "tag_occurrence",
     "tag_pattern",
@@ -364,6 +401,8 @@ function do1Expected(): Record<string, string[]> {
     register_entry_state: sorted([entries.entryA, entries.entryA2]),
     // The client's return of its own entry A2, and its remarks; never our sort of them.
     review_return: [t.returns.a2],
+    // R99: the same return with its code; no reviewer and no meaning (neither is read by DO1).
+    review_return_state: [t.returns.a2],
     comment: sorted(t.a2Comments),
     remark_sort_state: sorted(t.a2Comments),
   };

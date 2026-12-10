@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Plus, Tags, Upload } from "lucide-react";
+import { FileSpreadsheet, Plus, Tags, Upload } from "lucide-react";
 import { z } from "zod";
+import { TransmittalPanel } from "@/components/deposit-check/DepositCheck";
 import { PARTY_ICON, partyColor } from "@/components/Party";
 import { CalibrationPanel } from "@/components/register/Calibration";
 import { HolderChip, Track } from "@/components/register/Lifecycle";
@@ -9,10 +10,13 @@ import {
   CodesPanel,
   EntryDetail,
   ExportRegisterButton,
+  FormChecks,
   ListImport,
+  ReviewersContext,
   RowAction,
 } from "@/components/register/RegisterParts";
 import { SteeringPanel } from "@/components/register/Steering";
+import { ReviewerFilter } from "@/components/reviewers/ReviewerFilter";
 import { buttonVariants } from "@/components/ui/button";
 import { useLocale, useT } from "@/i18n";
 import { getEntryLinks } from "@/lib/links/links";
@@ -28,6 +32,7 @@ import {
   statusOf,
 } from "@/lib/register/rank";
 import { getRegister } from "@/lib/register/register";
+import { keptByReviewer, reviewerFilterSchema } from "@/lib/reviewers/reviewers";
 import { cn } from "@/lib/utils";
 
 const searchSchema = z.object({
@@ -35,7 +40,8 @@ const searchSchema = z.object({
   status: z.enum([...STATUSES, "late"]).optional(),
   holder: z.enum(HOLDERS).optional(),
   entry: z.uuid().optional(),
-  panel: z.enum(["add", "list", "codes"]).optional(),
+  panel: z.enum(["add", "list", "codes", "transmittal"]).optional(),
+  reviewer: reviewerFilterSchema.optional(),
 });
 
 export const Route = createFileRoute("/_app/projects/$projectId_/register")({
@@ -57,6 +63,7 @@ const PANELS = [
   ["add", "register.add.open", Plus],
   ["list", "register.list.open", Upload],
   ["codes", "register.codes.open", Tags],
+  ["transmittal", "transmittal.title", FileSpreadsheet],
 ] as const;
 
 function RegisterScreen() {
@@ -70,253 +77,290 @@ function RegisterScreen() {
       ? t("register.common")
       : (workPackages.find((w) => w.id === id)?.code ?? id);
   const filter = { workPackage: search.wp, status: search.status, holder: search.holder };
-  const shown = list(rows, filter, today);
+  // R99: the entries with a file of that reviewer, on any of their indices.
+  const shown = list(rows, filter, today).filter((r) =>
+    keptByReviewer(register.reviewerKeys[r.entryId], search.reviewer),
+  );
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeZone: "UTC" });
 
   return (
-    <section className="mx-auto flex max-w-6xl flex-col gap-6 px-6 pt-2 pb-10">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("register.title")}</h1>
-        <div className="flex flex-wrap gap-2">
-          {PANELS.map(([panel, label, Icon]) => (
-            <Link
-              key={panel}
-              to="."
-              search={{ ...search, panel: search.panel === panel ? undefined : panel }}
-              className={buttonVariants({
-                variant: search.panel === panel ? "default" : "outline",
-              })}
-            >
-              <Icon aria-hidden />
-              {t(label)}
-            </Link>
-          ))}
-          <ExportRegisterButton projectId={project.id} />
-        </div>
-      </div>
-
-      {search.panel === "add" && (
-        <AddEntryForm projectId={project.id} workPackages={workPackages} />
-      )}
-      {search.panel === "list" && <ListImport projectId={project.id} />}
-      {search.panel === "codes" && <CodesPanel projectId={project.id} codes={register.codes} />}
-      {register.internal && (
-        <CalibrationPanel
-          projectId={project.id}
-          calibration={register.calibration}
-          workPackages={workPackages}
-          canManage={
-            register.fullAccess &&
-            (roles.includes("change_manager") || roles.includes("administrator"))
-          }
-        />
-      )}
-
-      {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("register.empty")}</p>
-      ) : (
-        <>
-          <div className="flex flex-wrap items-center gap-3 text-sm">
-            <fieldset
-              aria-label={t("register.holderFilter")}
-              className="inline-flex gap-0.5 rounded-lg bg-muted p-[3px]"
-            >
-              {([undefined, ...HOLDERS] as const).map((holder) => {
-                const Icon = holder && PARTY_ICON[holder];
-                return (
-                  <Link
-                    key={holder ?? "all"}
-                    to="."
-                    search={{ ...search, holder, entry: undefined }}
-                    activeOptions={{ includeSearch: true, explicitUndefined: true }}
-                    className="flex min-h-9 items-center gap-1.5 rounded-md px-3 font-medium text-muted-foreground hover:text-foreground aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-sm"
-                  >
-                    {Icon && (
-                      <Icon aria-hidden className="size-4" style={{ color: partyColor(holder) }} />
-                    )}
-                    {holder ? t(`register.holders.${holder}`) : t("register.allHolders")}
-                    <span className="text-muted-foreground tabular-nums">
-                      {holder ? rows.filter((r) => r.holder === holder).length : rows.length}
-                    </span>
-                  </Link>
-                );
-              })}
-            </fieldset>
-            {(search.wp || search.status) && (
-              <Link to="." search={{ holder: search.holder }} className="text-link hover:underline">
-                {[
-                  search.wp && packageName(search.wp),
-                  search.status &&
-                    (search.status === "late"
-                      ? t("register.late")
-                      : t(`register.statuses.${search.status}`)),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}{" "}
-                · {t("register.clearFilter")}
-              </Link>
-            )}
-          </div>
-
-          <div className="overflow-x-auto rounded-xl border">
-            <table className="w-full text-sm" aria-label={t("register.listLabel")}>
-              <thead className="bg-muted text-left text-xs text-muted-foreground">
-                <tr>
-                  {(
-                    ["rank", "title", "index", "holder", "step", "due", "status", "action"] as const
-                  ).map((c) => (
-                    <th key={c} className="px-3 py-2.5 font-semibold">
-                      {t(`register.columns.${c}`)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((row) => (
-                  <tr
-                    key={row.entryId}
-                    className={cn(
-                      "border-t align-top",
-                      search.entry === row.entryId && "bg-selected",
-                    )}
-                    data-testid={`entry-${row.code}`}
-                  >
-                    <td className="px-3 py-3 tabular-nums">
-                      {row.rank ?? ""}
-                      {row.placedBy && (
-                        <div
-                          className="mt-0.5 w-24 text-xs text-muted-foreground"
-                          data-testid="placed-by"
-                        >
-                          {placedLabel(t, row.placedBy)}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-3 py-3">
-                      <Link
-                        to="."
-                        search={{ ...search, entry: row.entryId }}
-                        className="font-semibold hover:underline"
-                      >
-                        {row.title}
-                      </Link>
-                      <div className="font-mono text-xs text-muted-foreground">{row.code}</div>
-                    </td>
-                    <td className="px-3 py-3 font-semibold" data-testid="index">
-                      {row.index ?? ""}
-                      {row.nextIndex && (
-                        <span className="font-normal text-muted-foreground">
-                          {" "}
-                          → {t("register.nextIndex")}
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-3 py-3">
-                      <HolderChip row={row} />
-                    </td>
-                    <td className="px-3 py-4">
-                      <Track step={row.step} />
-                    </td>
-                    <td className="px-3 py-3 whitespace-nowrap tabular-nums">
-                      {row.plannedOn && date.format(new Date(row.plannedOn))}
-                      {isLate(row, today) && (
-                        <div className="mt-1 w-fit rounded-md bg-late-soft px-1.5 text-xs font-semibold text-late">
-                          {t("register.late")}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-3 py-3">
-                      <span data-testid="status">{t(`register.statuses.${statusOf(row)}`)}</span>
-                      {register.waitingForAnswer.includes(row.entryId) && (
-                        <div
-                          className="mt-1 w-fit rounded-md bg-muted px-1.5 text-xs font-semibold"
-                          data-testid="waiting-for-answer"
-                        >
-                          {t("pmQuestions.waiting")}
-                        </div>
-                      )}
-                      <div className="text-xs text-muted-foreground">
-                        {row.recordedStatus
-                          ? `${t("register.recorded", { reason: row.recordedReason ?? "" })} · ${t("register.derived", { status: t(`register.statuses.${row.derivedStatus}`) })}`
-                          : t(`register.reasons.${row.derivedReason}`, {
-                              code: row.latestCode ?? "",
-                            })}
-                      </div>
-                    </td>
-                    <td className="px-3 py-3">
-                      <RowAction
-                        key={`${row.step}-${row.index}`}
-                        row={row}
-                        roles={roles}
-                        today={today}
-                        projectId={project.id}
-                        office={register.offices[row.entryId]}
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          <table className="w-full max-w-2xl text-sm" aria-label={t("register.countsLabel")}>
-            <thead className="text-left text-xs text-muted-foreground">
-              <tr>
-                <th className="py-1 font-semibold">{t("register.columns.workPackage")}</th>
-                {(["to_do", "in_progress", "validated", "late"] as const).map((s) => (
-                  <th key={s} className="py-1 text-right font-semibold">
-                    {s === "late" ? t("register.late") : t(`register.statuses.${s}`)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {counts(rows, today).map((c) => (
-                <tr key={c.workPackage} className="border-t">
-                  <td className="py-1.5">{packageName(c.workPackage)}</td>
-                  {(["to_do", "in_progress", "validated", "late"] as const).map((s) => (
-                    <td key={s} className="py-1.5 text-right tabular-nums">
-                      <Link
-                        to="."
-                        search={{ ...search, wp: c.workPackage, status: s, entry: undefined }}
-                        className={cn(
-                          "text-link hover:underline",
-                          search.wp === c.workPackage && search.status === s && "font-semibold",
-                        )}
-                        data-testid={`count-${c.workPackage}-${s}`}
-                      >
-                        {c[s]}
-                      </Link>
-                    </td>
-                  ))}
-                </tr>
+    <ReviewersContext.Provider
+      value={{ reviewers: register.reviewers, keeps: register.keepsReviewers }}
+    >
+      <FormChecks>
+        <section className="mx-auto flex max-w-6xl flex-col gap-6 px-6 pt-2 pb-10">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h1 className="text-2xl font-semibold tracking-tight">{t("register.title")}</h1>
+            <div className="flex flex-wrap gap-2">
+              {PANELS.map(([panel, label, Icon]) => (
+                <Link
+                  key={panel}
+                  to="."
+                  search={{ ...search, panel: search.panel === panel ? undefined : panel }}
+                  className={buttonVariants({
+                    variant: search.panel === panel ? "default" : "outline",
+                  })}
+                >
+                  <Icon aria-hidden />
+                  {t(label)}
+                </Link>
               ))}
-            </tbody>
-          </table>
-        </>
-      )}
+              <ExportRegisterButton projectId={project.id} />
+            </div>
+          </div>
 
-      {register.entry && (
-        <EntryDetail
-          projectId={project.id}
-          entry={register.entry}
-          roles={roles}
-          today={today}
-          office={register.offices[register.entry.row.entryId]}
-          parties={register.parties}
-          links={links}
-          internal={register.internal}
-        />
-      )}
-      {register.entry && register.internal && (
-        <SteeringPanel
-          projectId={project.id}
-          entry={register.entry}
-          rows={rows}
-          canWrite={roles.includes("change_manager")}
-          today={today}
-        />
-      )}
-    </section>
+          {search.panel === "add" && (
+            <AddEntryForm projectId={project.id} workPackages={workPackages} />
+          )}
+          {search.panel === "list" && <ListImport projectId={project.id} />}
+          {search.panel === "transmittal" && <TransmittalPanel projectId={project.id} />}
+          {search.panel === "codes" && (
+            <CodesPanel
+              projectId={project.id}
+              codes={register.codes}
+              reviewers={register.reviewers}
+              keeps={register.keepsReviewers}
+            />
+          )}
+          {register.internal && (
+            <CalibrationPanel
+              projectId={project.id}
+              calibration={register.calibration}
+              workPackages={workPackages}
+              canManage={
+                register.fullAccess &&
+                (roles.includes("change_manager") || roles.includes("administrator"))
+              }
+            />
+          )}
+
+          {rows.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t("register.empty")}</p>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-3 text-sm">
+                <ReviewerFilter reviewers={register.reviewers} value={search.reviewer} />
+                <fieldset
+                  aria-label={t("register.holderFilter")}
+                  className="inline-flex gap-0.5 rounded-lg bg-muted p-[3px]"
+                >
+                  {([undefined, ...HOLDERS] as const).map((holder) => {
+                    const Icon = holder && PARTY_ICON[holder];
+                    return (
+                      <Link
+                        key={holder ?? "all"}
+                        to="."
+                        search={{ ...search, holder, entry: undefined }}
+                        activeOptions={{ includeSearch: true, explicitUndefined: true }}
+                        className="flex min-h-9 items-center gap-1.5 rounded-md px-3 font-medium text-muted-foreground hover:text-foreground aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-sm"
+                      >
+                        {Icon && (
+                          <Icon
+                            aria-hidden
+                            className="size-4"
+                            style={{ color: partyColor(holder) }}
+                          />
+                        )}
+                        {holder ? t(`register.holders.${holder}`) : t("register.allHolders")}
+                        <span className="text-muted-foreground tabular-nums">
+                          {holder ? rows.filter((r) => r.holder === holder).length : rows.length}
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </fieldset>
+                {(search.wp || search.status) && (
+                  <Link
+                    to="."
+                    search={{ holder: search.holder, reviewer: search.reviewer }}
+                    className="text-link hover:underline"
+                  >
+                    {[
+                      search.wp && packageName(search.wp),
+                      search.status &&
+                        (search.status === "late"
+                          ? t("register.late")
+                          : t(`register.statuses.${search.status}`)),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}{" "}
+                    · {t("register.clearFilter")}
+                  </Link>
+                )}
+              </div>
+
+              <div className="overflow-x-auto rounded-xl border">
+                <table className="w-full text-sm" aria-label={t("register.listLabel")}>
+                  <thead className="bg-muted text-left text-xs text-muted-foreground">
+                    <tr>
+                      {(
+                        [
+                          "rank",
+                          "title",
+                          "index",
+                          "holder",
+                          "step",
+                          "due",
+                          "status",
+                          "action",
+                        ] as const
+                      ).map((c) => (
+                        <th key={c} className="px-3 py-2.5 font-semibold">
+                          {t(`register.columns.${c}`)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {shown.map((row) => (
+                      <tr
+                        key={row.entryId}
+                        className={cn(
+                          "border-t align-top",
+                          search.entry === row.entryId && "bg-selected",
+                        )}
+                        data-testid={`entry-${row.code}`}
+                      >
+                        <td className="px-3 py-3 tabular-nums">
+                          {row.rank ?? ""}
+                          {row.placedBy && (
+                            <div
+                              className="mt-0.5 w-24 text-xs text-muted-foreground"
+                              data-testid="placed-by"
+                            >
+                              {placedLabel(t, row.placedBy)}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3 py-3">
+                          <Link
+                            to="."
+                            search={{ ...search, entry: row.entryId }}
+                            className="font-semibold hover:underline"
+                          >
+                            {row.title}
+                          </Link>
+                          <div className="font-mono text-xs text-muted-foreground">{row.code}</div>
+                        </td>
+                        <td className="px-3 py-3 font-semibold" data-testid="index">
+                          {row.index ?? ""}
+                          {row.nextIndex && (
+                            <span className="font-normal text-muted-foreground">
+                              {" "}
+                              → {t("register.nextIndex")}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-3 py-3">
+                          <HolderChip row={row} />
+                        </td>
+                        <td className="px-3 py-4">
+                          <Track step={row.step} />
+                        </td>
+                        <td className="px-3 py-3 whitespace-nowrap tabular-nums">
+                          {row.plannedOn && date.format(new Date(row.plannedOn))}
+                          {isLate(row, today) && (
+                            <div className="mt-1 w-fit rounded-md bg-late-soft px-1.5 text-xs font-semibold text-late">
+                              {t("register.late")}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-3 py-3">
+                          <span data-testid="status">
+                            {t(`register.statuses.${statusOf(row)}`)}
+                          </span>
+                          {register.waitingForAnswer.includes(row.entryId) && (
+                            <div
+                              className="mt-1 w-fit rounded-md bg-muted px-1.5 text-xs font-semibold"
+                              data-testid="waiting-for-answer"
+                            >
+                              {t("pmQuestions.waiting")}
+                            </div>
+                          )}
+                          <div className="text-xs text-muted-foreground">
+                            {row.recordedStatus
+                              ? `${t("register.recorded", { reason: row.recordedReason ?? "" })} · ${t("register.derived", { status: t(`register.statuses.${row.derivedStatus}`) })}`
+                              : t(`register.reasons.${row.derivedReason}`, {
+                                  code: row.latestCode ?? "",
+                                })}
+                          </div>
+                        </td>
+                        <td className="px-3 py-3">
+                          <RowAction
+                            key={`${row.step}-${row.index}`}
+                            row={row}
+                            roles={roles}
+                            today={today}
+                            projectId={project.id}
+                            office={register.offices[row.entryId]}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <table className="w-full max-w-2xl text-sm" aria-label={t("register.countsLabel")}>
+                <thead className="text-left text-xs text-muted-foreground">
+                  <tr>
+                    <th className="py-1 font-semibold">{t("register.columns.workPackage")}</th>
+                    {(["to_do", "in_progress", "validated", "late"] as const).map((s) => (
+                      <th key={s} className="py-1 text-right font-semibold">
+                        {s === "late" ? t("register.late") : t(`register.statuses.${s}`)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {counts(rows, today).map((c) => (
+                    <tr key={c.workPackage} className="border-t">
+                      <td className="py-1.5">{packageName(c.workPackage)}</td>
+                      {(["to_do", "in_progress", "validated", "late"] as const).map((s) => (
+                        <td key={s} className="py-1.5 text-right tabular-nums">
+                          <Link
+                            to="."
+                            search={{ ...search, wp: c.workPackage, status: s, entry: undefined }}
+                            className={cn(
+                              "text-link hover:underline",
+                              search.wp === c.workPackage && search.status === s && "font-semibold",
+                            )}
+                            data-testid={`count-${c.workPackage}-${s}`}
+                          >
+                            {c[s]}
+                          </Link>
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
+
+          {register.entry && (
+            <EntryDetail
+              projectId={project.id}
+              entry={register.entry}
+              roles={roles}
+              today={today}
+              office={register.offices[register.entry.row.entryId]}
+              parties={register.parties}
+              links={links}
+              internal={register.internal}
+            />
+          )}
+          {register.entry && register.internal && (
+            <SteeringPanel
+              projectId={project.id}
+              entry={register.entry}
+              rows={rows}
+              canWrite={roles.includes("change_manager")}
+              today={today}
+            />
+          )}
+        </section>
+      </FormChecks>
+    </ReviewersContext.Provider>
   );
 }

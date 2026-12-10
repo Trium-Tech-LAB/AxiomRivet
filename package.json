@@ -36,7 +36,8 @@
     "standards:fingerprint": "tsx scripts/standards-fingerprint.ts",
     "status": "tsx scripts/status.ts",
     "demo:load": "tsx scripts/demo-load.ts",
-    "digest": "tsx scripts/digest.ts"
+    "digest": "tsx scripts/digest.ts",
+    "mail:events": "tsx scripts/mail-events.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",

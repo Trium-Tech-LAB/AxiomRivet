@@ -29,6 +29,7 @@ import { Route as AppSettingsReferencesRouteImport } from './routes/_app/setting
 import { Route as AppSettingsStatusRouteImport } from './routes/_app/settings.status'
 import { Route as AppSettingsValidationsRouteImport } from './routes/_app/settings.validations'
 import { Route as AppProjectsProjectIdAcrossRouteImport } from './routes/_app/projects.$projectId_.across'
+import { Route as AppProjectsProjectIdApprovalFormRouteImport } from './routes/_app/projects.$projectId_.approval-form'
 import { Route as AppProjectsProjectIdAsBuiltRouteImport } from './routes/_app/projects.$projectId_.as-built'
 import { Route as AppProjectsProjectIdAssistantRouteImport } from './routes/_app/projects.$projectId_.assistant'
 import { Route as AppProjectsProjectIdAuditRouteImport } from './routes/_app/projects.$projectId_.audit'
@@ -44,13 +45,16 @@ import { Route as AppProjectsProjectIdFeedbackRouteImport } from './routes/_app/
 import { Route as AppProjectsProjectIdFireDetectionRouteImport } from './routes/_app/projects.$projectId_.fire-detection'
 import { Route as AppProjectsProjectIdFollowUpRouteImport } from './routes/_app/projects.$projectId_.follow-up'
 import { Route as AppProjectsProjectIdInterfacesRouteImport } from './routes/_app/projects.$projectId_.interfaces'
+import { Route as AppProjectsProjectIdLateReturnsRouteImport } from './routes/_app/projects.$projectId_.late-returns'
 import { Route as AppProjectsProjectIdLightingRouteImport } from './routes/_app/projects.$projectId_.lighting'
 import { Route as AppProjectsProjectIdLinksRouteImport } from './routes/_app/projects.$projectId_.links'
+import { Route as AppProjectsProjectIdLoadsRouteImport } from './routes/_app/projects.$projectId_.loads'
 import { Route as AppProjectsProjectIdNotesRouteImport } from './routes/_app/projects.$projectId_.notes'
 import { Route as AppProjectsProjectIdOfficeRouteImport } from './routes/_app/projects.$projectId_.office'
 import { Route as AppProjectsProjectIdOrdersRouteImport } from './routes/_app/projects.$projectId_.orders'
 import { Route as AppProjectsProjectIdPartiesRouteImport } from './routes/_app/projects.$projectId_.parties'
 import { Route as AppProjectsProjectIdPmQuestionsRouteImport } from './routes/_app/projects.$projectId_.pm-questions'
+import { Route as AppProjectsProjectIdPointsRouteImport } from './routes/_app/projects.$projectId_.points'
 import { Route as AppProjectsProjectIdPrecedenceRouteImport } from './routes/_app/projects.$projectId_.precedence'
 import { Route as AppProjectsProjectIdQuestionsRouteImport } from './routes/_app/projects.$projectId_.questions'
 import { Route as AppProjectsProjectIdReferencesRouteImport } from './routes/_app/projects.$projectId_.references'
@@ -58,8 +62,10 @@ import { Route as AppProjectsProjectIdRefusalsRouteImport } from './routes/_app/
 import { Route as AppProjectsProjectIdRegisterRouteImport } from './routes/_app/projects.$projectId_.register'
 import { Route as AppProjectsProjectIdRequirementsRouteImport } from './routes/_app/projects.$projectId_.requirements'
 import { Route as AppProjectsProjectIdReviewRouteImport } from './routes/_app/projects.$projectId_.review'
+import { Route as AppProjectsProjectIdReviewersRouteImport } from './routes/_app/projects.$projectId_.reviewers'
 import { Route as AppProjectsProjectIdSearchRouteImport } from './routes/_app/projects.$projectId_.search'
 import { Route as AppProjectsProjectIdSmokeRouteImport } from './routes/_app/projects.$projectId_.smoke'
+import { Route as AppProjectsProjectIdSnagsRouteImport } from './routes/_app/projects.$projectId_.snags'
 import { Route as AppProjectsProjectIdSprinklerRouteImport } from './routes/_app/projects.$projectId_.sprinkler'
 import { Route as AppProjectsProjectIdSteeringRouteImport } from './routes/_app/projects.$projectId_.steering'
 import { Route as AppProjectsProjectIdTagsRouteImport } from './routes/_app/projects.$projectId_.tags'
@@ -172,6 +178,12 @@ const AppProjectsProjectIdAcrossRoute =
     path: '/projects/$projectId/across',
     getParentRoute: () => AppRoute,
   } as any)
+const AppProjectsProjectIdApprovalFormRoute =
+  AppProjectsProjectIdApprovalFormRouteImport.update({
+    id: '/projects/$projectId_/approval-form',
+    path: '/projects/$projectId/approval-form',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjectsProjectIdAsBuiltRoute =
   AppProjectsProjectIdAsBuiltRouteImport.update({
     id: '/projects/$projectId_/as-built',
@@ -262,6 +274,12 @@ const AppProjectsProjectIdInterfacesRoute =
     path: '/projects/$projectId/interfaces',
     getParentRoute: () => AppRoute,
   } as any)
+const AppProjectsProjectIdLateReturnsRoute =
+  AppProjectsProjectIdLateReturnsRouteImport.update({
+    id: '/projects/$projectId_/late-returns',
+    path: '/projects/$projectId/late-returns',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjectsProjectIdLightingRoute =
   AppProjectsProjectIdLightingRouteImport.update({
     id: '/projects/$projectId_/lighting',
@@ -272,6 +290,12 @@ const AppProjectsProjectIdLinksRoute =
   AppProjectsProjectIdLinksRouteImport.update({
     id: '/projects/$projectId_/links',
     path: '/projects/$projectId/links',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdLoadsRoute =
+  AppProjectsProjectIdLoadsRouteImport.update({
+    id: '/projects/$projectId_/loads',
+    path: '/projects/$projectId/loads',
     getParentRoute: () => AppRoute,
   } as any)
 const AppProjectsProjectIdNotesRoute =
@@ -302,6 +326,12 @@ const AppProjectsProjectIdPmQuestionsRoute =
   AppProjectsProjectIdPmQuestionsRouteImport.update({
     id: '/projects/$projectId_/pm-questions',
     path: '/projects/$projectId/pm-questions',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdPointsRoute =
+  AppProjectsProjectIdPointsRouteImport.update({
+    id: '/projects/$projectId_/points',
+    path: '/projects/$projectId/points',
     getParentRoute: () => AppRoute,
   } as any)
 const AppProjectsProjectIdPrecedenceRoute =
@@ -346,6 +376,12 @@ const AppProjectsProjectIdReviewRoute =
     path: '/projects/$projectId/review',
     getParentRoute: () => AppRoute,
   } as any)
+const AppProjectsProjectIdReviewersRoute =
+  AppProjectsProjectIdReviewersRouteImport.update({
+    id: '/projects/$projectId_/reviewers',
+    path: '/projects/$projectId/reviewers',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjectsProjectIdSearchRoute =
   AppProjectsProjectIdSearchRouteImport.update({
     id: '/projects/$projectId_/search',
@@ -356,6 +392,12 @@ const AppProjectsProjectIdSmokeRoute =
   AppProjectsProjectIdSmokeRouteImport.update({
     id: '/projects/$projectId_/smoke',
     path: '/projects/$projectId/smoke',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdSnagsRoute =
+  AppProjectsProjectIdSnagsRouteImport.update({
+    id: '/projects/$projectId_/snags',
+    path: '/projects/$projectId/snags',
     getParentRoute: () => AppRoute,
   } as any)
 const AppProjectsProjectIdSprinklerRoute =
@@ -439,6 +481,7 @@ export interface FileRoutesByFullPath {
   '/settings/validations': typeof AppSettingsValidationsRoute
   '/projects/': typeof AppProjectsIndexRoute
   '/projects/$projectId/across': typeof AppProjectsProjectIdAcrossRoute
+  '/projects/$projectId/approval-form': typeof AppProjectsProjectIdApprovalFormRoute
   '/projects/$projectId/as-built': typeof AppProjectsProjectIdAsBuiltRoute
   '/projects/$projectId/assistant': typeof AppProjectsProjectIdAssistantRoute
   '/projects/$projectId/audit': typeof AppProjectsProjectIdAuditRoute
@@ -454,13 +497,16 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/fire-detection': typeof AppProjectsProjectIdFireDetectionRoute
   '/projects/$projectId/follow-up': typeof AppProjectsProjectIdFollowUpRoute
   '/projects/$projectId/interfaces': typeof AppProjectsProjectIdInterfacesRoute
+  '/projects/$projectId/late-returns': typeof AppProjectsProjectIdLateReturnsRoute
   '/projects/$projectId/lighting': typeof AppProjectsProjectIdLightingRoute
   '/projects/$projectId/links': typeof AppProjectsProjectIdLinksRoute
+  '/projects/$projectId/loads': typeof AppProjectsProjectIdLoadsRoute
   '/projects/$projectId/notes': typeof AppProjectsProjectIdNotesRoute
   '/projects/$projectId/office': typeof AppProjectsProjectIdOfficeRoute
   '/projects/$projectId/orders': typeof AppProjectsProjectIdOrdersRoute
   '/projects/$projectId/parties': typeof AppProjectsProjectIdPartiesRoute
   '/projects/$projectId/pm-questions': typeof AppProjectsProjectIdPmQuestionsRoute
+  '/projects/$projectId/points': typeof AppProjectsProjectIdPointsRoute
   '/projects/$projectId/precedence': typeof AppProjectsProjectIdPrecedenceRoute
   '/projects/$projectId/questions': typeof AppProjectsProjectIdQuestionsRoute
   '/projects/$projectId/references': typeof AppProjectsProjectIdReferencesRoute
@@ -468,8 +514,10 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/register': typeof AppProjectsProjectIdRegisterRoute
   '/projects/$projectId/requirements': typeof AppProjectsProjectIdRequirementsRoute
   '/projects/$projectId/review': typeof AppProjectsProjectIdReviewRoute
+  '/projects/$projectId/reviewers': typeof AppProjectsProjectIdReviewersRoute
   '/projects/$projectId/search': typeof AppProjectsProjectIdSearchRoute
   '/projects/$projectId/smoke': typeof AppProjectsProjectIdSmokeRoute
+  '/projects/$projectId/snags': typeof AppProjectsProjectIdSnagsRoute
   '/projects/$projectId/sprinkler': typeof AppProjectsProjectIdSprinklerRoute
   '/projects/$projectId/steering': typeof AppProjectsProjectIdSteeringRoute
   '/projects/$projectId/tags': typeof AppProjectsProjectIdTagsRoute
@@ -501,6 +549,7 @@ export interface FileRoutesByTo {
   '/settings/validations': typeof AppSettingsValidationsRoute
   '/projects': typeof AppProjectsIndexRoute
   '/projects/$projectId/across': typeof AppProjectsProjectIdAcrossRoute
+  '/projects/$projectId/approval-form': typeof AppProjectsProjectIdApprovalFormRoute
   '/projects/$projectId/as-built': typeof AppProjectsProjectIdAsBuiltRoute
   '/projects/$projectId/assistant': typeof AppProjectsProjectIdAssistantRoute
   '/projects/$projectId/audit': typeof AppProjectsProjectIdAuditRoute
@@ -516,13 +565,16 @@ export interface FileRoutesByTo {
   '/projects/$projectId/fire-detection': typeof AppProjectsProjectIdFireDetectionRoute
   '/projects/$projectId/follow-up': typeof AppProjectsProjectIdFollowUpRoute
   '/projects/$projectId/interfaces': typeof AppProjectsProjectIdInterfacesRoute
+  '/projects/$projectId/late-returns': typeof AppProjectsProjectIdLateReturnsRoute
   '/projects/$projectId/lighting': typeof AppProjectsProjectIdLightingRoute
   '/projects/$projectId/links': typeof AppProjectsProjectIdLinksRoute
+  '/projects/$projectId/loads': typeof AppProjectsProjectIdLoadsRoute
   '/projects/$projectId/notes': typeof AppProjectsProjectIdNotesRoute
   '/projects/$projectId/office': typeof AppProjectsProjectIdOfficeRoute
   '/projects/$projectId/orders': typeof AppProjectsProjectIdOrdersRoute
   '/projects/$projectId/parties': typeof AppProjectsProjectIdPartiesRoute
   '/projects/$projectId/pm-questions': typeof AppProjectsProjectIdPmQuestionsRoute
+  '/projects/$projectId/points': typeof AppProjectsProjectIdPointsRoute
   '/projects/$projectId/precedence': typeof AppProjectsProjectIdPrecedenceRoute
   '/projects/$projectId/questions': typeof AppProjectsProjectIdQuestionsRoute
   '/projects/$projectId/references': typeof AppProjectsProjectIdReferencesRoute
@@ -530,8 +582,10 @@ export interface FileRoutesByTo {
   '/projects/$projectId/register': typeof AppProjectsProjectIdRegisterRoute
   '/projects/$projectId/requirements': typeof AppProjectsProjectIdRequirementsRoute
   '/projects/$projectId/review': typeof AppProjectsProjectIdReviewRoute
+  '/projects/$projectId/reviewers': typeof AppProjectsProjectIdReviewersRoute
   '/projects/$projectId/search': typeof AppProjectsProjectIdSearchRoute
   '/projects/$projectId/smoke': typeof AppProjectsProjectIdSmokeRoute
+  '/projects/$projectId/snags': typeof AppProjectsProjectIdSnagsRoute
   '/projects/$projectId/sprinkler': typeof AppProjectsProjectIdSprinklerRoute
   '/projects/$projectId/steering': typeof AppProjectsProjectIdSteeringRoute
   '/projects/$projectId/tags': typeof AppProjectsProjectIdTagsRoute
@@ -565,6 +619,7 @@ export interface FileRoutesById {
   '/_app/settings/validations': typeof AppSettingsValidationsRoute
   '/_app/projects/': typeof AppProjectsIndexRoute
   '/_app/projects/$projectId_/across': typeof AppProjectsProjectIdAcrossRoute
+  '/_app/projects/$projectId_/approval-form': typeof AppProjectsProjectIdApprovalFormRoute
   '/_app/projects/$projectId_/as-built': typeof AppProjectsProjectIdAsBuiltRoute
   '/_app/projects/$projectId_/assistant': typeof AppProjectsProjectIdAssistantRoute
   '/_app/projects/$projectId_/audit': typeof AppProjectsProjectIdAuditRoute
@@ -580,13 +635,16 @@ export interface FileRoutesById {
   '/_app/projects/$projectId_/fire-detection': typeof AppProjectsProjectIdFireDetectionRoute
   '/_app/projects/$projectId_/follow-up': typeof AppProjectsProjectIdFollowUpRoute
   '/_app/projects/$projectId_/interfaces': typeof AppProjectsProjectIdInterfacesRoute
+  '/_app/projects/$projectId_/late-returns': typeof AppProjectsProjectIdLateReturnsRoute
   '/_app/projects/$projectId_/lighting': typeof AppProjectsProjectIdLightingRoute
   '/_app/projects/$projectId_/links': typeof AppProjectsProjectIdLinksRoute
+  '/_app/projects/$projectId_/loads': typeof AppProjectsProjectIdLoadsRoute
   '/_app/projects/$projectId_/notes': typeof AppProjectsProjectIdNotesRoute
   '/_app/projects/$projectId_/office': typeof AppProjectsProjectIdOfficeRoute
   '/_app/projects/$projectId_/orders': typeof AppProjectsProjectIdOrdersRoute
   '/_app/projects/$projectId_/parties': typeof AppProjectsProjectIdPartiesRoute
   '/_app/projects/$projectId_/pm-questions': typeof AppProjectsProjectIdPmQuestionsRoute
+  '/_app/projects/$projectId_/points': typeof AppProjectsProjectIdPointsRoute
   '/_app/projects/$projectId_/precedence': typeof AppProjectsProjectIdPrecedenceRoute
   '/_app/projects/$projectId_/questions': typeof AppProjectsProjectIdQuestionsRoute
   '/_app/projects/$projectId_/references': typeof AppProjectsProjectIdReferencesRoute
@@ -594,8 +652,10 @@ export interface FileRoutesById {
   '/_app/projects/$projectId_/register': typeof AppProjectsProjectIdRegisterRoute
   '/_app/projects/$projectId_/requirements': typeof AppProjectsProjectIdRequirementsRoute
   '/_app/projects/$projectId_/review': typeof AppProjectsProjectIdReviewRoute
+  '/_app/projects/$projectId_/reviewers': typeof AppProjectsProjectIdReviewersRoute
   '/_app/projects/$projectId_/search': typeof AppProjectsProjectIdSearchRoute
   '/_app/projects/$projectId_/smoke': typeof AppProjectsProjectIdSmokeRoute
+  '/_app/projects/$projectId_/snags': typeof AppProjectsProjectIdSnagsRoute
   '/_app/projects/$projectId_/sprinkler': typeof AppProjectsProjectIdSprinklerRoute
   '/_app/projects/$projectId_/steering': typeof AppProjectsProjectIdSteeringRoute
   '/_app/projects/$projectId_/tags': typeof AppProjectsProjectIdTagsRoute
@@ -629,6 +689,7 @@ export interface FileRouteTypes {
     | '/settings/validations'
     | '/projects/'
     | '/projects/$projectId/across'
+    | '/projects/$projectId/approval-form'
     | '/projects/$projectId/as-built'
     | '/projects/$projectId/assistant'
     | '/projects/$projectId/audit'
@@ -644,13 +705,16 @@ export interface FileRouteTypes {
     | '/projects/$projectId/fire-detection'
     | '/projects/$projectId/follow-up'
     | '/projects/$projectId/interfaces'
+    | '/projects/$projectId/late-returns'
     | '/projects/$projectId/lighting'
     | '/projects/$projectId/links'
+    | '/projects/$projectId/loads'
     | '/projects/$projectId/notes'
     | '/projects/$projectId/office'
     | '/projects/$projectId/orders'
     | '/projects/$projectId/parties'
     | '/projects/$projectId/pm-questions'
+    | '/projects/$projectId/points'
     | '/projects/$projectId/precedence'
     | '/projects/$projectId/questions'
     | '/projects/$projectId/references'
@@ -658,8 +722,10 @@ export interface FileRouteTypes {
     | '/projects/$projectId/register'
     | '/projects/$projectId/requirements'
     | '/projects/$projectId/review'
+    | '/projects/$projectId/reviewers'
     | '/projects/$projectId/search'
     | '/projects/$projectId/smoke'
+    | '/projects/$projectId/snags'
     | '/projects/$projectId/sprinkler'
     | '/projects/$projectId/steering'
     | '/projects/$projectId/tags'
@@ -691,6 +757,7 @@ export interface FileRouteTypes {
     | '/settings/validations'
     | '/projects'
     | '/projects/$projectId/across'
+    | '/projects/$projectId/approval-form'
     | '/projects/$projectId/as-built'
     | '/projects/$projectId/assistant'
     | '/projects/$projectId/audit'
@@ -706,13 +773,16 @@ export interface FileRouteTypes {
     | '/projects/$projectId/fire-detection'
     | '/projects/$projectId/follow-up'
     | '/projects/$projectId/interfaces'
+    | '/projects/$projectId/late-returns'
     | '/projects/$projectId/lighting'
     | '/projects/$projectId/links'
+    | '/projects/$projectId/loads'
     | '/projects/$projectId/notes'
     | '/projects/$projectId/office'
     | '/projects/$projectId/orders'
     | '/projects/$projectId/parties'
     | '/projects/$projectId/pm-questions'
+    | '/projects/$projectId/points'
     | '/projects/$projectId/precedence'
     | '/projects/$projectId/questions'
     | '/projects/$projectId/references'
@@ -720,8 +790,10 @@ export interface FileRouteTypes {
     | '/projects/$projectId/register'
     | '/projects/$projectId/requirements'
     | '/projects/$projectId/review'
+    | '/projects/$projectId/reviewers'
     | '/projects/$projectId/search'
     | '/projects/$projectId/smoke'
+    | '/projects/$projectId/snags'
     | '/projects/$projectId/sprinkler'
     | '/projects/$projectId/steering'
     | '/projects/$projectId/tags'
@@ -754,6 +826,7 @@ export interface FileRouteTypes {
     | '/_app/settings/validations'
     | '/_app/projects/'
     | '/_app/projects/$projectId_/across'
+    | '/_app/projects/$projectId_/approval-form'
     | '/_app/projects/$projectId_/as-built'
     | '/_app/projects/$projectId_/assistant'
     | '/_app/projects/$projectId_/audit'
@@ -769,13 +842,16 @@ export interface FileRouteTypes {
     | '/_app/projects/$projectId_/fire-detection'
     | '/_app/projects/$projectId_/follow-up'
     | '/_app/projects/$projectId_/interfaces'
+    | '/_app/projects/$projectId_/late-returns'
     | '/_app/projects/$projectId_/lighting'
     | '/_app/projects/$projectId_/links'
+    | '/_app/projects/$projectId_/loads'
     | '/_app/projects/$projectId_/notes'
     | '/_app/projects/$projectId_/office'
     | '/_app/projects/$projectId_/orders'
     | '/_app/projects/$projectId_/parties'
     | '/_app/projects/$projectId_/pm-questions'
+    | '/_app/projects/$projectId_/points'
     | '/_app/projects/$projectId_/precedence'
     | '/_app/projects/$projectId_/questions'
     | '/_app/projects/$projectId_/references'
@@ -783,8 +859,10 @@ export interface FileRouteTypes {
     | '/_app/projects/$projectId_/register'
     | '/_app/projects/$projectId_/requirements'
     | '/_app/projects/$projectId_/review'
+    | '/_app/projects/$projectId_/reviewers'
     | '/_app/projects/$projectId_/search'
     | '/_app/projects/$projectId_/smoke'
+    | '/_app/projects/$projectId_/snags'
     | '/_app/projects/$projectId_/sprinkler'
     | '/_app/projects/$projectId_/steering'
     | '/_app/projects/$projectId_/tags'
@@ -950,6 +1028,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsProjectIdAcrossRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/$projectId_/approval-form': {
+      id: '/_app/projects/$projectId_/approval-form'
+      path: '/projects/$projectId/approval-form'
+      fullPath: '/projects/$projectId/approval-form'
+      preLoaderRoute: typeof AppProjectsProjectIdApprovalFormRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projects/$projectId_/as-built': {
       id: '/_app/projects/$projectId_/as-built'
       path: '/projects/$projectId/as-built'
@@ -1055,6 +1140,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsProjectIdInterfacesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/$projectId_/late-returns': {
+      id: '/_app/projects/$projectId_/late-returns'
+      path: '/projects/$projectId/late-returns'
+      fullPath: '/projects/$projectId/late-returns'
+      preLoaderRoute: typeof AppProjectsProjectIdLateReturnsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projects/$projectId_/lighting': {
       id: '/_app/projects/$projectId_/lighting'
       path: '/projects/$projectId/lighting'
@@ -1067,6 +1159,13 @@ declare module '@tanstack/react-router' {
       path: '/projects/$projectId/links'
       fullPath: '/projects/$projectId/links'
       preLoaderRoute: typeof AppProjectsProjectIdLinksRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/loads': {
+      id: '/_app/projects/$projectId_/loads'
+      path: '/projects/$projectId/loads'
+      fullPath: '/projects/$projectId/loads'
+      preLoaderRoute: typeof AppProjectsProjectIdLoadsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/projects/$projectId_/notes': {
@@ -1102,6 +1201,13 @@ declare module '@tanstack/react-router' {
       path: '/projects/$projectId/pm-questions'
       fullPath: '/projects/$projectId/pm-questions'
       preLoaderRoute: typeof AppProjectsProjectIdPmQuestionsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/points': {
+      id: '/_app/projects/$projectId_/points'
+      path: '/projects/$projectId/points'
+      fullPath: '/projects/$projectId/points'
+      preLoaderRoute: typeof AppProjectsProjectIdPointsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/projects/$projectId_/precedence': {
@@ -1153,6 +1259,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsProjectIdReviewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/$projectId_/reviewers': {
+      id: '/_app/projects/$projectId_/reviewers'
+      path: '/projects/$projectId/reviewers'
+      fullPath: '/projects/$projectId/reviewers'
+      preLoaderRoute: typeof AppProjectsProjectIdReviewersRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projects/$projectId_/search': {
       id: '/_app/projects/$projectId_/search'
       path: '/projects/$projectId/search'
@@ -1165,6 +1278,13 @@ declare module '@tanstack/react-router' {
       path: '/projects/$projectId/smoke'
       fullPath: '/projects/$projectId/smoke'
       preLoaderRoute: typeof AppProjectsProjectIdSmokeRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/snags': {
+      id: '/_app/projects/$projectId_/snags'
+      path: '/projects/$projectId/snags'
+      fullPath: '/projects/$projectId/snags'
+      preLoaderRoute: typeof AppProjectsProjectIdSnagsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/projects/$projectId_/sprinkler': {
@@ -1253,6 +1373,7 @@ interface AppRouteChildren {
   AppSettingsValidationsRoute: typeof AppSettingsValidationsRoute
   AppProjectsIndexRoute: typeof AppProjectsIndexRoute
   AppProjectsProjectIdAcrossRoute: typeof AppProjectsProjectIdAcrossRoute
+  AppProjectsProjectIdApprovalFormRoute: typeof AppProjectsProjectIdApprovalFormRoute
   AppProjectsProjectIdAsBuiltRoute: typeof AppProjectsProjectIdAsBuiltRoute
   AppProjectsProjectIdAssistantRoute: typeof AppProjectsProjectIdAssistantRoute
   AppProjectsProjectIdAuditRoute: typeof AppProjectsProjectIdAuditRoute
@@ -1268,13 +1389,16 @@ interface AppRouteChildren {
   AppProjectsProjectIdFireDetectionRoute: typeof AppProjectsProjectIdFireDetectionRoute
   AppProjectsProjectIdFollowUpRoute: typeof AppProjectsProjectIdFollowUpRoute
   AppProjectsProjectIdInterfacesRoute: typeof AppProjectsProjectIdInterfacesRoute
+  AppProjectsProjectIdLateReturnsRoute: typeof AppProjectsProjectIdLateReturnsRoute
   AppProjectsProjectIdLightingRoute: typeof AppProjectsProjectIdLightingRoute
   AppProjectsProjectIdLinksRoute: typeof AppProjectsProjectIdLinksRoute
+  AppProjectsProjectIdLoadsRoute: typeof AppProjectsProjectIdLoadsRoute
   AppProjectsProjectIdNotesRoute: typeof AppProjectsProjectIdNotesRoute
   AppProjectsProjectIdOfficeRoute: typeof AppProjectsProjectIdOfficeRoute
   AppProjectsProjectIdOrdersRoute: typeof AppProjectsProjectIdOrdersRoute
   AppProjectsProjectIdPartiesRoute: typeof AppProjectsProjectIdPartiesRoute
   AppProjectsProjectIdPmQuestionsRoute: typeof AppProjectsProjectIdPmQuestionsRoute
+  AppProjectsProjectIdPointsRoute: typeof AppProjectsProjectIdPointsRoute
   AppProjectsProjectIdPrecedenceRoute: typeof AppProjectsProjectIdPrecedenceRoute
   AppProjectsProjectIdQuestionsRoute: typeof AppProjectsProjectIdQuestionsRoute
   AppProjectsProjectIdReferencesRoute: typeof AppProjectsProjectIdReferencesRoute
@@ -1282,8 +1406,10 @@ interface AppRouteChildren {
   AppProjectsProjectIdRegisterRoute: typeof AppProjectsProjectIdRegisterRoute
   AppProjectsProjectIdRequirementsRoute: typeof AppProjectsProjectIdRequirementsRoute
   AppProjectsProjectIdReviewRoute: typeof AppProjectsProjectIdReviewRoute
+  AppProjectsProjectIdReviewersRoute: typeof AppProjectsProjectIdReviewersRoute
   AppProjectsProjectIdSearchRoute: typeof AppProjectsProjectIdSearchRoute
   AppProjectsProjectIdSmokeRoute: typeof AppProjectsProjectIdSmokeRoute
+  AppProjectsProjectIdSnagsRoute: typeof AppProjectsProjectIdSnagsRoute
   AppProjectsProjectIdSprinklerRoute: typeof AppProjectsProjectIdSprinklerRoute
   AppProjectsProjectIdSteeringRoute: typeof AppProjectsProjectIdSteeringRoute
   AppProjectsProjectIdTagsRoute: typeof AppProjectsProjectIdTagsRoute
@@ -1309,6 +1435,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsValidationsRoute: AppSettingsValidationsRoute,
   AppProjectsIndexRoute: AppProjectsIndexRoute,
   AppProjectsProjectIdAcrossRoute: AppProjectsProjectIdAcrossRoute,
+  AppProjectsProjectIdApprovalFormRoute: AppProjectsProjectIdApprovalFormRoute,
   AppProjectsProjectIdAsBuiltRoute: AppProjectsProjectIdAsBuiltRoute,
   AppProjectsProjectIdAssistantRoute: AppProjectsProjectIdAssistantRoute,
   AppProjectsProjectIdAuditRoute: AppProjectsProjectIdAuditRoute,
@@ -1326,13 +1453,16 @@ const AppRouteChildren: AppRouteChildren = {
     AppProjectsProjectIdFireDetectionRoute,
   AppProjectsProjectIdFollowUpRoute: AppProjectsProjectIdFollowUpRoute,
   AppProjectsProjectIdInterfacesRoute: AppProjectsProjectIdInterfacesRoute,
+  AppProjectsProjectIdLateReturnsRoute: AppProjectsProjectIdLateReturnsRoute,
   AppProjectsProjectIdLightingRoute: AppProjectsProjectIdLightingRoute,
   AppProjectsProjectIdLinksRoute: AppProjectsProjectIdLinksRoute,
+  AppProjectsProjectIdLoadsRoute: AppProjectsProjectIdLoadsRoute,
   AppProjectsProjectIdNotesRoute: AppProjectsProjectIdNotesRoute,
   AppProjectsProjectIdOfficeRoute: AppProjectsProjectIdOfficeRoute,
   AppProjectsProjectIdOrdersRoute: AppProjectsProjectIdOrdersRoute,
   AppProjectsProjectIdPartiesRoute: AppProjectsProjectIdPartiesRoute,
   AppProjectsProjectIdPmQuestionsRoute: AppProjectsProjectIdPmQuestionsRoute,
+  AppProjectsProjectIdPointsRoute: AppProjectsProjectIdPointsRoute,
   AppProjectsProjectIdPrecedenceRoute: AppProjectsProjectIdPrecedenceRoute,
   AppProjectsProjectIdQuestionsRoute: AppProjectsProjectIdQuestionsRoute,
   AppProjectsProjectIdReferencesRoute: AppProjectsProjectIdReferencesRoute,
@@ -1340,8 +1470,10 @@ const AppRouteChildren: AppRouteChildren = {
   AppProjectsProjectIdRegisterRoute: AppProjectsProjectIdRegisterRoute,
   AppProjectsProjectIdRequirementsRoute: AppProjectsProjectIdRequirementsRoute,
   AppProjectsProjectIdReviewRoute: AppProjectsProjectIdReviewRoute,
+  AppProjectsProjectIdReviewersRoute: AppProjectsProjectIdReviewersRoute,
   AppProjectsProjectIdSearchRoute: AppProjectsProjectIdSearchRoute,
   AppProjectsProjectIdSmokeRoute: AppProjectsProjectIdSmokeRoute,
+  AppProjectsProjectIdSnagsRoute: AppProjectsProjectIdSnagsRoute,
   AppProjectsProjectIdSprinklerRoute: AppProjectsProjectIdSprinklerRoute,
   AppProjectsProjectIdSteeringRoute: AppProjectsProjectIdSteeringRoute,
   AppProjectsProjectIdTagsRoute: AppProjectsProjectIdTagsRoute,

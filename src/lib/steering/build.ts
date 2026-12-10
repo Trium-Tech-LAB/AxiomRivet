@@ -6,8 +6,11 @@
 import type { ThreadSignal } from "../chains/view.server";
 import type { ChangeOrderStatus } from "../change-orders/change-orders";
 import type { FollowStatus } from "../follow-up/follow-up";
+import type { LateReturn, ReviewSource } from "../late-returns/build";
 import { CAUSES, filterRefusals, type RefusalFilter, type RefusalRow } from "../refusals/list";
 import type { Status } from "../register/rank";
+import { awaitingAnswer, overdue, type SnagCounted, toClear } from "../snags/state";
+import { type Supply, supplyLists } from "../supplies/build";
 
 /** The figures per work package, in the order of decision D6. */
 export const FIGURES = [
@@ -15,6 +18,7 @@ export const FIGURES = [
   "documents_in_progress",
   "documents_validated",
   "documents_late",
+  "documents_review_overdue",
   "remarks_open",
   "remarks_overdue",
   "remarks_due_soon",
@@ -32,17 +36,24 @@ export const FIGURES = [
   "interfaces_overdue",
   "pm_questions_waiting",
   "pm_questions_overdue",
+  "supplies_order_late",
+  "supplies_to_order_soon",
+  "snags_to_clear",
+  "snags_awaiting_answer",
+  "snags_overdue",
 ] as const;
 export type Figure = (typeof FIGURES)[number];
 
 /** The sections the figures are grouped under on the screen, in the same order. */
 export const FIGURE_GROUPS = [
-  { group: "documents", figures: FIGURES.slice(0, 4) },
-  { group: "remarks", figures: FIGURES.slice(4, 10) },
-  { group: "changeOrders", figures: FIGURES.slice(10, 16) },
-  { group: "checks", figures: FIGURES.slice(16, 17) },
-  { group: "interfaces", figures: FIGURES.slice(17, 19) },
-  { group: "pmQuestions", figures: FIGURES.slice(19, 21) },
+  { group: "documents", figures: FIGURES.slice(0, 5) },
+  { group: "remarks", figures: FIGURES.slice(5, 11) },
+  { group: "changeOrders", figures: FIGURES.slice(11, 17) },
+  { group: "checks", figures: FIGURES.slice(17, 18) },
+  { group: "interfaces", figures: FIGURES.slice(18, 20) },
+  { group: "pmQuestions", figures: FIGURES.slice(20, 22) },
+  { group: "supplies", figures: FIGURES.slice(22, 24) },
+  { group: "snags", figures: FIGURES.slice(24, 27) },
 ] as const satisfies readonly { group: string; figures: readonly Figure[] }[];
 
 /** The section a figure is under. */
@@ -52,6 +63,7 @@ export const groupOf = (figure: Figure) =>
 
 export const ALERTS = [
   "late_document",
+  "review_overdue",
   "overdue_remark",
   "overdue_interface",
   "raised_again_after_closed",
@@ -59,6 +71,7 @@ export const ALERTS = [
   "retroactive_change_order",
   "due_date_proposed",
   "out_of_scope_without_change_order",
+  "supply_order_late",
 ] as const;
 export type AlertKind = (typeof ALERTS)[number];
 
@@ -69,7 +82,9 @@ export type ItemKind =
   | "change_order"
   | "check"
   | "interface"
-  | "pm_question";
+  | "pm_question"
+  | "equipment"
+  | "snag";
 
 /**
  * One line of a list. `workPackageIds` are the packages it is counted under; empty means it
@@ -83,8 +98,20 @@ export type Item = {
   /** A date that places the line (planned, due, flagged), yyyy-mm-dd. */
   on: string | null;
   workPackageIds: string[];
+  /** R95: an index whose review return is overdue, the figures its line shows. */
+  review?: ReviewLine;
 };
 export type Alert = Item & { alert: AlertKind };
+
+/** The days of a late review return: the tool counts days, it states no liability. */
+export type ReviewLine = {
+  index: string | null;
+  depositedOn: string | null;
+  reviewDays: number;
+  source: ReviewSource;
+  indicative: boolean;
+  daysOver: number;
+};
 
 /** A column of the table: a work package, or `null` for the lines of no package. */
 export type Column = string | null;
@@ -173,6 +200,20 @@ export type SteeringInput = {
   checks: CheckIn[];
   interfaces: InterfaceIn[];
   pmQuestions: PmQuestionIn[];
+  /** R95: the indices whose review return by the project manager is overdue. */
+  lateReturns: LateReturn[];
+  /** R98: the supplies in force of the equipment the reader reads. */
+  supplies: Supply[];
+  /** R104: the snags of the handover the reader reads. */
+  snags: SnagIn[];
+};
+
+/** R104: a snag with what is in force; one absent from the latest list is not counted. */
+export type SnagIn = SnagCounted & {
+  id: string;
+  reference: string;
+  description: string;
+  workPackageId: string | null;
 };
 
 /** `day` (yyyy-mm-dd) moved by `days`, in UTC calendar arithmetic. */
@@ -228,6 +269,42 @@ const pmQuestionItem = (q: PmQuestionIn): Item => ({
   workPackageIds: q.workPackageIds,
 });
 
+/** R98: a piece of equipment, placed by its latest day to order. */
+const supplyItem = (s: Supply): Item => ({
+  kind: "equipment",
+  id: s.equipmentId,
+  label: s.designation ? `${s.tag} ${s.designation}`.slice(0, 200) : s.tag,
+  detail: null,
+  on: s.latestOrderOn,
+  workPackageIds: [s.workPackageId],
+});
+
+const snagItem = (s: SnagIn): Item => ({
+  kind: "snag",
+  id: s.id,
+  label: `${s.reference} ${s.description}`.slice(0, 200),
+  detail: null,
+  on: s.dueOn,
+  workPackageIds: one(s.workPackageId),
+});
+
+const lateReturnItem = (r: LateReturn): Item => ({
+  kind: "document",
+  id: r.entryId,
+  label: `${r.code} ${r.title}`,
+  detail: null,
+  on: r.dueOn,
+  workPackageIds: one(r.workPackageId),
+  review: {
+    index: r.index,
+    depositedOn: r.depositedOn,
+    reviewDays: r.reviewDays,
+    source: r.source,
+    indicative: r.indicative,
+    daysOver: r.daysOver,
+  },
+});
+
 const isLateDocument = (d: DocumentIn, today: string) =>
   d.plannedOn !== null && d.plannedOn < today && d.status !== "validated";
 const isOverdueRemark = (r: RemarkIn, today: string) =>
@@ -243,11 +320,13 @@ export function steeringLists(input: SteeringInput): Record<Figure, Item[]> {
     input.documents.filter((d) => d.status === status).map(documentItem);
   const orders = (status: ChangeOrderStatus | null) =>
     input.changeOrders.filter((o) => o.status === status).map(changeOrderItem);
+  const supplies = supplyLists(input.supplies, today, input.dueSoonDays);
   return {
     documents_to_do: docs("to_do"),
     documents_in_progress: docs("in_progress"),
     documents_validated: docs("validated"),
     documents_late: input.documents.filter((d) => isLateDocument(d, today)).map(documentItem),
+    documents_review_overdue: input.lateReturns.map(lateReturnItem),
     remarks_open: input.remarks.filter((r) => waitsOnUs(r.status)).map((r) => remarkItem(r)),
     remarks_overdue: input.remarks
       .filter((r) => isOverdueRemark(r, today))
@@ -295,19 +374,26 @@ export function steeringLists(input: SteeringInput): Record<Figure, Item[]> {
     pm_questions_overdue: input.pmQuestions
       .filter((q) => q.waiting && q.dueOn !== null && q.dueOn < today)
       .map(pmQuestionItem),
+    supplies_order_late: supplies.order_late.map(supplyItem),
+    supplies_to_order_soon: supplies.to_order_soon.map(supplyItem),
+    snags_to_clear: input.snags.filter(toClear).map(snagItem),
+    snags_awaiting_answer: input.snags.filter(awaitingAnswer).map(snagItem),
+    snags_overdue: input.snags.filter((s) => overdue(s, today)).map(snagItem),
   };
 }
 
 /**
  * The alerts, computed when read: each one exists while its cause does and opens its item.
  * - late document: planned date passed, not validated;
+ * - review return overdue (R95): deposited longer ago than the project's review duration;
  * - overdue remark or interface item: due date passed while it waits on us (or stays open);
  * - remark raised again after `closed`: recorded closed, the next return raises it again;
  * - accepted change order amending a validated requirement whose checks are still to revalidate;
  * - retroactive change order: decisions were recorded on a baseline now known to differ;
  * - recalibrated date proposed for a communicated due date (R40), until a person accepts it or
  *   the remark stops waiting on us;
- * - out-of-scope flag older than N days with no change order linked.
+ * - out-of-scope flag older than N days with no change order linked;
+ * - supply whose latest day to order has passed with no order day (R98).
  */
 export function steeringAlerts(input: SteeringInput): Alert[] {
   const { today } = input;
@@ -315,6 +401,7 @@ export function steeringAlerts(input: SteeringInput): Alert[] {
   const alerts: Alert[] = [];
   for (const d of input.documents)
     if (isLateDocument(d, today)) alerts.push({ ...documentItem(d), alert: "late_document" });
+  for (const r of input.lateReturns) alerts.push({ ...lateReturnItem(r), alert: "review_overdue" });
   for (const r of input.remarks) {
     if (isOverdueRemark(r, today)) alerts.push({ ...remarkItem(r), alert: "overdue_remark" });
     if (r.status === "closed" && r.thread === "raised_again")
@@ -347,6 +434,8 @@ export function steeringAlerts(input: SteeringInput): Alert[] {
         workPackageIds: one(o.workPackageId),
         alert: "out_of_scope_without_change_order",
       });
+  for (const s of supplyLists(input.supplies, today, input.dueSoonDays).order_late)
+    alerts.push({ ...supplyItem(s), alert: "supply_order_late" });
   return alerts;
 }
 

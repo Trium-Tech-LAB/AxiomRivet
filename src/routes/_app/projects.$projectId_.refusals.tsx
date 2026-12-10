@@ -18,6 +18,7 @@ import {
   refusalFilterSchema,
 } from "@/lib/refusals/list";
 import { exportRefusalSheet, getRefusals, withdrawRefusal } from "@/lib/refusals/refusals";
+import { NOT_RECORDED } from "@/lib/reviewers/reviewers";
 import { selectClass } from "@/lib/utils";
 import type { ProjectRole } from "@/lib/workflow/workflow";
 
@@ -38,7 +39,7 @@ function RefusalsScreen() {
   const date = new Intl.DateTimeFormat(useLocale(), { dateStyle: "short" });
   const { projectId } = Route.useParams();
   const { external } = Route.useRouteContext();
-  const { rows, workPackages, parties, roles } = Route.useLoaderData();
+  const { rows, workPackages, parties, roles, reviewers } = Route.useLoaderData();
   const filter = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const runExport = useServerFn(exportRefusalSheet);
@@ -57,7 +58,7 @@ function RefusalsScreen() {
   const causes = filter.kind ? CAUSES[filter.kind] : ALL_CAUSES;
 
   const select = (
-    key: "kind" | "cause" | "party" | "wp" | "doc" | "type",
+    key: "kind" | "cause" | "party" | "wp" | "doc" | "type" | "reviewer",
     label: MessageKey,
     options: (readonly [string, string])[],
   ) => (
@@ -103,6 +104,12 @@ function RefusalsScreen() {
       </div>
 
       <div className="flex flex-wrap items-end gap-3">
+        {/* R99: the refused remarks of a reviewer's files; our refusals of an index have none. */}
+        {reviewers.length > 0 &&
+          select("reviewer", "reviewers.filter", [
+            ...reviewers.map((r) => [r.id, r.label] as const),
+            [NOT_RECORDED, t("reviewers.notRecorded")] as const,
+          ])}
         {select(
           "kind",
           "refusals.columns.kind",

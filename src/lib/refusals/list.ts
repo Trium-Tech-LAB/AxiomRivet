@@ -2,15 +2,10 @@
 // English identifiers; their labels live in the catalogs.
 import { z } from "zod";
 
-/** The kinds of document of the register (register_kind). */
-export const REGISTER_KINDS = [
-  "drawing",
-  "calculation_note",
-  "datasheet",
-  "method_statement",
-  "other",
-] as const;
-export type RegisterKind = (typeof REGISTER_KINDS)[number];
+import { REGISTER_KINDS, type RegisterKind } from "../register/kinds";
+import { keptByReviewer, reviewerFilterSchema } from "../reviewers/reviewers";
+
+export { REGISTER_KINDS, type RegisterKind } from "../register/kinds";
 
 export const REFUSAL_KINDS = ["index_returned", "remark_not_accepted"] as const;
 export type RefusalKind = (typeof REFUSAL_KINDS)[number];
@@ -54,6 +49,8 @@ export type RefusalRow = {
   partyId: string | null;
   /** ISO timestamp of the record. */
   at: string;
+  /** R99: the reviewer key of the remark's file; null for an index refused to a design office. */
+  reviewerKey?: string | null;
   /** A remark: its text and where the source viewer opens it. */
   remark: { text: string; fragmentId: string | null; documentId: string } | null;
 };
@@ -67,6 +64,7 @@ export const refusalFilterSchema = z.object({
   type: z.enum(REGISTER_KINDS).optional(),
   from: z.iso.date().optional(),
   to: z.iso.date().optional(),
+  reviewer: reviewerFilterSchema.optional(),
 });
 export type RefusalFilter = z.infer<typeof refusalFilterSchema>;
 
@@ -82,7 +80,8 @@ export function filterRefusals(rows: RefusalRow[], f: RefusalFilter): RefusalRow
       (!f.doc || r.documentCode === f.doc) &&
       (!f.type || r.entryKind === f.type) &&
       (!f.from || day >= f.from) &&
-      (!f.to || day <= f.to)
+      (!f.to || day <= f.to) &&
+      keptByReviewer(r.reviewerKey, f.reviewer)
     );
   });
 }

@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { REGISTER_KINDS } from "../register/kinds";
 import { requireUser } from "../supabase.server";
 import { readChecklist } from "./checklist.server";
 import { readRecurring } from "./recurring.server";
@@ -88,13 +89,7 @@ export const setProjectManagerFn = createServerFn({ method: "POST" })
   });
 
 const trades = ["hvac", "smoke_control"] as const;
-const entryKinds = [
-  "drawing",
-  "calculation_note",
-  "datasheet",
-  "method_statement",
-  "other",
-] as const;
+const entryKinds = REGISTER_KINDS;
 
 export const createChecklistItemFn = createServerFn({ method: "POST" })
   .validator(

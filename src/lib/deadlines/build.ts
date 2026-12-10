@@ -12,6 +12,8 @@ export const DEADLINE_FIGURES = [
   "remarks_due_soon",
   "interfaces_overdue",
   "pm_questions_overdue",
+  "supplies_to_order_soon",
+  "snags_overdue",
 ] as const satisfies readonly Figure[];
 export type DeadlineFigure = (typeof DEADLINE_FIGURES)[number];
 

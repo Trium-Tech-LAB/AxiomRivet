@@ -28,6 +28,10 @@ export const fr: Messages = {
     checkedAt: "Vérifié à {time}",
     allHealthy: "Toutes les parties sont en état.",
     someFailed: "Des parties sont en défaut : lancez sudo axr status sur le serveur.",
+    mail: {
+      on: "Un serveur de courriel est configuré : invitations et codes partent, ainsi que le courriel quotidien et les courriels d'événements sauf si l'exploitant les a coupés.",
+      off: "Aucun serveur de courriel n'est configuré : aucun courriel ne part, ni le courriel quotidien ni les courriels d'événements.",
+    },
     parts: {
       application: "Application",
       database: "Base de données",
@@ -38,6 +42,7 @@ export const fr: Messages = {
       sandbox: "Bac à sable des vérifications",
       engine: "Moteur de règles",
       lean: "Vérificateur Lean",
+      mail: "Courriel",
     },
   },
   language: {
@@ -560,7 +565,7 @@ export const fr: Messages = {
     referenceSettings: "Réglages des normes",
     status: "État",
     appearance: "Apparence",
-    notifications: "E-mail quotidien",
+    notifications: "E-mails",
   },
   search: {
     hybrid:
@@ -627,6 +632,35 @@ export const fr: Messages = {
     name: "Nom du projet",
     create: "Créer le projet",
     empty: "Aucun projet. Créez-en un pour importer les pièces du marché.",
+    settingsFrom: {
+      title: "Réglages repris d'un projet précédent",
+      intro:
+        "Reprenez, un par un, des réglages d'un projet que vous administrez. Chacun est écrit dans le nouveau projet à votre nom ; rien ne relie ensuite les deux projets.",
+      source: "Projet précédent",
+      none: "Aucun",
+      settings: {
+        review_codes: "Signification des codes de visa",
+        review_sheet_mapping: "Association de la fiche de visa",
+        reply_sheet_template: "Modèle de la fiche du maître d'œuvre",
+        tag_pattern: "Modèle de repère d'équipement",
+        durations: "Durées saisies par une personne",
+        remark_due_rule: "Règle d'échéance des remarques",
+        steering_windows: "Fenêtres du pilotage",
+        calibration: "Réglages du calibrage",
+      },
+      never:
+        "Jamais repris : documents, exigences, intervenants, comptes, pièces du dossier de chiffrage, une durée lue dans le marché de ce projet, calibrée sur son historique ou fixée à la place d'une durée calibrée, et les codes et associations d'un viseur nommé.",
+      taken: "Projet {name} créé. Réglages repris :",
+      listSeparator: " ; ",
+      separator: " : ",
+      rows: "repris ({count})",
+      nothingTaken: "rien de repris",
+      left: "laissés dans le projet précédent : {count} (lus dans son marché, ou propres à un viseur nommé)",
+      notSet: "non réglé dans le projet précédent, rien de repris",
+      failed:
+        "Projet {name} créé, mais ses réglages n'ont pas pu être repris. Ouvrez-le et réglez-les sur ses pages.",
+      open: "Ouvrir le projet",
+    },
   },
   appearance: {
     title: "Apparence",
@@ -647,10 +681,15 @@ export const fr: Messages = {
     failed: "Votre choix n'a pas pu être enregistré. Réessayez.",
   },
   notifications: {
-    title: "E-mail quotidien",
+    title: "E-mails",
     intro:
       "Chaque matin, AxiomRivet peut vous envoyer les décomptes de la vue de pilotage de chaque projet qui demande votre attention : alertes, remarques bientôt dues ou en retard, documents en attente. Il ne contient aucun contenu de document ni aucun nom de projet, seulement des décomptes et des liens. Rien n'est envoyé un jour sans rien à signaler, ni quand l'envoi d'e-mails n'est pas configuré sur ce serveur.",
     digest: "M'envoyer l'e-mail quotidien",
+    events: "Courriels sur les événements",
+    eventsIntro:
+      "Un courriel vous signale chaque événement ci-dessous dans les projets auxquels vous participez, quelques minutes après, groupés : son type, un nombre et un lien, jamais un titre, un nom ou un passage. Décochez les événements pour lesquels vous ne voulez pas de courriel. Rien n'est envoyé quand le courriel n'est pas configuré sur ce serveur.",
+    officeKinds: "Quand vous travaillez pour un bureau d'études",
+    ourKinds: "Du côté de l'entreprise",
     failed: "Votre choix n'a pas pu être enregistré. Réessayez.",
   },
   guide: {
@@ -746,6 +785,10 @@ export const fr: Messages = {
   },
   import: {
     errors: {
+      reviewerNotOffered:
+        "Le viseur choisi est retiré ou n'est pas de ce projet : rien n'a été importé.",
+      otherReviewer:
+        "Ce fichier nomme déjà un autre viseur : changez-le sur la fiche, ou choisissez ce viseur.",
       referenceText:
         "Ce fichier ressemble à une norme : importez-le depuis l'écran Réglementation et normes. Il n'a pas été envoyé au modèle.",
       pdfWithoutText:
@@ -1464,6 +1507,7 @@ export const fr: Messages = {
       revalidation: "À revalider",
     },
     resultBeforeChange: "Résultat avant le changement : {state}",
+    carriedInputs: "Entrées reprises de l'indice {index}, recalculées par le moteur",
     button: "Exporter la feuille de réponses",
     sheetName: "Feuille de réponses",
     fileNameStem: "feuille-de-reponses",
@@ -2222,6 +2266,8 @@ export const fr: Messages = {
       lighting_reconciliation_item: "Élément du rapprochement de l'éclairage de sécurité",
       fire_detection_reconciliation_item: "Élément du rapprochement du SSI",
       sprinkler_reconciliation_item: "Élément du rapprochement des installations sprinkler",
+      load_reconciliation_item: "Élément du rapprochement des puissances électriques",
+      points_reconciliation_item: "Élément du rapprochement de la liste de points",
       baseline_finding: "Constat d'une revue de la base marché",
       tender_finding: "Constat du dossier d'offre",
       tender_item: "Élément proposé du registre des hypothèses de l'offre",
@@ -3136,6 +3182,7 @@ export const fr: Messages = {
       calculation_note: "Note de calcul",
       datasheet: "Fiche technique",
       method_statement: "Procédure d'exécution",
+      points_list: "Liste de points",
       other: "Autre",
     },
     events: {
@@ -3378,6 +3425,12 @@ export const fr: Messages = {
       duplicate: "Ce code est déjà au registre.",
       notAwaitingReturn:
         "Cet indice ne prend pas de retour : il n’est pas déposé, l’entrée est passée à un indice suivant, ou ce fichier est déjà l’un de ses retours.",
+      reviewerNotOffered:
+        "Le viseur choisi est retiré ou n'est pas de ce projet : rien n'a été importé.",
+      otherReviewer:
+        "Ce fichier nomme déjà un autre viseur : changez-le sur la fiche, ou choisissez ce viseur.",
+      labelTaken: "Un autre viseur du projet porte déjà ce nom.",
+      reviewerWithdrawn: "Ce viseur est retiré ou n'est pas de ce projet.",
       linkRule: "Refusé : le lien est retiré, ou le lot de ce retour est déjà envoyé.",
       prerequisiteSelf: "Un document ne peut pas s'attendre lui-même.",
       prerequisiteDuplicate: "Ce préalable est déjà enregistré.",
@@ -3523,6 +3576,195 @@ export const fr: Messages = {
       notSubstring: "Refusé : le passage cité n'est pas un extrait exact de la pièce.",
       questionRule: "Refusé : cette question a déjà sa réponse ou est close.",
       invalid: "Refusé : vérifiez l'échéance (aujourd'hui ou plus tard) et les champs.",
+    },
+  },
+  supplies: {
+    title: "Approvisionnements longs",
+    intro:
+      "Pour un équipement fabriqué à la commande : la date à laquelle il est nécessaire sur le chantier, le délai de fabrication et, une fois passée, la date de la commande. La date limite de commande est la date de besoin moins le délai ; la date limite d'envoi de la fiche technique est cette date moins la durée de visa du maître d'œuvre et la marge de renvoi. Trois dates : ni prix, ni fournisseur, ni bon de commande.",
+    column: "Approvisionnement",
+    lists: {
+      order_late: "Date limite de commande dépassée, aucune commande saisie",
+      to_order_soon: "À commander bientôt, fiche technique non approuvée",
+      to_order_soon_days: {
+        one: "À commander sous {count} jour, fiche technique non approuvée",
+        other: "À commander sous {count} jours, fiche technique non approuvée",
+      },
+    },
+    none: "Aucun.",
+    noSupply: "Aucune date d'approvisionnement.",
+    recorded: "Nécessaire sur le chantier le {needed} · délai {weeks}",
+    orderedOn: "commandé le {date}",
+    notOrdered: "non commandé",
+    latestOrder: "Date limite de commande : {date} (besoin le {needed}, délai {weeks})",
+    latestSend:
+      "Date limite d'envoi de la fiche technique : {date} (visa {review} ; marge {margin})",
+    noDuration: "non renseignée",
+    days: { one: "{count} jour", other: "{count} jours" },
+    weeks: { one: "{count} semaine", other: "{count} semaines" },
+    approved: "Fiche technique {code} approuvée",
+    notApproved: "Fiche technique {code} non approuvée",
+    noDatasheet: "Aucune fiche technique sur la ligne",
+    datasheetHidden: "Fiche technique hors de vos accès : comptée comme non approuvée",
+    form: {
+      open: "Dates d'approvisionnement",
+      title: "Dates d'approvisionnement de {tag}",
+      neededOn: "Nécessaire sur le chantier le",
+      leadWeeks: "Délai (semaines)",
+      orderedOn: "Commande passée le (facultatif)",
+      save: "Enregistrer les dates",
+    },
+    errors: {
+      forbidden: "Seul un compte de l'entreprise ayant un rôle sur ce lot les saisit.",
+      futureOrder: "La date de commande doit être aujourd'hui ou antérieure.",
+      invalid: "Refusé : vérifiez les dates et le délai (1 à 260 semaines).",
+    },
+  },
+  loads: {
+    open: "Puissances électriques entre lots",
+    title: "Puissances électriques rapprochées entre lots",
+    intro:
+      "Chaque équipement d'un autre lot qui annonce une puissance électrique, dans un élément validé d'une note en vigueur de son lot ou dans une valeur de fiche technique validée par une personne, est cherché par son repère dans les éléments validés des notes en vigueur des lots courants forts (le bilan de puissance). Les puissances écrites sont comparées telles qu'écrites, valeur et unité, par le serveur et jamais par le moteur de règles : rien ici n'est un résultat de vérification. Seuls les écarts possibles sont listés, chacun avec ses sources ; ce qui est trouvé est compté, jamais listé.",
+    indicative: "Non validé, résultat indicatif : une personne revoit chaque ligne.",
+    fireSafety:
+      "Les équipements d'un lot désenfumage, détection incendie ou sprinklage sont listés de la même façon : écarts possibles seulement.",
+    external: "Le rapprochement est lu par les comptes de l'entreprise sur ce projet.",
+    noBalance:
+      "Vous ne lisez aucune puissance validée d'une note en vigueur d'un lot courants forts : rien n'est cherché dans le bilan de puissance.",
+    noPattern:
+      "Aucun modèle de repère n'est défini pour ce projet : aucun repère n'est lu, chaque équipement annonçant une puissance est listé comme non cherché.",
+    origins: { note: "note", datasheet: "fiche technique" },
+    source: "{origin} {document} : {value} {unit}",
+    counts: {
+      title: "Comptés",
+      stating: "{count} équipements d'autres lots annonçant une puissance",
+      found: "{count} nommés dans le bilan de puissance",
+      sameValue: "{count} avec la même puissance écrite (non listés : écarts possibles seulement)",
+      notCompared:
+        "{count} trouvés mais non comparés (aucune puissance de même nature, ou une puissance commune à plusieurs repères)",
+      notElectrical:
+        "{count} puissances en W ou kW mises à part : l'élément ou l'exigence ne nomme pas une puissance électrique (absorbée, électrique, moteur, alimentation)",
+      balance: "{items} éléments de bilan de puissance, {tagged} nommant un repère",
+    },
+    lists: {
+      empty: "Rien de listé par ce rapprochement, ce qui ne veut pas dire qu'il n'y a aucun écart.",
+      stated_not_in_balance: "Puissance annoncée, absent du bilan de puissance",
+      powers_differ: "Puissances écrites différentes",
+      balance_not_on_list:
+        "Nommé dans le bilan de puissance, absent de la liste des équipements que vous lisez",
+      not_sought: "Repère illisible par le modèle du projet : non cherché",
+    },
+  },
+  points: {
+    open: "Liste de points",
+    title: "Liste de points face à la liste des équipements",
+    intro:
+      "Chaque liste de points en vigueur (gestion technique du bâtiment) est lue par la colonne des repères qu'une personne a choisie, puis rapprochée de la liste des équipements dans les deux sens, pour la seule présence de chaque repère : une ligne des lots que la liste couvre qu'aucune ligne de la liste ne nomme, et un repère qu'une ligne nomme et qui n'est sur aucune ligne que vous lisez. Un repère n'est lu que dans la colonne des repères. Seuls les écarts possibles sont listés, chacun avec ses sources ; ce qui est trouvé est compté, jamais listé ; rien ici n'est un résultat de vérification.",
+    indicative: "Non validé, résultat indicatif : une personne revoit chaque ligne.",
+    fireSafety:
+      "Les équipements d'un lot désenfumage, détection incendie ou sprinklage sont listés de la même façon : écarts possibles seulement.",
+    external:
+      "Le rapprochement de la liste de points est lu par les comptes de l'entreprise sur ce projet.",
+    noPattern:
+      "Aucun modèle de repère n'est défini pour ce projet : aucun repère n'est lu, chaque ligne de la liste est non lue et chaque équipement non cherché.",
+    noReading:
+      "Vous ne lisez aucune liste de points en vigueur dont la colonne des repères est choisie : rien n'est cherché dans une liste de points.",
+    source: "{document}, cellule {cell}",
+    lists: {
+      title: "Listes de points lues",
+      none: "Aucun document en vigueur du registre que vous lisez n'est une liste de points.",
+      notMapped: "Sa colonne des repères n'est pas encore choisie : la liste n'est pas lue.",
+      unknownPackage: "un lot que vous ne lisez pas",
+      reading:
+        "Lue sur la feuille {sheet}, repères en colonne {column}, en-tête en ligne {header} ; doit nommer les équipements de {packages}.",
+    },
+    form: {
+      title: "Lire {document}",
+      sheet: "Feuille",
+      headerRow: "Ligne d'en-tête (0 : aucune)",
+      tagColumn: "Colonne des repères",
+      scope: "Équipements qu'elle doit nommer",
+      record: "Lire la liste",
+    },
+    errors: {
+      forbidden:
+        "Vous ne pouvez pas lire cette liste : une personne de l'entreprise ayant un rôle sur son lot le peut.",
+      unreadableFile: "Le fichier conservé n'a pas pu être lu.",
+      unknownSheet: "Le fichier n'a pas de feuille de ce nom contenant une valeur.",
+      rowsDiffer:
+        "Les lignes lues ne sont pas celles de la feuille telle qu'importée : la lecture est refusée.",
+      noRows: "Aucune ligne sous la ligne d'en-tête ne contient de valeur.",
+      noScope: "Cochez au moins un lot dont la liste doit nommer les équipements.",
+    },
+    counts: {
+      title: "Comptés",
+      inScope: "{count} lignes d'équipement des lots que les listes couvrent",
+      found: "{count} nommées dans une liste",
+      outOfScope: "{count} lignes d'autres lots, non cherchées",
+      rows: "{count} lignes de liste lues, {tagged} avec un repère",
+      tags: "{count} repères nommés, {onList} sur une ligne que vous lisez",
+    },
+    gaps: {
+      empty: "Rien de listé par ce rapprochement, ce qui ne veut pas dire qu'il n'y a aucun écart.",
+      line_not_in_points: "Sur la liste des équipements, dans aucune liste de points",
+      points_not_on_list:
+        "Dans une liste de points, sur aucune ligne de la liste des équipements que vous lisez",
+      shared_tag: "Nommé dans une liste de points, repère commun à des lignes de plusieurs lots",
+      row_not_read: "Lignes de liste dont la cellule du repère n'est pas lue",
+      not_sought: "Repère illisible par le modèle du projet : non cherché",
+    },
+    reasons: {
+      no_tag: "Aucun repère lisible par le modèle du projet dans la cellule",
+      empty: "Cellule du repère vide",
+      merged: "Cellule du repère fusionnée avec une autre",
+      unreadable: "Cellule du repère illisible (valeur d'erreur, ou trop longue)",
+    },
+  },
+  lateReturns: {
+    open: "Retours de visa en retard",
+    title: "Les retours de visa en retard du maître d'œuvre",
+    intro:
+      "Les indices déposés qui attendent encore le retour du maître d'œuvre depuis plus longtemps que la durée de visa du projet. L'outil compte des jours ; il ne dit rien de qui est responsable d'un retard.",
+    forbidden:
+      "Les retours de visa en retard sont lus par les comptes de l'entreprise sur ce projet.",
+    overdue: "Retour en retard",
+    none: "Aucun retour de visa en retard.",
+    apart: "En attente de retour, non jugés",
+    apartIntro:
+      "Ces indices attendent leur retour mais ne peuvent pas être jugés : ils ne sont jamais comptés en retard.",
+    noneApart: "Aucun.",
+    reasons: {
+      no_review_duration: "Aucune durée de visa définie",
+      no_deposit_date: "Aucune date de dépôt",
+    },
+    sources: {
+      contract: "lue dans le marché",
+      entered: "saisie",
+      calibrated: "calibrée sur l'historique du projet",
+      override: "fixée par une personne",
+      document: "fixée pour ce document",
+    },
+    indicative: "non validé, résultat indicatif",
+    line: "Indice {index} · déposé le {deposited} · durée de visa {duration}, {source} · attendu le {due}",
+    duration: { one: "{count} jour", other: "{count} jours" },
+    daysOver: { one: "{count} jour de dépassement", other: "{count} jours de dépassement" },
+    noIndex: "—",
+    short: "Indice {index}, déposé le {deposited}, durée de visa {duration}, {source}",
+    export: {
+      button: "Exporter vers Excel",
+      sheet: "Retours de visa en retard",
+      fileName: "retours-de-visa-en-retard",
+      columns: {
+        document: "Document",
+        workPackage: "Lot",
+        index: "Indice",
+        depositedOn: "Déposé le",
+        reviewDays: "Durée de visa (jours)",
+        source: "Source de la durée",
+        dueOn: "Retour attendu le",
+        daysOver: "Jours de dépassement",
+        awaiting: "Encore attendu de",
+      },
     },
   },
   pmQuestions: {
@@ -3746,6 +3988,331 @@ export const fr: Messages = {
       invalid: "Refusé.",
     },
   },
+  snags: {
+    open: "Réserves de réception",
+    title: "Réserves de réception",
+    intro:
+      "Les réserves que la maîtrise d'œuvre a listées à la réception, importées depuis sa propre feuille, sans modèle. Une personne attribue chaque réserve et enregistre ses états ; les états peuvent ensuite être réécrits dans une copie de la feuille. L'outil n'envoie rien.",
+    empty: "Aucune liste de réserves importée.",
+    none: "Aucune réserve dans cette liste.",
+    count: { one: "{count} réserve", other: "{count} réserves" },
+    show: "Afficher",
+    workPackage: "Lot",
+    noPackage: "Sans lot",
+    notMatched: "{text} (aucun lot de ce code)",
+    all: "Toutes",
+    filters: {
+      toClear: "À lever",
+      awaitingAnswer: "Levées, en attente de la maîtrise d'œuvre",
+      overdue: "En retard",
+      accepted: "Levée acceptée",
+      absent: "Absentes de la dernière liste",
+      all: "Toutes",
+    },
+    states: {
+      open: "Ouverte",
+      cleared: "Levée",
+      accepted: "Levée acceptée",
+      refused: "Levée refusée",
+      reopened: "Rouverte",
+    },
+    actions: {
+      cleared: "Enregistrer la levée",
+      accepted: "Enregistrer l'acceptation",
+      refused: "Enregistrer le refus",
+      reopened: "Rouvrir",
+    },
+    stateOn: "{state} le {date}",
+    location: "Localisation",
+    due: "Échéance",
+    asWritten: "Tel qu'écrit dans la feuille : {text}",
+    overdue: "En retard",
+    absent: "Absente de la dernière liste",
+    row: "Ligne {row} de {file}",
+    assignee: "Attribuée à",
+    nobody: "Personne",
+    assign: "Enregistrer l'attribution",
+    statedOn: "Date",
+    note: "Note (facultative)",
+    record: "Enregistrer",
+    cancel: "Annuler",
+    list: {
+      title: "Dernière liste",
+      summary:
+        "{file}, importée le {date} : {source} lignes sous l'en-tête, {read} lues, {unread} non lues.",
+      unreadTitle: "Lignes non lues",
+      unreadRow: "Ligne {row} : {reason}",
+    },
+    unread: {
+      missingReference: "pas de référence",
+      missingDescription: "pas de description",
+      duplicateReference: "la même référence sur plusieurs lignes",
+      mergedCell: "une cellule fusionnée",
+      unreadableCell: "une cellule dont la valeur ne se lit pas",
+      tooLong: "un texte plus long que ce que l'outil conserve",
+    },
+    import: {
+      title: "Importer une liste de réserves",
+      intro:
+        "Associez les colonnes de la feuille de la maîtrise d'œuvre ; l'association est gardée pour la liste suivante. Une liste importée à nouveau garde les états et les attributions des réserves qu'elle nomme par la même référence.",
+      file: "Feuille de réserves (.xlsx)",
+      sheet: "Onglet",
+      headerRow: "Ligne d'en-tête",
+      fields: {
+        reference: "Référence (obligatoire)",
+        description: "Description (obligatoire)",
+        location: "Localisation",
+        workPackage: "Lot",
+        due: "Échéance",
+        status: "État (réécrit)",
+        statusDate: "Date de l'état (réécrite)",
+      },
+      notMapped: "Non associée",
+      submit: "Importer",
+      done: "{source} lignes sous l'en-tête : {read} lues, {unread} non lues. {added} réserves nouvelles, {carried} retrouvées, {absent} de la liste précédente absentes.",
+    },
+    writeBack: {
+      button: "Réécrire les états dans la feuille",
+      intro:
+        "Une copie de la feuille importée avec l'état et sa date écrits dans les cellules associées de chaque réserve dont l'état a été enregistré ; aucune autre cellule ne change.",
+      noStatus: "L'association de cette liste n'a pas de colonne d'état : rien à réécrire.",
+      done: "{written} états écrits ; {untouched} réserves sans état enregistré laissées telles quelles.",
+      notWritten: "Cellules laissées telles quelles : {cells}",
+      replaced:
+        "Cellules où la feuille disait autre chose, maintenant réécrites : à vérifier avant de renvoyer le fichier : {cells}",
+      replacedCell: "{cell} (avant : « {before} »)",
+    },
+    errors: {
+      forbidden: "Votre rôle ne le permet pas.",
+      state: "Cet état ne suit pas l'état actuel.",
+      counts: "Les lignes lues et non lues ne correspondent pas aux lignes de la feuille.",
+      assignee: "Ce compte ne peut pas porter une réserve de ce lot.",
+      invalid: "Cette valeur n'est pas valide.",
+      unreadable: "Ce fichier ne se lit pas comme un classeur.",
+      unknownSheet: "Cet onglet n'est pas dans le fichier.",
+      layoutChanged:
+        "L'en-tête d'une colonne associée diffère de l'association : associez à nouveau les colonnes.",
+      tooManyRows: "La feuille contient plus de réserves qu'une liste ne peut en tenir.",
+      failed: "Le fichier n'a pas pu être produit. Réessayez.",
+      noStatusColumn: "L'association de cette liste n'a pas de colonne d'état.",
+      fileChanged: "La feuille conservée n'est pas celle qui a été importée.",
+      missingFile: "Choisissez un fichier.",
+      fileTooLarge: "Ce fichier est trop volumineux.",
+      unsupportedFormat: "Ce fichier ne se lit pas comme un classeur.",
+    },
+  },
+  archive: {
+    title: "Archive du projet",
+    intro:
+      "Une archive de tout le projet, à conserver comme preuve : ses fichiers stockés nommés par leur SHA-256, ses lignes et ses registres, ses lignes du journal d'audit et un manifeste. La demande et chaque téléchargement sont inscrits au journal d'audit. Ce n'est pas un format que l'outil réimporte.",
+    request: "Demander une archive",
+    none: "Aucune archive demandée pour l'instant.",
+    requested: "Archive demandée le {date}",
+    rowsPart: "Partie 0 : lignes, registres, journal d'audit et manifeste",
+    filesPart: "Partie {part} : {files} fichiers, {size}, lot {package}",
+    common: "commun au projet",
+    download: "Télécharger la partie {part}",
+    errors: {
+      forbidden:
+        "Seuls le propriétaire du projet et un administrateur du déploiement archivent un projet.",
+      noPart: "Cette archive n'a pas cette partie.",
+      failed: "L'archive n'a pas pu être construite. Réessayez.",
+    },
+    fileName: "archive-projet-{id}-partie-{part}.zip",
+    adminTitle: "Archiver un projet",
+    adminIntro:
+      "En tant qu'administrateur du déploiement, vous pouvez archiver tout projet du déploiement.",
+    chooseProject: "Projet",
+    manifest: {
+      title: "Archive d'un projet",
+      requested:
+        "Demandée le {date} (UTC). Les fichiers sont ceux stockés à cet instant ; les lignes et la piste d'audit sont lues au téléchargement de cette partie.",
+      parts:
+        "Parties : {count}. La partie 0 contient ce manifeste ; les autres contiennent les fichiers.",
+      contentTitle: "Contenu",
+      files:
+        "- files/<SHA-256> : chaque fichier stocké du projet, nommé par son empreinte, avec SHA256SUMS dans chaque partie. part.json liste un fichier illisible ou dont l'empreinte diffère.",
+      rows: "- data/<table>.jsonl : toutes les lignes de chaque table du projet, un objet JSON par ligne. Les noms de colonnes sont les identifiants de la base.",
+      registers:
+        "- registers/*.xlsx : les registres, une feuille par table, avec les mêmes lignes ; une cellule de plus de 32 767 caractères y est coupée, les lignes JSON la contiennent entière.",
+      indicative:
+        "- Un résultat d'une règle ou d'une fonction fondée sur le modèle qu'aucun praticien n'a validée est non validé, résultat indicatif : voir les colonnes validation_status, indicative et displayed_state de displayed_check_result, et le statut de chaque proposition.",
+      auditTitle: "Journal d'audit",
+      audit:
+        "audit/events.jsonl contient les lignes du projet dans la chaîne d'audit, lues après les lignes des tables, jusqu'à la séquence {seq}. L'empreinte de chaque ligne est le SHA-256 de l'empreinte précédente suivie de son contenu, et se vérifie seule. Les rattacher au reste de la chaîne demande la chaîne entière du déploiement (pnpm audit:verify sur le serveur).",
+      anchors:
+        "audit/anchors.jsonl contient les ancres du déploiement inscrites après la première de ces lignes : des têtes de la chaîne entière, que l'archive seule ne prouve pas.",
+      noAnchorFile:
+        "Aucun fichier d'ancres n'a été trouvé sur le serveur : les ancres sont souvent gardées sur une autre machine.",
+      noAnchorAfter:
+        "Le fichier d'ancres du serveur ne contient aucune ancre inscrite après la première de ces lignes : la prochaine ancre les couvrira.",
+      leftOutTitle: "Laissé hors de toute archive",
+      leftOut: {
+        tender:
+          "le dossier de chiffrage (ses fichiers, ses lignes, et leurs lignes dans le journal d'audit et les retours) ;",
+        standards:
+          "le texte d'une norme détenue sous licence (ses fichiers, ses fragments et les passages qui en sont copiés) ;",
+        feedback: "les commentaires écrits avec les retours ;",
+        secrets: "tout réglage ou jeton qui contient un secret ;",
+        deployment:
+          "ce qui relève du déploiement plutôt que du projet (comptes, réglages, envois d'e-mails).",
+      },
+      quotes:
+        "Une réponse, une proposition ou une note écrite par une personne ou proposée par le modèle peut citer un passage qu'elle cite en source, celui d'une norme compris : ce texte est gardé tel qu'il a été écrit.",
+      listsTitle: "Fichiers listés à part",
+      unlisted:
+        "Stockés sous le projet mais nommés par aucune ligne (un dépôt que personne n'a confirmé, par exemple), non inclus : {count}. Ils sont nommés dans manifest.json.",
+      addedAfter:
+        "Nommés par une ligne lue après la demande mais absents de ses fichiers : {count}. Ils sont nommés dans manifest.json ; demandez une nouvelle archive pour les inclure.",
+      tooLarge:
+        "Plus gros qu'une partie, donc non servis par le navigateur : {count}. Ils sont nommés dans manifest.json avec leur SHA-256 ; l'exploitant les copie depuis le stockage du serveur.",
+      notImported: "Cette archive est une preuve à conserver ; l'outil ne la réimporte pas.",
+    },
+  },
+  depositCheck: {
+    title:
+      "Écarts possibles dans la forme des fichiers de cet indice (seulement listés, le dépôt est fait) :",
+    none: {
+      one: "{count} fichier de cet indice lu : code et indice trouvés tels que le registre les indique.",
+      other:
+        "{count} fichiers de cet indice lus : code et indice trouvés tels que le registre les indique.",
+    },
+    noFile: "Aucun fichier n'est joint à cet indice.",
+    notRead:
+      "{file} : son texte n'a pas pu être lu (scan, fichier protégé ou format sans texte), vérifiez vous-même son cartouche.",
+    failed:
+      "Le dépôt est enregistré ; ses fichiers n'ont pas pu être vérifiés. Vérifiez vous-même leurs noms et leurs cartouches.",
+    fileName: {
+      codeMissing: "{file} : le nom du fichier ne contient pas le code {code}.",
+      indexMissing: "{file} : le nom du fichier ne contient aucun indice ({index} attendu).",
+      indexDiffers:
+        "{file} : le nom du fichier porte l'indice {found}, le registre attend {index}.",
+    },
+    titleBlock: {
+      codeMissing: "{file} : le code {code} n'a pas été trouvé dans le texte du fichier.",
+      indexMissing: "{file} : aucun indice trouvé dans le texte du fichier ({index} attendu).",
+      indexDiffers:
+        "{file} : le texte du fichier porte l'indice {found}, le registre attend {index}.",
+    },
+    unchecked: {
+      one: "{count} autre fichier n'a pas été vérifié (seuls les 30 premiers le sont).",
+      other: "{count} autres fichiers n'ont pas été vérifiés (seuls les 30 premiers le sont).",
+    },
+    neverBlocks:
+      "Ce contrôle lit seulement les noms des fichiers et leur texte ; il ne refuse jamais un dépôt.",
+  },
+  transmittal: {
+    title: "Bordereau d'envoi",
+    intro:
+      "Cochez les indices déposés à lister sur un bordereau. Vous envoyez vous-même le bordereau et les fichiers : l'outil n'envoie rien.",
+    empty: "Aucun indice n'a encore été déposé.",
+    failed: "Les indices déposés ou le bordereau n'ont pas pu être lus. Réessayez.",
+    tooMany: "500 indices au plus sur un bordereau : cochez-en moins.",
+    line: "{code} {title}, indice {index}, déposé le {date}, fichiers : {files}",
+    button: {
+      one: "Télécharger le bordereau ({count} indice)",
+      other: "Télécharger le bordereau ({count} indices)",
+    },
+    errors: {
+      notDeposited:
+        "Un des indices cochés n'est plus déposé. Rechargez la page et cochez de nouveau.",
+    },
+    sheet: "Bordereau",
+    fileName: "bordereau-envoi",
+    columns: {
+      code: "Code",
+      title: "Titre",
+      index: "Indice",
+      date: "Déposé le",
+      files: "Fichiers",
+    },
+  },
+  approvalForm: {
+    open: "Demande d'agrément",
+    title: "Formulaire de demande d'agrément",
+    intro:
+      "Le formulaire du maître d'œuvre pour une fiche technique, rempli depuis la comparaison avec le marché. Chaque ligne proposée est à valider avec votre propre texte, ou à écarter : seules les lignes validées sont écrites, et rien d'autre du formulaire ne change. L'outil ne remplit aucune case d'avis.",
+    noTemplate:
+      "Le formulaire du projet n'est pas encore cartographié : un administrateur ou un gestionnaire des modifications le fait une fois.",
+    toComparison: "Voir la comparaison de cette fiche",
+    lines: "Lignes du formulaire",
+    noLines:
+      "Aucune ligne à proposer : comparez d'abord la fiche, ou aucune exigence ne la concerne.",
+    validate: "Valider cette ligne",
+    drop: "Écarter cette ligne",
+    statuses: {
+      toDecide: "À décider",
+      validated: "Validée",
+      dropped: "Écartée",
+      verdictWords: "Contient un mot de verdict",
+    },
+    cells: {
+      designation: "Désignation",
+      makeModel: "Marque et modèle",
+      reference: "Notre référence (cellule)",
+    },
+    columns: {
+      article: "Article du marché",
+      required: "Caractéristique demandée",
+      proposed: "Caractéristique proposée",
+      difference: "Écart",
+    },
+    template: {
+      title: "Cartographier le formulaire du projet",
+      intro:
+        "Donnez le formulaire vierge, la feuille, les cellules de l'en-tête et les colonnes des lignes entre leur première et leur dernière ligne. L'en-tête de chaque colonne est lu sur la ligne au-dessus de la première.",
+      change: "Cartographier à nouveau le formulaire",
+      file: "Formulaire vierge (.xlsx)",
+      sheet: "Feuille",
+      firstRow: "Première ligne",
+      lastRow: "Dernière ligne",
+      save: "Enregistrer la cartographie",
+      saved: "Cartographie enregistrée.",
+    },
+    request: {
+      title: "Informations de la fiche",
+      save: "Enregistrer les informations",
+      saved: "Informations enregistrées",
+    },
+    export: {
+      title: "Remplir le formulaire",
+      intro:
+        "Donnez le formulaire vierge : les lignes validées et les informations y sont écrites, et vous le téléchargez. L'outil n'envoie rien.",
+      file: "Formulaire vierge (.xlsx)",
+      button: "Remplir et télécharger",
+    },
+    errors: {
+      invalid: "Enregistrement impossible : vérifiez les valeurs.",
+      forbidden: "Votre rôle ne le permet pas.",
+      notALine: "Cette ligne ne fait plus partie du formulaire : rechargez la page.",
+      stale: "L'exigence de cette ligne a été décidée à nouveau : comparez à nouveau la fiche.",
+      missingText: "Une ligne validée demande l'article et la caractéristique demandée.",
+      verdictWords:
+        "Une ligne ou une information contient un mot de verdict : écrivez-la sans verdict.",
+      cellInLines: "Une cellule d'en-tête est dans la zone des lignes : choisissez-en une autre.",
+      unknownSheet: "Cette feuille n'est pas dans le formulaire.",
+      headerMissing:
+        "Une colonne cartographiée n'a pas d'en-tête sur la ligne au-dessus de la première.",
+      verdictHeader:
+        "Une colonne ou une cellule cartographiée demande un verdict ou un avis : l'outil ne la remplit jamais.",
+      unreadable: "Ce fichier ne se lit pas comme un classeur Excel.",
+      missingFile: "Choisissez un fichier.",
+      fileTooLarge: "Ce fichier est trop volumineux.",
+      unsupportedFormat: "Ce fichier n'est pas un classeur Excel.",
+      noTemplate: "Cartographiez d'abord le formulaire du projet.",
+      noRequest: "Enregistrez d'abord les informations de la fiche.",
+      layoutChanged:
+        "Ce formulaire n'a pas la feuille ou les en-têtes cartographiés : cartographiez-le à nouveau.",
+      noLines: "Aucune ligne validée : rien à écrire.",
+      linesUnread:
+        "Lignes validées dans des lots que vous ne lisez pas : {count}. Une personne qui y a accès remplit le formulaire.",
+      linesOutdated:
+        "Lignes validées que la comparaison ne montre plus : {count}. Décidez à nouveau les lignes.",
+      formTooShort: "Le formulaire compte {count} lignes, moins que les lignes validées.",
+      cellsNotEmpty:
+        "Des cellules du formulaire sont déjà remplies : utilisez un formulaire vierge.",
+    },
+  },
   datasheets: {
     open: "Fiches techniques",
     title: "Fiches techniques comparées au marché",
@@ -3877,6 +4444,7 @@ export const fr: Messages = {
       duration_calibration: "Durées calibrées",
       interface_proposal: "Points d'interface proposés",
       note_inventory: "Inventaire des notes de calcul",
+      note_carry_over: "Lignes de notes de calcul reprises à l'indice suivant",
       piece_classification: "Classement des pièces importées",
       precedence: "Primauté décidée par la règle",
       requirement_proposal: "Exigences proposées",
@@ -3884,6 +4452,8 @@ export const fr: Messages = {
       lighting_reconciliation: "Rapprochement de l'éclairage de sécurité",
       fire_detection_reconciliation: "Rapprochement du SSI",
       sprinkler_reconciliation: "Rapprochement des installations sprinkler",
+      trade_loads_reconciliation: "Puissances électriques rapprochées entre lots",
+      trade_points_reconciliation: "Liste de points rapprochée de la liste des équipements",
       tag_reading: "Repères lus sur un plan",
       remark_sort: "Tri proposé des remarques retournées",
       baseline_cctp_dpgf: "Revue de la base marché : articles du CCTP face aux lignes de la DPGF",
@@ -3921,6 +4491,8 @@ export const fr: Messages = {
       checks: "Vérifications",
       interfaces: "Points d'interface",
       pmQuestions: "Questions au maître d'œuvre",
+      supplies: "Approvisionnements longs",
+      snags: "Réserves de réception",
     },
     figures: {
       title: "Par lot",
@@ -3931,6 +4503,7 @@ export const fr: Messages = {
       documents_in_progress: "En cours",
       documents_validated: "Validés",
       documents_late: "En retard",
+      documents_review_overdue: "Retour de visa en retard (maître d'œuvre)",
       remarks_open: "Ouvertes",
       remarks_overdue: "En retard",
       remarks_due_soon: "À rendre bientôt",
@@ -3949,6 +4522,11 @@ export const fr: Messages = {
         "Réponse modifiant le marché, sans fiche modificative",
       pm_questions_waiting: "En attente de réponse",
       pm_questions_overdue: "En retard",
+      supplies_order_late: "Date limite de commande dépassée, non commandé",
+      supplies_to_order_soon: "À commander bientôt, fiche technique non approuvée",
+      snags_to_clear: "À lever",
+      snags_awaiting_answer: "Levées, en attente de la maîtrise d'œuvre",
+      snags_overdue: "En retard",
     },
     alerts: {
       title: "Alertes",
@@ -3957,6 +4535,7 @@ export const fr: Messages = {
       kind: "Alerte",
       kinds: {
         late_document: "Document en retard",
+        review_overdue: "Retour de visa en retard (maître d'œuvre)",
         overdue_remark: "Remarque en retard",
         overdue_interface: "Point d'interface en retard",
         raised_again_after_closed: "Relevée à nouveau après clôture",
@@ -3965,11 +4544,12 @@ export const fr: Messages = {
         retroactive_change_order: "Fiche modificative rétroactive",
         due_date_proposed: "Échéance recalculée proposée",
         out_of_scope_without_change_order: "Hors marché signalé sans fiche modificative",
+        supply_order_late: "Date limite de commande dépassée, non commandé",
       },
     },
     settings: {
       title: "Fenêtres de ce projet",
-      dueSoonDays: "Remarques à rendre sous (jours)",
+      dueSoonDays: "Fenêtre « bientôt », remarques et approvisionnements (jours)",
       outOfScopeDays: "Alerte hors marché après (jours)",
       save: "Enregistrer",
       errors: {
@@ -4324,6 +4904,45 @@ export const fr: Messages = {
       proposed:
         "Proposée par l'outil à partir de la clause : vérifiez chaque ligne et son rapprochement.",
     },
+  },
+  reviewers: {
+    open: "Viseurs",
+    title: "Viseurs",
+    intro:
+      "Les personnes et organismes qui rendent leur propre avis sur nos documents, chacun avec ses codes de visa. Chaque fichier retourné nomme son viseur ; l'outil ne donne à aucun avis plus de poids qu'à un autre et ne dit rien de ce qu'il engage.",
+    forbidden: "Les viseurs sont lus par les membres de notre côté seulement.",
+    empty:
+      "Aucun viseur pour l'instant : les fichiers retournés se lisent « viseur non renseigné ».",
+    label: "Nom",
+    kind: "Type",
+    kinds: {
+      project_manager: "Maîtrise d'œuvre",
+      technical_inspector: "Contrôleur technique",
+      architect: "Architecte",
+      fire_safety_coordinator: "Coordinateur SSI",
+      client_adviser: "Assistant à maîtrise d'ouvrage",
+      other: "Autre",
+    },
+    expected: "Chaque indice déposé à partir de maintenant attend le retour de ce viseur",
+    expectedBadge: "Attendu à chaque indice",
+    withdrawnBadge: "Retiré",
+    edit: "Modifier",
+    save: "Enregistrer",
+    add: "Ajouter le viseur",
+    withdraw: "Retirer",
+    restore: "Remettre",
+    codesOf: "Codes de",
+    projectTable: "La table propre au projet (viseur non renseigné)",
+    startFromProject: "Partir de la table du projet pour ce viseur",
+    ofFile: "Viseur du fichier",
+    ofFiles: "Viseur de ces fichiers",
+    notRecorded: "Viseur non renseigné",
+    choose: "Choisir le viseur",
+    filter: "Viseur",
+    all: "Tous les viseurs",
+    steeringScope:
+      "Le filtre porte sur les documents, les remarques, les retours en retard et les refus ; les autres chiffres ne dépendent pas d'un viseur.",
+    awaiting: "Encore attendu de : {reviewers}",
   },
   refusals: {
     open: "Refus",
@@ -5075,6 +5694,80 @@ export const fr: Messages = {
       "Ce nombre peut se lire de deux façons : le point ou la virgule est une marque décimale, ou bien il sépare les milliers. Choisissez la valeur que la note veut dire :",
     readAs: "Valider {value} {unit}",
     rounded: "Enregistré dans le classeur avec plus de 12 décimales : arrondi à 12.",
+    carriedFrom: "reprise de l'indice {index}",
+    carry: {
+      open: "Reprendre de l'indice {index}",
+      openAny: "Reprendre de l'indice précédent",
+      close: "Fermer",
+      loading: "Lecture des deux indices\u2026",
+      none: "Rien à reprendre : l'indice précédent n'a pas une seule note avec des lignes validées, ou ce fichier n'est pas le seul fichier de son indice.",
+      intro:
+        "Les lignes décidées de l'indice {index} ont été cherchées dans cette note, sans modèle. Rien n'est repris sans votre confirmation, et chaque vérification est recalculée par le moteur, jamais copiée.",
+      caution: "Une ligne inchangée peut reposer sur une hypothèse modifiée ailleurs dans la note.",
+      pending: {
+        one: "{count} ligne de l'indice précédent reste à reprendre ou à qualifier : la note ne quitte pas la vérification interne d'ici là.",
+        other:
+          "{count} lignes de l'indice précédent restent à reprendre ou à qualifier : la note ne quitte pas la vérification interne d'ici là.",
+      },
+      unchanged: "Inchangées",
+      unchangedNone: "Aucune ligne trouvée inchangée.",
+      selectAll: "Tout sélectionner",
+      carry: "Reprendre la sélection ({count})",
+      overlaps:
+        "Une proposition de cet indice recoupe cette ligne : rejetez-la si c'est la même valeur.",
+      onProposal: "La proposition de cet indice sur ce passage est décidée avec elle.",
+      changed: "Modifiées",
+      changedLine: "{quantity} : {before} à l'indice {index}, {after} ici",
+      readsTwoWays: "se lit de deux façons ici",
+      found: "Retrouvée : la ligne de cet indice",
+      proposeHere: "Proposer cette valeur ici",
+      repeated: "Trouvées plusieurs fois",
+      byHand: "Non retrouvées dans la lecture de l'indice précédent",
+      gone: "Absentes de cet indice",
+      byHandIntro: "Retrouvez ces lignes à la main, ou indiquez que l'auteur les a retirées.",
+      withdrawn: "Retirée par l'auteur",
+      foundAs: "Retrouvée comme",
+      choose: "Choisir une ligne de cet indice",
+      record: "Enregistrer",
+      added: "Nouvelles dans cet indice",
+      addedNone: "Aucune ligne nouvelle.",
+      checks: "Vérifications de l'indice précédent",
+      checksNone: "L'indice précédent n'a aucune vérification.",
+      setUp: "Remettre en place et recalculer",
+      setUpDone: "Remise en place sur cet indice",
+      checkReasons: {
+        set_up: "Remise en place sur cet indice.",
+        not_computed: "Son résultat n'a pas été calculé par le moteur : elle reste à revalider.",
+        stale:
+          "Son exigence ou sa règle a changé, ou une valeur a été revalidée : elle reste à revalider.",
+        other_package: "Son exigence est dans un autre lot : elle reste à revalider.",
+        input_by_hand: "Une entrée a été saisie à la main : elle reste à revalider.",
+        input_not_carried: "La ligne d'une entrée n'est pas encore reprise.",
+        input_changed: "La ligne d'une entrée a changé à cet indice : elle reste à revalider.",
+        not_reproducible:
+          "Elle ne peut pas être rouverte depuis ses lignes : mettez-la en place sur l'écran des vérifications.",
+        not_of_note: "Pas une vérification de l'indice précédent.",
+      },
+      errors: {
+        noEarlier: "Refusé : cette note n'a pas une seule note à son indice précédent.",
+        notUnchanged:
+          "Refusé : une ligne sélectionnée n'est plus trouvée inchangée. Reprenez les listes.",
+        stale: "Une ligne de l'indice précédent a changé entre-temps : reprenez les listes.",
+        alreadyCarried: "Refusé : une ligne est déjà reprise.",
+        ambiguous: "Refusé : une valeur se lit de deux façons à cet indice.",
+        notCurrent: "Refusé : cette note n'est plus le fichier en vigueur de son indice.",
+        notEligible: "Refusé : cette vérification ne peut plus être remise en place.",
+        decided: "Refusé : une ligne de cet indice sur ce passage est déjà décidée.",
+        citation: "Refusé : le passage n'est pas une citation exacte de cette note.",
+        forbidden:
+          "Seule une personne de notre côté, avec un rôle de producteur ou de vérificateur, fait cela.",
+        invalid: "Refusé.",
+        unread:
+          "Les deux indices n'ont pas pu être lus : rien n'a été repris. Réessayez, ou prévenez un administrateur.",
+        notRun:
+          "La vérification est remise en place, mais le moteur n'a pas pu la calculer : lancez-la depuis l'écran des vérifications.",
+      },
+    },
   },
   assistant: {
     open: "Assistant",
@@ -5234,6 +5927,9 @@ export const fr: Messages = {
       remarks_due_soon: "Remarques à échéance proche (fenêtre de chaque projet)",
       interfaces_overdue: "Éléments d'interface en retard",
       pm_questions_overdue: "Questions au maître d'œuvre en retard",
+      snags_overdue: "Réserves de réception en retard",
+      supplies_to_order_soon:
+        "Approvisionnements à commander bientôt, fiche technique non approuvée (fenêtre de chaque projet)",
     },
   },
   library: {
@@ -6165,6 +6861,34 @@ export const fr: Messages = {
     invitation: {
       subject: "Invitation à un projet sur AxiomRivet",
       body: "Bonjour,\n\n{inviter} vous invite à rejoindre un projet sur AxiomRivet.\n\nOuvrez ce lien pour accepter l'invitation :\n{link}\n\nLe lien sert une fois et expire le {expires}. Si vous n'attendiez pas cette invitation, ignorez cet e-mail.\n",
+    },
+    events: {
+      subject: {
+        one: "AxiomRivet : {count} nouvel événement dans vos projets",
+        other: "AxiomRivet : {count} nouveaux événements dans vos projets",
+      },
+      intro: {
+        one: "Bonjour,\n\nIl y a {count} nouvel événement dans les projets auxquels vous participez. Chaque lien ouvre l'écran où il se trouve. Ce courriel ne contient aucun contenu de document.",
+        other:
+          "Bonjour,\n\nIl y a {count} nouveaux événements dans les projets auxquels vous participez. Chaque lien ouvre l'écran où ils se trouvent. Ce courriel ne contient aucun contenu de document.",
+      },
+      project: "Projet {n} sur {total} :",
+      line: "- {label} : {count}\n  {link}",
+      footer:
+        "Pour choisir les événements qui vous envoient un courriel, ouvrez vos réglages : {link}",
+      kinds: {
+        order_sent: "Commandes qui vous sont envoyées",
+        index_returned: "Indices qui vous sont retournés",
+        rework_sent: "Lots de reprises qui vous sont envoyés",
+        question_asked: "Questions qui vous sont posées",
+        question_answered: "Réponses à vos questions",
+        question_closed: "Questions closes",
+        index_deposited: "Indices déposés par un bureau d'études",
+        order_acknowledged: "Commandes dont un bureau d'études a accusé réception",
+        clause_decided: "Clauses d'heures tranchées par un bureau d'études",
+        party_question_asked: "Questions posées par un bureau d'études",
+        party_question_answered: "Réponses d'un bureau d'études",
+      },
     },
     digest: {
       subject: "AxiomRivet : ce qui demande votre attention, {date}",

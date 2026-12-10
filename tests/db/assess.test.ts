@@ -890,7 +890,8 @@ describe("database checks", () => {
   const record = (
     db: Db,
     commentId: string,
-    extra: Partial<Parameters<Db["rpc"]>[1]> & Record<string, unknown>,
+    // Any extra argument of record_assessment; the call is cast below.
+    extra: Record<string, unknown>,
   ) =>
     db.rpc("record_assessment", {
       p_comment_id: commentId,

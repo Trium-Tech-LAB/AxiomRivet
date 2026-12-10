@@ -1,6 +1,7 @@
 import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
+import { ProjectArchiveChoice } from "@/components/archive/ProjectArchive";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { OwnershipTransferChoice } from "@/components/workflow/OwnershipTransfer";
@@ -114,6 +115,17 @@ function AccountsPage() {
               <p className="text-sm text-muted-foreground">{t("ownership.noProject")}</p>
             ) : (
               <OwnershipTransferChoice projects={loaded.projects} />
+            )}
+          </section>
+          <section aria-labelledby="archive-admin-title" className="flex flex-col gap-3">
+            <h2 id="archive-admin-title" className="text-lg font-semibold">
+              {t("archive.adminTitle")}
+            </h2>
+            <p className="text-sm text-muted-foreground">{t("archive.adminIntro")}</p>
+            {loaded.projects.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("ownership.noProject")}</p>
+            ) : (
+              <ProjectArchiveChoice projects={loaded.projects} />
             )}
           </section>
         </>

@@ -3,13 +3,22 @@ import type { ChangeOrderStatus } from "../change-orders/change-orders";
 import type { Database } from "../database.types";
 import { readFollowUp } from "../follow-up/follow-up.server";
 import { readInterfaces } from "../interfaces/interfaces.server";
+import {
+  awaitedReviewers,
+  lateReturnsOf,
+  readReviewersOfReturns,
+} from "../late-returns/late-returns.server";
 import { readPmQuestions } from "../pm-questions/pm-questions.server";
 import { changesContractWithoutOrder, isWaiting } from "../pm-questions/state";
 import { readQuestions } from "../questions/questions.server";
 import { countQuestions } from "../questions/state";
 import { readRefusals } from "../refusals/refusals.server";
 import { parisToday, statusOf } from "../register/rank";
-import { readRegister } from "../register/register.server";
+import { readCalibration, readRegister } from "../register/register.server";
+import { keptByReviewer, NOT_RECORDED, type ReviewerFilter } from "../reviewers/reviewers";
+import { readReviewers } from "../reviewers/reviewers.server";
+import { readSnags } from "../snags/snags.server";
+import { readSupplies } from "../supplies/supplies.server";
 import { all, allIn } from "../tags/tags.server";
 import {
   type ChangeOrderIn,
@@ -44,10 +53,14 @@ export async function readSteeringInput(
   supabase: Client,
   projectId: string,
   today = parisToday(),
+  /** R99: only the documents, remarks and late returns of that reviewer's files. */
+  reviewer?: ReviewerFilter,
 ): Promise<SteeringInput | null> {
   const level = must(await supabase.rpc("access_level", { p_project_id: projectId }));
   if (level !== "full" && level !== "limited") return null;
-  const [setting, register, followUp, outOfScope, links, orders, statuses, amendments] =
+  // R95: one calibration read serves the register and the review durations of late returns.
+  const calibration = readCalibration(supabase, projectId);
+  const [setting, registerRead, followUp, outOfScope, links, orders, statuses, amendments] =
     await Promise.all([
       supabase
         .from("steering_setting")
@@ -56,7 +69,7 @@ export async function readSteeringInput(
         .order("seq", { ascending: false })
         .limit(1)
         .maybeSingle(),
-      readRegister(supabase, projectId),
+      readRegister(supabase, projectId, calibration),
       readFollowUp(supabase, projectId),
       all((from, to) =>
         supabase
@@ -106,8 +119,32 @@ export async function readSteeringInput(
     ]);
   const settings = must(setting);
 
+  // R99: the expected reviewers that have not returned an index count it as awaited (R95).
+  const reviewersRead = readReviewersOfReturns(supabase, projectId);
+  reviewersRead.catch(() => undefined);
+  // R99: a reviewer filter keeps the entries with a file of that reviewer (any index) and the
+  // remarks of its files; the other lists of the view are not about a reviewer.
+  const files = reviewer ? (await reviewersRead).files : null;
+  const register = files
+    ? registerRead.filter((r) => keptByReviewer(files.ofCode.get(r.code), reviewer))
+    : registerRead;
+  // A late return still awaited from the filtered reviewer is about that reviewer even when it
+  // never returned a file of the entry: those entries stay in the late returns list.
+  const awaited =
+    reviewer && reviewer !== NOT_RECORDED ? awaitedReviewers(await reviewersRead) : null;
+  const lateRegister = awaited
+    ? registerRead.filter(
+        (r) =>
+          keptByReviewer(files?.ofCode.get(r.code), reviewer) ||
+          awaited(r).some((x) => x.id === reviewer),
+      )
+    : register;
+  const followRemarks = files
+    ? followUp.remarks.filter((r) => keptByReviewer(files.ofFile.get(r.documentId), reviewer))
+    : followUp.remarks;
+
   // Remarks: the follow-up as its screen reads it.
-  const remarkOf = new Map(followUp.remarks.map((r) => [r.id, r]));
+  const remarkOf = new Map(followRemarks.map((r) => [r.id, r]));
   // The latest row of each (remark, change order) pair is the current link.
   const linked = new Map<string, boolean>();
   for (const l of links) linked.set(`${l.comment_id}:${l.document_id}`, l.linked);
@@ -220,11 +257,22 @@ export async function readSteeringInput(
     }),
   );
 
+  // R98: the supplies of the equipment the reader reads (none for a limited account outside the
+  // packages, the policies return no row), with the register and calibration already read; read
+  // beside the interface items and the questions.
+  const suppliesRead = calibration.then((c) =>
+    readSupplies(supabase, projectId, { register: registerRead, calibration: c }),
+  );
+  // Awaited below; a handler now keeps a failure from being reported as unhandled meanwhile.
+  suppliesRead.catch(() => undefined);
   // Interface items: validated ones, open until their latest status is `done`.
   const interfaces = await readInterfaces(supabase, projectId);
   // R94: the questions to the project manager the reader reads (none for an account without a
   // role that raises them: the policies return no row).
   const pmQuestions = await readPmQuestions(supabase, projectId, today);
+  const supplies = await suppliesRead;
+  // R104: the snags the reader reads (none for a design office: the policies return no row).
+  const snags = await readSnags(supabase, projectId);
 
   return {
     today,
@@ -238,7 +286,8 @@ export async function readSteeringInput(
       status: statusOf(r),
       plannedOn: r.plannedOn,
     })),
-    remarks: followUp.remarks.map((r) => ({
+    lateReturns: lateReturnsOf(lateRegister, await calibration, today, await reviewersRead).overdue,
+    remarks: followRemarks.map((r) => ({
       id: r.id,
       text: r.text,
       workPackageId: r.workPackageId,
@@ -280,6 +329,16 @@ export async function readSteeringInput(
       waiting: isWaiting(q.status),
       dueOn: q.dueOn,
       changesContractWithoutOrder: changesContractWithoutOrder(q),
+    })),
+    supplies,
+    snags: snags.map((s) => ({
+      id: s.id,
+      reference: s.reference,
+      description: s.description,
+      workPackageId: s.workPackageId,
+      state: s.state,
+      dueOn: s.dueOn,
+      inLatestList: s.inLatestList,
     })),
   };
 }
@@ -402,8 +461,13 @@ async function readHours(supabase: Client, projectId: string) {
 }
 
 /** The steering view as the screen shows it, or `null` for an account that reads none. */
-export async function readSteering(supabase: Client, projectId: string, today = parisToday()) {
-  const input = await readSteeringInput(supabase, projectId, today);
+export async function readSteering(
+  supabase: Client,
+  projectId: string,
+  today = parisToday(),
+  reviewer?: ReviewerFilter,
+) {
+  const input = await readSteeringInput(supabase, projectId, today, reviewer);
   if (!input) return null;
   const [access, packages, parties, roles, owner, notes, refusals, hours] = await Promise.all([
     supabase.rpc("my_access", { p_project_id: projectId }),
@@ -439,9 +503,13 @@ export async function readSteering(supabase: Client, projectId: string, today = 
     lists: steeringLists(input),
     alerts: steeringAlerts(input),
     coverage: coverageRows(notes),
-    refusals: refusalCounts(refusals),
+    refusals: refusalCounts(
+      reviewer ? refusals.filter((r) => keptByReviewer(r.reviewerKey, reviewer)) : refusals,
+    ),
     hours,
     questions,
+    // R99: the reviewers the view filters by (our members only read them).
+    reviewers: await readReviewers(supabase, projectId),
   };
 }
 

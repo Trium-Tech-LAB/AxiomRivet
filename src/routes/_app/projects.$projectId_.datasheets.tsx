@@ -1,4 +1,4 @@
-import { createFileRoute, useHydrated, useNavigate, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, useHydrated, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
 import { z } from "zod";
@@ -54,6 +54,7 @@ function Datasheets() {
   const errorText = useErrorText();
   const { documents, document, comparison, roles, deliverables, fireSafety } =
     Route.useLoaderData();
+  const { projectId } = Route.useParams();
   const navigate = useNavigate({ from: Route.fullPath });
   const run = useServerFn(runDatasheetComparison);
   const [pending, setPending] = useState(false);
@@ -105,6 +106,16 @@ function Datasheets() {
             </Button>
           )}
         </div>
+      )}
+      {document && (
+        <Link
+          to="/projects/$projectId/approval-form"
+          params={{ projectId }}
+          search={{ document: document.id }}
+          className="text-sm text-link hover:underline"
+        >
+          {t("approvalForm.open")}
+        </Link>
       )}
       {document && fireSafety && (
         <FireSafetyMarking

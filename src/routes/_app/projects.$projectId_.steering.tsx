@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useHydrated, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
+import { ReviewerFilter } from "@/components/reviewers/ReviewerFilter";
 import { ItemLink } from "@/components/steering/ItemLink";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,7 @@ import { useLocale, useT } from "@/i18n";
 import { revalidationReason } from "@/lib/checks/revalidation";
 import { QUESTION_FILTERS } from "@/lib/questions/state";
 import type { RefusalFilter } from "@/lib/refusals/list";
+import { reviewerFilterSchema } from "@/lib/reviewers/reviewers";
 import {
   ALERTS,
   type AlertKind,
@@ -24,6 +26,7 @@ import {
   type Figure,
   itemsIn,
   NO_PACKAGE,
+  type ReviewLine,
 } from "@/lib/steering/build";
 import { getSteering, setSteeringSettingFn } from "@/lib/steering/steering";
 import { cn } from "@/lib/utils";
@@ -35,6 +38,7 @@ type Search = {
   row?: string;
   alert?: AlertKind;
   awp?: string;
+  reviewer?: string;
 };
 const TOTAL = "all";
 
@@ -49,8 +53,13 @@ export const Route = createFileRoute("/_app/projects/$projectId_/steering")({
     ...(ALERTS.includes(search.alert as AlertKind) && typeof search.awp === "string"
       ? { alert: search.alert as AlertKind, awp: search.awp }
       : {}),
+    ...(reviewerFilterSchema.safeParse(search.reviewer).success
+      ? { reviewer: search.reviewer as string }
+      : {}),
   }),
-  loader: ({ params }) => getSteering({ data: { projectId: params.projectId } }),
+  loaderDeps: ({ search }) => ({ reviewer: search.reviewer }),
+  loader: ({ params, deps }) =>
+    getSteering({ data: { projectId: params.projectId, reviewer: deps.reviewer } }),
   component: SteeringPage,
 });
 
@@ -62,17 +71,28 @@ function useFigureLabel() {
   return (f: Figure, days: number) =>
     f === "remarks_due_soon"
       ? t.plural("steering.dueSoon", days)
-      : t(`steering.figures.${f}` as `steering.figures.${Exclude<Figure, "remarks_due_soon">}`);
+      : f === "supplies_to_order_soon"
+        ? t.plural("supplies.lists.to_order_soon_days", days)
+        : t(`steering.figures.${f}` as `steering.figures.${Exclude<Figure, "remarks_due_soon">}`);
 }
 
 function SteeringPage() {
   const t = useT();
   const data = Route.useLoaderData();
+  const search = Route.useSearch();
   return (
     <section className="mx-auto flex max-w-6xl flex-col gap-8 px-6 pt-2 pb-10">
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">{t("steering.title")}</h1>
         {data.allowed && <p className="text-sm text-muted-foreground">{t("steering.intro")}</p>}
+        {data.allowed && data.reviewers.length > 0 && (
+          <div className="flex flex-wrap items-center gap-3">
+            <ReviewerFilter reviewers={data.reviewers} value={search.reviewer} />
+            {search.reviewer && (
+              <span className="text-xs text-muted-foreground">{t("reviewers.steeringScope")}</span>
+            )}
+          </div>
+        )}
       </div>
       {!data.allowed ? (
         <p className="text-sm">{t("steering.forbidden")}</p>
@@ -204,6 +224,7 @@ function Alerts({ data }: { data: Data }) {
                           {revalidationReason(t, a.detail)}
                         </span>
                       )}
+                      {a.review && <ReviewDetail review={a.review} />}
                     </li>
                   )),
               )}
@@ -299,6 +320,7 @@ function Figures({ data }: { data: Data }) {
                   {i.detail && (
                     <span className="text-muted-foreground">{revalidationReason(t, i.detail)}</span>
                   )}
+                  {i.review && <ReviewDetail review={i.review} />}
                 </li>
               ))}
             </ul>
@@ -306,6 +328,28 @@ function Figures({ data }: { data: Data }) {
         </section>
       )}
     </section>
+  );
+}
+
+/** R95: the days of a late review return, and where its review duration comes from. */
+function ReviewDetail({ review: r }: { review: ReviewLine }) {
+  const t = useT();
+  const date = new Intl.DateTimeFormat(useLocale(), { dateStyle: "short", timeZone: "UTC" });
+  return (
+    <span className="text-muted-foreground" data-testid="review-detail">
+      {[
+        t("lateReturns.short", {
+          index: r.index ?? t("lateReturns.noIndex"),
+          deposited: r.depositedOn ? date.format(new Date(`${r.depositedOn}T00:00:00Z`)) : "",
+          duration: t.plural("lateReturns.duration", r.reviewDays),
+          source: t(`lateReturns.sources.${r.source}`),
+        }),
+        t.plural("lateReturns.daysOver", r.daysOver),
+        r.indicative ? t("lateReturns.indicative") : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")}
+    </span>
   );
 }
 

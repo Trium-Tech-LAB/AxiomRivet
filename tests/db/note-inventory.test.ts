@@ -615,6 +615,20 @@ describe("calculation note inventory (R19)", () => {
     );
     ok(await checker.db.rpc("decide_note_item", { p_revises_id: rowId, p_status: "rejected" }));
     expect(await coverage(doc.revised)).toMatchObject({ examined: 1, without_item: 0 });
+    // Index B is another note than A: each validated line of A is given a word, withdrawn by
+    // its author, before B can leave internal checking (R96).
+    const earlier = ok(
+      await checker.db.rpc("note_carry_sources", { p_document_id: doc.revised }),
+    ).filter((s) => !s.carried_item_id && !s.word);
+    expect(earlier.length).toBeGreaterThan(0);
+    for (const itemId of new Set(earlier.map((s) => s.item_id)))
+      ok(
+        await checker.db.rpc("record_note_carry_word", {
+          p_document_id: doc.revised,
+          p_earlier_item_id: itemId,
+          p_word: "withdrawn",
+        }),
+      );
     expect(code(await event(checker.db, entry.internal, "verified"))).toBe("AR115");
     // A reason of blanks is no reason.
     expect(code(await event(checker.db, entry.internal, "verified", { reason: "\t\u00a0 " }))).toBe(
@@ -704,11 +718,13 @@ describe("calculation note inventory (R19)", () => {
     // revised, are counted under their index: they hold its approval, not the one of index B.
     const earlier = await states(approver.db);
     expect(earlier.map((s) => s.index_label)).toEqual(earlier.map(() => "A"));
+    // Both checks of A: the run on the superseded note recorded no result (R96), so the
+    // velocity check stays to run again beside the pressure check.
     expect(earlier).toContainEqual({
       index_label: "A",
       state: "to_revalidate",
-      checks: 1,
-      blocking: 1,
+      checks: 2,
+      blocking: 2,
     });
     const left = earlier.reduce((sum, s) => sum + s.blocking, 0);
     const read = await readEntry(approver.db, entry.internal);

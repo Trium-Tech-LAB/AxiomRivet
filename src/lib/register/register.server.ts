@@ -9,6 +9,7 @@ import {
   type CommentSource,
   IndexNotOpenError,
   importCommentFile,
+  ReviewerNotOfferedError,
 } from "../comments/import.server";
 import { readCodeCell } from "../comments/mapping.server";
 import { cellText, headerRowOf, loadWorkbook } from "../comments/xlsx";
@@ -28,6 +29,7 @@ import {
   type Resolved,
   type ResolvedValue,
 } from "./calibration";
+import { REGISTER_KINDS } from "./kinds";
 import { placedLabel } from "./placed";
 import {
   type Durations,
@@ -73,6 +75,7 @@ const toRow = (
   derivedStatus: (s.derived_status ?? "to_do") as Status,
   derivedReason: (s.derived_reason ?? "no_submission") as StatusReason,
   latestCode: s.latest_code,
+  latestReviewerId: s.latest_reviewer_id,
   recordedStatus: s.recorded_status,
   recordedReason: s.recorded_reason,
   pinnedPosition: s.pinned_position,
@@ -312,6 +315,20 @@ export async function readEntry(
       : null;
   if (indexReturns?.error) throw new Error(indexReturns.error.message);
   const files = indexReturns?.data ?? [];
+  // R99: each file's reviewer and the meaning of its code in that reviewer's table (empty for an
+  // external design office, which reads no reviewer).
+  const fileStates =
+    files.length > 0
+      ? await supabase
+          .from("review_return_state")
+          .select("return_id, reviewer_id, meaning")
+          .in(
+            "return_id",
+            files.map((f) => f.id),
+          )
+      : null;
+  if (fileStates?.error) throw new Error(fileStates.error.message);
+  const stateOf = new Map((fileStates?.data ?? []).map((f) => [f.return_id, f]));
   const documentIds = files.map((f) => f.document_id);
   const documentId = documentIds.length > 0 ? documentIds : null;
   const [events, remarks, sorts, refused, links, impacts, routeLists] = await Promise.all([
@@ -458,6 +475,9 @@ export async function readEntry(
       code: [...f.review_return_code].sort((a, b) => b.seq - a.seq)[0]?.code ?? f.review_code,
       /** The file whose code decides for the index, or keeps it waiting for a code. */
       deciding: f.id === state.data?.return_id,
+      /** R99: the file's reviewer (null: not recorded) and its code's meaning for that reviewer. */
+      reviewerId: stateOf.get(f.id)?.reviewer_id ?? null,
+      meaning: stateOf.get(f.id)?.meaning ?? null,
     })),
     remarks: own.map((r) => ({
       id: r.id,
@@ -646,7 +666,9 @@ async function readSteering(
   };
 }
 
-export type IndexReturnResult = CommentImportResult | { ok: false; error: "notAwaitingReturn" };
+export type IndexReturnResult =
+  | CommentImportResult
+  | { ok: false; error: "notAwaitingReturn" | "reviewerNotOffered" | "otherReviewer" };
 
 /**
  * The project manager's return of the index awaiting its visa: imported as remarks and attached
@@ -661,6 +683,8 @@ export async function importIndexReturn(
   source: CommentSource,
   typedCode: string | null,
   returnedOn: string | null,
+  /** R99: the reviewer a person chose for the file (null: not recorded). */
+  reviewerId: string | null = null,
 ): Promise<IndexReturnResult> {
   const state = await supabase
     .from("register_entry_state")
@@ -693,6 +717,7 @@ export async function importIndexReturn(
     revision: state.data.index_label,
     reviewCode: reviewCode ? cleanText(reviewCode).trim().slice(0, 50) || null : null,
     returnedOn,
+    reviewerId,
   };
   let imported: CommentImportResult;
   try {
@@ -700,6 +725,7 @@ export async function importIndexReturn(
   } catch (error) {
     if (error instanceof AlreadyInChainError || error instanceof IndexNotOpenError)
       return { ok: false, error: "notAwaitingReturn" };
+    if (error instanceof ReviewerNotOfferedError) return { ok: false, error: "reviewerNotOffered" };
     throw error;
   }
   // A file imported earlier outside the register is attached as it is: nothing is duplicated.
@@ -710,7 +736,11 @@ export async function importIndexReturn(
       p_revision: chain.revision,
       p_review_code: chain.reviewCode ?? undefined,
       p_returned_on: chain.returnedOn ?? undefined,
+      p_reviewer_id: chain.reviewerId ?? undefined,
     });
+    // R99: the file already names another reviewer, or the one chosen is no longer offered.
+    if (attached.error?.code === "AR225") return { ok: false, error: "otherReviewer" };
+    if (attached.error?.code === "AR224") return { ok: false, error: "reviewerNotOffered" };
     if (attached.error) return { ok: false, error: "notAwaitingReturn" };
   }
   return imported;
@@ -731,7 +761,7 @@ export const listMappingSchema = z
       .string()
       .regex(/^[A-Z]{1,3}$/)
       .nullish(),
-    kind: z.enum(["drawing", "calculation_note", "datasheet", "method_statement", "other"]),
+    kind: z.enum(REGISTER_KINDS),
     /** When set, each row's kind is read from this column instead of `kind`. */
     kindColumn: z
       .string()

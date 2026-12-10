@@ -26,7 +26,7 @@ export function words(text: string): string {
   return ` ${folded} `;
 }
 
-const stem = (name: string) => name.replace(/^.*\//, "").replace(/\.[^.]{1,5}$/, "");
+export const stem = (name: string) => name.replace(/^.*\//, "").replace(/\.[^.]{1,5}$/, "");
 
 /** "Nomenclature", "Tableau des équipements", "Liste des matériels", "Equipment schedule". */
 const EQUIPMENT_LIST =

@@ -91,10 +91,19 @@ for (const locale of ["en", "fr"] as const) {
       "sandbox",
       "engine",
       "lean",
+      "mail",
     ] as const)
       await expect(page.locator(`tr[data-part="${part}"]`)).toContainText(
         translate(locale, `status.parts.${part}`),
       );
+    // R97: whether e-mail is on, said in the person's words (the server's own setting).
+    await expect(page.locator('tr[data-part="mail"]')).toContainText(
+      new RegExp(
+        [translate(locale, "status.mail.on"), translate(locale, "status.mail.off")]
+          .map((text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+          .join("|"),
+      ),
+    );
     await expectLabel(page, locale);
 
     // A phone: the label stays one line at the top.

@@ -6,8 +6,10 @@ import { commentSourceSchema } from "../comments/import.server";
 import { executionSchema, recordIndexWithFile } from "../execution/import.server";
 import { ImportError } from "../import-error";
 import { readWaitingEntries } from "../pm-questions/pm-questions.server";
+import { entryReviewerKeys, readReviewers } from "../reviewers/reviewers.server";
 import { readUpload } from "../specification/import.server";
 import { requireUser } from "../supabase.server";
+import { all } from "../tags/tags.server";
 import { outcome, type ProjectRole } from "../workflow/workflow";
 import { parisToday, STATUSES } from "./rank";
 import {
@@ -43,11 +45,15 @@ export const getRegister = createServerFn({ method: "GET" })
           .eq("project_id", data.projectId)
           .order("code"),
         supabase.rpc("my_roles", { p_project_id: data.projectId }),
-        supabase
-          .from("review_code_meaning")
-          .select("code, meaning")
-          .eq("project_id", data.projectId)
-          .order("seq"),
+        // Paged: one table per reviewer multiplies the rows, and the latest ones come last.
+        all((from, to) =>
+          supabase
+            .from("review_code_meaning")
+            .select("code, meaning, reviewer_id")
+            .eq("project_id", data.projectId)
+            .order("seq")
+            .range(from, to),
+        ).then((data) => ({ data, error: null })),
         data.entryId ? readEntry(supabase, data.entryId, calibrationRead) : null,
         supabase
           .from("register_entry_party")
@@ -86,18 +92,41 @@ export const getRegister = createServerFn({ method: "GET" })
           },
         ]),
     );
-    // The meaning in force of each code, and the codes seen on returns that have none.
-    const meanings = new Map<string, "accepted" | "resubmit" | "refused" | null>(
-      (codes.data ?? []).map((c) => [c.code, c.meaning]),
-    );
-    for (const row of rows)
-      if (row.latestCode && !meanings.has(row.latestCode)) meanings.set(row.latestCode, null);
+    // The meaning in force of each code in each table (R99: one per reviewer, and the project's
+    // own for files whose reviewer is not recorded), and the codes seen on returns that have none.
+    type Meaning = "accepted" | "resubmit" | "refused" | null;
+    const meanings = new Map<
+      string,
+      { reviewerId: string | null; code: string; meaning: Meaning }
+    >();
+    const keyOf = (reviewerId: string | null, code: string) => `${reviewerId ?? ""}\n${code}`;
+    for (const c of codes.data ?? [])
+      meanings.set(keyOf(c.reviewer_id, c.code), {
+        reviewerId: c.reviewer_id,
+        code: c.code,
+        meaning: c.meaning,
+      });
+    for (const row of rows) {
+      const reviewerId = row.latestReviewerId ?? null;
+      if (row.latestCode && !meanings.has(keyOf(reviewerId, row.latestCode)))
+        meanings.set(keyOf(reviewerId, row.latestCode), {
+          reviewerId,
+          code: row.latestCode,
+          meaning: null,
+        });
+    }
     return {
       today: today(),
       rows,
       workPackages: packages.data ?? [],
       roles: (roles.data ?? []) as ProjectRole[],
-      codes: [...meanings].map(([code, meaning]) => ({ code, meaning })),
+      codes: [...meanings.values()],
+      reviewers: internalAccount ? await readReviewers(supabase, data.projectId) : [],
+      // R99: the reviewer keys of the files returned for any index of each entry.
+      reviewerKeys: internalAccount ? await entryReviewerKeys(supabase, data.projectId, rows) : {},
+      keepsReviewers: internalAccount
+        ? (await supabase.rpc("keeps_reviewers", { p_project_id: data.projectId })).data === true
+        : false,
       entry,
       offices,
       calibration,
@@ -159,6 +188,8 @@ export const mapReviewCode = createServerFn({ method: "POST" })
       projectId: z.uuid(),
       code: z.string().trim().min(1).max(50),
       meaning: z.enum(["accepted", "resubmit", "refused"]),
+      /** R99: the reviewer whose table the code goes in; null for the project's own. */
+      reviewerId: z.uuid().nullish(),
     }),
   )
   .handler(async ({ data }) => {
@@ -167,6 +198,7 @@ export const mapReviewCode = createServerFn({ method: "POST" })
       project_id: data.projectId,
       code: data.code.normalize("NFC"),
       meaning: data.meaning,
+      reviewer_id: data.reviewerId ?? null,
     });
     return outcome(error);
   });
@@ -325,6 +357,8 @@ export const importReturn = createServerFn({ method: "POST" })
     const entryId = z.uuid().parse(data.get("entryId"));
     const code = z.string().trim().min(1).max(50).safeParse(data.get("reviewCode"));
     const returnedOn = z.iso.date().safeParse(data.get("returnedOn"));
+    // R99: the reviewer a person chose for the file; empty when none is recorded.
+    const reviewer = z.uuid().safeParse(data.get("reviewer"));
     const upload = await readUpload(data);
     if (upload.error !== null) return { ok: false as const, error: upload.error };
     const imported = await importIndexReturn(
@@ -335,6 +369,7 @@ export const importReturn = createServerFn({ method: "POST" })
       source,
       code.success ? code.data : null,
       returnedOn.success ? returnedOn.data : today(),
+      reviewer.success ? reviewer.data : null,
     );
     if (imported.ok) await sortReturnInBackground(supabase, upload.projectId, imported.documentId);
     return imported;

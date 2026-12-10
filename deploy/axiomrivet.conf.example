@@ -35,3 +35,8 @@ AXR_BACKUP_KEEP=14
 # The daily digest e-mail (R42): on as soon as e-mail is on (app.env). "off" stops it for
 # everyone, and an upgrade keeps it off.
 #AXR_DIGEST=off
+
+# The event e-mails (R97): on as soon as e-mail is on. Events of the same person within the
+# window, in minutes, go in one e-mail; the timer runs every 5 minutes. "off" stops them.
+#AXR_MAIL_EVENTS=off
+#AXR_MAIL_WINDOW_MINUTES=15

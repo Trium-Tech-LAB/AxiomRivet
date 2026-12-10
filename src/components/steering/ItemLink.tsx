@@ -73,6 +73,18 @@ export function ItemLink({
           {children}
         </Link>
       );
+    case "equipment":
+      return (
+        <Link to="/projects/$projectId/equipment" params={params} hash={hash} className={className}>
+          {children}
+        </Link>
+      );
+    case "snag":
+      return (
+        <Link to="/projects/$projectId/snags" params={params} hash={hash} className={className}>
+          {children}
+        </Link>
+      );
     case "question":
       return (
         <Link to="/projects/$projectId/questions" params={params} hash={hash} className={className}>

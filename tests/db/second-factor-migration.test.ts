@@ -33,7 +33,7 @@ create function auth.jwt() returns jsonb language sql stable as $$
 create schema storage;
 create table storage.buckets (id text primary key, name text, public boolean);
 create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text,
-  name text);
+  name text, metadata jsonb);
 alter table storage.objects enable row level security;
 grant usage on schema auth, storage to anon, authenticated, service_role;
 grant all on storage.objects to authenticated;
