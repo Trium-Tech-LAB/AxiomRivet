@@ -12,6 +12,35 @@ import { featureIndicative, validatedFeatures } from "./validation/features";
 const STATUS_FILTERS = ["all", "toReview", "validated", "rejected", "undetermined"] as const;
 export type StatusFilter = (typeof STATUS_FILTERS)[number];
 
+/**
+ * How many remarks of the project still wait for a person's decision (the review screen's
+ * "to review", "undetermined" and not yet proposed ones): every remark whose current assessment is
+ * neither validated nor rejected by a person. A model proposal alone leaves a remark to sort.
+ */
+export const countRemarksToDecide = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    // An external party reads the remarks of the returns shared with it but no assessment: it
+    // sorts nothing here, as on the register (sortReader).
+    const level = await supabase.rpc("access_level", { p_project_id: data.projectId });
+    if (level.error) throw new Error(level.error.message);
+    if (level.data !== "full" && level.data !== "limited") return 0;
+    const [remarks, decided] = await Promise.all([
+      supabase
+        .from("comment")
+        .select("id", { count: "exact", head: true })
+        .eq("project_id", data.projectId),
+      supabase
+        .from("current_assessment")
+        .select("id", { count: "exact", head: true })
+        .eq("project_id", data.projectId)
+        .in("status", ["validated", "rejected"]),
+    ]);
+    if (remarks.error || decided.error) throw new Error("remarks to decide");
+    return Math.max(0, (remarks.count ?? 0) - (decided.count ?? 0));
+  });
+
 /** Everything the review screen shows for one project, current assessment per comment. */
 export const getReview = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid() }))

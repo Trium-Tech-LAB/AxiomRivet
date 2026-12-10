@@ -89,9 +89,25 @@ async function allUsers(service: Client): Promise<User[]> {
  * condition holds only while the deployment requires the second factor.
  */
 export async function eligible(service: Client, listed: User, now: number): Promise<boolean> {
+  // The digest builds nothing for a person it cannot read: the next day's run tries again.
+  return readEligibility(service, listed.id, now).catch(() => false);
+}
+
+/**
+ * `eligible`, except that a failed read of the account or of its factors throws (code
+ * `read_eligibility`) instead of answering no: a caller that records the answer for good, as the
+ * event e-mails do, must not record a passing Auth outage as a person found not eligible.
+ */
+export async function readEligibility(
+  service: Client,
+  userId: string,
+  now: number,
+): Promise<boolean> {
+  const failed = () => Object.assign(new Error("read eligibility"), { code: "read_eligibility" });
   // Read again: an account disabled since the run listed it is not read for (review nit).
-  const fresh = await service.auth.admin.getUserById(listed.id);
-  if (fresh.error || !fresh.data.user) return false;
+  const fresh = await service.auth.admin.getUserById(userId);
+  if (fresh.error) throw failed();
+  if (!fresh.data.user) return false;
   const user = fresh.data.user;
   if (!user.email || !user.email_confirmed_at) return false;
   const banned = (user as User & { banned_until?: string | null }).banned_until;
@@ -99,7 +115,8 @@ export async function eligible(service: Client, listed: User, now: number): Prom
   // Where the operator turned the second factor off, a session reads at aal1 just as much.
   if (!(await secondFactorRequired(service))) return true;
   const factors = await service.auth.admin.mfa.listFactors({ userId: user.id });
-  return !factors.error && factors.data.factors.some((f) => f.status === "verified");
+  if (factors.error) throw failed();
+  return factors.data.factors.some((f) => f.status === "verified");
 }
 
 const codeOf = (error: unknown) => {

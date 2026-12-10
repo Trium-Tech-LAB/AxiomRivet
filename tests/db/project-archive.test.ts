@@ -3,10 +3,12 @@
 // the tender file, a standard's text, feedback comments and secrets never reach a part.
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
+import ExcelJS from "exceljs";
 import { unzipSync } from "fflate";
 import { beforeAll, describe, expect, it } from "vitest";
 import { findBannedWords } from "@/i18n/banned-words";
 import { buildPart, listArchives, requestArchive } from "@/lib/archive/archive.server";
+import { registerColumnLabel, registerColumns } from "@/lib/archive/registers";
 import { ARCHIVED, LEFT_OUT, OMITTED_COLUMNS } from "@/lib/archive/tables";
 import { runCheck } from "@/lib/checks/run.server";
 import { addExternal } from "./access-setup";
@@ -224,7 +226,7 @@ describe("who archives a project", () => {
     const before = await t.owner.db.rpc("project_archive_results", {
       p_archive_id: asked.archiveId,
     });
-    expect(before.error?.code).toBe("42501");
+    expect(before.error?.code).toBe("AR233");
     const zero = await buildPart(t.owner.db, asked.archiveId, 0, "en");
     expect(zero.ok).toBe(true);
     const after = await t.owner.db.rpc("project_archive_results", {
@@ -234,7 +236,7 @@ describe("who archives a project", () => {
     const other = await admin.db.rpc("project_archive_revision_checks", {
       p_archive_id: asked.archiveId,
     });
-    expect(other.error?.code).toBe("42501");
+    expect(other.error?.code).toBe("AR233");
   });
 
   it("refuses a BCF snapshot stored outside the project's own names", async () => {
@@ -339,6 +341,19 @@ describe("an archive of the project", () => {
     const manifest = new TextDecoder().decode(unzipSync(fr.bytes)["MANIFEST.fr.md"]);
     expect(manifest.length).toBeGreaterThan(0);
     expect(findBannedWords(manifest)).toEqual([]);
+    // The registers are headed in that locale, each header's note naming the JSON column.
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(
+      unzipSync(fr.bytes)["registers/remarks.xlsx"] as unknown as ArrayBuffer,
+    );
+    const sheet = workbook.getWorksheet("Remarques");
+    if (!sheet) throw new Error("no sheet Remarques");
+    const header = sheet.getRow(1);
+    const ids = registerColumns("comment");
+    expect(ids.map((_, i) => header.getCell(i + 1).text)).toEqual(
+      ids.map((c) => registerColumnLabel("fr", c)),
+    );
+    expect(ids.map((_, i) => String(header.getCell(i + 1).note))).toEqual([...ids]);
   });
 });
 

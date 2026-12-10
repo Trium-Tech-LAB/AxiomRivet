@@ -103,26 +103,32 @@ const p = (
   ...extra,
 });
 
-/** Always shown, above the groups. */
+/**
+ * Always shown: the everyday jobs, as the mockup's short menu (audit of simplicity, 2026-12-10).
+ * Every other screen stays one click away, under "More tools".
+ */
 const PROJECT_TOP: ProjectItem[] = [
   p("today", "today.open", Sun),
+  p("", "nav.project", FolderUp, { exact: true }),
+  p("register", "register.open", FileText),
+  p("review", "review.open", MessageSquare),
+  p("checks", "checks.open", ClipboardCheck),
+  p("questions", "questions.open", MessageCircleQuestionMark),
   p("search", "search.open", Search),
   p("assistant", "assistant.open", BotMessageSquare),
 ];
 
-/** Our side's screens, by purpose; each group folds. */
+/** The other screens of our side, by purpose: headings inside the one folded "More tools" group. */
 const PROJECT_GROUPS: ProjectGroup[] = [
   {
     id: "deliverables",
     label: "nav.groups.deliverables",
     items: [
-      p("register", "register.open", FileText),
       p("register", "nav.withDesignOffice", PARTY_ICON.design_office, { holder: "design_office" }),
       p("register", "nav.withProjectManager", PARTY_ICON.project_manager, {
         holder: "project_manager",
       }),
       p("orders", "orders.open", Send),
-      p("questions", "questions.open", MessageCircleQuestionMark),
       p("pm-questions", "pmQuestions.open", MessagesSquare),
       p("links", "links.open", Link2),
       p("refusals", "refusals.open", Ban),
@@ -134,17 +140,12 @@ const PROJECT_GROUPS: ProjectGroup[] = [
   {
     id: "remarks",
     label: "nav.groups.remarks",
-    items: [
-      p("review", "review.open", MessageSquare),
-      p("follow-up", "followUp.open", ListTodo),
-      p("across", "across.open", Repeat),
-    ],
+    items: [p("follow-up", "followUp.open", ListTodo), p("across", "across.open", Repeat)],
   },
   {
     id: "verification",
     label: "nav.groups.verification",
     items: [
-      p("checks", "checks.open", ClipboardCheck),
       p("notes", "notes.open", Calculator),
       p("tags", "tags.open", Tags),
       p("equipment", "equipment.open", Fan),
@@ -173,7 +174,6 @@ const PROJECT_GROUPS: ProjectGroup[] = [
       p("tender-quotes", "tender.quotes.open", PackageSearch, { tender: true }),
       p("tender-handover", "tender.handover.open", Handshake, { tender: true }),
       p("tender-audit", "tender.audit.open", ListChecks, { tender: true }),
-      p("", "nav.project", FolderUp, { exact: true }),
     ],
   },
   {
@@ -217,9 +217,14 @@ const segmentOfItem = (item: ProjectItem) => item.to.split("/")[3] ?? "";
 /** The group holding the screen at this path, if any. */
 export function projectGroupOf(pathname: string): string | undefined {
   const segment = segmentOf(pathname);
-  if (segment === null) return undefined;
-  return PROJECT_GROUPS.find((g) => g.items.some((i) => segmentOfItem(i) === segment))?.id;
+  if (segment === null || PROJECT_TOP.some((i) => segmentOfItem(i) === segment)) return undefined;
+  return PROJECT_GROUPS.some((g) => g.items.some((i) => segmentOfItem(i) === segment))
+    ? MORE_GROUP
+    : undefined;
 }
+
+/** The one folded group of the project menu, holding every screen but the everyday ones. */
+const MORE_GROUP = "more";
 
 /** Settings and administration, folded under one line. */
 const SETTINGS_GROUP = "settings";
@@ -302,7 +307,7 @@ export function useOpenGroups(current: string | undefined) {
   return { isOpen: (id: string) => open.has(id), toggle };
 }
 
-/** The sections of a project: three screens always shown, then the groups by purpose. */
+/** The sections of a project: the everyday screens, then every other one under "More tools". */
 export function ProjectNav({
   projectId,
   external,
@@ -328,20 +333,35 @@ export function ProjectNav({
         {(external ? OFFICE_ITEMS : PROJECT_TOP).map((item) => (
           <ProjectLink key={item.label} item={item} projectId={projectId} />
         ))}
-        {!external &&
-          PROJECT_GROUPS.map((group) => (
-            <NavGroup
-              key={group.id}
-              id={group.id}
-              label={group.label}
-              open={isOpen(group.id)}
-              onToggle={() => toggle(group.id)}
-            >
-              {group.items.filter(shown).map((item) => (
-                <ProjectLink key={item.label} item={item} projectId={projectId} />
-              ))}
-            </NavGroup>
-          ))}
+        {!external && (
+          <NavGroup
+            id={MORE_GROUP}
+            label="nav.groups.more"
+            open={isOpen(MORE_GROUP)}
+            onToggle={() => toggle(MORE_GROUP)}
+          >
+            {PROJECT_GROUPS.map((group) => {
+              const items = group.items.filter(shown);
+              if (items.length === 0) return null;
+              const heading = `nav-heading-${group.id}`;
+              return (
+                <li key={group.id}>
+                  <p
+                    id={heading}
+                    className="px-3 pt-2 pb-0.5 text-xs font-semibold text-muted-foreground"
+                  >
+                    {t(group.label)}
+                  </p>
+                  <ul aria-labelledby={heading} className="flex flex-col gap-0.5">
+                    {items.map((item) => (
+                      <ProjectLink key={item.label} item={item} projectId={projectId} />
+                    ))}
+                  </ul>
+                </li>
+              );
+            })}
+          </NavGroup>
+        )}
       </ul>
     </nav>
   );

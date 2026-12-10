@@ -223,7 +223,8 @@ for (const [locale, c] of [
 
     // 6. The steering view and its alerts show each of them; an alert opens its item.
     await steering();
-    await expect(figure("out_of_scope_without_change_order")).toHaveText("0");
+    // A line that counts nothing is left out of the table.
+    await expect(figure("out_of_scope_without_change_order")).toHaveCount(0);
     await expect(figure("change_orders_accepted")).toHaveText("1");
     await expect(figure("checks_to_revalidate")).toHaveText("1");
     await expect(figure("interfaces_overdue")).toHaveText("1");

@@ -76,6 +76,10 @@ test("the demonstration opens on today's work, and held-back actions say which r
   await expect(page.getByTestId("today-late")).toContainText("1");
   const todo = page.getByRole("region", { name: c.today.todo });
   await expect(todo.getByText("Note de calcul ventilation", { exact: false })).toBeVisible();
+  // The client's remarks that no person decided yet are a line of the list, not a hidden counter.
+  await expect(todo.getByTestId("today-to-sort")).toBeVisible();
+  // Each entry says what to do next: the ventilation note waits for its check.
+  await expect(todo.getByRole("link", { name: c.today.actions.verification })).toBeVisible();
 
   // Each figure opens the register list it counts.
   await page.getByTestId("today-late").click();
@@ -89,6 +93,14 @@ test("the demonstration opens on today's work, and held-back actions say which r
   await hydrated(page);
   const note = page.getByTestId("entry-NDC-CVC-001");
   await expect(note.getByTestId("awaited-role")).toContainText(c.workflow.roles.checker);
+
+  // Nothing to check yet: the checks screen opens on its first steps, each a link.
+  await page.goto(page.url().replace(/\/register.*$/, "/checks"));
+  await hydrated(page);
+  const firstSteps = page.getByTestId("checks-first-steps");
+  await expect(firstSteps.getByRole("link")).toHaveCount(2);
+  await page.goBack();
+  await hydrated(page);
 
   // A requirement the model missed, entered by hand on a fragment of the CCTP: it is proposed,
   // and cites the fragment's text.

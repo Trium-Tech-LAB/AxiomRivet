@@ -10,6 +10,9 @@ export type Transferable = {
   candidates: { userId: string; email: string }[];
 };
 
+/** Rows per request: the API serves at most 1000. */
+const PAGE = 1000;
+
 const candidates = z.array(z.object({ user_id: z.uuid(), email: z.string() }));
 
 /**
@@ -18,9 +21,15 @@ const candidates = z.array(z.object({ user_id: z.uuid(), email: z.string() }));
  */
 export const listTransferable = createServerFn({ method: "GET" }).handler(async () => {
   const { supabase } = await requireUser();
-  const { data, error } = await supabase.rpc("transferable_projects");
-  if (error) throw new Error(error.message);
-  return (data ?? []).map(
+  // Paged: a deployment administrator sees every project, past the API's 1000-row page.
+  const data = [];
+  for (let from = 0; ; from += PAGE) {
+    const page = await supabase.rpc("transferable_projects").range(from, from + PAGE - 1);
+    if (page.error) throw new Error(page.error.message);
+    data.push(...(page.data ?? []));
+    if ((page.data ?? []).length < PAGE) break;
+  }
+  return data.map(
     (p): Transferable => ({
       projectId: p.project_id,
       name: p.name,

@@ -35,7 +35,7 @@ export function FormCheckList({ check }: { check: FormCheck }) {
   return (
     <div className="flex flex-col gap-1 text-sm" role="status" data-testid="form-check">
       {check.findings.length === 0 ? (
-        <p>{t.plural("depositCheck.none", check.files)}</p>
+        <p>{t.plural("depositCheck.none", check.files - check.unchecked)}</p>
       ) : (
         <>
           <p className="font-medium">{t("depositCheck.title")}</p>

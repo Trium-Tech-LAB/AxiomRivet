@@ -76,7 +76,8 @@ export const decideApprovalLine = createServerFn({ method: "POST" })
     if (data.status === "validated") {
       if (!texts?.article.trim() || !texts.required.trim())
         return { ok: false as const, error: "missingText" as const };
-      const words = lineVerdictWords(texts, row);
+      const articleRef = form.lines.find((l) => l.rowId === row.id)?.articleRef ?? null;
+      const words = lineVerdictWords(texts, row, articleRef);
       if (words.length > 0) return { ok: false as const, error: "verdictWords" as const, words };
     }
     const { error } = await supabase.rpc("decide_approval_form_line", {

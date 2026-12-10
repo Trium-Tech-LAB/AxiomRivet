@@ -107,6 +107,10 @@ for (const [locale, c] of [
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.followUp.title);
     const first = page.getByRole("listitem", { name: FIRST.slice(0, 80) });
     const second = page.getByRole("listitem", { name: SECOND.slice(0, 80) });
+    // Each remark reads as one line; its fields open with "Change".
+    await expect(first.getByTestId("follow-due")).toBeVisible();
+    for (const card of [first, second])
+      await card.getByRole("button", { name: c.followUp.edit, exact: true }).click();
     await expect(first.getByLabel(c.followUp.workPackage, { exact: true })).toHaveValue(/.+/);
     await expect(
       first.getByLabel(c.followUp.workPackage, { exact: true }).locator("option:checked"),

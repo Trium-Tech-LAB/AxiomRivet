@@ -75,6 +75,10 @@ describe("R100 points list reading", () => {
     });
     const { notRead } = sheetRows(wide);
     expect(notRead).toEqual([{ reason: "cellsNotRead", sheet: "Large", cells: 1 }]);
+    // A tag column past the reader's columns: every cell is not read, never "empty".
+    const past = pointsColumn(rows, "Points", 1, "GS");
+    expect(past.length).toBeGreaterThan(0);
+    expect(past.every((r) => r.skip_reason === "unreadable" && r.tag_text === null)).toBe(true);
     // Each tag text is in its row's fragment.
     for (const r of pointsColumn(rows, "Points", 1, "A"))
       if (r.tag_text) {
