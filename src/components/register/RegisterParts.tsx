@@ -868,7 +868,7 @@ export function RowAction({
             roles: awaited.map((r) => t(`workflow.roles.${r}`)).join(t("register.actions.or")),
           })}{" "}
           <Link
-            to="/projects/$projectId"
+            to="/projects/$projectId/settings"
             params={{ projectId }}
             hash="members-title"
             className="text-link underline"

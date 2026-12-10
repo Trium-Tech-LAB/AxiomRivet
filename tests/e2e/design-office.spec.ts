@@ -83,8 +83,8 @@ for (const [locale, c] of [
     await page.getByLabel(c.register.office.producedBy).selectOption({ label: officeName });
     page.once("dialog", (dialog) => void dialog.accept());
     await page.getByRole("button", { name: c.register.office.assign }).click();
-    await expandMenu(page, { name: c.nav.withDesignOffice });
-    await page.getByRole("link", { name: c.nav.withDesignOffice }).click();
+    // The register filtered on what the design office holds, as Today's figure opens it.
+    await page.goto(`/projects/${projectId}/register?holder=design_office`);
     await expect(page.getByTestId("entry-NDC-DES-01").getByTestId("holder")).toHaveText(
       c.register.holders.design_office,
     );
@@ -94,7 +94,7 @@ for (const [locale, c] of [
     await page.getByRole("link", { name: projectName }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.office.title);
     await expandMenu(page);
-    await expect(page.getByRole("link", { name: c.nav.withDesignOffice })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: c.steering.open })).toHaveCount(0);
     const card = page.getByRole("article", { name: "Note NDC-DES-01" });
     await expect(card.getByTestId("office-holder")).toHaveText(c.office.holders.design_office);
     await card.getByLabel(c.office.file).setInputFiles(pdf("note-a"));

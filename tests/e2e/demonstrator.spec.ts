@@ -144,8 +144,8 @@ for (const locale of ["en", "fr"] as const) {
         await expect(page.getByTestId("count-validated")).toHaveText(/^[1-9]/);
         await expect(requirementButton()).toContainText(t("requirements.version", { version: 1 }));
 
-        // A grants the checker role to B and the approver role to C on the project page.
-        await open(page, projectUrl, locale);
+        // A grants the checker role to B and the approver role to C in the project's settings.
+        await open(page, `${projectUrl}/settings`, locale);
         const members = page.getByRole("region", { name: t("workflow.members") });
         const grant = async (email: string, role: "checker" | "approver") => {
           await members.getByLabel(t("workflow.email")).fill(email);

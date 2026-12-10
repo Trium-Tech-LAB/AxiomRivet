@@ -23,6 +23,7 @@ import { Logo, Wordmark } from "@/components/brand/Logo";
 import { FirstProjectGuide, GUIDE_TITLE_ID, SHOW_GUIDE_ID } from "@/components/FirstProjectGuide";
 import { BugButton } from "@/components/feedback/BugButton";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { SectionTabs } from "@/components/nav/SectionTabs";
 import { navItem as item, ProjectNav, SettingsGroup } from "@/components/nav/SideNav";
 import { SourceProvider } from "@/components/source/SourceViewer";
 import { Button } from "@/components/ui/button";
@@ -157,14 +158,7 @@ function AppLayout() {
             menuOpen ? "flex" : "hidden",
           )}
         >
-          {projectId && (
-            <ProjectNav
-              projectId={projectId}
-              external={external}
-              trades={navTrades}
-              tender={navTender}
-            />
-          )}
+          {projectId && <ProjectNav projectId={projectId} external={external} tender={navTender} />}
           <nav aria-label={t("nav.general")} className="md:mt-auto md:pt-4">
             <ul className="flex flex-col gap-0.5">
               <li>
@@ -209,6 +203,7 @@ function AppLayout() {
           <BugButton />
         </header>
         {projectId && guide && <FirstProjectGuide projectId={projectId} progress={guide} />}
+        {projectId && !external && <SectionTabs projectId={projectId} trades={navTrades} />}
         <SourceProvider>
           <main id="content" tabIndex={-1} className="focus:outline-none">
             <Outlet />

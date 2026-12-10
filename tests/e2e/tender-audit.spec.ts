@@ -26,7 +26,7 @@ for (const locale of ["en", "fr"] as const) {
 
     await signIn(page, owner, locale);
     await page.goto(`/projects/${projectId}/today`);
-    await expandMenu(page, { name: t("contract.open"), exact: true });
+    await expandMenu(page, { name: t("tender.audit.open"), exact: true });
     await page.getByRole("link", { name: t("tender.audit.open"), exact: true }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("tender.audit.title"));
     await expect(page.getByTestId("tender-audit-no-misses")).toHaveText(t("tender.audit.noMisses"));

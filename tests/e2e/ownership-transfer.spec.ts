@@ -69,7 +69,7 @@ for (const locale of ["en", "fr"] as const) {
 
     // 1. The owner: the checker is not offered, the change manager is.
     await signIn(page, locale, owner);
-    await open(`/projects/${projectId}`);
+    await open(`/projects/${projectId}/settings`);
     const form = section().getByRole("form", { name: t("ownership.formLabel", { name }) });
     await expect(form.getByTestId("ownership-owner")).toHaveText(
       t("ownership.owner", { email: owner.email }),
@@ -94,7 +94,7 @@ for (const locale of ["en", "fr"] as const) {
 
     // 2. The new owner reads itself as the owner.
     await signIn(page, locale, heir);
-    await open(`/projects/${projectId}`);
+    await open(`/projects/${projectId}/settings`);
     await expect(section().getByTestId("ownership-owner")).toHaveText(
       t("ownership.owner", { email: heir.email }),
     );

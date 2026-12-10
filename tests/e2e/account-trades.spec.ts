@@ -52,16 +52,11 @@ for (const locale of ["en", "fr"] as const) {
     await signIn(page, locale, member);
     await page.goto(`/projects/${project.projectId}/today`);
     await expect(page.getByLabel(t("language.label"))).toBeEnabled();
-    // The screens beyond the everyday ones sit in one disclosure: Enter on its button opens it
-    // and says so.
-    const group = page.getByRole("button", { name: t("nav.groups.more") });
-    await expect(group).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByRole("link", { name: t("smoke.open") })).toBeHidden();
-    await group.focus();
-    await page.keyboard.press("Enter");
-    await expect(group).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByRole("link", { name: t("smoke.open") })).toBeVisible();
-    await expect(page.getByRole("link", { name: t("lighting.open") })).toBeVisible();
+    // The screens of a trade are tabs of "Check", shown for the trades of the packages it sees.
+    await expandMenu(page, { name: t("smoke.open") });
+    const tabs = page.getByRole("navigation", { name: t("nav.tabs.label") });
+    await expect(tabs.getByRole("link", { name: t("smoke.open") })).toBeVisible();
+    await expect(tabs.getByRole("link", { name: t("lighting.open") })).toBeVisible();
 
     // The administrator ticks HVAC and smoke control.
     await signIn(page, locale, project.owner);
@@ -86,7 +81,7 @@ for (const locale of ["en", "fr"] as const) {
     await page.goto(`/projects/${project.projectId}/today`);
     await expect(page.getByLabel(t("language.label"))).toBeEnabled();
     await expandMenu(page, { name: t("smoke.open") });
-    await expect(page.getByRole("link", { name: t("smoke.open") })).toBeVisible();
+    await expect(tabs.getByRole("link", { name: t("smoke.open") })).toBeVisible();
     await expect(page.getByRole("link", { name: t("lighting.open") })).toHaveCount(0);
   });
 }

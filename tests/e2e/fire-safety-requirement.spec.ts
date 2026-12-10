@@ -103,8 +103,8 @@ for (const locale of ["en", "fr"] as const) {
           .click();
         await expect(page.getByTestId("count-validated")).toHaveText(/^[1-9]/);
 
-        // B checks, C approves.
-        await open(page, projectUrl, locale);
+        // B checks, C approves: roles granted in the project's settings.
+        await open(page, `${projectUrl}/settings`, locale);
         const members = page.getByRole("region", { name: t("workflow.members") });
         for (const [email, role] of [
           [b.email, "checker"],
