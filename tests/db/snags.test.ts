@@ -1,6 +1,7 @@
 import ExcelJS from "exceljs";
 import { unzipSync } from "fflate";
 import { beforeAll, describe, expect, it } from "vitest";
+import type { Json } from "@/lib/database.types";
 import { importSnagList } from "@/lib/snags/import.server";
 import type { SnagMapping } from "@/lib/snags/sheet";
 import { readSnags } from "@/lib/snags/snags.server";
@@ -201,7 +202,7 @@ describe("R104 importing a snag list", () => {
     expect(code(await record(t.checker.db, list.sha256, 1))).toBe(PERMISSION_DENIED);
     expect(code(await record(t.limitedA.db, list.sha256, 1))).toBe(PERMISSION_DENIED);
     // A row read on the header row (the write back would write over a header), too many rows.
-    const at = (row: number, source = 1, unread: unknown[] = []) =>
+    const at = (row: number, source = 1, unread: Json[] = []) =>
       t.owner.db.rpc("record_snag_list", {
         p_project_id: t.projectId,
         p_mapping_id: m.id,
