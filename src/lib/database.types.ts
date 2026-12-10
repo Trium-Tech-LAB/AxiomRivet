@@ -3871,6 +3871,52 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"project_archive": {
+                  Row: {
+                    "actor_id": string,"audit_hash": string,"audit_seq": number,"created_at": string,"id": string,"plan": NonNullable<Json>,"project_id": string,"seq": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_id"?: string,"audit_hash": string,"audit_seq": number,"created_at"?: string,"id"?: string,"plan": NonNullable<Json>,"project_id": string,"seq"?: never
+                  }
+                  Update: {
+                    "actor_id"?: string,"audit_hash"?: string,"audit_seq"?: number,"created_at"?: string,"id"?: string,"plan"?: NonNullable<Json>,"project_id"?: string,"seq"?: never
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "project_archive_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"project_archive_download": {
+                  Row: {
+                    "actor_id": string,"archive_id": string,"created_at": string,"id": string,"part": number,"project_id": string,"seq": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_id"?: string,"archive_id": string,"created_at"?: string,"id"?: string,"part": number,"project_id": string,"seq"?: never
+                  }
+                  Update: {
+                    "actor_id"?: string,"archive_id"?: string,"created_at"?: string,"id"?: string,"part"?: number,"project_id"?: string,"seq"?: never
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "project_archive_download_archive_id_fkey"
+      columns: ["archive_id"]
+isOneToOne: false
+      referencedRelation: "project_archive"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "project_archive_download_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"project_duration_value": {
                   Row: {
                     "citation_fragment_id": string | null,"citation_passage": string | null,"days": number | null,"decided_at": string,"decided_by": string,"duration": Database["public"]['Enums']["project_duration"],"id": string,"project_id": string,"seq": number,"source": Database["public"]['Enums']["project_duration_source"]
@@ -8651,6 +8697,32 @@ isOneToOne: false
 "prepare_check_run":
 { Args: { "p_check_id": string }; Returns: Json
                            },
+"project_archive_files":
+{ Args: { "p_project_id": string }; Returns: {
+              "bytes": number,"name": string,"package": string,"sha256": string,"source": string
+            }[]
+                           },
+"project_archive_part":
+{ Args: { "p_archive_id": string,"p_part": number }; Returns: Json
+                           },
+"project_archive_results":
+{ Args: { "p_archive_id": string }; Returns: {
+              "actor_id": string,"assurance": Database["public"]['Enums']["assurance_level"],"certificate": Json,"check_id": string,"computed_indicative": boolean,"created_at": string,"displayed_computed_state": string,"displayed_state": string,"engine_output": Json,"id": string,"indicative": boolean,"input_ids": (string)[],"is_current": boolean,"project_id": string,"proof": Json,"reason": string,"requirement_version_id": string,"rule": Database["public"]['Enums']["check_rule"],"rule_version": number,"seq": number,"snapshot": Json,"snapshot_digest": string,"unit": string,"validation_status": Database["public"]['Enums']["validation_status"],"value_decimal": string,"value_den": string,"value_num": string
+            }[]
+                           },
+"project_archive_revision_checks":
+{ Args: { "p_archive_id": string }; Returns: {
+              "acknowledged": boolean,"assurance": Database["public"]['Enums']["assurance_level"],"check_id": string,"computed_assurance": Database["public"]['Enums']["assurance_level"],"computed_indicative": boolean,"computed_state": string,"indicative": boolean,"object": string,"ordinal": number,"result_id": string,"revision_id": string,"state": string,"unstated": boolean
+            }[]
+                           },
+"project_archive_shown":
+{ Args: { "p_result_id": string }; Returns: {
+              "assurance": Database["public"]['Enums']["assurance_level"],"certificate": Json,"computed_assurance": Database["public"]['Enums']["assurance_level"],"computed_indicative": boolean,"displayed_computed_state": string,"displayed_state": string,"engine_output": Json,"proof": Json,"reason": string,"snapshot": Json,"unit": string,"value_decimal": string,"value_den": string,"value_num": string
+            }[]
+                           },
+"project_archive_standard_objects":
+{ Args: { "p_project_id": string }; Returns: string[]
+                           },
 "project_invitations":
 { Args: { "p_project_id": string }; Returns: {
               "email": string,"expires_at": string,"id": string,"party_id": string,"role": Database["public"]['Enums']["project_role"],"work_package_ids": (string)[]
@@ -8982,6 +9054,9 @@ isOneToOne: false
 "report_bug":
 { Args: { "p_action": string,"p_app_version": string,"p_comment": string,"p_project_id": string,"p_screen": string }; Returns: string
                            },
+"request_project_archive":
+{ Args: { "p_project_id": string }; Returns: string
+                           },
 "require_aal2":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -8990,6 +9065,9 @@ isOneToOne: false
                            },
 "require_approval_form_actor":
 { Args: { "p_project_id": string }; Returns: undefined
+                           },
+"require_archive_reader":
+{ Args: { "p_archive_id": string }; Returns: string
                            },
 "require_confirmed_list":
 { Args: { "p_confirmed_ids": (string)[],"p_party_id": string,"p_work_package_ids": (string)[] }; Returns: undefined
@@ -9047,6 +9125,9 @@ isOneToOne: false
       } },
 "require_pm_question":
 { Args: { "p_question_id": string }; Returns: string
+                           },
+"require_project_archiver":
+{ Args: { "p_project_id": string }; Returns: undefined
                            },
 "require_remark_follower":
 { Args: { "p_comment_id": string }; Returns: string

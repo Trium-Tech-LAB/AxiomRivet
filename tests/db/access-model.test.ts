@@ -145,6 +145,9 @@ function do1Expected(): Record<string, string[]> {
     "approval_form_template",
     "approval_form_request",
     "approval_form_line",
+    // R103: the archives of a project, read by its owner and a deployment administrator only.
+    "project_archive",
+    "project_archive_download",
     "feedback",
     "feedback_triage",
     "checklist_item",

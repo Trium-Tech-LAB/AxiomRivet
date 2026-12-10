@@ -44,7 +44,7 @@ create function auth.jwt() returns jsonb language sql stable as $$
 create schema storage;
 create table storage.buckets (id text primary key, name text, public boolean);
 create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text,
-  name text);
+  name text, metadata jsonb);
 alter table storage.objects enable row level security;
 grant usage on schema auth, storage to anon, authenticated, service_role;
 grant all on storage.objects to authenticated;
@@ -309,7 +309,9 @@ describe("the catalog (design test 2)", () => {
         'record_tender_priced_reference', 'claim_tender_quote_call',
         'record_tender_quote_comparison', 'keeps_reviewers', 'keep_reviewer',
         'name_file_reviewer', 'start_reviewer_codes', 'save_approval_form_template',
-        'save_approval_form_request', 'decide_approval_form_line', 'approval_form_lines_unread'])
+        'save_approval_form_request', 'decide_approval_form_line', 'approval_form_lines_unread',
+        'require_project_archiver', 'request_project_archive', 'project_archive_part',
+        'project_archive_results', 'require_archive_reader', 'project_archive_revision_checks'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -760,6 +762,15 @@ describe("the catalog (design test 2)", () => {
         "decide_approval_form_line",
         "save_approval_form_request",
         "save_approval_form_template",
+      ],
+      // 1.9, R103: the archive of a project is asked for and each part downloaded by its current
+      // owner or a deployment administrator (require_project_archiver), checked again at each
+      // part, an active account only.
+      projectArchive: [
+        "project_archive_part",
+        "project_archive_results",
+        "project_archive_revision_checks",
+        "request_project_archive",
       ],
       // Deployment-wide, or no project data.
       deployment: [
