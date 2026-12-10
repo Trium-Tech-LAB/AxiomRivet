@@ -15,7 +15,8 @@ export const registerColumns = (table: string): readonly string[] =>
 /** A register sheet's name in a locale; the identifier when the catalog has none. */
 export function registerSheetName(locale: Locale, table: string) {
   const names: Record<string, string> = catalogs[locale].archive.registerSheets;
-  return (names[table] ?? table).slice(0, 31);
+  // Not cut: the unit test holds every name to Excel's 31 characters.
+  return names[table] ?? table;
 }
 
 /** A register column's header in a locale; the identifier when the catalog has none. */
