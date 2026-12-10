@@ -224,6 +224,17 @@ function sourceLabel(
   });
 }
 
+/** The longest start of a passage the server accepts as a citation (4000 code units), never
+ * cutting a character in two: the person shortens it further if needed. */
+function citable(text: string) {
+  let out = "";
+  for (const char of text) {
+    if (out.length + char.length > 4000) break;
+    out += char;
+  }
+  return out;
+}
+
 /** A new question, raised from the source the screen was opened from. */
 function RaiseForm({
   loaded,
@@ -238,7 +249,9 @@ function RaiseForm({
   const id = useId();
   const raise = useServerFn(raisePmQuestionFn);
   const { run, error, busy } = useAction<PmRefusal>();
-  const [passage, setPassage] = useState(source.kind === "passage" ? (source.text ?? "") : "");
+  const [passage, setPassage] = useState(
+    source.kind === "passage" ? citable(source.text ?? "") : "",
+  );
   // A relay starts empty: what goes up is our own question, the office's text is shown above only.
   const [body, setBody] = useState("");
   const [due, setDue] = useState("");
@@ -281,6 +294,7 @@ function RaiseForm({
           <Textarea
             id={`${id}-passage`}
             required
+            maxLength={4000}
             rows={4}
             value={passage}
             onChange={(e) => setPassage(e.target.value)}
@@ -367,7 +381,7 @@ function QuestionCard({
   const link = useServerFn(linkPmChangeOrderFn);
   const { run, error, busy } = useAction<PmRefusal>();
   const [sentOn, setSentOn] = useState("");
-  const [answer, setAnswer] = useState({ body: "", on: "", cite: false });
+  const [answer, setAnswer] = useState({ body: "", on: "", cite: false, passage: "" });
   const [newDue, setNewDue] = useState("");
   const [order, setOrder] = useState("");
   const title = `${t("pmQuestions.reference", { number: q.number })} · ${sourceLabel(t, q.source)}`;
@@ -496,8 +510,8 @@ function QuestionCard({
                   on: answer.on,
                   body: answer.body,
                   cited:
-                    answer.cite && cited?.text
-                      ? { fragmentId: cited.id, passage: cited.text }
+                    answer.cite && cited && answer.passage
+                      ? { fragmentId: cited.id, passage: answer.passage }
                       : undefined,
                 },
               }),
@@ -530,7 +544,14 @@ function QuestionCard({
                 <input
                   type="checkbox"
                   checked={answer.cite}
-                  onChange={(e) => setAnswer({ ...answer, cite: e.target.checked })}
+                  onChange={(e) =>
+                    setAnswer({
+                      ...answer,
+                      cite: e.target.checked,
+                      // The whole passage opened from search, for the person to shorten.
+                      passage: answer.passage || citable(cited.text ?? ""),
+                    })
+                  }
                 />
                 {t("pmQuestions.citeAnswer", { file: cited.label })}
               </label>
@@ -539,6 +560,19 @@ function QuestionCard({
               {t("pmQuestions.recordAnswer")}
             </Button>
           </div>
+          {cited && answer.cite && (
+            <div className="flex flex-col gap-1">
+              <Label htmlFor={`${id}-answer-passage`}>{t("pmQuestions.passage")}</Label>
+              <Textarea
+                id={`${id}-answer-passage`}
+                required
+                maxLength={4000}
+                rows={4}
+                value={answer.passage}
+                onChange={(e) => setAnswer({ ...answer, passage: e.target.value })}
+              />
+            </div>
+          )}
         </form>
       )}
       {canWrite && (

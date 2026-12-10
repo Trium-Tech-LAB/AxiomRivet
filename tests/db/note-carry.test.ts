@@ -270,6 +270,25 @@ describe("a note's inventory carried over to its next index (R96)", () => {
     expect(
       ok(await office.db.from("note_item_carry").select("id").eq("document_id", docB)),
     ).toEqual([]);
+    // Feedback on a carried line: taken from our checker on the carry-over, refused to the office.
+    const first = carried[0];
+    if (!first) throw new Error("no carried line");
+    const feedback = (db: Db) =>
+      db.rpc("send_feedback", {
+        p_subject_kind: "note_item",
+        p_subject_id: first.row_id,
+        p_category: "wrong",
+      });
+    expect((await feedback(checker.db)).error).toBeNull();
+    expect(
+      ok(
+        await serviceClient()
+          .from("feedback")
+          .select("subject_key, subject_version")
+          .eq("subject_id", first.row_id),
+      ),
+    ).toEqual([{ subject_key: "note_carry_over", subject_version: 1 }]);
+    expect((await feedback(office.db)).error?.code).toBe("42501");
   });
 
   it("refuses a model or a person writing a carried line, and keeps a correction carried", async () => {

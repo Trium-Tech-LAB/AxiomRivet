@@ -17,6 +17,10 @@ export type RowsNotRead =
   | { reason: "rowsNotRead"; sheet: string; fromRow: number; toRow: number }
   | { reason: "cellsNotRead"; sheet: string; cells: number };
 
+/** The number of a column from its letters: A is 1, Z 26, AA 27. */
+const columnNumber = (letters: string) =>
+  [...letters].reduce((n, letter) => n * 26 + letter.charCodeAt(0) - 64, 0);
+
 const columnLetters = (n: number) => {
   let out = "";
   for (let c = n; c > 0; c = Math.floor((c - 1) / 26))
@@ -108,11 +112,15 @@ export function pointsColumn(
   headerRow: number,
   column: string,
 ): PointsRowRead[] {
+  // A column past the reader's columns was never read at import: its cells are not read, never
+  // taken for empty ones.
+  const beyond = columnNumber(column) > XLSX_LIMITS.columns;
   return rows
     .filter((r) => r.sheet === sheet && r.rowNumber > headerRow)
     .map((r) => {
       const cell = r.cells.find((c) => c.column === column);
       const base = { row_number: r.rowNumber, cell: `${column}${r.rowNumber}` };
+      if (beyond) return { ...base, tag_text: null, skip_reason: "unreadable" };
       if (cell?.merged) return { ...base, tag_text: null, skip_reason: "merged" };
       if (cell && cell.text === null) return { ...base, tag_text: null, skip_reason: "unreadable" };
       const text = cell?.text ?? "";
@@ -121,8 +129,3 @@ export function pointsColumn(
       return { ...base, tag_text: text, skip_reason: null };
     });
 }
-
-/** The sheets of a workbook's rows, in order, for the mapping form. */
-export const sheetsOf = (rows: { sheet: string | null }[]) => [
-  ...new Set(rows.flatMap((r) => (r.sheet ? [r.sheet] : []))),
-];

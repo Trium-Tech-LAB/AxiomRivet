@@ -63,6 +63,10 @@ describe("R101 the verdict words of a line", () => {
   it("refuses a verdict word the person wrote, in either language", () => {
     expect(lineVerdictWords({ difference: "Matériel conforme." }, row())).not.toEqual([]);
     expect(lineVerdictWords({ difference: "The unit is compliant." }, row())).not.toEqual([]);
+    // The contract article the proposal names, a section title read from the stored fragment.
+    const article = { article: "Matériel conforme aux plans" };
+    expect(lineVerdictWords(article, row())).not.toEqual([]);
+    expect(lineVerdictWords(article, row(), "Matériel conforme aux plans")).toEqual([]);
     expect(lineVerdictWords({ difference: "Débit inférieur de 500 m3/h." }, row())).toEqual([]);
   });
 

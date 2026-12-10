@@ -98,8 +98,9 @@ export const REVISION_CHECKS = [
 ] as const;
 
 /**
- * The registers, as workbooks of one sheet per table (header: the columns' identifiers). Every
- * other archived table is in the JSON lines only.
+ * The registers, as workbooks of one sheet per table, sheets and headers labelled from the
+ * catalogs (`archive.registerSheets`, `archive.registerColumns`), each header cell's note giving the
+ * column's identifier. Every other archived table is in the JSON lines only.
  */
 export const REGISTERS: Record<string, readonly string[]> = {
   documents: [
