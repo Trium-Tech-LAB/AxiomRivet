@@ -61,7 +61,11 @@ export function splitCell(ref: string): { column: string; row: number } {
   return { column: match[1], row: Number(match[2]) };
 }
 
-/** A header cell inside the line area, or on its header row, would be overwritten by a line. */
+/**
+ * A header cell in a line column, on a line row or on the lines' header row, would be overwritten
+ * by a line. A cell beside the lines, in a column no line fills, is not: the label at its left is
+ * checked like any header cell's when the mapping is saved.
+ */
 export function headerCellInLines(mapping: ApprovalMapping): boolean {
   const letters = new Set(Object.values(mapping.columns).filter(Boolean));
   return Object.values(mapping.headerCells).some((ref) => {
@@ -114,15 +118,21 @@ export function proposedLine(row: ComparedRow, articleRef: string | null): LineT
 
 /**
  * The verdict words of a person's line (invariant 1): the passages the row cites, stored and
- * checked by R22, and the text of the requirement a person validated are exempt; nothing the
- * caller sends is.
+ * checked by R22, the text of the requirement a person validated and the contract article the
+ * proposal names (read from the stored fragment: a section title may hold such a word) are
+ * exempt; nothing the caller sends is.
  */
-export function lineVerdictWords(texts: Partial<LineTexts>, row: ComparedRow): string[] {
+export function lineVerdictWords(
+  texts: Partial<LineTexts>,
+  row: ComparedRow,
+  articleRef: string | null = null,
+): string[] {
   const cited = [
     row.passage,
     row.requirement_passage,
     row.requirement_version?.passage,
     row.requirement_version?.text,
+    articleRef,
   ].filter((p): p is string => !!p);
   return [
     ...new Set(Object.values(texts).flatMap((text) => (text ? verdictWordsOf(text, cited) : []))),

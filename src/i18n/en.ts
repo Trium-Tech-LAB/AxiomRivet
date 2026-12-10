@@ -3597,7 +3597,7 @@ export const en = {
       notCompared:
         "{count} found but not compared (no power of the same kind, or a power shared by several tags)",
       notElectrical:
-        "{count} powers in W or kW set aside: the item or the requirement does not name an electrical power (absorbed, electrical, motor, supply)",
+        "{count} powers in W or kW set aside: the item or the requirement does not name an electrical power (absorbed, electrical, motor, input power)",
       balance: "{items} power balance items, {tagged} naming a tag",
     },
     lists: {
@@ -4057,6 +4057,10 @@ export const en = {
       forbidden: "Only the project's owner or a deployment administrator archives a project.",
       noPart: "This archive has no such part.",
       failed: "The archive could not be built. Try again.",
+      expired:
+        "The 15 minutes to build this part ran out while the project's rows were read. Download part 0 again.",
+      changed:
+        "The project changed while it was read: someone was working on it. Try again when it is quiet.",
     },
     fileName: "project-archive-{id}-part-{part}.zip",
     adminTitle: "Archive a project",
@@ -4069,7 +4073,7 @@ export const en = {
       parts: "Parts: {count}. Part 0 holds this manifest; the other parts hold the files.",
       contentTitle: "Content",
       files:
-        "- files/<SHA-256>: each stored file of the project, named by its digest, with SHA256SUMS in each part. part.json lists a file that could not be read or whose digest differs.",
+        "- files/<SHA-256>: each stored file of the project, named by its digest, with SHA256SUMS in each part. part.json lists a file that could not be read or whose digest differs from the one recorded at import; a BCF snapshot has no recorded digest of its own, so it is listed only when it could not be read.",
       rows: "- data/<table>.jsonl: every row of each table of the project, one JSON object per line. Column names are the database's own identifiers.",
       registers:
         "- registers/*.xlsx: the registers, one sheet per table, with the same rows; a cell longer than 32,767 characters is cut there, the JSON lines hold it whole.",
@@ -5839,6 +5843,7 @@ export const en = {
     quoteValidUntil: "prices valid until",
     figures: {
       documents_late: "Late documents",
+      documents_review_overdue: "Review returns overdue (project manager)",
       remarks_overdue: "Overdue remarks",
       remarks_due_soon: "Remarks due soon (each project's window)",
       interfaces_overdue: "Overdue interface items",

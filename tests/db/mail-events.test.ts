@@ -357,6 +357,50 @@ describe("R97 event e-mails", () => {
     expect(mails.map((m) => m.to)).not.toContain(narrow.email);
   });
 
+  it("records nobody as not eligible when the Auth read fails: the next run sends", async () => {
+    const r = await newEntry(p.owner.db, p.projectId, "MAIL-AUTH", { work_package_id: p.wp.A });
+    await must(p.owner.db.rpc("assign_register_entry", { p_entry_id: r, p_party_id: p.parties.X }));
+    const sent = await order(p.owner.db, p.parties.X, r);
+    const before = mails.length;
+    // Auth down while the database answers: every account read fails.
+    const down = serviceClient();
+    down.auth.admin.getUserById = async () =>
+      ({ data: { user: null }, error: new Error("auth down") }) as never;
+    await expect(
+      runMailEvents({
+        service: down,
+        secret,
+        publicUrl: PUBLIC,
+        mailOn: true,
+        windowMinutes: WINDOW,
+        now: later,
+        projectId: p.projectId,
+        send: async (to, subject, text) => {
+          mails.push({ to, subject, text });
+        },
+      }),
+    ).rejects.toMatchObject({ code: "read_user" });
+    expect(mails.length).toBe(before);
+    const [e] = await must(
+      serviceClient()
+        .from("mail_event")
+        .select("id")
+        .eq("object_id", sent as string),
+    );
+    const id = e?.id as string;
+    const outcomes = async () =>
+      (await must(serviceClient().from("mail_delivery").select("outcome").eq("event_id", id))).map(
+        (x) => x.outcome,
+      );
+    // Only an opt-out, read from the database, may be recorded before the read fails.
+    expect((await outcomes()).filter((o) => o !== "opted_out")).toEqual([]);
+    expect(
+      await must(serviceClient().from("mail_event_handled").select("event_id").eq("event_id", id)),
+    ).toEqual([]);
+    await run();
+    expect(await outcomes()).toContain("mailed");
+  });
+
   it("stops the run, handling nothing, when the reads are refused", async () => {
     const r = await newEntry(p.owner.db, p.projectId, "MAIL-SECRET", { work_package_id: p.wp.A });
     await must(p.owner.db.rpc("assign_register_entry", { p_entry_id: r, p_party_id: p.parties.X }));

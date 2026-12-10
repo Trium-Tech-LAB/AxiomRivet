@@ -113,19 +113,20 @@ export async function readApprovalForm(
     request,
     lines: lineRows.map((row) => {
       const decision = decisions.get(row.id) ?? null;
+      const articleRef = row.requirement_version?.fragment_id
+        ? (articles.get(row.requirement_version.fragment_id) ?? null)
+        : null;
       return {
         rowId: row.id,
         kind: row.kind,
-        proposal: proposedLine(
-          row,
-          row.requirement_version?.fragment_id
-            ? (articles.get(row.requirement_version.fragment_id) ?? null)
-            : null,
-        ),
+        articleRef,
+        proposal: proposedLine(row, articleRef),
         decision,
         // A validation recorded past the server's check (the function called directly) is shown
         // as holding a verdict word, and the export refuses it: the database keeps no word list.
-        verdictWords: decision?.texts ? lineVerdictWords(decision.texts, row).length > 0 : false,
+        verdictWords: decision?.texts
+          ? lineVerdictWords(decision.texts, row, articleRef).length > 0
+          : false,
       };
     }),
   };
@@ -212,6 +213,7 @@ export async function fillApprovalForm(
   );
   const outdated = inForce.filter((l) => !shown.has(l.datasheet_row_id)).length;
   if (outdated > 0) return { ok: false, error: "linesOutdated", count: outdated };
+  const articleRefs = new Map(form.lines.map((l) => [l.rowId, l.articleRef]));
   const verdicts = inForce.filter((l) => {
     const row = shown.get(l.datasheet_row_id) as ComparedRow;
     return (
@@ -223,6 +225,7 @@ export async function fillApprovalForm(
           difference: l.difference ?? "",
         },
         row,
+        articleRefs.get(l.datasheet_row_id) ?? null,
       ).length > 0
     );
   }).length;

@@ -51,26 +51,31 @@ export async function readFormCheck(
   if (!("code" in entry)) return null;
   // The design office's deposit at this index: its latest file, as the register's guards read it
   // (index_note_documents). Without one, the index is ours: its execution documents.
-  const deposits = must(
-    await supabase
+  // Paged: an index re-deposited many times holds more rows than the API returns at once.
+  const deposits = await all((from, to) =>
+    supabase
       .from("index_file")
       .select("id, file_name, storage_path, register_index_event!inner(seq)")
       .eq("entry_id", entryId)
-      .eq("index_label", index),
+      .eq("index_label", index)
+      .order("id")
+      .range(from, to),
   );
   const latest = [...deposits].sort(
     (a, b) => b.register_index_event.seq - a.register_index_event.seq,
   )[0];
   const documents = latest
     ? [latest]
-    : must(
-        await supabase
+    : await all((from, to) =>
+        supabase
           .from("document")
           .select("id, file_name, storage_path")
           .eq("register_entry_id", entryId)
           .eq("index_label", index)
           .eq("type", "execution_document")
-          .order("imported_at"),
+          .order("imported_at")
+          .order("id")
+          .range(from, to),
       );
   const checked = documents.slice(0, MAX_CHECKED_FILES);
   // One file at a time: each reading holds a whole file and its parser in memory.
