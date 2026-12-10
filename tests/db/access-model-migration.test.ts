@@ -599,6 +599,8 @@ describe("the catalog (design test 2)", () => {
         "send_feedback",
         "send_fire_detection_feedback",
         "send_item_feedback",
+        // R100: an item of the electrical loads reconciliation the caller reads.
+        "send_loads_feedback",
         "send_sprinkler_feedback",
       ],
       // The caller's own access, called by the policies.

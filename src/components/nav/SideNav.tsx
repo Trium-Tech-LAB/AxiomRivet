@@ -37,6 +37,7 @@ import {
   NotebookPen,
   PackageSearch,
   Palette,
+  PlugZap,
   Repeat,
   Scale,
   ScanSearch,
@@ -146,6 +147,7 @@ const PROJECT_GROUPS: ProjectGroup[] = [
       p("lighting", "lighting.open", Lightbulb, { trades: ["electrical_power"] }),
       p("fire-detection", "fireDetection.open", Siren, { trades: ["low_current"] }),
       p("sprinkler", "sprinklerInstallations.open", Droplets, { trades: ["sprinkler"] }),
+      p("loads", "loads.open", PlugZap, { trades: ["electrical_power"] }),
     ],
   },
   {
