@@ -27,6 +27,8 @@ usage: axr <command>
   down               stop every part (data is kept)
   status             state of each container, then versions and health of each part
   migrate            apply the migrations of supabase/migrations not yet applied
+  setup-link         print the one-time link that creates the first account, the server's
+                     administrator; refused once an account exists
   user-add EMAIL     create an account; prints a generated password once
   demo [EMAIL]       load the fabricated demonstration project into a new account (default
                      demo@axiomrivet.test); prints its password once; does nothing if it exists
@@ -160,6 +162,22 @@ cmd_status() {
 	compose ps
 	echo
 	in_app pnpm -s status
+}
+
+# The link that opens the first account (docs/DEPLOY.md, "The first account"). The database refuses
+# another one once an account exists, whoever asks; it keeps only the token's SHA-256.
+cmd_setup_link() {
+	wait_healthy db
+	if [ "$(psql_admin -tA -c "select exists (select 1 from auth.users)")" = t ]; then
+		echo "axr: this server already has an account: no setup link" >&2
+		return 0
+	fi
+	local token hash
+	token=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')
+	hash=$(printf %s "$token" | openssl dgst -sha256 -r | cut -d ' ' -f 1)
+	psql_admin -c "set role postgres; insert into public.setup_link (token_hash) values ('$hash');"
+	echo "Create the administrator account at this link. It works once, for 7 days; keep it to yourself:"
+	echo "${AXR_PUBLIC_URL%/}/setup?token=$token"
 }
 
 cmd_user_add() {
@@ -327,6 +345,7 @@ up) cmd_up ;;
 down) compose down ;;
 status) cmd_status ;;
 migrate) cmd_migrate ;;
+setup-link) cmd_setup_link ;;
 user-add) cmd_user_add "$@" ;;
 demo) cmd_demo "$@" ;;
 backup) cmd_backup ;;

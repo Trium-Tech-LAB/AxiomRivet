@@ -440,7 +440,15 @@ export const fr: Messages = {
       password: "Mot de passe",
       accept: "Ouvrir le compte",
     },
+    setup: {
+      title: "Créer le compte administrateur",
+      intro:
+        "C'est le premier compte de ce serveur. Il choisira le fournisseur du modèle et gérera les autres comptes.",
+      create: "Créer le compte",
+    },
     errors: {
+      setupInvalid:
+        "Ce lien d'installation n'est pas valable : il a déjà servi ou il a expiré. Une fois le premier compte créé, aucun autre lien ne peut être émis.",
       invitationInvalid: "Ce lien d'invitation n'est plus valable. Demandez-en un nouveau.",
       passwordRefused:
         "Ce mot de passe est refusé. Choisissez-en un autre et validez à nouveau sur cette page.",

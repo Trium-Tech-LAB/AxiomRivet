@@ -240,6 +240,13 @@ fi
 say "image and start (the first build downloads about 1.5 GB and takes several minutes)"
 axr up
 
+# Before the demonstration account: no link can be made once an account exists.
+setup=$(axr setup-link)
+if [ -n "$setup" ]; then
+	say "first account"
+	echo "$setup"
+fi
+
 if [ -n "$demo" ]; then
 	say "demonstration project"
 	axr demo "$demo"
@@ -251,9 +258,10 @@ axr pnpm -s status || die "a part is not healthy: see above, then sudo axr statu
 echo
 echo "AxiomRivet $(axr compose exec -T app printenv AXR_REVISION | cut -c1-12) is up in $(($(date +%s) - started)) s."
 echo "Open $AXR_PUBLIC_URL (bound to $AXR_HTTPS_BIND:$AXR_HTTPS_PORT)."
+[ -z "$setup" ] || echo "$setup"
 if [ "$mode" = server ]; then
-	echo "Next: set the LLM provider in $ETC/app.env, then sudo axr up; create accounts with"
-	echo "sudo axr user-add EMAIL; check the deployment with sudo axr selftest (docs/DEPLOY.md)."
+	echo "Next: set the LLM provider in $ETC/app.env, then sudo axr up;"
+	echo "check the deployment with sudo axr selftest (docs/DEPLOY.md)."
 else
 	echo "Commands: AXR_ETC=$ETC $APP/deploy/axr <command> (docs/DEPLOY.md)."
 fi

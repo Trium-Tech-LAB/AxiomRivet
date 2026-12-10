@@ -437,7 +437,15 @@ export const en = {
       password: "Password",
       accept: "Open the account",
     },
+    setup: {
+      title: "Create the administrator account",
+      intro:
+        "This is the first account of this server. It will choose the model provider and manage the other accounts.",
+      create: "Create the account",
+    },
     errors: {
+      setupInvalid:
+        "This setup link is not valid: it was already used, or it has expired. Once the first account exists, no other link can be made.",
       invitationInvalid: "This invitation link is no longer valid. Ask for a new one.",
       passwordRefused:
         "This password was refused. Choose another one and submit again on this page.",
