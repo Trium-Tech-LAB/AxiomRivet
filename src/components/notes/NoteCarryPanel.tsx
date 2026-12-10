@@ -13,6 +13,7 @@ import {
 } from "@/lib/calc-note/carry-over";
 import { addNoteItem } from "@/lib/calc-note/notes";
 import type { RuleId } from "@/lib/checks/rules";
+import { readLatest } from "@/lib/latest-reading";
 import { selectClass } from "@/lib/utils";
 
 type Refusal = ReturnType<typeof carryRefusal> | "notUnchanged" | "notRun" | "unread";
@@ -57,20 +58,17 @@ export function NoteCarryPanel({
   // Only the latest reading is shown: one started before an action may answer after the one
   // started after it, and would show the action as still to do.
   const latest = useRef(0);
-  const load = async () => {
-    const reading = ++latest.current;
+  const load = () => {
     setLoading(true);
     setFailed(false);
-    try {
-      const { carry } = await getNoteCarry({ data: { documentId } });
-      if (reading !== latest.current) return;
-      setCarry(carry);
-      setSelected(new Set());
-    } catch {
-      if (reading === latest.current) setFailed(true);
-    } finally {
-      if (reading === latest.current) setLoading(false);
-    }
+    return readLatest(latest, () => getNoteCarry({ data: { documentId } }), {
+      result: ({ carry }) => {
+        setCarry(carry);
+        setSelected(new Set());
+      },
+      error: () => setFailed(true),
+      settled: () => setLoading(false),
+    });
   };
   // No action on lists being read again: they may no longer be what the server holds.
   const locked = busy || loading;

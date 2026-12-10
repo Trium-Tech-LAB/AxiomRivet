@@ -21,7 +21,8 @@ async function signIn(
   await page.context().clearCookies();
   await page.goto("/login");
   const language = page.getByLabel(translate("en", "language.label"));
-  await expect(language).toBeEnabled();
+  // A dev server that has just started compiles the page on its first visit.
+  await expect(language).toBeEnabled({ timeout: 30_000 });
   await language.selectOption(locale);
   await expect(page.locator("html")).toHaveAttribute("lang", locale);
   await page.getByLabel(t("auth.email")).fill(who.email);
