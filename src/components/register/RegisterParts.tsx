@@ -871,7 +871,7 @@ export function RowAction({
             to="/projects/$projectId"
             params={{ projectId }}
             hash="members-title"
-            className="text-link hover:underline"
+            className="text-link underline"
           >
             {t("register.actions.whoHasRole")}
           </Link>

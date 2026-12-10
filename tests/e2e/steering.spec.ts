@@ -97,14 +97,18 @@ for (const [locale, c] of [
     await alert.getByRole("link").click();
     await expect(page).toHaveURL(/\/register\?entry=/);
 
-    // A manager sets the window of remarks due soon: the label follows.
+    // A manager sets the window of remarks due soon: it is kept. The line it labels counts
+    // nothing in this project, so the table leaves it out (lines at zero are not shown).
     await page.goto(`/projects/${projectId}/steering`);
     await expect(page.getByLabel(c.language.label)).toBeEnabled();
     await page.getByLabel(c.steering.settings.dueSoonDays).fill("12");
     await page.getByRole("button", { name: c.steering.settings.save }).click();
+    await page.reload();
+    await expect(page.getByLabel(c.language.label)).toBeEnabled();
+    await expect(page.getByLabel(c.steering.settings.dueSoonDays)).toHaveValue("12");
     await expect(
       page.getByRole("rowheader", { name: translatePlural(locale, "steering.dueSoon", 12) }),
-    ).toBeVisible();
+    ).toHaveCount(0);
 
     // No verdict word and no percentage on the screen.
     const text = (await page.getByRole("main").textContent()) ?? "";

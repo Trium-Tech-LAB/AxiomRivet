@@ -76,6 +76,8 @@ test("the demonstration opens on today's work, and held-back actions say which r
   await expect(page.getByTestId("today-late")).toContainText("1");
   const todo = page.getByRole("region", { name: c.today.todo });
   await expect(todo.getByText("Note de calcul ventilation", { exact: false })).toBeVisible();
+  // The client's remarks that no person decided yet are a line of the list, not a hidden counter.
+  await expect(todo.getByTestId("today-to-sort")).toBeVisible();
 
   // Each figure opens the register list it counts.
   await page.getByTestId("today-late").click();

@@ -9,6 +9,7 @@ import { getDashboard } from "@/lib/dashboard/dashboard";
 import { getProject } from "@/lib/projects";
 import { HOLDERS, isLate, type RegisterRow, STEPS } from "@/lib/register/rank";
 import { getRegister } from "@/lib/register/register";
+import { countRemarksToDecide } from "@/lib/review";
 import { cn } from "@/lib/utils";
 
 // The "Today" screen of the mockup (audit of 1.2): what waits on our side, with the design office
@@ -19,11 +20,13 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_app/projects/$projectId_/today")({
   loader: async ({ params }) => {
     const data = { projectId: params.projectId };
-    const [project, register, dashboard] = await Promise.all([
+    const [project, register, dashboard, toSort] = await Promise.all([
       getProject({ data }),
       getRegister({ data }),
-      // The counts of remarks and checks: an account without a role on them has none.
+      // The counts of checks: an account without a role on them has none.
       getDashboard({ data }).catch(() => ({ allowed: false as const })),
+      // Remarks no person decided yet; an account that cannot read them has none.
+      countRemarksToDecide({ data }).catch(() => 0),
     ]);
     const count = (metric: string, key: string) =>
       dashboard.allowed
@@ -34,8 +37,8 @@ export const Route = createFileRoute("/_app/projects/$projectId_/today")({
     return {
       project,
       register,
-      // Remarks nobody sorted yet (no assessment), and checks whose inputs changed since.
-      toSort: count("remarks_by_signal", "not_assessed"),
+      toSort,
+      // Checks whose inputs changed since they were computed.
       toRevalidate: count("to_revalidate", "check"),
     };
   },
