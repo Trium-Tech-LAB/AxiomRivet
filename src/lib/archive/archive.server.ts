@@ -15,16 +15,8 @@ import { type Locale, translate } from "@/i18n";
 import { anchorFile, readAnchors } from "../audit/anchor.server";
 import type { Database } from "../database.types";
 import { serviceClient } from "../service.server";
-import {
-  archiveRows,
-  cell,
-  DISPLAYED_CHECK_RESULT,
-  dropTenderChildren,
-  REGISTERS,
-  REVISION_CHECKS,
-  type Row,
-  type Scope,
-} from "./rules";
+import { registerColumnLabel, registerColumns, registerSheetName } from "./registers";
+import { archiveRows, cell, dropTenderChildren, REGISTERS, type Row, type Scope } from "./rules";
 import { ARCHIVED, LEFT_OUT, type LeftOutReason, OMITTED_COLUMNS } from "./tables";
 
 type Client = SupabaseClient<Database>;
@@ -256,19 +248,19 @@ async function rowsPart(
     .map(({ at, seq, hash }) => ({ at, seq, hash }));
   entries["audit/anchors.jsonl"] = jsonLines(anchors);
 
-  // The registers, as workbooks.
+  // The registers, as workbooks: sheets and headers in the locale active now, each header
+  // cell's note giving the column's identifier, as the JSON lines name it.
   for (const [register, names] of Object.entries(REGISTERS)) {
     const workbook = new ExcelJS.Workbook();
     for (const name of names) {
       const rows = tables[name] ?? [];
-      const columns =
-        name === "displayed_check_result"
-          ? DISPLAYED_CHECK_RESULT
-          : name === "revision_check"
-            ? REVISION_CHECKS
-            : (ARCHIVED[name] ?? []);
-      const sheet = workbook.addWorksheet(name.slice(0, 31));
-      sheet.addRow([...columns]).font = { bold: true };
+      const columns = registerColumns(name);
+      const sheet = workbook.addWorksheet(registerSheetName(locale, name));
+      const header = sheet.addRow(columns.map((c) => registerColumnLabel(locale, c)));
+      header.font = { bold: true };
+      columns.forEach((c, i) => {
+        header.getCell(i + 1).note = c;
+      });
       for (const r of rows) sheet.addRow(columns.map((c) => cell(r[c])));
     }
     entries[`registers/${register}.xlsx`] = new Uint8Array(await workbook.xlsx.writeBuffer());
