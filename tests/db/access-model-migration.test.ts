@@ -308,7 +308,8 @@ describe("the catalog (design test 2)", () => {
         'tender_item_people', 'record_tender_quote_detail', 'set_tender_quote_line',
         'record_tender_priced_reference', 'claim_tender_quote_call',
         'record_tender_quote_comparison', 'keeps_reviewers', 'keep_reviewer',
-        'name_file_reviewer', 'start_reviewer_codes'])
+        'name_file_reviewer', 'start_reviewer_codes', 'save_approval_form_template',
+        'save_approval_form_request', 'decide_approval_form_line', 'approval_form_lines_unread'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -750,6 +751,16 @@ describe("the catalog (design test 2)", () => {
       // administrator or a change manager of a full-access project (keeps_reviewers); the first
       // naming, at the import, is attach_review_return's (the importer's act).
       reviewers: ["keep_reviewer", "keeps_reviewers", "name_file_reviewer", "start_reviewer_codes"],
+      // 1.9, R101: the form's mapping is kept by an administrator or a change manager of ours
+      // (require_role, require_approval_form_actor); a datasheet's request and lines by the roles
+      // that compare datasheets, within the datasheet's scope (require_scope_of on the document,
+      // its entry and the row); the count of unread lines checks the document's scope.
+      approvalForm: [
+        "approval_form_lines_unread",
+        "decide_approval_form_line",
+        "save_approval_form_request",
+        "save_approval_form_template",
+      ],
       // Deployment-wide, or no project data.
       deployment: [
         "claim_totp_code",

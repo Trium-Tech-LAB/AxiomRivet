@@ -29,6 +29,7 @@ import { Route as AppSettingsReferencesRouteImport } from './routes/_app/setting
 import { Route as AppSettingsStatusRouteImport } from './routes/_app/settings.status'
 import { Route as AppSettingsValidationsRouteImport } from './routes/_app/settings.validations'
 import { Route as AppProjectsProjectIdAcrossRouteImport } from './routes/_app/projects.$projectId_.across'
+import { Route as AppProjectsProjectIdApprovalFormRouteImport } from './routes/_app/projects.$projectId_.approval-form'
 import { Route as AppProjectsProjectIdAsBuiltRouteImport } from './routes/_app/projects.$projectId_.as-built'
 import { Route as AppProjectsProjectIdAssistantRouteImport } from './routes/_app/projects.$projectId_.assistant'
 import { Route as AppProjectsProjectIdAuditRouteImport } from './routes/_app/projects.$projectId_.audit'
@@ -174,6 +175,12 @@ const AppProjectsProjectIdAcrossRoute =
   AppProjectsProjectIdAcrossRouteImport.update({
     id: '/projects/$projectId_/across',
     path: '/projects/$projectId/across',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppProjectsProjectIdApprovalFormRoute =
+  AppProjectsProjectIdApprovalFormRouteImport.update({
+    id: '/projects/$projectId_/approval-form',
+    path: '/projects/$projectId/approval-form',
     getParentRoute: () => AppRoute,
   } as any)
 const AppProjectsProjectIdAsBuiltRoute =
@@ -467,6 +474,7 @@ export interface FileRoutesByFullPath {
   '/settings/validations': typeof AppSettingsValidationsRoute
   '/projects/': typeof AppProjectsIndexRoute
   '/projects/$projectId/across': typeof AppProjectsProjectIdAcrossRoute
+  '/projects/$projectId/approval-form': typeof AppProjectsProjectIdApprovalFormRoute
   '/projects/$projectId/as-built': typeof AppProjectsProjectIdAsBuiltRoute
   '/projects/$projectId/assistant': typeof AppProjectsProjectIdAssistantRoute
   '/projects/$projectId/audit': typeof AppProjectsProjectIdAuditRoute
@@ -533,6 +541,7 @@ export interface FileRoutesByTo {
   '/settings/validations': typeof AppSettingsValidationsRoute
   '/projects': typeof AppProjectsIndexRoute
   '/projects/$projectId/across': typeof AppProjectsProjectIdAcrossRoute
+  '/projects/$projectId/approval-form': typeof AppProjectsProjectIdApprovalFormRoute
   '/projects/$projectId/as-built': typeof AppProjectsProjectIdAsBuiltRoute
   '/projects/$projectId/assistant': typeof AppProjectsProjectIdAssistantRoute
   '/projects/$projectId/audit': typeof AppProjectsProjectIdAuditRoute
@@ -601,6 +610,7 @@ export interface FileRoutesById {
   '/_app/settings/validations': typeof AppSettingsValidationsRoute
   '/_app/projects/': typeof AppProjectsIndexRoute
   '/_app/projects/$projectId_/across': typeof AppProjectsProjectIdAcrossRoute
+  '/_app/projects/$projectId_/approval-form': typeof AppProjectsProjectIdApprovalFormRoute
   '/_app/projects/$projectId_/as-built': typeof AppProjectsProjectIdAsBuiltRoute
   '/_app/projects/$projectId_/assistant': typeof AppProjectsProjectIdAssistantRoute
   '/_app/projects/$projectId_/audit': typeof AppProjectsProjectIdAuditRoute
@@ -669,6 +679,7 @@ export interface FileRouteTypes {
     | '/settings/validations'
     | '/projects/'
     | '/projects/$projectId/across'
+    | '/projects/$projectId/approval-form'
     | '/projects/$projectId/as-built'
     | '/projects/$projectId/assistant'
     | '/projects/$projectId/audit'
@@ -735,6 +746,7 @@ export interface FileRouteTypes {
     | '/settings/validations'
     | '/projects'
     | '/projects/$projectId/across'
+    | '/projects/$projectId/approval-form'
     | '/projects/$projectId/as-built'
     | '/projects/$projectId/assistant'
     | '/projects/$projectId/audit'
@@ -802,6 +814,7 @@ export interface FileRouteTypes {
     | '/_app/settings/validations'
     | '/_app/projects/'
     | '/_app/projects/$projectId_/across'
+    | '/_app/projects/$projectId_/approval-form'
     | '/_app/projects/$projectId_/as-built'
     | '/_app/projects/$projectId_/assistant'
     | '/_app/projects/$projectId_/audit'
@@ -1000,6 +1013,13 @@ declare module '@tanstack/react-router' {
       path: '/projects/$projectId/across'
       fullPath: '/projects/$projectId/across'
       preLoaderRoute: typeof AppProjectsProjectIdAcrossRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/projects/$projectId_/approval-form': {
+      id: '/_app/projects/$projectId_/approval-form'
+      path: '/projects/$projectId/approval-form'
+      fullPath: '/projects/$projectId/approval-form'
+      preLoaderRoute: typeof AppProjectsProjectIdApprovalFormRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/projects/$projectId_/as-built': {
@@ -1333,6 +1353,7 @@ interface AppRouteChildren {
   AppSettingsValidationsRoute: typeof AppSettingsValidationsRoute
   AppProjectsIndexRoute: typeof AppProjectsIndexRoute
   AppProjectsProjectIdAcrossRoute: typeof AppProjectsProjectIdAcrossRoute
+  AppProjectsProjectIdApprovalFormRoute: typeof AppProjectsProjectIdApprovalFormRoute
   AppProjectsProjectIdAsBuiltRoute: typeof AppProjectsProjectIdAsBuiltRoute
   AppProjectsProjectIdAssistantRoute: typeof AppProjectsProjectIdAssistantRoute
   AppProjectsProjectIdAuditRoute: typeof AppProjectsProjectIdAuditRoute
@@ -1393,6 +1414,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsValidationsRoute: AppSettingsValidationsRoute,
   AppProjectsIndexRoute: AppProjectsIndexRoute,
   AppProjectsProjectIdAcrossRoute: AppProjectsProjectIdAcrossRoute,
+  AppProjectsProjectIdApprovalFormRoute: AppProjectsProjectIdApprovalFormRoute,
   AppProjectsProjectIdAsBuiltRoute: AppProjectsProjectIdAsBuiltRoute,
   AppProjectsProjectIdAssistantRoute: AppProjectsProjectIdAssistantRoute,
   AppProjectsProjectIdAuditRoute: AppProjectsProjectIdAuditRoute,

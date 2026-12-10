@@ -141,6 +141,10 @@ function do1Expected(): Record<string, string[]> {
     "review_file_reviewer",
     "review_file_reviewer_state",
     "reviewer_state",
+    // R101: the approval request form of a datasheet, ours only.
+    "approval_form_template",
+    "approval_form_request",
+    "approval_form_line",
     "feedback",
     "feedback_triage",
     "checklist_item",

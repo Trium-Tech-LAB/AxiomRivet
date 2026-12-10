@@ -268,7 +268,6 @@ declare
   v_project_id uuid;
   v_submission_id uuid;
   v_id uuid;
-  v_current uuid;
 begin
   perform public.require_aal2();
   select d.project_id into v_project_id from public.document d where d.id = p_document_id;
@@ -290,15 +289,16 @@ begin
   values (v_project_id, v_submission_id, p_document_id, nullif(btrim(p_review_code), ''),
     p_returned_on)
   returning id into v_id;
-  -- The file's reviewer: named by the importer when it has none; a file attached again keeps the
-  -- one it has (changing it is a separate act, name_file_reviewer).
+  -- The file's reviewer: named by the importer only when nothing was ever recorded for the file;
+  -- a file attached again keeps what it has, "not recorded" included when a keeper put it back
+  -- there (changing it is a separate act, name_file_reviewer, reserved to keepers).
   if p_reviewer_id is not null then
     perform pg_advisory_xact_lock(726224, hashtext(p_document_id::text));
-    v_current := public.file_reviewer(p_document_id);
-    if v_current is null then
+    if not exists (select 1 from public.review_file_reviewer f
+                   where f.document_id = p_document_id) then
       insert into public.review_file_reviewer (project_id, document_id, reviewer_id, author_id)
       values (v_project_id, p_document_id, p_reviewer_id, auth.uid());
-    elsif v_current <> p_reviewer_id then
+    elsif public.file_reviewer(p_document_id) is distinct from p_reviewer_id then
       raise exception 'file % already names another reviewer', p_document_id
         using errcode = 'AR225';
     end if;

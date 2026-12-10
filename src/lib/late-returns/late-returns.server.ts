@@ -48,16 +48,22 @@ export function lateReturnsOf(
   return lateReturns(awaitedReturns(rows, missingOf), today, calibration.validated);
 }
 
-/** R99: the expected reviewers (labels) still to return a row's current index. */
-export const missingFor =
+/** R99: the expected reviewers still to return a row's current index. */
+export const awaitedReviewers =
   (reviewers: { list: Reviewer[]; files: FileReviewers }) => (r: RegisterRow) =>
     r.index
       ? missingReviewers(
           reviewers.list,
           reviewers.files.ofIndex.get(indexKey(r.code, r.index)) ?? new Set(),
           r.depositedOn,
-        ).map((x) => x.label)
+        )
       : [];
+
+/** R99: the expected reviewers (labels) still to return a row's current index. */
+export const missingFor = (reviewers: { list: Reviewer[]; files: FileReviewers }) => {
+  const awaited = awaitedReviewers(reviewers);
+  return (r: RegisterRow) => awaited(r).map((x) => x.label);
+};
 
 /** The reviewers and the files they returned, for the lists of R95 (our members only). */
 export async function readReviewersOfReturns(supabase: Client, projectId: string) {

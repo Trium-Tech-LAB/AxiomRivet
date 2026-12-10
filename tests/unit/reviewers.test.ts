@@ -59,6 +59,13 @@ describe("expected reviewers that have not returned an index", () => {
     expect(missingReviewers(list, new Set(), null)).toEqual([]);
   });
 
+  it("dates the expectation by its Paris day, as deposit dates are", () => {
+    // 00:30 in Paris on 2026-12-10 is still 2026-12-09 in UTC.
+    const list = [reviewer("ct", { expectedSince: "2026-12-09T23:30:00Z" })];
+    expect(missingReviewers(list, new Set(), "2026-12-09")).toEqual([]);
+    expect(missingReviewers(list, new Set(), "2026-12-10").map((r) => r.id)).toEqual(["ct"]);
+  });
+
   it("keeps an index awaited while an expected reviewer has not returned it", () => {
     const row = (entryId: string, over: Partial<RegisterRow>) =>
       ({
