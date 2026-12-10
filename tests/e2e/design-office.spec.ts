@@ -79,7 +79,7 @@ for (const [locale, c] of [
     await page.goto(entryUrl);
     // Typed before hydration, a controlled field would be emptied by it.
     await page.waitForLoadState("networkidle");
-    await page.getByText(c.register.more).click();
+    await page.getByText(c.register.more, { exact: true }).click();
     await page.getByLabel(c.register.office.producedBy).selectOption({ label: officeName });
     page.once("dialog", (dialog) => void dialog.accept());
     await page.getByRole("button", { name: c.register.office.assign }).click();

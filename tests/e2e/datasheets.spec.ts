@@ -334,6 +334,7 @@ for (const locale of ["en", "fr"] as const) {
     const { credentials, projectId } = await seedPanel();
     await signIn(page, locale, credentials);
     await page.goto(`/projects/${projectId}`);
+    await expandMenu(page, { name: t("datasheets.open") });
     await page.getByRole("link", { name: t("datasheets.open") }).click();
     await expect(page.getByTestId("fire-safety-reason")).toHaveText(
       t("datasheets.fireSafety.reasons.term"),
@@ -401,6 +402,7 @@ for (const locale of ["en", "fr"] as const) {
     const { credentials, projectId } = await seedSprinkler();
     await signIn(page, locale, credentials);
     await page.goto(`/projects/${projectId}`);
+    await expandMenu(page, { name: t("datasheets.open") });
     await page.getByRole("link", { name: t("datasheets.open") }).click();
     await expect(page.getByTestId("fire-safety-reason")).toHaveText(
       t("datasheets.fireSafety.reasons.package"),
@@ -469,6 +471,7 @@ for (const locale of ["en", "fr"] as const) {
     const { credentials, projectId } = await seedPiping();
     await signIn(page, locale, credentials);
     await page.goto(`/projects/${projectId}`);
+    await expandMenu(page, { name: t("datasheets.open") });
     await page.getByRole("link", { name: t("datasheets.open") }).click();
     // Piping is not fire safety: the screen says that no fire safety term was found.
     await expect(page.getByTestId("fire-safety-reason")).toHaveText(
