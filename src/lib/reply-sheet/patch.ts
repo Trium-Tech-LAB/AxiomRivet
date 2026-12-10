@@ -63,12 +63,14 @@ const CELL = /<c\b[^>]*?(?:\/>|>[\s\S]*?<\/c>)/g;
  * is kept). Nothing is evaluated. A cell holding a formula or a value, inside a merged range or on a row the
  * worksheet does not list is never written: it comes back in `blocked`, unless `createRows` is set
  * (R94: questions appended below the last row of a sheet), when such a row is added empty first.
+ * With `replace` (R104: a snag's state written back into its mapped cells), a cell holding a plain
+ * value is written over; a formula still blocks it.
  */
 export function fillCells(
   bytes: Uint8Array,
   sheetName: string,
   writes: CellWrite[],
-  options: { createRows?: boolean } = {},
+  options: { createRows?: boolean; replace?: boolean } = {},
 ): { bytes: Uint8Array; blocked: string[] } {
   requireZip(bytes);
   requireZipWithinLimits(bytes);
@@ -126,7 +128,8 @@ export function fillCells(
       }
       const same = existing.find((c) => columnIndex(c.column as string) === column);
       // A formula, or a value already there (an earlier reply, the project manager's own text).
-      if (same && /<f[\s>/]|<v>[^<]|<t\b[^>]*>[^<]/.test(same.text)) {
+      const holds = options.replace ? /<f[\s>/]/ : /<f[\s>/]|<v>[^<]|<t\b[^>]*>[^<]/;
+      if (same && holds.test(same.text)) {
         blocked.push(write.cell);
         continue;
       }

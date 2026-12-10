@@ -47,6 +47,8 @@ export const DIGEST_READS = new Set([
   "register_waiting",
   "remark_follow_up",
   "resolved_durations",
+  // R104: the snags of the handover the person reads (a stable function, no write).
+  "snag_rows",
 ]);
 
 /**

@@ -1,41 +1,161 @@
-import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, useHydrated, useRouter } from "@tanstack/react-router";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLocale, useT } from "@/i18n";
-import { createProject, listProjects } from "@/lib/projects";
+import { PROJECT_SETTINGS, type ProjectSetting, type SettingsTaken } from "@/lib/project-settings";
+import { createProject, listProjects, listSettingsSources } from "@/lib/projects";
 
 export const Route = createFileRoute("/_app/projects/")({
-  loader: () => listProjects(),
+  loader: async () => {
+    const [projects, sources] = await Promise.all([listProjects(), listSettingsSources()]);
+    return { projects, sources };
+  },
   component: Projects,
 });
+
+type Outcome = { id: string; name: string; taken: SettingsTaken | null; takeFailed: boolean };
 
 function Projects() {
   const t = useT();
   const locale = useLocale();
-  const projects = Route.useLoaderData();
+  const { projects, sources } = Route.useLoaderData();
   const router = useRouter();
+  // R105: settings taken from an earlier project the person administers, each by its own choice.
+  const [sourceId, setSourceId] = useState("");
+  const [chosen, setChosen] = useState<ProjectSetting[]>([]);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const hydrated = useHydrated();
 
   return (
     <section className="mx-auto max-w-3xl px-6 py-10">
       <h1 className="text-2xl font-semibold tracking-tight">{t("projects.title")}</h1>
       <form
-        className="mt-6 flex items-end gap-3"
+        className="mt-6 flex flex-col gap-4"
         onSubmit={async (event) => {
           event.preventDefault();
           const form = event.currentTarget;
           const name = String(new FormData(form).get("name") ?? "");
-          const project = await createProject({ data: { name } });
+          const settingsFrom =
+            sourceId && chosen.length > 0 ? { projectId: sourceId, settings: chosen } : undefined;
+          setOutcome(null);
+          const project = await createProject({ data: { name, settingsFrom } });
           form.reset();
-          await router.navigate({ to: "/projects/$projectId", params: { projectId: project.id } });
+          setSourceId("");
+          setChosen([]);
+          if (!settingsFrom) {
+            await router.navigate({
+              to: "/projects/$projectId",
+              params: { projectId: project.id },
+            });
+            return;
+          }
+          // What was taken is shown before the project opens: a setting the source does not
+          // hold is said so, and a refusal is never hidden.
+          setOutcome({
+            id: project.id,
+            name,
+            taken: project.taken,
+            takeFailed: project.takeFailed,
+          });
+          await router.invalidate();
         }}
       >
-        <div className="flex flex-1 flex-col gap-2">
-          <Label htmlFor="project-name">{t("projects.name")}</Label>
-          <Input id="project-name" name="name" required maxLength={200} />
+        <div className="flex items-end gap-3">
+          <div className="flex flex-1 flex-col gap-2">
+            <Label htmlFor="project-name">{t("projects.name")}</Label>
+            <Input id="project-name" name="name" required maxLength={200} />
+          </div>
+          <Button type="submit">{t("projects.create")}</Button>
         </div>
-        <Button type="submit">{t("projects.create")}</Button>
+        {sources.length > 0 && (
+          <fieldset className="flex flex-col gap-3 rounded-md border p-4 text-sm">
+            <legend className="px-1 font-medium">{t("projects.settingsFrom.title")}</legend>
+            <p className="text-muted-foreground">{t("projects.settingsFrom.intro")}</p>
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="settings-source">{t("projects.settingsFrom.source")}</Label>
+              <select
+                id="settings-source"
+                className="h-9 rounded-md border bg-background px-2"
+                value={sourceId}
+                disabled={!hydrated}
+                onChange={(e) => setSourceId(e.target.value)}
+              >
+                <option value="">{t("projects.settingsFrom.none")}</option>
+                {sources.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {sourceId && (
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {PROJECT_SETTINGS.map((setting) => (
+                  <li key={setting}>
+                    <label className="flex items-start gap-2">
+                      <input
+                        type="checkbox"
+                        className="mt-1"
+                        checked={chosen.includes(setting)}
+                        onChange={(e) =>
+                          setChosen((was) =>
+                            e.target.checked ? [...was, setting] : was.filter((s) => s !== setting),
+                          )
+                        }
+                      />
+                      <span>{t(`projects.settingsFrom.settings.${setting}`)}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {sourceId && (
+              <p className="text-muted-foreground">{t("projects.settingsFrom.never")}</p>
+            )}
+          </fieldset>
+        )}
       </form>
+      {outcome && (
+        <div role="status" className="mt-6 flex flex-col gap-2 rounded-md border p-4 text-sm">
+          {outcome.takeFailed ? (
+            <p>{t("projects.settingsFrom.failed", { name: outcome.name })}</p>
+          ) : (
+            <>
+              <p>{t("projects.settingsFrom.taken", { name: outcome.name })}</p>
+              <ul className="list-disc pl-5">
+                {PROJECT_SETTINGS.flatMap((s) => {
+                  const counts = outcome.taken?.[s];
+                  if (!counts) return [];
+                  const said = [
+                    counts.taken > 0
+                      ? t("projects.settingsFrom.rows", { count: counts.taken })
+                      : counts.left > 0
+                        ? t("projects.settingsFrom.nothingTaken")
+                        : t("projects.settingsFrom.notSet"),
+                    counts.left > 0 ? t("projects.settingsFrom.left", { count: counts.left }) : "",
+                  ].filter(Boolean);
+                  return [
+                    <li key={s}>
+                      {t(`projects.settingsFrom.settings.${s}`)}
+                      {t("projects.settingsFrom.separator")}
+                      {said.join(t("projects.settingsFrom.listSeparator"))}
+                    </li>,
+                  ];
+                })}
+              </ul>
+            </>
+          )}
+          <div>
+            <Button asChild size="sm">
+              <Link to="/projects/$projectId" params={{ projectId: outcome.id }}>
+                {t("projects.settingsFrom.open")}
+              </Link>
+            </Button>
+          </div>
+        </div>
+      )}
       {projects.length === 0 ? (
         <p className="mt-8 text-sm text-muted-foreground">{t("projects.empty")}</p>
       ) : (
