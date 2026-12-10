@@ -2,7 +2,7 @@
 -- own choice, settings of a project they administer. Each is written in the new project as an
 -- inserted row by that person; nothing links the two projects afterwards. Never copied: a
 -- duration read in the contract (it cites that project's contract) or calibrated (it belongs to
--- that project's history), the codes and mapping of a named reviewer (that project's party), and
+-- that project's history), the codes and mappings of a named reviewer (that project's party), and
 -- any document, requirement, party, account or tender piece.
 
 create type public.project_setting as enum (
@@ -73,7 +73,18 @@ begin
   if exists (select 1 from public.document d where d.project_id = p_target)
      or exists (select 1 from public.party_member m
        where m.project_id = p_target and m.user_id <> v_me)
+     or exists (select 1 from public.project_member m
+       where m.project_id = p_target and m.user_id <> v_me)
      or exists (select 1 from public.invitation i where i.project_id = p_target)
+     -- Taken once, before any setting of its own: never over a setting already in force there.
+     or exists (select 1 from public.review_code_meaning x where x.project_id = p_target)
+     or exists (select 1 from public.review_sheet_mapping x where x.project_id = p_target)
+     or exists (select 1 from public.reply_sheet_template x where x.project_id = p_target)
+     or exists (select 1 from public.tag_pattern x where x.project_id = p_target)
+     or exists (select 1 from public.project_duration_value x where x.project_id = p_target)
+     or exists (select 1 from public.remark_due_rule x where x.project_id = p_target)
+     or exists (select 1 from public.steering_setting x where x.project_id = p_target)
+     or exists (select 1 from public.calibration_setting x where x.project_id = p_target)
   then
     raise exception 'settings are taken only by a project being created' using errcode = 'AR232';
   end if;
@@ -97,16 +108,26 @@ begin
           where o.project_id = p_source and o.reviewer_id is null and o.code = m.code);
     when 'review_sheet_mapping' then
       -- Every layout the import still recognises (its latest 20 rows), each once at its latest,
-      -- written oldest first so that the latest stays the latest. A reviewer's layout is taken
-      -- as a layout naming nobody: the new project has no reviewer.
+      -- written oldest first so that the latest stays the latest. A named reviewer's layout
+      -- stays with that reviewer, like its codes.
       insert into public.review_sheet_mapping (project_id, sheet, columns, code_cell, created_by)
       select p_target, l.sheet, l.columns, l.code_cell, v_me from (
         select distinct on (r.sheet, r.columns, r.code_cell) r.sheet, r.columns, r.code_cell, r.seq
         from (select m.* from public.review_sheet_mapping m where m.project_id = p_source
               order by m.seq desc limit 20) r
+        where r.reviewer_id is null
         order by r.sheet, r.columns, r.code_cell, r.seq desc
       ) l order by l.seq;
       get diagnostics v_rows = row_count;
+      select count(*) into v_left from (
+        select distinct r.sheet, r.columns, r.code_cell
+        from (select m.* from public.review_sheet_mapping m where m.project_id = p_source
+              order by m.seq desc limit 20) r
+        where r.reviewer_id is not null
+          and not exists (select 1 from public.review_sheet_mapping o
+            where o.project_id = p_source and o.reviewer_id is null and o.sheet = r.sheet
+              and o.columns = r.columns and o.code_cell is not distinct from r.code_cell)
+      ) x;
     when 'reply_sheet_template' then
       -- Every layout of the reply sheet, each once at its latest, oldest first.
       insert into public.reply_sheet_template (project_id, columns, unvalidated, author_name,

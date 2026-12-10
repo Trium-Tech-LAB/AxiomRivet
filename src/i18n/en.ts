@@ -647,6 +647,7 @@ export const en = {
       never:
         "Never taken: documents, requirements, parties, accounts, tender pieces, a duration read in that project's contract, calibrated from its history or overridden over a calibrated one, and the codes and mappings of a named reviewer.",
       taken: "Project {name} created. Settings taken:",
+      listSeparator: "; ",
       separator: ": ",
       rows: "taken ({count})",
       nothingTaken: "nothing taken",

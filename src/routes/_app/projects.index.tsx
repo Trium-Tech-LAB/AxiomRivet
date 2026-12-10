@@ -140,7 +140,7 @@ function Projects() {
                     <li key={s}>
                       {t(`projects.settingsFrom.settings.${s}`)}
                       {t("projects.settingsFrom.separator")}
-                      {said.join("; ")}
+                      {said.join(t("projects.settingsFrom.listSeparator"))}
                     </li>,
                   ];
                 })}

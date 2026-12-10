@@ -651,6 +651,7 @@ export const fr: Messages = {
       never:
         "Jamais repris : documents, exigences, intervenants, comptes, pièces du dossier de chiffrage, une durée lue dans le marché de ce projet, calibrée sur son historique ou fixée à la place d'une durée calibrée, et les codes et associations d'un viseur nommé.",
       taken: "Projet {name} créé. Réglages repris :",
+      listSeparator: " ; ",
       separator: " : ",
       rows: "repris ({count})",
       nothingTaken: "rien de repris",

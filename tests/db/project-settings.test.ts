@@ -114,8 +114,8 @@ describe("R105 taking settings from an earlier project", () => {
     expect(counts).toEqual({
       // X1 is a named reviewer's own code: left in the earlier project, and said so.
       review_codes: { taken: 3, left: 1 },
-      // Every layout the import recognises, a reviewer's one included, each once.
-      review_sheet_mapping: { taken: 3, left: 0 },
+      // Every layout the import recognises, each once; a reviewer's own stays with it.
+      review_sheet_mapping: { taken: 2, left: 1 },
       reply_sheet_template: { taken: 2, left: 0 },
       tag_pattern: { taken: 1, left: 0 },
       // The margin in force is the contract's.
@@ -156,14 +156,16 @@ describe("R105 taking settings from an earlier project", () => {
       },
       { name: "Other", headerRow: 1, columns: [{ letter: "D", header: "Avis" }] },
     ];
-    for (const file of files) {
+    for (const file of files.slice(0, 2)) {
       const there = await findSavedMapping(t.owner.db, t.projectId, [file]);
-      const here = await findSavedMapping(t.owner.db, target, [file]);
       expect(there).not.toBeNull();
-      // The same mapping; the reviewer the earlier project names is not this project's.
-      const { reviewerId: _, ...same } = there ?? {};
-      expect(here).toEqual(same);
+      expect(await findSavedMapping(t.owner.db, target, [file])).toEqual(there);
     }
+    // A named reviewer's layout stays with that reviewer, like its codes.
+    expect(
+      await findSavedMapping(t.owner.db, t.projectId, [files[2] as SheetPreview]),
+    ).not.toBeNull();
+    expect(await findSavedMapping(t.owner.db, target, [files[2] as SheetPreview])).toBeNull();
     const there = await readTemplates(t.owner.db, t.projectId);
     const here = await readTemplates(t.owner.db, target);
     expect(here[0]).toEqual(there[0]);
@@ -254,6 +256,19 @@ describe("R105 taking settings from an earlier project", () => {
     expect(code(await take(t.owner.db, shared, ["tag_pattern"]))).toBe(STARTED);
     const target = await newProject(t.owner.db);
     expect(code(await take(t.owner.db, target, ["tag_pattern"], target))).toBe("22023");
+    // Taken once: never over a setting the new project already holds.
+    await must(take(t.owner.db, target, ["steering_windows"]));
+    expect(code(await take(t.owner.db, target, ["tag_pattern"]))).toBe(STARTED);
+    // A role granted to someone else: no longer a project being created.
+    const granted = await newProject(t.owner.db);
+    await must(
+      t.owner.db.rpc("grant_role", {
+        p_project_id: granted,
+        p_email: t.approver.email,
+        p_role: "change_manager",
+      }),
+    );
+    expect(code(await take(t.owner.db, granted, ["tag_pattern"]))).toBe(STARTED);
     expect(code(await take(t.owner.db, target, []))).toBe("22023");
   });
 
