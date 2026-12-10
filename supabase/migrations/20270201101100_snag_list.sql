@@ -357,6 +357,25 @@ begin
   ) then
     raise exception 'a row read is not below the header row' using errcode = '22023';
   end if;
+  -- Every row not read is a row below the header and one of the reasons the screen names,
+  -- and nothing else: the list stores what the reading found, never free text.
+  if exists (
+    select 1 from jsonb_array_elements(p_unread) e (item), public.snag_sheet_mapping m
+    where m.id = p_mapping_id
+      and not coalesce(
+        jsonb_typeof(e.item) = 'object'
+        and (select array_agg(k order by k) from jsonb_object_keys(e.item) k)
+          = array['reason', 'row']
+        and jsonb_typeof(e.item -> 'row') = 'number'
+        and (e.item ->> 'row') ~ '^[0-9]{1,7}$'
+        and (e.item ->> 'row')::integer > m.header_row
+        and (e.item ->> 'reason') in ('missingReference', 'missingDescription',
+          'duplicateReference', 'mergedCell', 'unreadableCell', 'tooLong'),
+        false)
+  ) then
+    raise exception 'a row not read is not a row below the header with a known reason'
+      using errcode = '22023';
+  end if;
   -- The object of a standard held under a licence is never a snag list (nor written back).
   if not exists (
     select 1 from storage.objects o where o.bucket_id = 'documents' and o.name = v_path

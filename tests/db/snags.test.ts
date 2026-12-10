@@ -1,6 +1,7 @@
 import ExcelJS from "exceljs";
 import { unzipSync } from "fflate";
 import { beforeAll, describe, expect, it } from "vitest";
+import type { Json } from "@/lib/database.types";
 import { importSnagList } from "@/lib/snags/import.server";
 import type { SnagMapping } from "@/lib/snags/sheet";
 import { readSnags } from "@/lib/snags/snags.server";
@@ -201,7 +202,7 @@ describe("R104 importing a snag list", () => {
     expect(code(await record(t.checker.db, list.sha256, 1))).toBe(PERMISSION_DENIED);
     expect(code(await record(t.limitedA.db, list.sha256, 1))).toBe(PERMISSION_DENIED);
     // A row read on the header row (the write back would write over a header), too many rows.
-    const at = (row: number, source = 1, unread: { row: number; reason: string }[] = []) =>
+    const at = (row: number, source = 1, unread: Json[] = []) =>
       t.owner.db.rpc("record_snag_list", {
         p_project_id: t.projectId,
         p_mapping_id: m.id,
@@ -214,6 +215,17 @@ describe("R104 importing a snag list", () => {
     expect(code(await at(1))).toBe("22023");
     const junk = Array.from({ length: 20000 }, (_, i) => ({ row: i + 3, reason: "mergedCell" }));
     expect(code(await at(2, 20001, junk))).toBe("22023");
+    // A row not read is a row below the header with a reason the screen names, nothing else.
+    for (const item of [
+      { row: 3, reason: "anything" },
+      { row: 3, reason: "mergedCell", note: "free text" },
+      { row: 1, reason: "mergedCell" },
+      { row: "3", reason: "mergedCell" },
+      { row: 3.5, reason: "mergedCell" },
+      "mergedCell",
+    ]) {
+      expect(code(await at(2, 2, [item]))).toBe("22023");
+    }
     const refused = await importSnagList(t.checker.db, t.projectId, "x.xlsx", t.first, mapping);
     expect(refused).toEqual({ ok: false, error: "forbidden" });
     // A sheet whose mapped header differs is refused before anything is stored.
