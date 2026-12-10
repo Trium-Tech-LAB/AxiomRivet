@@ -1,5 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
+import { findSavedMapping } from "@/lib/comments/mapping.server";
+import type { SheetPreview } from "@/lib/comments/xlsx";
 import { PROJECT_SETTINGS, type ProjectSetting } from "@/lib/project-settings";
+import { readTemplates } from "@/lib/reply-sheet/export.server";
 import { piece } from "./access-setup";
 import { type Db, newUser, ownerSql } from "./helpers";
 import { must, registerTeam } from "./register-setup";
@@ -63,23 +67,26 @@ beforeAll(async () => {
   const fragment = ownerSql(`select f.id from public.fragment f
     where f.project_id = '${t.projectId}' and f.text like '%sous 21 jours%'`);
   const P = t.projectId;
+  const reviewer = randomUUID();
   ownerSql(`set session_replication_role = replica;
     insert into public.reviewer (id, project_id, author_id)
-      values ('00000000-0000-4000-8000-0000000000a1', '${P}', '${me}');
+      values ('${reviewer}', '${P}', '${me}');
     insert into public.review_code_meaning (project_id, code, meaning, created_by, reviewer_id) values
       ('${P}', 'VSO', 'accepted', '${me}', null),
       ('${P}', 'VAO', 'refused', '${me}', null),
       ('${P}', 'VAO', 'resubmit', '${me}', null),
       ('${P}', 'REF', 'refused', '${me}', null),
-      ('${P}', 'X1', 'accepted', '${me}', '00000000-0000-4000-8000-0000000000a1');
+      ('${P}', 'X1', 'accepted', '${me}', '${reviewer}');
     insert into public.review_sheet_mapping (project_id, sheet, columns, code_cell, created_by, reviewer_id) values
       ('${P}', 'Old', '{"comment": {"column": "A", "header": "Remarque"}}', null, '${me}', null),
       ('${P}', 'Visa', '{"comment": {"column": "C", "header": "Observation"}, "itemMark": {"column": "A", "header": "N°"}}', 'B2', '${me}', null),
       ('${P}', 'Other', '{"comment": {"column": "D", "header": "Avis"}}', null, '${me}',
-       '00000000-0000-4000-8000-0000000000a1');
+       '${reviewer}');
     insert into public.reply_sheet_template (project_id, columns, unvalidated, author_name, created_by) values
+      ('${P}', '{"reply": {"column": "D", "header": "Réponse entreprise"}}', 'empty', null, '${me}'),
       ('${P}', '{"reply": {"column": "E", "header": "Réponse"}, "author": {"column": "F", "header": "Auteur"}}',
-       'marked', 'Entreprise fictive', '${me}');
+       'marked', 'Entreprise fictive', '${me}'),
+      ('${P}', '{"reply": {"column": "D", "header": "Réponse entreprise"}}', 'empty', null, '${me}');
     insert into public.tag_pattern (project_id, prefixes, separators, digits_min, digits_max, suffix_letters, created_by) values
       ('${P}', '{CTA,VMC}', '{-,""}', 2, 3, 1, '${me}');
     insert into public.project_duration_value (project_id, duration, days, source, decided_by) values
@@ -94,7 +101,9 @@ beforeAll(async () => {
     insert into public.steering_setting (project_id, due_soon_days, out_of_scope_days, decided_by) values
       ('${P}', 10, 45, '${me}');
     insert into public.calibration_setting (project_id, window_k, minimum_m, decided_by) values
-      ('${P}', 12, 4, '${me}');`);
+      ('${P}', 12, 4, '${me}');
+    insert into public.duration_override (project_id, duration, value, reason, decided_by) values
+      ('${P}', 'reply_time', 6, 'Délai constaté sur ce chantier', '${me}');`);
 });
 
 describe("R105 taking settings from an earlier project", () => {
@@ -103,17 +112,21 @@ describe("R105 taking settings from an earlier project", () => {
     const chosen = PROJECT_SETTINGS.filter((s) => s !== "calibration");
     const counts = await must(take(t.owner.db, target, chosen));
     expect(counts).toEqual({
-      review_codes: 3,
-      review_sheet_mapping: 1,
-      reply_sheet_template: 1,
-      tag_pattern: 1,
-      durations: 1,
-      remark_due_rule: 1,
-      steering_windows: 1,
+      // X1 is a named reviewer's own code: left in the earlier project, and said so.
+      review_codes: { taken: 3, left: 1 },
+      // Every layout the import recognises, a reviewer's one included, each once.
+      review_sheet_mapping: { taken: 3, left: 0 },
+      reply_sheet_template: { taken: 2, left: 0 },
+      tag_pattern: { taken: 1, left: 0 },
+      // The margin in force is the contract's.
+      durations: { taken: 1, left: 1 },
+      remark_due_rule: { taken: 1, left: 0 },
+      steering_windows: { taken: 1, left: 0 },
     });
     const was = inForce(t.projectId);
     const now = inForce(target);
-    for (const s of chosen.filter((s) => s !== "durations")) expect(now[s]).toEqual(was[s]);
+    for (const s of chosen.filter((s) => !["durations", "review_sheet_mapping"].includes(s)))
+      expect(now[s]).toEqual(was[s]);
     expect(now.calibration).toBeNull();
     // A reviewer's own codes and mapping belong to that project's party: never taken.
     expect(now.review_codes).toEqual([
@@ -128,6 +141,37 @@ describe("R105 taking settings from an earlier project", () => {
     ).toBe("0");
   });
 
+  it("recognises in the new project every review sheet and reply sheet layout of the earlier one", async () => {
+    const target = await newProject(t.owner.db);
+    await must(take(t.owner.db, target, ["review_sheet_mapping", "reply_sheet_template"]));
+    const files: SheetPreview[] = [
+      { name: "Old", headerRow: 1, columns: [{ letter: "A", header: "Remarque" }] },
+      {
+        name: "Visa",
+        headerRow: 1,
+        columns: [
+          { letter: "A", header: "N°" },
+          { letter: "C", header: "Observation" },
+        ],
+      },
+      { name: "Other", headerRow: 1, columns: [{ letter: "D", header: "Avis" }] },
+    ];
+    for (const file of files) {
+      const there = await findSavedMapping(t.owner.db, t.projectId, [file]);
+      const here = await findSavedMapping(t.owner.db, target, [file]);
+      expect(there).not.toBeNull();
+      // The same mapping; the reviewer the earlier project names is not this project's.
+      const { reviewerId: _, ...same } = there ?? {};
+      expect(here).toEqual(same);
+    }
+    const there = await readTemplates(t.owner.db, t.projectId);
+    const here = await readTemplates(t.owner.db, target);
+    expect(here[0]).toEqual(there[0]);
+    expect(new Set(here.map((x) => JSON.stringify(x)))).toEqual(
+      new Set(there.map((x) => JSON.stringify(x))),
+    );
+  });
+
   it("takes a duration a person entered, never one read in the contract", async () => {
     const target = await newProject(t.owner.db);
     await must(take(t.owner.db, target, ["durations"]));
@@ -138,6 +182,31 @@ describe("R105 taking settings from an earlier project", () => {
       ownerSql(`select count(*) from public.project_duration_value
         where project_id = '${target}' and citation_fragment_id is not null`),
     ).toBe("0");
+  });
+
+  it("takes no calibrated duration and no override over one", async () => {
+    const target = await newProject(t.owner.db);
+    await must(take(t.owner.db, target, ["durations", "remark_due_rule", "calibration"]));
+    expect(
+      ownerSql(`select count(*) from public.duration_override where project_id = '${target}'`),
+    ).toBe("0");
+    // As the new project's owner reads its durations: nothing calibrated, nothing overridden;
+    // the review delay entered, and the reply time of the remark due rule taken (15 days).
+    const resolved = await must(
+      t.owner.db.rpc("resolved_durations", { p_project_id: target, p_today: "2026-12-09" }),
+    );
+    expect(resolved.length).toBeGreaterThan(0);
+    for (const row of resolved) {
+      expect(row.calibrated_value).toBeNull();
+      expect(row.override_id).toBeNull();
+    }
+    expect(
+      new Set(
+        resolved
+          .filter((r) => r.entered_days !== null)
+          .map((r) => `${r.duration}:${r.entered_days}`),
+      ),
+    ).toEqual(new Set(["client_review:12", "reply_time:15"]));
   });
 
   it("refuses a person who does not administer the source, and a target not their own", async () => {
@@ -163,6 +232,26 @@ describe("R105 taking settings from an earlier project", () => {
     const started = await newProject(t.owner.db);
     await piece(t.owner.db, started, "cctp", [], "Un texte de pièce fictif.");
     expect(code(await take(t.owner.db, started, ["tag_pattern"]))).toBe(STARTED);
+    // A project someone else already reads (a member named) is not being created either.
+    const shared = await newProject(t.owner.db);
+    const internal = (
+      await must(
+        t.owner.db
+          .from("party")
+          .select("id")
+          .eq("project_id", shared)
+          .eq("kind", "internal")
+          .single(),
+      )
+    ).id;
+    await must(
+      t.owner.db.rpc("add_party_member", {
+        p_party_id: internal,
+        p_email: t.checker.email,
+        p_work_package_ids: [],
+      }),
+    );
+    expect(code(await take(t.owner.db, shared, ["tag_pattern"]))).toBe(STARTED);
     const target = await newProject(t.owner.db);
     expect(code(await take(t.owner.db, target, ["tag_pattern"], target))).toBe("22023");
     expect(code(await take(t.owner.db, target, []))).toBe("22023");

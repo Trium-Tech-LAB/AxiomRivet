@@ -125,15 +125,25 @@ function Projects() {
             <>
               <p>{t("projects.settingsFrom.taken", { name: outcome.name })}</p>
               <ul className="list-disc pl-5">
-                {PROJECT_SETTINGS.filter((s) => outcome.taken?.[s] !== undefined).map((s) => (
-                  <li key={s}>
-                    {t(`projects.settingsFrom.settings.${s}`)}
-                    {t("projects.settingsFrom.separator")}
-                    {outcome.taken?.[s]
-                      ? t("projects.settingsFrom.rows", { count: outcome.taken[s] ?? 0 })
-                      : t("projects.settingsFrom.notSet")}
-                  </li>
-                ))}
+                {PROJECT_SETTINGS.flatMap((s) => {
+                  const counts = outcome.taken?.[s];
+                  if (!counts) return [];
+                  const said = [
+                    counts.taken > 0
+                      ? t("projects.settingsFrom.rows", { count: counts.taken })
+                      : counts.left > 0
+                        ? t("projects.settingsFrom.nothingTaken")
+                        : t("projects.settingsFrom.notSet"),
+                    counts.left > 0 ? t("projects.settingsFrom.left", { count: counts.left }) : "",
+                  ].filter(Boolean);
+                  return [
+                    <li key={s}>
+                      {t(`projects.settingsFrom.settings.${s}`)}
+                      {t("projects.settingsFrom.separator")}
+                      {said.join("; ")}
+                    </li>,
+                  ];
+                })}
               </ul>
             </>
           )}

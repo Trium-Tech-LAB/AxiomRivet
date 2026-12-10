@@ -649,10 +649,12 @@ export const fr: Messages = {
         calibration: "Réglages du calibrage",
       },
       never:
-        "Jamais repris : documents, exigences, intervenants, comptes, pièces du dossier de chiffrage, une durée lue dans le marché de ce projet ou calibrée sur son historique, et les codes et associations d'un viseur nommé.",
+        "Jamais repris : documents, exigences, intervenants, comptes, pièces du dossier de chiffrage, une durée lue dans le marché de ce projet, calibrée sur son historique ou fixée à la place d'une durée calibrée, et les codes et associations d'un viseur nommé.",
       taken: "Projet {name} créé. Réglages repris :",
       separator: " : ",
       rows: "repris ({count})",
+      nothingTaken: "rien de repris",
+      left: "laissés dans le projet précédent : {count} (lus dans son marché, ou propres à un viseur nommé)",
       notSet: "non réglé dans le projet précédent, rien de repris",
       failed:
         "Projet {name} créé, mais ses réglages n'ont pas pu être repris. Ouvrez-le et réglez-les sur ses pages.",

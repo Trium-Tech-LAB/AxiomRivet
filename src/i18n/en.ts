@@ -645,10 +645,12 @@ export const en = {
         calibration: "Calibration settings",
       },
       never:
-        "Never taken: documents, requirements, parties, accounts, tender pieces, a duration read in that project's contract or calibrated from its history, and the codes and mappings of a named reviewer.",
+        "Never taken: documents, requirements, parties, accounts, tender pieces, a duration read in that project's contract, calibrated from its history or overridden over a calibrated one, and the codes and mappings of a named reviewer.",
       taken: "Project {name} created. Settings taken:",
       separator: ": ",
       rows: "taken ({count})",
+      nothingTaken: "nothing taken",
+      left: "left in the earlier project: {count} (read in its contract, or held for a named reviewer)",
       notSet: "not set in the earlier project, nothing taken",
       failed:
         "Project {name} created, but its settings could not be taken. Open it and set them on its pages.",

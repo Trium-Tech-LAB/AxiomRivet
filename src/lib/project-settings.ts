@@ -14,5 +14,8 @@ export const PROJECT_SETTINGS = [
 
 export type ProjectSetting = (typeof PROJECT_SETTINGS)[number];
 
-/** Rows written per setting chosen; 0 when the source project has none in force. */
-export type SettingsTaken = Partial<Record<ProjectSetting, number>>;
+/**
+ * Per setting chosen: the rows written, and the values in force left in the earlier project
+ * (read in its contract, or held for a named reviewer only).
+ */
+export type SettingsTaken = Partial<Record<ProjectSetting, { taken: number; left: number }>>;
