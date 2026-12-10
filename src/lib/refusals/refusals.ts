@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getCookie, getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { LOCALE_COOKIE, negotiateLocale, translate } from "@/i18n";
+import { readReviewers } from "../reviewers/reviewers.server";
 import { requireUser } from "../supabase.server";
 import { outcome, type ProjectRole } from "../workflow/workflow";
 import { CAUSES, filterRefusals, refusalFilterSchema } from "./list";
@@ -12,7 +13,7 @@ export const getRefusals = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const [rows, packages, parties, roles] = await Promise.all([
+    const [rows, packages, parties, roles, reviewers] = await Promise.all([
       readRefusals(supabase, data.projectId),
       supabase
         .from("work_package")
@@ -25,10 +26,13 @@ export const getRefusals = createServerFn({ method: "GET" })
         .eq("project_id", data.projectId)
         .order("created_at"),
       supabase.rpc("my_roles", { p_project_id: data.projectId }),
+      readReviewers(supabase, data.projectId),
     ]);
     for (const r of [packages, parties, roles]) if (r.error) throw new Error(r.error.message);
     return {
       rows,
+      // R99: our members read the reviewers; a design office reads none, and has no such filter.
+      reviewers,
       workPackages: packages.data ?? [],
       // The contractor's party has no name: the screen shows a catalog label.
       parties: (parties.data ?? []).map((p) => ({

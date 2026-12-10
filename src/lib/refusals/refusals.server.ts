@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import ExcelJS from "exceljs";
 import { type Locale, translate } from "../../i18n";
 import type { Database } from "../database.types";
+import { readFileReviewers } from "../reviewers/reviewers.server";
 import { all, allIn } from "../tags/tags.server";
 import type { RefusalCause, RefusalKind, RefusalRow } from "./list";
 
@@ -28,7 +29,7 @@ export async function readRefusals(supabase: Client, projectId: string): Promise
   ).filter((r) => r.refusal_withdrawal.length === 0);
   const entryIds = [...new Set(rows.flatMap((r) => (r.entry_id ? [r.entry_id] : [])))];
   const commentIds = rows.flatMap((r) => (r.comment_id ? [r.comment_id] : []));
-  const [entries, comments, fragments] = await Promise.all([
+  const [entries, comments, fragments, files] = await Promise.all([
     allIn(entryIds, (chunk, from, to) =>
       supabase
         .from("register_entry")
@@ -53,6 +54,8 @@ export async function readRefusals(supabase: Client, projectId: string): Promise
         .order("id")
         .range(from, to),
     ),
+    // R99: the reviewer of the file each refused remark came from.
+    readFileReviewers(supabase, projectId),
   ]);
   const entryOf = new Map(entries.map((e) => [e.id, e]));
   const commentOf = new Map(comments.map((c) => [c.id, c]));
@@ -73,6 +76,8 @@ export async function readRefusals(supabase: Client, projectId: string): Promise
       workPackageId: r.work_package_id,
       partyId: r.party_id,
       at: r.created_at,
+      // Our refusal of a design office's index has no reviewer, nor a remark of no returned file.
+      reviewerKey: comment ? (files.ofFile.get(comment.document_id) ?? null) : null,
       remark: comment
         ? {
             text: comment.original_text,

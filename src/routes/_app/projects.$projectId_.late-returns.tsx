@@ -165,6 +165,11 @@ function OverdueLine({
         })}
         {r.indicative && ` · ${t("lateReturns.indicative")}`}
       </p>
+      {r.missing.length > 0 && (
+        <p data-testid="late-return-missing">
+          {t("reviewers.awaiting", { reviewers: r.missing.join(", ") })}
+        </p>
+      )}
       {r.indicative && (
         // The duration is a calibrated value nobody validated: feedback goes to that value (R40).
         <FeedbackButton
@@ -197,6 +202,11 @@ function ApartLine({
       <span className="text-muted-foreground">{r.index ?? t("lateReturns.noIndex")}</span>
       {r.depositedOn && <span className="text-muted-foreground">{day(r.depositedOn)}</span>}
       <span>{t(`lateReturns.reasons.${r.reason}`)}</span>
+      {r.missing.length > 0 && (
+        <span data-testid="late-return-missing">
+          {t("reviewers.awaiting", { reviewers: r.missing.join(", ") })}
+        </span>
+      )}
     </li>
   );
 }

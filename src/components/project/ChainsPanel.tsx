@@ -7,6 +7,8 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/i18n";
 import { type Chain, type ChainFileResult, importChainReturn } from "@/lib/chains/import";
 import { compareRevisions, compilePattern, type FileMatch, matchFiles } from "@/lib/chains/pattern";
+import { NOT_RECORDED, offeredReviewers, type Reviewer } from "@/lib/reviewers/reviewers";
+import { selectClass } from "@/lib/utils";
 
 type Outcome = { fileName: string; result: ChainFileResult | { ok: false; error: "failed" } };
 
@@ -17,8 +19,19 @@ const chainOrder = (a: FileMatch, b: FileMatch) =>
       compareRevisions(a.fields.revision, b.fields.revision)
     : Number(!a.ok) - Number(!b.ok);
 
-export function ChainsPanel({ projectId, chains }: { projectId: string; chains: Chain[] }) {
+export function ChainsPanel({
+  projectId,
+  chains,
+  reviewers = [],
+}: {
+  projectId: string;
+  chains: Chain[];
+  /** R99: the project's reviewers; the files of one import name the one chosen. */
+  reviewers?: Reviewer[];
+}) {
   const t = useT();
+  const offered = offeredReviewers(reviewers);
+  const [reviewer, setReviewer] = useState("");
   const router = useRouter();
   const id = useId();
   const [files, setFiles] = useState<File[]>([]);
@@ -51,7 +64,13 @@ export function ChainsPanel({ projectId, chains }: { projectId: string; chains: 
         const data = new FormData();
         data.set("projectId", projectId);
         data.set("file", file);
-        data.set("fields", JSON.stringify(match.fields));
+        data.set(
+          "fields",
+          JSON.stringify({
+            ...match.fields,
+            reviewerId: reviewer && reviewer !== NOT_RECORDED ? reviewer : null,
+          }),
+        );
         // One failing file is reported and the others still go through.
         try {
           done.push({ fileName: file.name, result: await importChainReturn({ data }) });
@@ -95,6 +114,28 @@ export function ChainsPanel({ projectId, chains }: { projectId: string; chains: 
             }}
           />
         </div>
+        {offered.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <Label htmlFor={`${id}-reviewer`}>{t("reviewers.ofFiles")}</Label>
+            <select
+              id={`${id}-reviewer`}
+              className={selectClass}
+              required
+              value={reviewer}
+              onChange={(e) => setReviewer(e.target.value)}
+            >
+              <option value="" disabled>
+                {t("reviewers.choose")}
+              </option>
+              {offered.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.label}
+                </option>
+              ))}
+              <option value={NOT_RECORDED}>{t("reviewers.notRecorded")}</option>
+            </select>
+          </div>
+        )}
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-2">
             <Label htmlFor={`${id}-pattern`}>{t("chains.pattern")}</Label>

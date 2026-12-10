@@ -54,6 +54,7 @@ const KEY: Record<string, (r: Record<string, unknown>) => unknown> = {
   register_index_event: (r) => r.entry_id,
   register_entry_state: (r) => r.entry_id,
   review_return: (r) => r.document_id,
+  review_return_state: (r) => r.document_id,
   remark_sort_state: (r) => r.comment_id,
 };
 
@@ -134,6 +135,12 @@ function do1Expected(): Record<string, string[]> {
     "equipment_supply",
     "points_reading",
     "points_row",
+    // R99: the reviewers and the reviewer of each file, read by our accounts only.
+    "reviewer",
+    "reviewer_version",
+    "review_file_reviewer",
+    "review_file_reviewer_state",
+    "reviewer_state",
     "feedback",
     "feedback_triage",
     "checklist_item",
@@ -380,6 +387,8 @@ function do1Expected(): Record<string, string[]> {
     register_entry_state: sorted([entries.entryA, entries.entryA2]),
     // The client's return of its own entry A2, and its remarks; never our sort of them.
     review_return: [t.returns.a2],
+    // R99: the same return with its code; no reviewer and no meaning (neither is read by DO1).
+    review_return_state: [t.returns.a2],
     comment: sorted(t.a2Comments),
     remark_sort_state: sorted(t.a2Comments),
   };

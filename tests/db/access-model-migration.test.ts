@@ -307,7 +307,8 @@ describe("the catalog (design test 2)", () => {
         'record_tender_item', 'decide_tender_item', 'record_tender_item_fate',
         'tender_item_people', 'record_tender_quote_detail', 'set_tender_quote_line',
         'record_tender_priced_reference', 'claim_tender_quote_call',
-        'record_tender_quote_comparison'])
+        'record_tender_quote_comparison', 'keeps_reviewers', 'keep_reviewer',
+        'name_file_reviewer', 'start_reviewer_codes'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -745,6 +746,10 @@ describe("the catalog (design test 2)", () => {
         "record_note_carry_word",
         "set_up_carried_check",
       ],
+      // 1.9, R99: the project's reviewers and the reviewer of a returned file are kept by an
+      // administrator or a change manager of a full-access project (keeps_reviewers); the first
+      // naming, at the import, is attach_review_return's (the importer's act).
+      reviewers: ["keep_reviewer", "keeps_reviewers", "name_file_reviewer", "start_reviewer_codes"],
       // Deployment-wide, or no project data.
       deployment: [
         "claim_totp_code",
