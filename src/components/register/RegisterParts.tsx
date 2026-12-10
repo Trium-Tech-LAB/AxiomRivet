@@ -27,6 +27,7 @@ import { decideRemarkLink, readDepositFn, returnIndex, sendRework } from "@/lib/
 import { markChecklistItemFn } from "@/lib/recurring/recurring";
 import { CAUSES } from "@/lib/refusals/list";
 import { refuseRemark } from "@/lib/refusals/refusals";
+import { REGISTER_KINDS } from "@/lib/register/kinds";
 import { NEEDS, nextIndexName, type RegisterRow, STATUSES } from "@/lib/register/rank";
 import {
   assignEntry,
@@ -52,7 +53,7 @@ type Entry = NonNullable<Register["entry"]>;
 type Office = Register["offices"][string];
 type Outcome = { ok: true } | { ok: false; error: string };
 
-const KINDS = ["drawing", "calculation_note", "datasheet", "method_statement", "other"] as const;
+const KINDS = REGISTER_KINDS;
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 export function Refusal({ error }: { error: string | null }) {

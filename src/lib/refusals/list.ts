@@ -2,15 +2,9 @@
 // English identifiers; their labels live in the catalogs.
 import { z } from "zod";
 
-/** The kinds of document of the register (register_kind). */
-export const REGISTER_KINDS = [
-  "drawing",
-  "calculation_note",
-  "datasheet",
-  "method_statement",
-  "other",
-] as const;
-export type RegisterKind = (typeof REGISTER_KINDS)[number];
+import { REGISTER_KINDS, type RegisterKind } from "../register/kinds";
+
+export { REGISTER_KINDS, type RegisterKind } from "../register/kinds";
 
 export const REFUSAL_KINDS = ["index_returned", "remark_not_accepted"] as const;
 export type RefusalKind = (typeof REFUSAL_KINDS)[number];

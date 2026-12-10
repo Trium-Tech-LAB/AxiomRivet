@@ -34,9 +34,10 @@ export async function fireDetectionOverview(db: Client, projectId: string, withD
     return { ...base, pattern: null, tables: [], rows: [], earlierRows: 0, reconciliation: null };
 
   // The current index of each document of a low-current work package: the correspondence table
-  // or the identity file of the fire safety system, whatever its register kind.
+  // or the identity file of the fire safety system, whatever its register kind, except a control
+  // points list (R100), which is read by its own screen.
   const tables = (await currentDocuments(db, projectId)).filter(
-    (n) => n.workPackageId && lowCurrent.has(n.workPackageId),
+    (n) => n.workPackageId && lowCurrent.has(n.workPackageId) && n.kind !== "points_list",
   );
   const tableIds = tables.map((n) => n.id);
   // Every index of those documents: rows entered on an earlier one are counted, not reconciled.

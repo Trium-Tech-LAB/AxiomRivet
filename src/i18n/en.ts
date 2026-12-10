@@ -2202,6 +2202,7 @@ export const en = {
       fire_detection_reconciliation_item: "Fire safety system reconciliation item",
       sprinkler_reconciliation_item: "Sprinkler installations reconciliation item",
       load_reconciliation_item: "Electrical loads reconciliation item",
+      points_reconciliation_item: "Control points list reconciliation item",
       baseline_finding: "Finding of a baseline review",
       tender_finding: "Finding of the tender file",
       tender_item: "Proposed item of the offer assumptions register",
@@ -3102,6 +3103,7 @@ export const en = {
       calculation_note: "Calculation note",
       datasheet: "Datasheet",
       method_statement: "Method statement",
+      points_list: "Control points list",
       other: "Other",
     },
     events: {
@@ -3567,6 +3569,70 @@ export const en = {
       not_sought: "Tag the project's pattern cannot read: not looked for",
     },
   },
+  points: {
+    open: "Control points list",
+    title: "Control points list against the equipment list",
+    intro:
+      "Each current control points list (building management system) is read by the column of tags a person chose, then set against the equipment list in both directions, for the presence of each tag only: a line of the packages the list covers that no row names, and a tag a row names that is on no line you read. A tag is read from the tag column alone. Only possible gaps are listed, each with its sources; what is found is counted, never listed; nothing here is a check result.",
+    indicative: "Not validated, indicative result: a person reviews each line.",
+    fireSafety:
+      "The equipment of a smoke control, fire detection or sprinkler package is listed the same way: possible gaps only.",
+    external:
+      "The points list reconciliation is read by the contractor's accounts on this project.",
+    noPattern:
+      "No tag pattern is set for this project: no tag is read, every row is listed as not read and every line as not looked for.",
+    noReading:
+      "You read no current points list whose tag column was chosen: nothing is looked for in a points list.",
+    source: "{document}, cell {cell}",
+    lists: {
+      title: "Points lists read",
+      none: "No current document of the register is a control points list that you read.",
+      notMapped: "Its tag column is not chosen yet: the list is not read.",
+      unknownPackage: "a package you do not read",
+      reading:
+        "Read on sheet {sheet}, tags in column {column}, header on row {header}; expected to name the equipment of {packages}.",
+    },
+    form: {
+      title: "Read {document}",
+      sheet: "Sheet",
+      headerRow: "Header row (0: none)",
+      tagColumn: "Tag column",
+      scope: "Equipment it should name",
+      record: "Read the list",
+    },
+    errors: {
+      forbidden:
+        "You cannot read this list: a person of the contractor with a role on its package can.",
+      unreadableFile: "The stored file could not be read.",
+      unknownSheet: "The file has no sheet of that name holding a value.",
+      rowsDiffer:
+        "The rows read are not the rows of the sheet as imported: the reading is refused.",
+      noRows: "No row below the header row holds a value.",
+      noScope: "Tick at least one package whose equipment the list should name.",
+    },
+    counts: {
+      title: "Counted",
+      inScope: "{count} equipment lines of the packages the lists cover",
+      found: "{count} named in a list",
+      outOfScope: "{count} lines of other packages, not looked for",
+      rows: "{count} rows read, {tagged} with a tag",
+      tags: "{count} tags named, {onList} on a line you read",
+    },
+    gaps: {
+      empty: "Nothing listed by this comparison, which does not mean that there is no gap.",
+      line_not_in_points: "On the equipment list, in no points list",
+      points_not_on_list: "In a points list, on no line of the equipment list you read",
+      shared_tag: "Named in a points list, a tag shared by lines of several packages",
+      row_not_read: "Rows whose tag cell was not read",
+      not_sought: "Tag the project's pattern cannot read: not looked for",
+    },
+    reasons: {
+      no_tag: "No tag the project's pattern reads in the tag cell",
+      empty: "Tag cell empty",
+      merged: "Tag cell merged with another",
+      unreadable: "Tag cell unreadable (an error value, or too long)",
+    },
+  },
   lateReturns: {
     open: "Late review returns",
     title: "The project manager's late review returns",
@@ -3962,6 +4028,7 @@ export const en = {
       fire_detection_reconciliation: "Fire safety system reconciliation",
       sprinkler_reconciliation: "Sprinkler installations reconciliation",
       trade_loads_reconciliation: "Electrical loads reconciled between trades",
+      trade_points_reconciliation: "Control points list set against the equipment list",
       tag_reading: "Tags read on a drawing",
       remark_sort: "Proposed sort of returned remarks",
       baseline_cctp_dpgf: "Baseline review: CCTP articles against DPGF rows",

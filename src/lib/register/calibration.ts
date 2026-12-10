@@ -2,14 +2,10 @@
 // `resolved_durations` returns them per work package and document kind, and what one entry's own
 // overrides change. Pure code: the screen, the ranking and the export read the same values.
 
-export const KINDS = [
-  "drawing",
-  "calculation_note",
-  "datasheet",
-  "method_statement",
-  "other",
-] as const;
-export type Kind = (typeof KINDS)[number];
+import { REGISTER_KINDS, type RegisterKind } from "./kinds";
+
+export const KINDS = REGISTER_KINDS;
+export type Kind = RegisterKind;
 
 export const CALIBRATED = ["client_review", "reply_time", "review_cycles"] as const;
 export type Calibrated = (typeof CALIBRATED)[number];

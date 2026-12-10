@@ -28,6 +28,7 @@ import {
   type Resolved,
   type ResolvedValue,
 } from "./calibration";
+import { REGISTER_KINDS } from "./kinds";
 import { placedLabel } from "./placed";
 import {
   type Durations,
@@ -731,7 +732,7 @@ export const listMappingSchema = z
       .string()
       .regex(/^[A-Z]{1,3}$/)
       .nullish(),
-    kind: z.enum(["drawing", "calculation_note", "datasheet", "method_statement", "other"]),
+    kind: z.enum(REGISTER_KINDS),
     /** When set, each row's kind is read from this column instead of `kind`. */
     kindColumn: z
       .string()

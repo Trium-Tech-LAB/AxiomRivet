@@ -459,6 +459,7 @@ describe("the catalog (design test 2)", () => {
         "place_equipment_tag",
         "record_equipment_line",
         "record_equipment_supply",
+        "record_points_reading",
       ],
       // R28: one of ours with a role that compares datasheets, within the entry's scope.
       fireSafety: [
@@ -601,6 +602,8 @@ describe("the catalog (design test 2)", () => {
         "send_item_feedback",
         // R100: an item of the electrical loads reconciliation the caller reads.
         "send_loads_feedback",
+        // R100, part 2: an item of the control points reconciliation the caller reads.
+        "send_points_feedback",
         "send_sprinkler_feedback",
       ],
       // The caller's own access, called by the policies.
@@ -616,6 +619,8 @@ describe("the catalog (design test 2)", () => {
         "may_import",
         "readable_replies",
         "reads_reply",
+        // R100, part 2: the policy of the points lists' readings.
+        "reads_points_reading",
         "external_return_entries",
         "external_returns",
         "full_projects",
