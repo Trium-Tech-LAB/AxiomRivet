@@ -17,6 +17,7 @@ import { parisToday, statusOf } from "../register/rank";
 import { readCalibration, readRegister } from "../register/register.server";
 import { keptByReviewer, NOT_RECORDED, type ReviewerFilter } from "../reviewers/reviewers";
 import { readReviewers } from "../reviewers/reviewers.server";
+import { readSnags } from "../snags/snags.server";
 import { readSupplies } from "../supplies/supplies.server";
 import { all, allIn } from "../tags/tags.server";
 import {
@@ -270,6 +271,8 @@ export async function readSteeringInput(
   // role that raises them: the policies return no row).
   const pmQuestions = await readPmQuestions(supabase, projectId, today);
   const supplies = await suppliesRead;
+  // R104: the snags the reader reads (none for a design office: the policies return no row).
+  const snags = await readSnags(supabase, projectId);
 
   return {
     today,
@@ -328,6 +331,15 @@ export async function readSteeringInput(
       changesContractWithoutOrder: changesContractWithoutOrder(q),
     })),
     supplies,
+    snags: snags.map((s) => ({
+      id: s.id,
+      reference: s.reference,
+      description: s.description,
+      workPackageId: s.workPackageId,
+      state: s.state,
+      dueOn: s.dueOn,
+      inLatestList: s.inLatestList,
+    })),
   };
 }
 

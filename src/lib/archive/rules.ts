@@ -137,6 +137,7 @@ export const REGISTERS: Record<string, readonly string[]> = {
   questions: ["question", "question_event", "pm_question", "pm_question_event"],
   interfaces: ["interface_item", "interface_item_version", "interface_status", "interface_due"],
   equipment: ["equipment", "equipment_line", "equipment_supply"],
+  snags: ["snag_list", "snag", "snag_line", "snag_assignment", "snag_state"],
 };
 
 export type Row = Record<string, unknown>;

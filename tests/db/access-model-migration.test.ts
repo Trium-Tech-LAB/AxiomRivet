@@ -311,7 +311,11 @@ describe("the catalog (design test 2)", () => {
         'name_file_reviewer', 'start_reviewer_codes', 'save_approval_form_template',
         'save_approval_form_request', 'decide_approval_form_line', 'approval_form_lines_unread',
         'require_project_archiver', 'request_project_archive', 'project_archive_part',
-        'project_archive_results', 'require_archive_reader', 'project_archive_revision_checks'])
+        'project_archive_results', 'require_archive_reader', 'project_archive_revision_checks',
+        'snag_reader', 'snag_actor', 'snag_importer', 'snag_package', 'snag_readable',
+        'save_snag_sheet_mapping', 'snag_may_import', 'record_snag_list', 'assign_snag',
+        'record_snag_state', 'snag_rows', 'snag_sheet_writeback', 'settings_source_projects',
+        'copy_project_settings', 'administers_project'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -772,6 +776,25 @@ describe("the catalog (design test 2)", () => {
         "project_archive_revision_checks",
         "request_project_archive",
       ],
+      // 1.9, R104: the snag list of the handover. Our accounts read a snag (snag_readable: full
+      // access, or limited and the snag's package one of their own); our roles that deal with
+      // documents assign it and record its states (snag_actor), an assignee who reads the
+      // package (snag_assignable); a full-access administrator or change manager maps, imports
+      // and writes back the sheet (snag_importer).
+      snags: [
+        "assign_snag",
+        "record_snag_list",
+        "record_snag_state",
+        "save_snag_sheet_mapping",
+        "snag_may_import",
+        "snag_readable",
+        "snag_rows",
+        "snag_sheet_writeback",
+      ],
+      // R105: the projects whose settings a new project may take (the caller holds the
+      // administrator role there), and the copy into the caller's own project still without a
+      // document.
+      projectSettings: ["copy_project_settings", "settings_source_projects"],
       // Deployment-wide, or no project data.
       deployment: [
         "claim_totp_code",

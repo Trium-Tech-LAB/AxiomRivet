@@ -277,6 +277,7 @@ async function rowsPart(
     ...(tables.document ?? []).map((d) => d.storage_path),
     ...(tables.index_file ?? []).map((f) => f.storage_path),
     ...(tables.comment ?? []).map((c) => c.snapshot_path),
+    ...(tables.snag_list ?? []).map((s) => s.storage_path),
   ].filter(
     (n): n is string => typeof n === "string" && n.startsWith(`${projectId}/`) && !standard.has(n),
   );
