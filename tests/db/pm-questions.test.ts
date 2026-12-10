@@ -442,6 +442,30 @@ describe("R94 the relay of a design office's question", () => {
       "question_id",
       "relayed_on",
     ]);
+    // Closed, reopened, closed again with no new answer: this round has no answer received.
+    await must(state(t.owner.db, relayId, "closed"));
+    await must(state(t.owner.db, relayId, "open", { due: inDays(5) }));
+    await must(state(t.owner.db, relayId, "closed"));
+    expect(await must(t.do1.db.rpc("pm_relay_states", { p_project_id: t.projectId }))).toEqual([
+      { question_id: t.officeQuestion, relayed_on: TODAY, answer_received_on: null },
+    ]);
+  });
+
+  it("dates a round's answer not before its reopening", async () => {
+    const id = await must(raise(t.owner.db, { entry: t.entryA }, [t.A], inDays(4), "Hauteur ?"));
+    // Raised ten days ago, sent eight days ago, answered five days ago, reopened today.
+    ownerSql(`set session_replication_role = replica;
+      update public.pm_question set created_at = now() - interval '10 days' where id = '${id}';
+      update public.pm_question_event set created_at = now() - interval '10 days'
+        where question_id = '${id}';`);
+    await must(state(t.owner.db, id, "sent", { on: inDays(-8) }));
+    await must(state(t.owner.db, id, "answered", { on: inDays(-5), body: "Non." }));
+    await must(state(t.owner.db, id, "open", { due: inDays(5) }));
+    expect(code(await state(t.owner.db, id, "answered", { on: inDays(-3), body: "Oui." }))).toBe(
+      INVALID,
+    );
+    expect(code(await state(t.owner.db, id, "sent", { on: inDays(-3) }))).toBe(INVALID);
+    await must(state(t.owner.db, id, "answered", { on: TODAY, body: "Oui." }));
   });
 
   it("never shows a limited account a waiting badge from a relay it cannot read", async () => {

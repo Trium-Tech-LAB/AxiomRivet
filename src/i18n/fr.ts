@@ -3614,7 +3614,7 @@ export const fr: Messages = {
       notCompared:
         "{count} trouvés mais non comparés (aucune puissance de même nature, ou une puissance commune à plusieurs repères)",
       notElectrical:
-        "{count} puissances en W ou kW mises à part : l'élément ou l'exigence ne nomme pas une puissance électrique (absorbée, électrique, moteur, alimentation)",
+        "{count} puissances en W ou kW mises à part : l'élément ou l'exigence ne nomme pas une puissance électrique (absorbée, électrique, moteur, puissance d'entrée)",
       balance: "{items} éléments de bilan de puissance, {tagged} nommant un repère",
     },
     lists: {
@@ -3975,6 +3975,10 @@ export const fr: Messages = {
         "Seuls le propriétaire du projet et un administrateur du déploiement archivent un projet.",
       noPart: "Cette archive n'a pas cette partie.",
       failed: "L'archive n'a pas pu être construite. Réessayez.",
+      expired:
+        "Les 15 minutes pour construire cette partie se sont écoulées pendant la lecture des lignes du projet. Téléchargez à nouveau la partie 0.",
+      changed:
+        "Le projet a changé pendant sa lecture : quelqu'un y travaillait. Réessayez quand il est calme.",
     },
     fileName: "archive-projet-{id}-partie-{part}.zip",
     adminTitle: "Archiver un projet",
@@ -3989,7 +3993,7 @@ export const fr: Messages = {
         "Parties : {count}. La partie 0 contient ce manifeste ; les autres contiennent les fichiers.",
       contentTitle: "Contenu",
       files:
-        "- files/<SHA-256> : chaque fichier stocké du projet, nommé par son empreinte, avec SHA256SUMS dans chaque partie. part.json liste un fichier illisible ou dont l'empreinte diffère.",
+        "- files/<SHA-256> : chaque fichier stocké du projet, nommé par son empreinte, avec SHA256SUMS dans chaque partie. part.json liste un fichier illisible ou dont l'empreinte diffère de celle inscrite à l'import ; une capture BCF n'a pas d'empreinte inscrite à elle, elle n'est donc listée que si elle est illisible.",
       rows: "- data/<table>.jsonl : toutes les lignes de chaque table du projet, un objet JSON par ligne. Les noms de colonnes sont les identifiants de la base.",
       registers:
         "- registers/*.xlsx : les registres, une feuille par table, avec les mêmes lignes ; une cellule de plus de 32 767 caractères y est coupée, les lignes JSON la contiennent entière.",
@@ -5777,6 +5781,7 @@ export const fr: Messages = {
     quoteValidUntil: "prix valables jusqu'au",
     figures: {
       documents_late: "Documents en retard",
+      documents_review_overdue: "Retours de visa en retard (maître d'œuvre)",
       remarks_overdue: "Remarques en retard",
       remarks_due_soon: "Remarques à échéance proche (fenêtre de chaque projet)",
       interfaces_overdue: "Éléments d'interface en retard",

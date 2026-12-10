@@ -8,6 +8,7 @@ import type { Alert, Figure, Item, ItemKind } from "../steering/build";
 /** The steering figures that are deadlines: what is late or due soon. */
 export const DEADLINE_FIGURES = [
   "documents_late",
+  "documents_review_overdue",
   "remarks_overdue",
   "remarks_due_soon",
   "interfaces_overdue",

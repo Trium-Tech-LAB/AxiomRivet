@@ -1,7 +1,7 @@
-import type { SupabaseClient, User } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { isLocale, type Locale } from "../../i18n";
 import type { Database } from "../database.types";
-import { eligible, personClient } from "../digest/run.server";
+import { personClient, readEligibility } from "../digest/run.server";
 import { allIn } from "../tags/tags.server";
 import { type MailEventKind, type MailProject, renderEventMail } from "./build";
 
@@ -165,12 +165,11 @@ export async function runMailEvents(run: MailEventRun): Promise<MailEventReport>
       report.optedOut += optedOut.length;
       const wanted = theirs.filter((e) => !optedOut.includes(e));
       if (wanted.length === 0) continue;
+      // A failed read of the account is a failed step, never "not eligible": the read error
+      // ends the run before anything is handled, and the next run takes these events again.
       const user = await run.service.auth.admin.getUserById(userId);
-      if (
-        user.error ||
-        !user.data.user?.email ||
-        !(await eligible(run.service, { id: userId } as User, now()))
-      ) {
+      if (user.error) throw Object.assign(new Error("read user"), { code: "read_user" });
+      if (!user.data.user?.email || !(await readEligibility(run.service, userId, now()))) {
         await record(wanted, "not_eligible");
         report.notEligible += wanted.length;
         continue;

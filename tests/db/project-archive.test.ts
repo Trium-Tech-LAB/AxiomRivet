@@ -224,7 +224,7 @@ describe("who archives a project", () => {
     const before = await t.owner.db.rpc("project_archive_results", {
       p_archive_id: asked.archiveId,
     });
-    expect(before.error?.code).toBe("42501");
+    expect(before.error?.code).toBe("AR233");
     const zero = await buildPart(t.owner.db, asked.archiveId, 0, "en");
     expect(zero.ok).toBe(true);
     const after = await t.owner.db.rpc("project_archive_results", {
@@ -234,7 +234,7 @@ describe("who archives a project", () => {
     const other = await admin.db.rpc("project_archive_revision_checks", {
       p_archive_id: asked.archiveId,
     });
-    expect(other.error?.code).toBe("42501");
+    expect(other.error?.code).toBe("AR233");
   });
 
   it("refuses a BCF snapshot stored outside the project's own names", async () => {

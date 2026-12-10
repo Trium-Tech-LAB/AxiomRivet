@@ -58,7 +58,7 @@ export type ArchiveSummary = {
   parts: { package: string | null; files: number; bytes: number }[];
 };
 
-export type ArchiveRefusal = "forbidden" | "noPart";
+export type ArchiveRefusal = "forbidden" | "noPart" | "expired" | "changed";
 /** A refusal the person can act on; any other error is thrown, and shown as a failure. */
 function refusal(error: { code?: string } | null): ArchiveRefusal | null {
   if (!error) return null;
@@ -105,13 +105,17 @@ async function every(
   query: (
     from: number,
     to: number,
-  ) => PromiseLike<{ data: unknown; error: { message: string } | null; count: number | null }>,
+  ) => PromiseLike<{
+    data: unknown;
+    error: { message: string; code?: string } | null;
+    count: number | null;
+  }>,
 ): Promise<Row[]> {
   const out: Row[] = [];
   let total: number | null = null;
   for (let from = 0; ; from += PAGE) {
     const { data, error, count } = await query(from, from + PAGE - 1);
-    if (error) throw new Error(error.message);
+    if (error) throw Object.assign(new Error(error.message), { code: error.code });
     total ??= count;
     const rows = (data ?? []) as Row[];
     out.push(...rows);
@@ -119,8 +123,13 @@ async function every(
   }
   // A server that serves fewer rows per page than asked would end the loop early: never a
   // silently short archive.
+  // Rows inserted while the pages were read (a member at work) count too: the person is told the
+  // project changed while it was read.
   if (total === null || out.length !== total)
-    throw new Error(`archive: read ${out.length} rows of ${total ?? "an unknown count"}`);
+    throw Object.assign(
+      new Error(`archive: read ${out.length} rows of ${total ?? "an unknown count"}`),
+      { code: total === null ? undefined : "changed" },
+    );
   return out;
 }
 
@@ -448,6 +457,21 @@ export type PartResult =
  * One part of an archive. The database checks again who asks and records the download before
  * anything is read; the part is then built with the service role.
  */
+/**
+ * Part 0's build, with the two failures a person can act on named: the 15 minutes after its
+ * download ran out while the rows were read (AR233), or the project changed while it was read.
+ */
+async function partZero<T>(build: () => Promise<T>): Promise<T | { error: ArchiveRefusal }> {
+  try {
+    return await build();
+  } catch (failure) {
+    const code = (failure as { code?: string }).code;
+    if (code === "AR233") return { error: "expired" };
+    if (code === "changed") return { error: "changed" };
+    throw failure;
+  }
+}
+
 export async function buildPart(
   supabase: Client,
   archiveId: string,
@@ -469,27 +493,30 @@ export async function buildPart(
       unlisted: Plan["unlisted"];
       tooLarge?: unknown[];
     };
-    const built = await rowsPart(
-      supabase,
-      service,
-      {
-        archiveId,
-        projectId,
-        requestedAt: String(info.requestedAt),
-        auditSeq: Number(info.auditSeq),
-        auditHash: String(info.auditHash),
-        plan: {
-          parts: raw.parts.map((p) => ({ package: p.package, items: p.items.map(planItem) })),
-          unlisted: raw.unlisted,
-          tooLarge: (raw.tooLarge ?? []).map((v) => ({
-            ...planItem(v),
-            package: (v as { package: string | null }).package,
-          })),
+    const built = await partZero(() =>
+      rowsPart(
+        supabase,
+        service,
+        {
+          archiveId,
+          projectId,
+          requestedAt: String(info.requestedAt),
+          auditSeq: Number(info.auditSeq),
+          auditHash: String(info.auditHash),
+          plan: {
+            parts: raw.parts.map((p) => ({ package: p.package, items: p.items.map(planItem) })),
+            unlisted: raw.unlisted,
+            tooLarge: (raw.tooLarge ?? []).map((v) => ({
+              ...planItem(v),
+              package: (v as { package: string | null }).package,
+            })),
+          },
+          standardDocuments: (info.standardDocuments as string[]) ?? [],
         },
-        standardDocuments: (info.standardDocuments as string[]) ?? [],
-      },
-      locale,
+        locale,
+      ),
     );
+    if ("error" in built) return { ok: false, error: built.error };
     console.info(`archive part 0: ${Object.keys(built.counts).length} tables`);
     return { ok: true, bytes: zipSync(built.entries), part, requestedAt: String(info.requestedAt) };
   }
