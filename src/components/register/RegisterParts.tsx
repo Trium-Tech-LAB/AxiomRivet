@@ -1,6 +1,7 @@
 import { Link, useHydrated, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { createContext, useContext, useEffect, useId, useState } from "react";
+import { FormCheckList } from "@/components/deposit-check/DepositCheck";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { LinksPanel } from "@/components/links/LinksPanel";
 import {
@@ -21,6 +22,8 @@ import { useAction } from "@/components/use-action";
 import { type MessageKey, useLocale, useT } from "@/i18n";
 import { previewReviewSheet, type SavedMapping } from "@/lib/comments/import";
 import type { SheetPreview } from "@/lib/comments/xlsx";
+import { getFormCheck } from "@/lib/deposit-check/deposit-check";
+import type { FormCheck } from "@/lib/deposit-check/deposit-check.server";
 import { dictionaryOf } from "@/lib/dictionary/dictionary";
 import { decideImpact, type EntryLinks } from "@/lib/links/links";
 import { decideRemarkLink, readDepositFn, returnIndex, sendRework } from "@/lib/office/office";
@@ -459,6 +462,28 @@ export const ReviewersContext = createContext<{ reviewers: Reviewer[]; keeps: bo
   keeps: false,
 });
 
+/**
+ * R102: the form check of the indices deposited from this screen. Kept above the rows: a row's
+ * action is mounted again when its step changes, which the deposit does.
+ */
+/** The check of a deposited index; `check` null when it could not run. */
+type KeptCheck = { index: string; check: FormCheck | null };
+const FormChecksContext = createContext<{
+  checks: Record<string, KeptCheck>;
+  keep: (entryId: string, check: KeptCheck) => void;
+}>({ checks: {}, keep: () => {} });
+
+export function FormChecks({ children }: { children: React.ReactNode }) {
+  const [checks, setChecks] = useState<Record<string, KeptCheck>>({});
+  return (
+    <FormChecksContext.Provider
+      value={{ checks, keep: (entryId, check) => setChecks((c) => ({ ...c, [entryId]: check })) }}
+    >
+      {children}
+    </FormChecksContext.Provider>
+  );
+}
+
 /** The reviewer of a returned file; who keeps the reviewers changes it here. */
 function FileReviewer({
   projectId,
@@ -660,6 +685,10 @@ export function RowAction({
   const record = useServerFn(recordIndexEvent);
   const recordWithFile = useServerFn(recordIndexWithFileFn);
   const send = useServerFn(sendRework);
+  const checkForm = useServerFn(getFormCheck);
+  // R102: the form of the deposited index's files, listed after the deposit, never blocking it.
+  const formChecks = useContext(FormChecksContext);
+  const formCheck = formChecks.checks[row.entryId];
   const { run, error, pending } = useAction();
   // A click before hydration would submit the form natively and be lost.
   const hydrated = useHydrated();
@@ -763,7 +792,15 @@ export function RowAction({
         className="flex gap-1"
         onSubmit={(e) => {
           e.preventDefault();
-          void act("deposited", { occurredOn: date });
+          const deposited = row.index;
+          void act("deposited", { occurredOn: date }).then(async (ok) => {
+            if (!ok || !deposited) return;
+            // A check that cannot run is said so, never left silent (read as "nothing found").
+            const check = await checkForm({
+              data: { entryId: row.entryId, index: deposited },
+            }).catch(() => null);
+            formChecks.keep(row.entryId, { index: deposited, check });
+          });
         }}
       >
         <Input
@@ -833,6 +870,14 @@ export function RowAction({
         </span>
       )}
       <Refusal error={error} />
+      {formCheck?.index === row.index &&
+        (formCheck.check ? (
+          <FormCheckList check={formCheck.check} />
+        ) : (
+          <p className="text-sm" role="status">
+            {t("depositCheck.failed")}
+          </p>
+        ))}
     </div>
   );
 }
