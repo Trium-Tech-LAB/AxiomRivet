@@ -431,6 +431,26 @@ describe("questions per passage (R116)", () => {
       failed: 3,
       stopped: "repeatedFailures",
     });
+    // A well-formed answer that completes no passage counts the same.
+    const more = [];
+    for (const text of [
+      "Les registres sont regles a la mise en service.",
+      "Les silencieux sont poses avant les faux plafonds.",
+      "Les grilles sont nettoyees avant la reception.",
+    ])
+      more.push(await piece(owner.db, projectId, "cctp", [], text));
+    const silent: QuestionModel = {
+      model: "stub-model",
+      async writeQuestions() {
+        return { items: [] };
+      },
+    };
+    expect(await run(silent, more)).toMatchObject({
+      calls: 3,
+      failed: 3,
+      written: 0,
+      stopped: "repeatedFailures",
+    });
   });
 
   it("does not send the same passage in two open calls", async () => {
