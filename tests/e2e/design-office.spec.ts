@@ -94,7 +94,9 @@ for (const [locale, c] of [
     await page.getByRole("link", { name: projectName }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.office.title);
     await expandMenu(page);
-    await expect(page.getByRole("link", { name: c.steering.open })).toHaveCount(0);
+    // Its own short menu: no section of ours, so no tab of ours either.
+    await expect(page.locator("a[data-section]")).toHaveCount(0);
+    await expect(page.locator("[data-section-tabs]")).toHaveCount(0);
     const card = page.getByRole("article", { name: "Note NDC-DES-01" });
     await expect(card.getByTestId("office-holder")).toHaveText(c.office.holders.design_office);
     await card.getByLabel(c.office.file).setInputFiles(pdf("note-a"));

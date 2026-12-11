@@ -14,15 +14,20 @@ const tabClass =
 export function SectionTabs({
   projectId,
   trades,
+  tender,
 }: {
   projectId: string;
   /** The trades of the work packages the account sees; null when the project has none yet. */
   trades: readonly Trade[] | null;
+  /** Whether the account reads the tender file of the project. */
+  tender: boolean;
 }) {
   const t = useT();
   const { pathname } = useLocation();
   const section = sectionOf(pathname);
-  if (!section) return null;
+  // The tender file's section shows no tab to an account that does not read it (its screens
+  // answer "not found").
+  if (!section || (section.tender && !tender)) return null;
   const tabs = shownTabs(section, trades);
   if (tabs.length < 2) return null;
   return (

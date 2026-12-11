@@ -92,6 +92,8 @@ for (const locale of ["en", "fr"] as const) {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("sampledAudit.title"));
     await expect(page.getByText(t("sampledAudit.none"))).toBeVisible();
     await expandMenu(page, { name: t("contract.open"), exact: true });
+    // No entry leads to the tender file's section, so none of its tabs can be reached.
+    await expect(page.locator('a[data-section="tender"]')).toHaveCount(0);
     await expect(page.getByRole("link", { name: t("tender.audit.open"), exact: true })).toHaveCount(
       0,
     );

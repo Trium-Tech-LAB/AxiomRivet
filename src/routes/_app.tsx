@@ -203,7 +203,9 @@ function AppLayout() {
           <BugButton />
         </header>
         {projectId && guide && <FirstProjectGuide projectId={projectId} progress={guide} />}
-        {projectId && !external && <SectionTabs projectId={projectId} trades={navTrades} />}
+        {projectId && !external && (
+          <SectionTabs projectId={projectId} trades={navTrades} tender={navTender} />
+        )}
         <SourceProvider>
           <main id="content" tabIndex={-1} className="focus:outline-none">
             <Outlet />
