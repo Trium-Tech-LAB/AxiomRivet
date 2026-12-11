@@ -22,9 +22,9 @@ function Setup() {
   const hydrated = useHydrated();
   const { token } = Route.useSearch();
   const open = useServerFn(openSetup);
-  const [error, setError] = useState<Awaited<ReturnType<typeof openSetup>>["error"]>(
-    token ? null : "setupInvalid",
-  );
+  const [error, setError] = useState<
+    Awaited<ReturnType<typeof openSetup>>["error"] | "setupFailed"
+  >(token ? null : "setupInvalid");
   const [pending, setPending] = useState(false);
   return (
     <AuthShell>
@@ -43,7 +43,7 @@ function Setup() {
                 email: String(fields.get("email")),
                 password: String(fields.get("password")),
               },
-            });
+            }).catch(() => ({ error: "setupFailed" as const }));
             setPending(false);
             setError(result.error);
             if (!result.error) await router.navigate({ to: "/second-factor" });

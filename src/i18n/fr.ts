@@ -447,6 +447,8 @@ export const fr: Messages = {
       create: "Créer le compte",
     },
     errors: {
+      setupFailed:
+        "Le compte n'a pas pu être créé. Vérifiez l'adresse e-mail, puis validez à nouveau sur cette page.",
       setupInvalid:
         "Ce lien d'installation n'est pas valable : il a déjà servi ou il a expiré. Une fois le premier compte créé, aucun autre lien ne peut être émis.",
       invitationInvalid: "Ce lien d'invitation n'est plus valable. Demandez-en un nouveau.",

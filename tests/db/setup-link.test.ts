@@ -1,7 +1,8 @@
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openSetupWith } from "@/lib/account.server";
 import { anonClient, DB_URL, ownerSql, serviceClient } from "./helpers";
@@ -112,6 +113,17 @@ describe("the setup link of a new server", () => {
     sql(`insert into auth.users values ('${FIRST}', 'first@example.test'),
       ('${SECOND}', 'second@example.test')`);
     expect(refusal(issue(newToken()))).toMatch(NO_LINK);
+    // Nor by writing over the link already made, or removing it.
+    for (const query of [
+      "update public.setup_link set created_at = now()",
+      "delete from public.setup_link",
+      "truncate public.setup_link",
+    ])
+      expect(refusal(query)).toMatch(/ERROR/);
+    expect(open(token)).toBe("t");
+    expect(sql("select count(*) from public.audit_event where table_name = 'setup_link'")).toBe(
+      "2",
+    );
   });
 
   it("expires after seven days", () => {
@@ -123,14 +135,21 @@ describe("the setup link of a new server", () => {
     expect(aged(8)).toBe("f");
   });
 
-  it("makes one account the administrator, once", () => {
+  it("makes one account the administrator, once, even for two claims at once", async () => {
     expect(claim(replaced, FIRST)).toBe("f");
     expect(claim(token, randomUUID())).toBe("f");
-    expect(claim(token, FIRST)).toBe("t");
+    // Each claim stays uncommitted long enough for the other to start.
+    const held = async (user: string) => {
+      const query = `begin; ${asService(`select public.claim_setup_link('${token}', '${user}')`)};
+        select pg_sleep(1); commit;`;
+      const { stdout } = await promisify(execFile)("psql", [url, "-qAtc", query]);
+      return stdout.trim();
+    };
+    expect((await Promise.all([held(FIRST), held(SECOND)])).sort()).toEqual(["f", "t"]);
+    expect([FIRST, SECOND]).toContain(admins());
     expect(claim(token, SECOND)).toBe("f");
     expect(claim(token, FIRST)).toBe("f");
     expect(open(token)).toBe("f");
-    expect(admins()).toBe(FIRST);
     expect(
       sql(`select count(*) from public.audit_event where table_name = 'deployment_admin_grant'`),
     ).toBe("1");

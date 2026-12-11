@@ -68,15 +68,18 @@ export async function openSetupWith(
 ): Promise<{ error: "setupInvalid" | "passwordRefused" | "passwordWrong" | null }> {
   const { email, password } = input;
   const open = await service.rpc("setup_link_open", { p_token: input.token });
+  if (open.error) throw open.error;
   if (!open.data) return { error: "setupInvalid" };
   const created = await service.auth.admin.createUser({ email, password, email_confirm: true });
-  if (created.error && created.error.code !== "email_exists") return { error: "passwordRefused" };
+  if (created.error?.code === "weak_password") return { error: "passwordRefused" };
+  if (created.error && created.error.code !== "email_exists") throw created.error;
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) return { error: "passwordWrong" };
   const claimed = await service.rpc("claim_setup_link", {
     p_token: input.token,
     p_user_id: data.user.id,
   });
+  if (claimed.error) throw claimed.error;
   return { error: claimed.data ? null : "setupInvalid" };
 }
 
