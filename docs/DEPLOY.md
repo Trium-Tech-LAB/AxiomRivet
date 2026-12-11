@@ -727,8 +727,10 @@ It:
    and Qdrant as systemd services) has those two services stopped and disabled, not deleted;
 7. makes the checkout root's;
 8. starts everything (`axr up`): builds the application's image if this commit has none (the
-   first build takes several minutes), starts the containers, applies the migrations of
-   `supabase/migrations`, waits until the application answers;
+   first build takes several minutes), or if the checkout's changes not committed to the files
+   the image is built from are not those the image holds (it then says so: the image keeps the
+   commit's tag and version, so commit a change you mean to keep), starts the containers,
+   applies the migrations of `supabase/migrations`, waits until the application answers;
 9. while no account exists, makes the link to [the first account](#the-first-account); then, with
    `--demo`, loads the demonstration project;
 10. checks every part at its pinned version (`pnpm status`, below), and stops with an error if one

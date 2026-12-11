@@ -183,6 +183,9 @@ services:
       dockerfile: deploy/image/Dockerfile
       args:
         AXR_REVISION: ${AXR_REVISION}
+      # The digest of the checkout's uncommitted changes the image holds, if any (deploy/axr, up).
+      labels:
+        org.axiomrivet.local-changes: ${AXR_LOCAL_CHANGES:-}
       secrets: [build_ca]
     restart: unless-stopped
     networks: [api, default]
