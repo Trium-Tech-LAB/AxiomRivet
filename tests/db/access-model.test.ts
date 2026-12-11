@@ -87,6 +87,9 @@ function do1Expected(): Record<string, string[]> {
     "baseline_review_reading",
     "baseline_review_step",
     "bug_report",
+    // What a project's administrator sent of a bug report to the project (bug-report-send.test.ts).
+    "bug_report_send_outcome",
+    "bug_report_sent",
     // R35: an external account reads no change order, status or remark link.
     "change_order",
     "change_order_remark",

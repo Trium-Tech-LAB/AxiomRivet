@@ -57,6 +57,13 @@ describe("bug reports", () => {
       parseReport({ ...valid, comment: "Project 3f2b1c4d-1111-4222-8333-444455556666 fails." }),
     ).toMatchObject({ field: "comment" });
     expect(parseReport({ ...valid, comment: "abc\u202edef" })).toMatchObject({ field: "comment" });
+    // Beyond U+FFFF, read whole: tag characters spell a hidden name.
+    const tags = [..."ACME"].map((c) => String.fromCodePoint(0xe0000 + c.charCodeAt(0))).join("");
+    for (const hidden of [`Export failed${tags}`, "a\u2060b", "a\u00adb", "a\u061cb", "a\ufe0fb"])
+      expect(parseReport({ ...valid, comment: hidden })).toMatchObject({ field: "comment" });
+    expect(parseReport({ ...valid, comment: "Accents é à, 中文 and 😀" })).not.toHaveProperty(
+      "error",
+    );
     expect(parseReport({ ...valid, comment: "abc\u0085def" })).toMatchObject({ field: "comment" });
     expect(parseReport({ ...valid, comment: "line one\nline two" })).not.toHaveProperty("error");
   });

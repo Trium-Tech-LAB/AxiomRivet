@@ -1,8 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import pkg from "../../../package.json" with { type: "json" };
 import type { Database } from "../database.types";
+import { reportUrl } from "./send.server";
 
 type Db = SupabaseClient<Database>;
+/** What became of the latest attempt to send a bug report to the project. */
+type SendState = "received" | "refused" | "unknown" | "pending";
 type Enums = Database["public"]["Enums"];
 
 /** The application's version, stamped by the server on each bug report. */
@@ -159,12 +162,28 @@ export async function readFeedback(db: Db, projectId: string) {
   const counts = await db.rpc("feedback_export", { p_project_id: projectId });
   if (counts.error?.code === "42501") return { allowed: false as const };
   if (counts.error) throw new Error(counts.error.message);
-  const [reports, triage, bugs] = await Promise.all([
+  const [reports, triage, bugs, sent, outcomes] = await Promise.all([
     db.from("feedback").select("*").eq("project_id", projectId).order("seq"),
     db.from("current_feedback_triage").select("*").eq("project_id", projectId),
     db.from("bug_report").select("*").eq("project_id", projectId).order("seq"),
+    db
+      .from("bug_report_sent")
+      .select("id, bug_report_id, action, comment, sent_at")
+      .eq("project_id", projectId)
+      .order("id"),
+    db.from("bug_report_send_outcome").select("sent_id, state").eq("project_id", projectId),
   ]);
-  for (const r of [reports, triage, bugs]) if (r.error) throw new Error(r.error.message);
+  for (const r of [reports, triage, bugs, sent, outcomes])
+    if (r.error) throw new Error(r.error.message);
+  const stateOf = new Map((outcomes.data ?? []).map((o) => [o.sent_id, o.state]));
+  // Per report, its latest attempt (ordered by id): what the project received, or else what became
+  // of the last try. An attempt with no answer is in flight, or the server stopped during it.
+  const sentOf = new Map(
+    (sent.data ?? []).map((x) => [
+      x.bug_report_id,
+      { ...x, state: (stateOf.get(x.id) ?? "pending") as SendState },
+    ]),
+  );
   const triageOf = new Map((triage.data ?? []).map((t) => [t.feedback_id as string, t]));
   return {
     allowed: true as const,
@@ -199,7 +218,16 @@ export async function readFeedback(db: Db, projectId: string) {
       comment: b.comment,
       appVersion: b.app_version,
       createdAt: b.created_at,
+      sent: (() => {
+        const x = sentOf.get(b.id);
+        return x
+          ? { action: x.action, comment: x.comment, sentAt: x.sent_at, state: x.state }
+          : null;
+      })(),
     })),
+    // Whether the operator set the project's address (AXR_BUG_REPORT_URL): the send button shows
+    // only then.
+    canSend: reportUrl() !== null,
   };
 }
 

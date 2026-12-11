@@ -2260,6 +2260,36 @@ export const en = {
     failed: "The bug report could not be recorded.",
   },
   feedbackAdmin: {
+    send: {
+      button: "Review and send to the project",
+      intro:
+        "Only these five fields leave the server, to the address the operator set: the version, the screen, the action and the comment below as you rewrite them, and your interface language. Remove any name, address, number or passage of a document first.",
+      action: "What was being done (optional)",
+      comment: "What went wrong",
+      submit: "Send to the project",
+      cancel: "Cancel",
+      state: {
+        received: "Sent to the project on {time}:",
+        refused: "The project's address refused the copy sent on {time}:",
+        unknown: "No answer was read to the copy sent on {time}: the project may have received it.",
+      },
+      errors: {
+        off: "Sending is off on this server.",
+        forbidden: "Only the project's administrators send its bug reports.",
+        already_sent: "The project already received this report, or it is being sent.",
+        invalid: {
+          action:
+            "The action is too long, or holds an e-mail address, an identifier or a hidden character.",
+          comment:
+            "The comment is empty, too long, or holds an e-mail address, an identifier or a hidden character.",
+          screen: "The screen of this report cannot be sent.",
+          version: "This report's version cannot be sent.",
+        },
+        refused: "The project's address refused the report. Try again later.",
+        unknown:
+          "No answer was read from the project's address: it may have received the report. You may send it again.",
+      },
+    },
     open: "Feedback",
     title: "Feedback and bug reports",
     intro:

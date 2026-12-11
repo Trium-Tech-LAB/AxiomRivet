@@ -592,6 +592,9 @@ describe("the catalog (design test 2)", () => {
       ],
       // R41: the windows of the steering view, by a manager with full access.
       steering: ["set_steering_setting"],
+      // A bug report sent to the project: begun by an administrator of the report's project, its
+      // answer recorded by the account that began it (bug-report-send.test.ts).
+      bugSend: ["begin_bug_report_send", "end_bug_report_send"],
       // R43: a contract piece's number by an administrator or change manager; the kinds a
       // requirement concerns by a validation role on a requirement in scope; the preset question
       // on an entry the caller reads, an external account's only from its own order.
