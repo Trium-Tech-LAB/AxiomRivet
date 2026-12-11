@@ -6,6 +6,7 @@ import { LOCALE_COOKIE, negotiateLocale } from "@/i18n";
 import {
   openedByLink,
   openInvitationWith,
+  openSetupWith,
   resetPasswordWith,
   type SignInCodeErrorCode,
   verifyCode,
@@ -24,7 +25,7 @@ const credentials = z.object({
 });
 
 const totpCode = z.string().regex(/^[0-9]{6}$/);
-/** The invitation token of R31: 32 random bytes, base64url. */
+/** The token of an invitation (R31) or of the setup link: 32 random bytes, base64url. */
 export const invitationToken = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
 export type AuthErrorCode = "invalidCredentials" | "signUpFailed";
@@ -131,6 +132,17 @@ export const acceptInvitation = createServerFn({ method: "POST" })
 export const openInvitation = createServerFn({ method: "POST" })
   .validator(z.object({ token: invitationToken, password: credentials.shape.password }))
   .handler(({ data }) => openInvitationWith(getSupabase(), serviceClient(), data));
+
+/** Opens the first account of a new server from the link install.sh printed. */
+export const openSetup = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      token: invitationToken,
+      email: credentials.shape.email,
+      password: credentials.shape.password,
+    }),
+  )
+  .handler(({ data }) => openSetupWith(getSupabase(), serviceClient(), data));
 
 /** Accepts an invitation as the signed-in account, after its second factor. */
 export const joinProject = createServerFn({ method: "POST" })

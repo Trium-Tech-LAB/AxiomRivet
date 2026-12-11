@@ -1825,6 +1825,7 @@ export const LEFT_OUT: Record<string, LeftOutReason> = {
   remark_theme: "deployment",
   remark_theme_name: "deployment",
   second_factor_setting: "deployment",
+  setup_link: "deployment",
   tender_assistant_exchange: "tender",
   tender_finding: "tender",
   tender_finding_source: "tender",
