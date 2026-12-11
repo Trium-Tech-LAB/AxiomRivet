@@ -93,6 +93,8 @@ included), on fabricated data, with its limits stated in [releases/1.9.0.md](rel
 Release 1.10.0 adds the sections and tabs of the screens, the first account as administrator, the
 update button and the bug reports sent to the project, with its limits stated in
 [releases/1.10.0.md](releases/1.10.0.md).
+Release 1.10.1 fixes the tender file's screen on a large file and `axr up` for a change made in
+place ([releases/1.10.1.md](releases/1.10.1.md)).
 
 | R | Step | State | Notes |
 | --- | --- | --- | --- |
