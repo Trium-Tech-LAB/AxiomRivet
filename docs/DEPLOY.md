@@ -701,7 +701,8 @@ An upgrade of such a copy sends the new commit the same way, in place of `git pu
 directory first, so that a file the new commit deletes does not stay behind.
 
 `install.sh` is safe to run again: a second run on the same commit changes nothing (same
-containers, images, settings, secrets, ownership and listeners; see [Verification](#verification)).
+containers, images, settings, secrets, ownership and listeners; see [Verification](#verification)),
+except the link to [the first account](#the-first-account), made anew until that account exists.
 It:
 
 1. checks the prerequisites; installs no package and upgrades none, restarts no other service;
@@ -717,7 +718,8 @@ It:
 8. starts everything (`axr up`): builds the application's image if this commit has none (the
    first build takes several minutes), starts the containers, applies the migrations of
    `supabase/migrations`, waits until the application answers;
-9. with `--demo`, loads the demonstration project;
+9. while no account exists, makes the link to [the first account](#the-first-account); then, with
+   `--demo`, loads the demonstration project;
 10. checks every part at its pinned version (`pnpm status`, below), and stops with an error if one
     is not healthy; then prints how long the install took.
 
@@ -937,7 +939,8 @@ a derived index, rebuilt with `sudo axr pnpm search:reindex`.
 Restore, on a fresh server (or a fresh install):
 
 1. Install from this guide, at the commit recorded in the backup's `version`
-   (`sudo git -C /opt/axiomrivet/app checkout <commit>` before `install.sh`).
+   (`sudo git -C /opt/axiomrivet/app checkout <commit>` before `install.sh`). Do not open the link
+   it prints: the backup brings the accounts back, and is refused once one exists.
 2. Copy the backup directory to the server, then `sudo axr restore /path/to/backup`. It checks
    the checksums and the commit, refuses a database that already holds accounts or audit events
    written by an account (a fresh install holds only the catalog events its migrations wrote,

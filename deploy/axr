@@ -28,7 +28,7 @@ usage: axr <command>
   status             state of each container, then versions and health of each part
   migrate            apply the migrations of supabase/migrations not yet applied
   setup-link         print the one-time link that creates the first account, the server's
-                     administrator; refused once an account exists
+                     administrator; makes none once an account exists
   user-add EMAIL     create an account; prints a generated password once
   demo [EMAIL]       load the fabricated demonstration project into a new account (default
                      demo@axiomrivet.test); prints its password once; does nothing if it exists
