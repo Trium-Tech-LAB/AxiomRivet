@@ -1,5 +1,6 @@
 // The API key of the saved provider is stored encrypted (R1a): AES-256-GCM with a key from the
-// server's environment, LLM_SETTINGS_KEY (32 bytes, base64). Never logged, never returned.
+// server's environment, LLM_SETTINGS_KEY (32 bytes, base64). Never logged, never returned. The
+// SMTP password of the e-mail settings is stored the same way, with associated data of its own.
 
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
 
@@ -22,24 +23,35 @@ export function settingsKey(env: NodeJS.ProcessEnv = process.env): Buffer | null
 }
 
 /** "v2.<base64 of iv | tag | ciphertext>", bound to `origin` (see keyOrigin). */
-export function encryptApiKey(apiKey: string, key: Buffer, origin: string): string {
+export const encryptApiKey = (apiKey: string, key: Buffer, origin: string) =>
+  sealSecret(apiKey, key, aad(origin));
+
+/** Throws when the ciphertext was not made with this key for this origin, or was tampered with. */
+export const decryptApiKey = (ciphertext: string, key: Buffer, origin: string) =>
+  openSecret(ciphertext, key, aad(origin));
+
+/**
+ * A secret encrypted with the settings key, bound to `associated` (what it may be used for): it
+ * decrypts only with the same associated data. Used for the model's API key and the SMTP password.
+ */
+export function sealSecret(secret: string, key: Buffer, associated: Buffer): string {
   const iv = randomBytes(IV_BYTES);
   const cipher = createCipheriv("aes-256-gcm", key, iv, { authTagLength: TAG_BYTES });
-  cipher.setAAD(aad(origin));
-  const body = Buffer.concat([cipher.update(apiKey, "utf8"), cipher.final()]);
+  cipher.setAAD(associated);
+  const body = Buffer.concat([cipher.update(secret, "utf8"), cipher.final()]);
   return `${VERSION}.${Buffer.concat([iv, cipher.getAuthTag(), body]).toString("base64")}`;
 }
 
-/** Throws when the ciphertext was not made with this key for this origin, or was tampered with. */
-export function decryptApiKey(ciphertext: string, key: Buffer, origin: string): string {
+/** Throws when the ciphertext was not made with this key for this associated data. */
+export function openSecret(ciphertext: string, key: Buffer, associated: Buffer): string {
   const [version, payload] = ciphertext.split(".");
-  if (version !== VERSION || !payload) throw new Error("unknown API key ciphertext format");
+  if (version !== VERSION || !payload) throw new Error("unknown ciphertext format");
   const raw = Buffer.from(payload, "base64");
-  if (raw.length < IV_BYTES + TAG_BYTES) throw new Error("truncated API key ciphertext");
+  if (raw.length < IV_BYTES + TAG_BYTES) throw new Error("truncated ciphertext");
   const decipher = createDecipheriv("aes-256-gcm", key, raw.subarray(0, IV_BYTES), {
     authTagLength: TAG_BYTES,
   });
-  decipher.setAAD(aad(origin));
+  decipher.setAAD(associated);
   decipher.setAuthTag(raw.subarray(IV_BYTES, IV_BYTES + TAG_BYTES));
   return Buffer.concat([
     decipher.update(raw.subarray(IV_BYTES + TAG_BYTES)),
@@ -50,3 +62,6 @@ export function decryptApiKey(ciphertext: string, key: Buffer, origin: string): 
 /** Keyed, so that the audit trail's fingerprint cannot be used to guess a weak key offline. */
 export const apiKeyFingerprint = (apiKey: string, key: Buffer) =>
   createHmac("sha256", key).update(apiKey).digest("hex").slice(0, 16);
+
+/** The same keyed fingerprint, for any secret saved with the settings key. */
+export const secretFingerprint = apiKeyFingerprint;

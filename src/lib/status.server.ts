@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { type EngineRequest, runEngine } from "@/lib/checks/engine.server";
 import { checkWithLean, leanInputFor, PINNED_TOOLCHAIN } from "@/lib/checks/lean.server";
 import { SANDBOX, sandboxProblem } from "@/lib/checks/sandbox.server";
-import { mailEnabled } from "@/lib/mail.server";
+import { resolveMail } from "@/lib/mail-settings/transport.server";
 import { MODEL_ID, QDRANT_VERSION, qdrantUrl } from "@/lib/search/config";
 import { verifyModelFiles } from "@/lib/search/embedder.server";
 import { PINS } from "@/lib/search/pins";
@@ -154,7 +154,12 @@ export async function deploymentStatus(
     }),
     // R31, R97: e-mail is a choice of the operator, not a failure: "off" says that nothing is
     // sent (invitations, digest, event e-mails), and the page says it in the person's words.
-    part("mail", null, async () => (mailEnabled() ? "on" : "off")),
+    // Saved settings whose password this server cannot read are a failure: nothing is sent.
+    part("mail", null, async () => {
+      const mail = await resolveMail(serviceClient());
+      if (mail.problem) throw new Error("the saved SMTP password does not decrypt here");
+      return mail.config && process.env.AXR_PUBLIC_URL ? "on" : "off";
+    }),
   ]);
   return { ok: parts.every((p) => p.ok), checkedAt: new Date().toISOString(), parts };
 }

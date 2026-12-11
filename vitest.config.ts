@@ -12,6 +12,9 @@ const SETTING = [
   "tests/db/tender-item-audit.test.ts",
   "tests/db/tender-quotes.test.ts",
   "tests/db/tender-assistant.test.ts",
+  // The mail server saved on the screen is one row for the whole database too: while it names a
+  // server, every e-mail of the other files would go through it.
+  "tests/db/mail-settings.test.ts",
 ];
 
 export default defineConfig({

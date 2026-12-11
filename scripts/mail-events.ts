@@ -7,7 +7,7 @@
 // events are handled and nothing is sent. Prints counts only: never an address, a user id, a
 // project or an error's text.
 
-import { mailEnabled, send, sendFailure, verifyMail } from "../src/lib/mail.server.ts";
+import { currentMail, mailEnabled, send, sendFailure, verifyMail } from "../src/lib/mail.server.ts";
 import { runMailEvents } from "../src/lib/mail-events/run.server.ts";
 import { serviceClient } from "../src/lib/service.server.ts";
 
@@ -19,15 +19,18 @@ const window = Number(process.env.AXR_MAIL_WINDOW_MINUTES ?? "15");
 // At most 12 hours: an event older than a day when its window is taken expires unsent.
 const windowMinutes = Number.isInteger(window) && window >= 1 && window <= 720 ? window : 15;
 
-const mailOn = mailEnabled();
+const mailOn = await mailEnabled();
 if (mailOn && secret.length < 32) {
   // E-mail is on but the reads as each person cannot be signed: handle nothing, fail loudly.
   console.log("mail-events: AXR_DIGEST_JWT_SECRET is not set, nothing handled");
   process.exit(1);
 }
+// The settings in force when the run starts: one server for every e-mail of the run.
+let mail: Awaited<ReturnType<typeof currentMail>> | undefined;
 if (mailOn) {
   try {
-    await verifyMail();
+    mail = await currentMail();
+    await verifyMail(mail);
   } catch (error) {
     // Nothing handled: the next run sends these events.
     console.log(`mail-events: SMTP server not reachable (${sendFailure(error)}), nothing sent`);
@@ -43,7 +46,7 @@ try {
     publicUrl,
     mailOn,
     windowMinutes,
-    send,
+    send: (to, subject, text) => send(to, subject, text, mail),
   });
 } catch (error) {
   // A read or a record refused: what was not handled is taken again by the next run.

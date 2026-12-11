@@ -583,6 +583,7 @@ export const en = {
     main: "Project",
     projects: "Projects",
     modelSettings: "Model settings",
+    mailSettings: "Mail server",
     accounts: "Accounts",
     referenceSettings: "Standards settings",
     status: "Status",
@@ -3013,6 +3014,95 @@ export const en = {
       save: "Record the declaration",
       saved: "Declaration recorded in the audit trail.",
     },
+  },
+  mailSettings: {
+    title: "Mail server",
+    intro:
+      "This server's e-mails go through the SMTP server set here: invitations, sign-in codes, password resets, the daily digest and the event e-mails. Settings saved here take precedence over AXR_SMTP_URL and AXR_MAIL_FROM in the server's app.env.",
+    providers:
+      "Any provider that offers SMTP works: Cloudflare Email Service, Brevo, Mailgun, Amazon SES, Microsoft 365, Google Workspace or your own server. Sending through a provider's own HTTP API is not offered: these providers all accept SMTP, which needs no code of its own for each of them.",
+    cloudflare:
+      "Cloudflare Email Service: host smtp.mx.cloudflare.net, port 465, TLS, user name api_token, and as password an API token with the Email Sending: Edit permission. The sender address must be on a domain set up for sending in Cloudflare.",
+    forbidden: "Only a deployment administrator reads and changes these settings.",
+    source: {
+      screen: "In use: the server saved here ({host}).",
+      environment: "In use: the server's file (AXR_SMTP_URL in app.env, {host}).",
+      none: "No e-mail is sent: no server is set here or in the server's file.",
+    },
+    passwordUnreadable:
+      "The saved password cannot be read on this server (LLM_SETTINGS_KEY changed or is missing): no e-mail is sent. Enter the password again and save.",
+    noPublicUrl:
+      "AXR_PUBLIC_URL is not set on the server: no e-mail is sent whatever the settings, since the e-mails link to it.",
+    noSettingsKey:
+      "LLM_SETTINGS_KEY is not set on the server, so a password cannot be stored: it is encrypted with that key. Set it to 32 random bytes in base64, then restart the server.",
+    mode: "Where the e-mails go",
+    modeScreen: "The SMTP server below",
+    modeEnvironment: "The server's file (AXR_SMTP_URL and AXR_MAIL_FROM in app.env)",
+    environmentLine: "The file sets {host}, sender {from}.",
+    environmentNone: "The file sets no server: with this choice, no e-mail is sent.",
+    host: "SMTP server (host name)",
+    hostHint: "For example smtp.example.org.",
+    port: "Port",
+    security: "Encryption",
+    securities: {
+      tls: "TLS (usually port 465)",
+      starttls: "STARTTLS (usually port 587)",
+      none: "None (this machine only)",
+    },
+    username: "User name (optional)",
+    password: "Password or token",
+    passwordHint:
+      "Leave empty to keep the saved password. It is stored encrypted and never shown again. Changing the server, the port or the user name asks for it again.",
+    passwordSet: "A password is saved.",
+    passwordNotSet: "No password is saved.",
+    removePassword: "Remove the saved password",
+    fromAddress: "Sender address",
+    fromAddressHint:
+      "An address of a domain your provider lets you send from, for example noreply@example.org.",
+    fromName: "Sender name (optional)",
+    save: "Check and save",
+    saving: "Checking the server\u2026",
+    saveHint:
+      "The server is checked before it is saved. If it does not answer or refuses the user name or the password, nothing changes, so that signing in with an e-mailed code keeps working.",
+    saved: "Settings saved. The next e-mail uses them.",
+    test: "Send a test e-mail",
+    testing: "Sending\u2026",
+    testHint: "Sent with the settings of the form, saved or not, to your own address only.",
+    testOk: "Test e-mail sent to {to}. Check that it arrived, in the spam folder too.",
+    replyCode: "Reply code of the server: {code}.",
+    errors: {
+      forbidden: "Only a deployment administrator changes or tests these settings.",
+      invalid:
+        "Refused: check the host name, the port and the sender address. Encryption \u201cNone\u201d is only for a server on this machine.",
+      noSettingsKey: "The password cannot be stored: LLM_SETTINGS_KEY is not set on the server.",
+      reenterPassword:
+        "Enter the password again: the saved one is never sent to another server, port or user name.",
+      tooManyTests: "Five test e-mails were sent in the last ten minutes: wait a few minutes.",
+      environmentOff: "The server's file sets no SMTP server: there is nothing to test.",
+    },
+    failures: {
+      connection: "The server could not be reached: check the host name and the port.",
+      timeout: "The server did not answer in time.",
+      tls: "The encrypted connection failed: check the encryption and the port.",
+      auth: "The server refused the user name or the password.",
+      refused: "The server refused the e-mail: is the sender address allowed by your provider?",
+      failed: "Sending failed.",
+    },
+    history: {
+      title: "Changes",
+      intro: "Each save is kept, never overwritten, and recorded in the audit trail.",
+      none: "No change saved yet: the server's file applies.",
+      when: "Date",
+      who: "By",
+      server: "Server",
+      sender: "Sender",
+      password: "Password",
+      environment: "The server's file",
+      operator: "The operator (axr)",
+      passwordChanged: "Changed",
+    },
+    recovery:
+      "If saved settings stop working and nobody can sign in, the server's operator returns to the server's file with: sudo axr mail-settings environment",
   },
   modelSettings: {
     title: "Model provider",
@@ -7080,6 +7170,10 @@ export const en = {
     },
   },
   mail: {
+    test: {
+      subject: "AxiomRivet test e-mail",
+      body: "Hello,\n\nThis e-mail was sent from the mail server settings of AxiomRivet, to check them. Nothing else is needed.\n",
+    },
     invitation: {
       subject: "Invitation to a project on AxiomRivet",
       body: "Hello,\n\n{inviter} invites you to join a project on AxiomRivet.\n\nOpen this link to accept the invitation:\n{link}\n\nThe link can be used once and expires on {expires}. If you did not expect this invitation, ignore this e-mail.\n",
