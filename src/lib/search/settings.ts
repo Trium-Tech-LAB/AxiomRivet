@@ -4,6 +4,8 @@ import { isDeploymentAdmin } from "../model-settings/settings.server";
 import { requireUser } from "../supabase.server";
 import { BUILT_ARMS, SEARCH_ARMS } from "./arms";
 import { searchArmsInForce } from "./arms.server";
+import { questionRunInProgress, writeQuestionsSoon } from "./questions.server";
+import { QUESTIONS_PROMPT_VERSION } from "./questions-prompt";
 
 const name = z.string().trim().min(1).max(200);
 
@@ -14,7 +16,7 @@ const name = z.string().trim().min(1).max(200);
 export const getSearchSettings = createServerFn({ method: "GET" }).handler(async () => {
   const { supabase } = await requireUser();
   if (!(await isDeploymentAdmin(supabase))) return { ok: false as const };
-  const [arms, changes, terms, retired] = await Promise.all([
+  const [arms, changes, terms, retired, coverage] = await Promise.all([
     searchArmsInForce(supabase),
     supabase
       .from("search_arm_setting")
@@ -28,6 +30,7 @@ export const getSearchSettings = createServerFn({ method: "GET" }).handler(async
       .order("term")
       .limit(2000),
     supabase.from("search_glossary_retirement").select("term_id").limit(2000),
+    supabase.rpc("reverse_question_coverage", { p_prompt_version: QUESTIONS_PROMPT_VERSION }),
   ]);
   for (const r of [changes, terms, retired]) if (r.error) throw new Error(r.error.message);
   const gone = new Set((retired.data ?? []).map((r) => r.term_id));
@@ -40,6 +43,10 @@ export const getSearchSettings = createServerFn({ method: "GET" }).handler(async
       enabled: arms.includes(arm),
       latest: latest.get(arm) ?? null,
     })),
+    questions: {
+      counts: coverage.error ? null : (coverage.data?.[0] ?? null),
+      running: questionRunInProgress() !== null,
+    },
     terms: (terms.data ?? []).map((t) => ({
       id: t.id,
       language: t.language,
@@ -97,3 +104,14 @@ export const retireGlossaryTerm = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true as const };
   });
+
+/** R116: starts a background run of the missing questions; the switch must be on. */
+export const startQuestionRun = createServerFn({ method: "POST" }).handler(async () => {
+  const { supabase } = await requireUser();
+  if (!(await isDeploymentAdmin(supabase)))
+    return { ok: false as const, error: "forbidden" as const };
+  if (!(await searchArmsInForce(supabase)).includes("reverse_questions"))
+    return { ok: false as const, error: "off" as const };
+  writeQuestionsSoon();
+  return { ok: true as const };
+});

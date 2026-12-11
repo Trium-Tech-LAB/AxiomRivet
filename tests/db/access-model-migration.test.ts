@@ -316,7 +316,7 @@ describe("the catalog (design test 2)", () => {
         'save_snag_sheet_mapping', 'snag_may_import', 'record_snag_list', 'assign_snag',
         'record_snag_state', 'snag_rows', 'snag_sheet_writeback', 'settings_source_projects',
         'copy_project_settings', 'administers_project', 'search_arms', 'set_search_arm',
-        'add_search_glossary_term', 'retire_search_glossary_term'])
+        'add_search_glossary_term', 'retire_search_glossary_term', 'reverse_question_coverage'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -831,6 +831,8 @@ describe("the catalog (design test 2)", () => {
         "retire_search_glossary_term",
         "search_arms",
         "set_search_arm",
+        // R116: the counts of the questions per passage, a deployment administrator's.
+        "reverse_question_coverage",
       ],
     };
     const exposed = sql(`select p.proname from pg_proc p join pg_namespace n

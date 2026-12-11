@@ -3029,12 +3029,24 @@ export const en = {
       },
       reverse_questions: {
         label: "Questions written per passage",
-        help: "Matches a search against questions the model wrote for each passage when its document was imported.",
+        help: "Matches a search against short questions the deployment's model wrote for each passage (never for an imported standard). Switched on, it sends every passage of every document to the model once, then each new document's passages after its import. A question is never cited nor shown as a source.",
       },
       reformulation: {
         label: "Reformulated questions",
         help: "Rewrites a question of the assistant or of the search screen into a few variants and searches each.",
       },
+    },
+    questions: {
+      title: "Questions per passage",
+      intro:
+        "The questions are written in the background by the server, a few passages of one document per call, in the document's language.",
+      counts:
+        "{done} of {fragments} passages done; {toWrite} to write in {documents} documents; {failed} left out after two unusable answers.",
+      unread: "The counts could not be read.",
+      run: "Write the missing questions",
+      started: "Run started in the background. Reload the page to see the counts move.",
+      running: "A run is in progress on this server.",
+      off: "Switch the option on and save it first.",
     },
     operatorName: "Your name, recorded with the change",
     save: "Save the options",
@@ -3112,6 +3124,7 @@ export const en = {
       datasheet_comparison: "Datasheet comparison",
       remark_sort: "Sort of returned remarks",
       offer_item_proposal: "Offer assumptions proposed from tender pieces",
+      reverse_question: "Questions written per passage for the search",
     },
     apiKey: "API key",
     apiKeyHint: "Leave empty to keep the current key. A local server often needs none.",

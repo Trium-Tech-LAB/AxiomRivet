@@ -4,6 +4,7 @@ import type { Database } from "../database.types";
 import { importerOf } from "../imports/importer.server";
 import { searchMode } from "../search/config";
 import { indexDocument } from "../search/index.server";
+import { questionsAfterImport } from "../search/questions.server";
 import {
   linkMissing,
   linkWorkPackages,
@@ -109,6 +110,8 @@ export async function importChangeOrderFile(
       console.warn(`change order not indexed for the vector search: ${error.message}`),
     );
   }
+  // R116: the questions per passage, in the background, when the deployment switched them on.
+  await questionsAfterImport(supabase, imported.data);
   return {
     ok: true,
     documentId: imported.data,
