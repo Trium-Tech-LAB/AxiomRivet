@@ -5,3 +5,4 @@
 #
 # One line per key:
 #   axiomrivet-release namespaces="git" ssh-ed25519 AAAA...
+axiomrivet-release namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOL7U1b3g2M9Xkl3GfOKRqbAo/9KHkpgK7sOPbJ+nnhr axiomrivet-release

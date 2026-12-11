@@ -90,6 +90,9 @@ Release 1.3.0 (2026-12-07), the first public release, holds 1.3 and the 1.2 audi
 fabricated data, with its limits stated in [releases/1.3.0.md](releases/1.3.0.md).
 Release 1.9.0 holds 1.4 to 1.9 and the corrections after the audit of 1.7 (R106 to R114
 included), on fabricated data, with its limits stated in [releases/1.9.0.md](releases/1.9.0.md).
+Release 1.10.0 adds the sections and tabs of the screens, the first account as administrator, the
+update button and the bug reports sent to the project, with its limits stated in
+[releases/1.10.0.md](releases/1.10.0.md).
 
 | R | Step | State | Notes |
 | --- | --- | --- | --- |
