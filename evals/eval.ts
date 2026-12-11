@@ -22,7 +22,10 @@ async function main(argv: string[]): Promise<number> {
   // --arms (evals/RETRIEVAL.md, section 2.1): the search arms of the pipeline pass, none by
   // default, never the deployment's switches.
   const at = argv.indexOf("--arms");
-  const arms = at >= 0 ? parseArms(argv[at + 1]) : [];
+  const armsValue = at >= 0 ? argv[at + 1] : undefined;
+  if (at >= 0 && (armsValue === undefined || armsValue.startsWith("--")))
+    throw new EvalInputError("--arms needs a value (none, or arms joined by commas)");
+  const arms = at >= 0 ? parseArms(armsValue) : [];
   if (at >= 0) argv = [...argv.slice(0, at), ...argv.slice(at + 2)];
   if (arms.includes("reformulation"))
     throw new EvalInputError("the remark assessment does not use the reformulation (R117)");
@@ -31,6 +34,7 @@ async function main(argv: string[]): Promise<number> {
     const i = argv.indexOf(flag);
     if (i < 0) return undefined;
     const value = argv[i + 1];
+    if (!value || value.startsWith("--")) throw new EvalInputError(`${flag} needs a value`);
     argv = [...argv.slice(0, i), ...argv.slice(i + 2)];
     return value;
   };
@@ -38,6 +42,8 @@ async function main(argv: string[]): Promise<number> {
   const frozenModel = take("--model");
   if (arms.includes("reverse_questions") && !frozenDir)
     throw new EvalInputError("--arms reverse_questions needs the frozen files of R118 (--frozen)");
+  if (frozenModel && !frozenDir)
+    throw new EvalInputError("--model names a frozen model: add --frozen");
   const frozen = frozenDir ? readFrozen(resolve(frozenDir), frozenModel) : null;
   const prepare =
     frozen && arms.includes("reverse_questions")

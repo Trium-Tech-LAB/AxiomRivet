@@ -87,14 +87,18 @@ function parseArgs(argv: string[]): Args {
         i++;
         break;
       case "--arms":
+        if (value === undefined || value.startsWith("--"))
+          throw new EvalInputError("--arms needs a value (none, or arms joined by commas)");
         args.arms = parseArms(value);
         i++;
         break;
       case "--frozen":
-        args.frozen = value ? resolve(value) : null;
+        if (!value || value.startsWith("--")) throw new EvalInputError("--frozen needs a folder");
+        args.frozen = resolve(value);
         i++;
         break;
       case "--model":
+        if (!value || value.startsWith("--")) throw new EvalInputError("--model needs a model id");
         args.model = value;
         i++;
         break;
@@ -114,6 +118,8 @@ function parseArgs(argv: string[]): Args {
     throw new EvalInputError(
       `--arms ${args.arms.join(",")} needs the frozen files of R118 (--frozen)`,
     );
+  if (args.model && !args.frozen)
+    throw new EvalInputError("--model names a frozen model: add --frozen");
   if (args.only) {
     const known = new Set(QUESTIONS.map((q) => q.id));
     if (args.only.size === 0 || [...args.only].some((id) => !known.has(id)))

@@ -8,6 +8,7 @@ import {
   gapFigures,
   type RetrievalProject,
   setupRetrievalProject,
+  variantTexts,
 } from "../../evals/lib/retrieval/project";
 import {
   benchAdmin,
@@ -69,7 +70,8 @@ describe("the retrieval bench (R118)", () => {
       async () =>
         replayVariants({
           header: { freeze_commit: "", prompt_version: 1, model: "stub", date: "", counts: {} },
-          variants: {},
+          // Every text has its key (no variant): a missing key would stop the run.
+          variants: Object.fromEntries(variantTexts().map((t) => [sha(t), []])),
         }),
       VICTIMS,
       TARGETED,

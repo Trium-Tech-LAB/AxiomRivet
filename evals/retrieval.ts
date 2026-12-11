@@ -42,6 +42,7 @@ import {
   writeFreeze,
 } from "./lib/retrieval/project.ts";
 import {
+  assertVariants,
   benchAdmin,
   exportQuestions,
   GENERATED,
@@ -128,6 +129,7 @@ async function generate(maxCalls: number): Promise<number> {
   let remarkProject = "";
   const admin = await benchAdmin();
   const texts = variantTexts();
+  let spent = 0;
   const prepareRemark = async (projectId: string) => {
     remarkProject = projectId;
     const r = await plannedCalls(retrieval.projectId);
@@ -140,8 +142,11 @@ async function generate(maxCalls: number): Promise<number> {
       throw new EvalInputError(
         `planned calls ${planned} exceed --max-calls ${maxCalls}: nothing was run`,
       );
-    await writeProjectQuestions(admin, retrieval.projectId, questionModel, maxCalls);
-    await writeProjectQuestions(admin, projectId, questionModel, maxCalls);
+    // One budget for the whole run: each step gets what the steps before it left.
+    spent += (await writeProjectQuestions(admin, retrieval.projectId, questionModel, maxCalls))
+      .calls;
+    if (spent >= maxCalls) throw new EvalInputError(`--max-calls ${maxCalls} spent: stopped`);
+    spent += (await writeProjectQuestions(admin, projectId, questionModel, maxCalls - spent)).calls;
   };
   // The remark bench is built by its own pipeline, assessed by the scripted reader (no call).
   await run({
@@ -168,6 +173,10 @@ async function generate(maxCalls: number): Promise<number> {
     },
     passages,
   };
+  if (spent + texts.length > maxCalls)
+    throw new EvalInputError(
+      `${texts.length} variant calls left to make, ${maxCalls - spent} left under --max-calls: stopped before any`,
+    );
   const variants: Record<string, string[] | null> = {};
   const counts = { asked: 0, written: 0, none: 0, failed: 0 };
   for (const text of texts) {
@@ -208,6 +217,14 @@ const pct = (k: number, n: number) => {
 async function search(model: string | undefined): Promise<number> {
   assertFrozen();
   const frozen = readFrozen(GENERATED, model);
+  // The files were generated under the freeze in force: a later freeze needs a new generation.
+  if (frozen.questions.header.freeze_commit !== freezeCommit())
+    throw new EvalInputError(
+      "the frozen files were generated under another freeze: generate again",
+    );
+  // A missing key stops the run here, before anything is searched (section 5): inside a search a
+  // failed reformulation counts as a question with no variant and would hide it.
+  assertVariants(frozen.variants, variantTexts());
   const reformulate = async (): Promise<ReformulationModel> => replayVariants(frozen.variants);
   const admin = await benchAdmin();
 

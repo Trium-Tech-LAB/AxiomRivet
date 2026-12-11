@@ -89,7 +89,8 @@ export function expectedIds(
 }
 
 const dollar = (text: string) => {
-  if (text.includes("$gap$")) throw new Error("a text holds the quoting tag");
+  // "$gap" alone is refused too: a text ending with it would close the quote early.
+  if (text.includes("$gap")) throw new Error("a text holds the quoting tag");
   return `$gap$${text}$gap$`;
 };
 

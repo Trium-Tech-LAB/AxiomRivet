@@ -153,10 +153,13 @@ Each item has a `question` (assistant, candidates) and a `keywords` form of 2 to
     item; they only run the mechanical check and return the rejects.
   A person's set later replaces it as a new set under a new digest; the earlier figures stay.
 - **Freeze.** `evals/retrieval/FROZEN.sha256` holds the SHA-256 of `evals/retrieval/set.ts`,
-  `tests/fixtures/retrieval.ts`, `evals/assistant/questions.ts` and the seeded glossary pairs
-  (ordered `language|term|equivalent` lines), plus the two prompt versions. It is committed before
-  any generation; `generate` refuses when a digest differs or a frozen file is modified, and
-  writes the freeze commit into every generated file.
+  `tests/fixtures/retrieval.ts`, `evals/assistant/questions.ts`, the two prompt files
+  (`src/lib/search/questions-prompt.ts`, `src/lib/search/reformulation.ts`) and the seeded
+  glossary pairs (ordered `language|term|equivalent` lines), plus the two prompt versions, line by
+  line in order. It is committed before any generation; `generate` refuses when a digest differs
+  or a frozen file is modified, and writes the freeze commit into every generated file; `search`
+  refuses generated files whose freeze commit is not the commit of the freeze in force, or whose
+  two files name two freezes, two models or another prompt version.
 - **Metrics.** Gap items: found k/60 per config and per search, Wilson 95 %, counts per stratum of
   15 without a rate. Baseline is 0/60 by construction, so no test against `none` is run. Live
   right-answer rate (3 repeats) is descriptive.
@@ -249,12 +252,16 @@ The unit of pairing is the remark (real sample) or the item (fictional).
   header holds the freeze commit, prompt version, model id, date and counts (passages, calls,
   questions, empty, failed, dropped; questions asked, variants, none, failed). An existing file is
   never overwritten. Every later run replays them through the injectable resolvers; a missing key
-  is exit 2, never a live call. The switch `reverse_questions` must be on while the questions are
-  written, so `generate` runs alone and restores the switch.
+  is exit 2, never a live call (`search` checks every key before the first search). The switch
+  `reverse_questions` must be on while the questions are written, so `generate` runs alone, turns
+  it on only if it was off and puts it back as it was; the bench administrator's grant is revoked
+  when the process exits.
 - **Real sample.** Questions stay in the maintainer's database. Variants are written once by
   `pnpm measure <project> --arms-variants --max-calls M` into `corpus/.retrieval/` (ignored by
   git) and replayed. Only their counts are printed.
-- **Cost**, stated before each run by a printed plan; `--max-calls` is mandatory.
+- **Cost**, stated before each run by a printed plan; `--max-calls` is mandatory and is one budget
+  for the whole run: each step gets what the steps before it left, and the variants are refused
+  before the first one when the calls left cannot cover them.
 
 | Run | Calls | Order of cost |
 |---|---|---|

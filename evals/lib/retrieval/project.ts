@@ -32,6 +32,9 @@ const FROZEN_FILES = [
   "evals/retrieval/set.ts",
   "tests/fixtures/retrieval.ts",
   "evals/assistant/questions.ts",
+  // The prompts themselves, not only their version numbers.
+  "src/lib/search/questions-prompt.ts",
+  "src/lib/search/reformulation.ts",
 ] as const;
 
 const sha = (data: string | Uint8Array) => createHash("sha256").update(data).digest("hex");
@@ -66,7 +69,8 @@ export function assertFrozen(): void {
   if (!existsSync(FROZEN)) throw new EvalInputError("not frozen yet (pnpm eval:retrieval freeze)");
   const want = readFileSync(FROZEN, "utf8").trim().split("\n");
   const got = freezeLines();
-  const differ = want.filter((l) => !got.includes(l));
+  // Line by line, in order: a duplicated or reordered line is a change too.
+  const differ = got.filter((l, i) => want[i] !== l);
   if (differ.length > 0 || want.length !== got.length)
     throw new EvalInputError(
       `an input differs from the freeze: ${differ.map((l) => l.split(/\s+/).pop()).join(", ")}`,
@@ -133,7 +137,10 @@ export async function searchItem(
     ? await (await reformulate())
         .reformulate("" as never, item.question)
         .then((a) => a.variants)
-        .catch(() => [] as string[])
+        .catch((error: unknown) => {
+          if (error instanceof EvalInputError) throw error;
+          return [] as string[];
+        })
     : undefined;
   const candidates = await searchCandidates(db, bench.projectId, item.question, null, {
     mode: "full_text",

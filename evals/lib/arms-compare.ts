@@ -19,7 +19,7 @@ import { REFORMULATION_PROMPT_VERSION } from "../../src/lib/search/reformulation
 import type { Db } from "../../tests/db/helpers.ts";
 import { commentFacts, pinnedScope } from "./measure.ts";
 import { MeasureInputError } from "./owner-session.ts";
-import { all } from "./run.ts";
+import { all, REPO_ROOT } from "./run.ts";
 import { type Cells, cells, mcnemarOneSided, withoutTopDocument } from "./search-compare.ts";
 import { wilson } from "./wilson.ts";
 
@@ -44,7 +44,7 @@ export const CONFIGS: readonly (readonly Arm[])[] = [
 export const configName = (arms: readonly Arm[]) => (arms.length === 0 ? "none" : arms.join("+"));
 
 /** Where the variants of a real project are kept: under corpus/, ignored by git. */
-export const variantsPath = (projectId: string, root = "corpus/.retrieval") =>
+export const variantsPath = (projectId: string, root = join(REPO_ROOT, "corpus/.retrieval")) =>
   join(root, `variants.p${REFORMULATION_PROMPT_VERSION}.${projectId}.json`);
 
 const SIMULATED = "simulated";
@@ -137,7 +137,13 @@ type Stored = {
 
 function readStored(path: string): Stored | null {
   if (!existsSync(path)) return null;
-  const stored = JSON.parse(readFileSync(path, "utf8")) as Stored;
+  let stored: Stored;
+  try {
+    stored = JSON.parse(readFileSync(path, "utf8")) as Stored;
+  } catch {
+    // The parser's message may quote the file, which holds variants of real remarks.
+    throw new MeasureInputError("cannot compare: the variants file is not readable JSON");
+  }
   if (stored.prompt_version !== REFORMULATION_PROMPT_VERSION)
     throw new MeasureInputError(
       "cannot compare: the variants were written by another prompt version",
@@ -477,7 +483,11 @@ export async function armsCompare(
       if (arms.length === 0) {
         if (twin && asked.sources.includes(twin)) assistantScope.add(comment.id);
         else excludedTwinNotASource++;
-        if ((await assistant(comment.original_text, arms)).ids.join() === asked.ids.join())
+        // Counted over the assistant's scope only, the denominator printed beside it.
+        if (
+          assistantScope.has(comment.id) &&
+          (await assistant(comment.original_text, arms)).ids.join() === asked.ids.join()
+        )
           noneIdentical.assistant++;
       }
       if (assistantScope.has(comment.id))

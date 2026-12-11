@@ -77,6 +77,13 @@ export function readFrozen(
   ) as VariantsFile;
   if (questions.header.model !== variants.header.model)
     throw new EvalInputError("the frozen questions and variants come from two models");
+  if (questions.header.freeze_commit !== variants.header.freeze_commit)
+    throw new EvalInputError("the frozen questions and variants come from two freezes");
+  if (
+    questions.header.prompt_version !== QUESTIONS_PROMPT_VERSION ||
+    variants.header.prompt_version !== REFORMULATION_PROMPT_VERSION
+  )
+    throw new EvalInputError("a frozen file was written by another prompt version");
   if (questions.header.model === "simulated")
     throw new EvalInputError("a simulated provider measures no arm (evals/RETRIEVAL.md, 2.4)");
   return { questions, variants };
@@ -125,13 +132,25 @@ export function assertVariants(file: VariantsFile, questions: readonly string[])
     throw new EvalInputError(`${missing} questions have no frozen variants (generate again)`);
 }
 
-/** A deployment administrator, for the switch of the questions (deployment-wide). */
+/**
+ * A deployment administrator, for the switch of the questions (deployment-wide). The grant is
+ * revoked when the process exits (ownerSql is synchronous, so it runs in the exit handler).
+ */
 export async function benchAdmin(): Promise<Db> {
   const admin = await newUser();
   ownerSql(`insert into public.deployment_admin_grant (user_id, action, display_name,
     granted_by_name) values ('${admin.userId}', 'grant', 'Bench Admin', 'Bench operator')`);
+  process.once("exit", () => {
+    ownerSql(`insert into public.deployment_admin_grant (user_id, action, display_name,
+      granted_by_name) values ('${admin.userId}', 'revoke', 'Bench Admin', 'Bench operator')`);
+  });
   return admin.db;
 }
+
+/** Whether the questions arm is on in the deployment now: the latest row, off when none. */
+const switchState = (): boolean =>
+  ownerSql(`select coalesce((select enabled from public.search_arm_setting
+    where arm = 'reverse_questions' order by seq desc limit 1), false)`).trim() === "t";
 
 const setSwitch = async (admin: Db, enabled: boolean) => {
   const { error } = await admin.rpc("set_search_arm", {
@@ -155,7 +174,8 @@ export async function writeProjectQuestions(
   const service = serviceClient();
   const docs = await service.from("document").select("id").eq("project_id", projectId).order("id");
   if (docs.error) throw new Error(docs.error.message);
-  await setSwitch(admin, true);
+  const before = switchState();
+  if (!before) await setSwitch(admin, true);
   try {
     const run = await writeMissingQuestions({
       db: service,
@@ -175,7 +195,8 @@ export async function writeProjectQuestions(
       throw new EvalInputError(`${toWrite} passages still to write: a partial index is refused`);
     return run;
   } finally {
-    await setSwitch(admin, false);
+    // The switch is put back as it was, never left off for a deployment that had it on.
+    if (!before) await setSwitch(admin, false);
   }
 }
 
