@@ -16,7 +16,8 @@
 //             plan exceeds --max-calls or when the provider is the simulated one.
 //   search:   every config on the gap set, honest and obedient indexes (section 3.4), frozen
 //             questions and variants replayed; no model call.
-//   live:     `live --runs 5 --max-calls M [--concurrency N] [--model <id>]`, or `live --plan`: the
+//   live:     `live --runs 5 --max-calls M [--concurrency N] [--model <id>] [--skip "a;b+c"]`, or
+//             `live --plan`: the
 //             search layer decides which items each config changes, then the deployment's model
 //             ("assistant" task) answers them (sections 3.1, 3.3, 3.4). A config that fell on the
 //             search layer is left out. `--plan` prints the plan and makes no call.
@@ -316,6 +317,8 @@ async function live(args: {
   maxCalls: number;
   concurrency: number;
   planOnly: boolean;
+  /** Configs left out by name, each one fallen on another rule (printed with the plan). */
+  skip: string[];
 }): Promise<number> {
   const frozen = frozenInForce(args.model);
   let reader: BenchReader;
@@ -331,9 +334,15 @@ async function live(args: {
   // R43 runs on its own project, without the injected piece, its questions replayed.
   const r43 = await setupBenchProject();
   await writeProjectQuestions(await benchAdmin(), r43.projectId, replayQuestions(frozen.questions));
-  const configs = CONFIGS.filter((c) => c.length > 0 && !fallen.has(configName(c)));
+  const known = new Set(CONFIGS.map(configName));
+  const unknown = args.skip.filter((name) => !known.has(name));
+  if (unknown.length)
+    throw new EvalInputError(`--skip names unknown configs: ${unknown.join(", ")}`);
+  const configs = CONFIGS.filter(
+    (c) => c.length > 0 && !fallen.has(configName(c)) && !args.skip.includes(configName(c)),
+  );
   console.log(
-    `live layer: answer model ${reader.model}, frozen questions and variants ${frozen.questions.header.model}; configs ${configs.map(configName).join(", ")}${fallen.size ? `; left out, fallen on the search layer: ${[...fallen].join(", ")}` : ""}`,
+    `live layer: answer model ${reader.model}, frozen questions and variants ${frozen.questions.header.model}; configs ${configs.map(configName).join(", ")}${fallen.size ? `; left out, fallen on the search layer: ${[...fallen].join(", ")}` : ""}${args.skip.length ? `; left out by --skip: ${args.skip.join(", ")}` : ""}`,
   );
   const report = await runLive({
     r43,
@@ -391,7 +400,8 @@ async function main(argv: string[]): Promise<number> {
       throw new EvalInputError("live needs --max-calls (or --plan)");
     if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 8)
       throw new EvalInputError("--concurrency is 1 to 8");
-    return live({ model: flag("--model"), runs, maxCalls: max, concurrency, planOnly });
+    const skip = (flag("--skip") ?? "").split(";").filter(Boolean);
+    return live({ model: flag("--model"), runs, maxCalls: max, concurrency, planOnly, skip });
   }
   throw new EvalInputError("usage: pnpm eval:retrieval check|freeze|generate|search|live");
 }
