@@ -550,8 +550,46 @@ export function loadLocalEnv() {
 /** No provider is configured: the run stops instead of silently answering with a stand-in. */
 export class NoProviderError extends Error {}
 
+/** Where the deployment stands against its monthly call cap when a call is refused. */
+export type CallCapUsage = {
+  /** The cap of the latest model settings. */
+  cap: number;
+  /** Calls of the whole deployment this month: every function, project and account. */
+  used: number;
+  /** First day of the next UTC month, YYYY-MM-DD: the counter starts again from zero. */
+  resetsOn: string;
+};
+
 /** The monthly call cap of the model settings is reached: no call is made (R1a). */
-export class CallCapError extends Error {}
+export class CallCapError extends Error {
+  constructor(
+    message: string,
+    readonly usage: CallCapUsage | null = null,
+  ) {
+    super(message);
+  }
+}
+
+/** First day of the month after `now`, in UTC, as the database's model_call_month counts. */
+export function nextCallMonth(now: Date = new Date()): string {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))
+    .toISOString()
+    .slice(0, 10);
+}
+
+/** The cap and the count the database states in the detail of its AR010 refusal, if readable. */
+export function callCapUsage(detail: unknown, now: Date = new Date()): CallCapUsage | null {
+  if (typeof detail !== "string") return null;
+  try {
+    const parsed = JSON.parse(detail) as { cap?: unknown; used?: unknown };
+    const cap = Number(parsed.cap);
+    const used = Number(parsed.used);
+    if (!Number.isSafeInteger(cap) || !Number.isSafeInteger(used)) return null;
+    return { cap, used, resetsOn: nextCallMonth(now) };
+  } catch {
+    return null;
+  }
+}
 
 /** Runs `before` ahead of every call (the call log and the cap of R1a), then the model. */
 export class MeteredModel implements ModelClient {
