@@ -1817,6 +1817,8 @@ export const LEFT_OUT: Record<string, LeftOutReason> = {
   mail_batch_failure: "deployment",
   mail_delivery: "deliveryRecords",
   mail_event_handled: "deliveryRecords",
+  mail_settings: "deployment",
+  mail_settings_secret: "deployment",
   model_call: "deployment",
   model_price: "deployment",
   model_settings: "deployment",

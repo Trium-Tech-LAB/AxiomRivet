@@ -209,6 +209,10 @@ revoke all on public.mail_settings, public.mail_settings_secret
 revoke all on sequence public.mail_settings_seq_seq from public, anon, authenticated, service_role;
 alter table public.mail_settings enable row level security;
 alter table public.mail_settings_secret enable row level security;
+create policy second_factor on public.mail_settings as restrictive for all
+to authenticated using ((select public.require_aal2())) with check ((select public.require_aal2()));
+create policy second_factor on public.mail_settings_secret as restrictive for all
+to authenticated using ((select public.require_aal2())) with check ((select public.require_aal2()));
 
 revoke execute on function public.save_mail_settings, public.mail_settings_status,
   public.current_mail_settings from public, anon, authenticated, service_role;
