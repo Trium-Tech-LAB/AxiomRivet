@@ -10,6 +10,8 @@ import {
   type TokenUsage,
 } from "../llm";
 import { drawingContext } from "../ocr/context.server";
+import { databaseArms, type SearchArm } from "../search/arms";
+import { searchArmsInForce } from "../search/arms.server";
 import { type SearchMode, searchMode } from "../search/config";
 import {
   type FallbackReason,
@@ -157,16 +159,20 @@ export async function searchCandidates(
   projectId: string,
   comment: string,
   pinnedText?: string | null,
-  options: { mode?: SearchMode; deps?: IndexDeps } = {},
+  options: { mode?: SearchMode; deps?: IndexDeps; arms?: readonly SearchArm[] } = {},
 ): Promise<{ candidates: CandidateFragment[]; search: SearchInfo }> {
   const mode = options.mode ?? searchMode();
   const articles = quotedArticles(comment);
   const query = pinnedText ? `${comment}\n${pinnedText}` : comment;
+  // R115-R117: the arms switched on for the deployment, unless the caller names them. The
+  // reformulation is not used for a remark's candidates until R118 shows a gain there.
+  const arms = databaseArms(options.arms ?? (await searchArmsInForce(supabase)));
   const { data, error } = await supabase.rpc("search_fragments", {
     p_project_id: projectId,
     p_query: query,
     p_articles: articles,
     p_limit: MAX_CANDIDATES,
+    p_arms: arms,
   });
   if (error) throw new Error(error.message);
   const exact = (article: string | null) => Number(articles.includes(article ?? ""));
@@ -241,6 +247,8 @@ export async function assessComment(
     onSearch?: (search: SearchInfo) => void;
     /** Overrides SEARCH_MODE, e.g. full text once the vector search failed in this run. */
     searchMode?: SearchMode;
+    /** The search arms (R115-R117), read once per run; the deployment's switches when absent. */
+    arms?: readonly SearchArm[];
   } = {},
 ): Promise<AssessOutcome> {
   const comment = await supabase
@@ -278,7 +286,7 @@ export async function assessComment(
     projectId,
     text,
     searchQuery(text, context.pinnedText, context.drawingText).extra,
-    { mode: options.searchMode },
+    { mode: options.searchMode, arms: options.arms },
   );
   options.onSearch?.(search);
 
@@ -507,6 +515,8 @@ export async function assessProject(
     remaining: 0,
     searchFallback: 0,
   };
+  // The search arms are the deployment's at the start of the run, the same for every remark.
+  const arms = await searchArmsInForce(supabase);
   // After a first fallback, the rest of the run searches full text alone rather than wait on a
   // Qdrant that is down for each comment; every one of them still counts as a fallback.
   let degraded = false;
@@ -520,6 +530,7 @@ export async function assessProject(
       await assessComment(supabase, model, id, {
         onSearch,
         searchMode: skipVector ? "full_text" : undefined,
+        arms,
       })
     ]++;
   }

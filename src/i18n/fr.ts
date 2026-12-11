@@ -607,6 +607,7 @@ export const fr: Messages = {
     modelSettings: "Réglages du modèle",
     accounts: "Comptes",
     referenceSettings: "Réglages des normes",
+    searchSettings: "Réglages de la recherche",
     status: "État",
     appearance: "Apparence",
     notifications: "E-mails",
@@ -3059,6 +3060,57 @@ export const fr: Messages = {
       declaredByName: "Déclarée par (nom)",
       save: "Enregistrer la déclaration",
       saved: "Déclaration enregistrée dans la piste d'audit.",
+    },
+  },
+  searchSettings: {
+    title: "Recherche",
+    intro:
+      "Comment les recherches trouvent les passages : les candidats d'une remarque, l'écran de recherche et l'assistant du projet. Chaque option ci-dessous reste coupée tant que la mesure de la version 1.11 n'a pas montré qu'elle trouve davantage sans répondre là où rien n'existe. Un passage trouvé grâce à une option est cité tel qu'il est ; rien ici n'ajoute de source.",
+    forbidden: "Seul un administrateur du déploiement règle les options de recherche.",
+    arms: {
+      title: "Options",
+      intro: "Chaque changement est inscrit avec votre nom dans le journal d'audit.",
+      glossary: {
+        label: "Glossaire métier",
+        help: "Ajoute à une recherche les équivalents de ses termes pris dans le glossaire ci-dessous (un sigle et ses mots, un mot du chantier et celui des pièces écrites). Aucun appel au modèle.",
+      },
+      reverse_questions: {
+        label: "Questions écrites pour chaque passage",
+        help: "Compare une recherche aux questions que le modèle a écrites pour chaque passage à l'import de son document.",
+      },
+      reformulation: {
+        label: "Questions reformulées",
+        help: "Réécrit une question de l'assistant ou de l'écran de recherche en quelques variantes et cherche chacune.",
+      },
+    },
+    operatorName: "Votre nom, inscrit avec le changement",
+    save: "Enregistrer les options",
+    saved: "Options inscrites dans le journal d'audit.",
+    lastChange: "Dernier changement par {name} le {date}.",
+    glossary: {
+      title: "Glossaire",
+      intro:
+        "Des termes génériques du métier seulement : un sigle et son développement, ou deux mots pour la même chose. Chaque paire vaut dans les deux sens. Un terme retiré reste dans le journal d'audit.",
+      language: "Paire écrite en",
+      languages: { french: "Français", english: "Anglais" },
+      term: "Terme",
+      equivalent: "Équivalent",
+      add: "Ajouter la paire",
+      added: "Paire ajoutée au glossaire.",
+      retire: "Retirer",
+      retireTerm: "Retirer {term}",
+      retired: "Paire retirée.",
+      actions: "Actions",
+      count: {
+        one: "{count} paire en usage ({retired} retirée(s)).",
+        other: "{count} paires en usage ({retired} retirée(s)).",
+      },
+    },
+    errors: {
+      forbidden: "Seul un administrateur du déploiement règle les options de recherche.",
+      duplicate: "Cette paire est déjà dans le glossaire.",
+      noWord:
+        "Refusé : le terme ou son équivalent ne contient aucun mot utilisable par la recherche.",
     },
   },
   modelSettings: {

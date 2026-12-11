@@ -12,6 +12,8 @@ const SETTING = [
   "tests/db/tender-item-audit.test.ts",
   "tests/db/tender-quotes.test.ts",
   "tests/db/tender-assistant.test.ts",
+  // R115: the search switches of 1.11 are one row per change for the whole database too.
+  "tests/db/search-arms.test.ts",
 ];
 
 export default defineConfig({

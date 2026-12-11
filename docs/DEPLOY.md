@@ -144,6 +144,13 @@ estimate. Nothing of the tender file is sent by any other task. Turning the sett
 the runs at their next call; a call already sent is not recalled. Read the provider's terms
 (next section) with those prices in mind before turning it on.
 
+**The search options of version 1.11 are off.** The search settings screen (deployment
+administrators) lists the options that help a search find a passage worded differently from the
+question; each is off after an install or an upgrade, each change is a row of the audit trail,
+and none is turned on by default until the measurement of 1.11 (R118) shows a gain. The trade
+glossary (R115) makes no model call and sends nothing: it adds to a query the equivalents of its
+terms (an abbreviation and its words), from a list of generic trade terms the administrator edits.
+
 Safe default: no LLM key at all. The tool then refuses to assess (`NoProviderError`) rather than
 send anything; `LLM_PROVIDER=simulated` gives a deterministic stand-in for a trial with fabricated
 documents.

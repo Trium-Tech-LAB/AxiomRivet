@@ -585,6 +585,7 @@ export const en = {
     modelSettings: "Model settings",
     accounts: "Accounts",
     referenceSettings: "Standards settings",
+    searchSettings: "Search settings",
     status: "Status",
     appearance: "Appearance",
     notifications: "E-mails",
@@ -3013,6 +3014,56 @@ export const en = {
       declaredByName: "Declared by (name)",
       save: "Record the declaration",
       saved: "Declaration recorded in the audit trail.",
+    },
+  },
+  searchSettings: {
+    title: "Search",
+    intro:
+      "How the searches find passages: a remark's candidates, the search screen and the project assistant. Each option below is off until the measurement of version 1.11 shows that it finds more without answering where nothing exists. A passage found through an option is still cited as itself; nothing here adds a source.",
+    forbidden: "Only a deployment administrator sets the search options.",
+    arms: {
+      title: "Options",
+      intro: "Each change is recorded with your name in the audit trail.",
+      glossary: {
+        label: "Trade glossary",
+        help: "Adds to a search the equivalents of its terms from the glossary below (an abbreviation and its words, a site word and the written pieces' word). No model call.",
+      },
+      reverse_questions: {
+        label: "Questions written per passage",
+        help: "Matches a search against questions the model wrote for each passage when its document was imported.",
+      },
+      reformulation: {
+        label: "Reformulated questions",
+        help: "Rewrites a question of the assistant or of the search screen into a few variants and searches each.",
+      },
+    },
+    operatorName: "Your name, recorded with the change",
+    save: "Save the options",
+    saved: "Options recorded in the audit trail.",
+    lastChange: "Last change by {name} on {date}.",
+    glossary: {
+      title: "Glossary",
+      intro:
+        "Generic trade terms only: an abbreviation and its expansion, or two words for the same thing. Each pair works both ways. A term retired stays in the audit trail.",
+      language: "Pair written in",
+      languages: { french: "French", english: "English" },
+      term: "Term",
+      equivalent: "Equivalent",
+      add: "Add the pair",
+      added: "Pair added to the glossary.",
+      retire: "Retire",
+      retireTerm: "Retire {term}",
+      retired: "Pair retired.",
+      actions: "Actions",
+      count: {
+        one: "{count} pair in use ({retired} retired).",
+        other: "{count} pairs in use ({retired} retired).",
+      },
+    },
+    errors: {
+      forbidden: "Only a deployment administrator sets the search options.",
+      duplicate: "This pair is already in the glossary.",
+      noWord: "Refused: the term or its equivalent holds no word a search can use.",
     },
   },
   modelSettings: {
