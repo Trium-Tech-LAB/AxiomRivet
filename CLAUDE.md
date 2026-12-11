@@ -22,7 +22,10 @@ specification and a flag on requests that fall outside the contract. A human val
   audit" of ROADMAP.md, 2026-12-09). The project's public site (`site/`, see its README) is approved
   too (maintainer, 2026-12-11): a landing page, an update channel read by the servers with an
   update button for the server's administrator alone, and the bug reports an administrator
-  reviewed and chose to send. Nothing else beyond 1.9 is approved.
+  reviewed and chose to send. Version 1.11, reverse questions in AxiomRivet's own search and then
+  an API for an outside model in code mode (steps R115 to R124, section "Reverse questions and
+  the code-mode API" of ROADMAP.md), is approved too (2026-12-11). Nothing else beyond 1.9 is
+  approved.
 - Earlier plans: [docs/PLAN.md](docs/PLAN.md) (v0) and [docs/PLAN-v1.md](docs/PLAN-v1.md) (v1) are delivered and
   measured in [docs/MEASUREMENT-v0.md](docs/MEASUREMENT-v0.md) and
   [docs/MEASUREMENT-v1.md](docs/MEASUREMENT-v1.md); steps 20 to 27 of v2 are delivered on fabricated
@@ -165,6 +168,19 @@ and of the protective conductor (R114). The NR curves, the factors k and the min
 come from tables each deployment imports (R17) and never enter the repository; tests use
 invented tables under invented references.
 
+Version 1.11 adds exactly steps R115 to R124 of `docs/ROADMAP.md` (maintainer, 2026-12-11), part
+A before part B: a trade glossary applied to the query (R115); questions written per passage at
+indexing by the deployment's model, used only to find a passage and never cited (R116); the
+reformulation of a question into variants (R117); the M-retrieval measurement, without which no
+arm becomes the default (R118); then an HTTP API under `/api/v1`, off by default, for a person's
+token whose sessions row-level security decides (R119), its read endpoints (R120), its analysis
+endpoints, which run the screens' own code and validate nothing (R121), its OpenAPI document,
+typed client and guide for models (R122), its log without content and its limits (R123), and the
+M-api measurement (R124). An outside model reaching the API through a person's token is that
+person's client: invariant 3 holds for AxiomRivet's own model, and the outside model never writes
+a validated status, a decision or a sending. AxiomRivet runs no code an outside model writes, and
+the API exposes no tender file.
+
 Rules for building them:
 
 - **Never fake a gate.** A practitioner's validation, a user test, a real-data measurement or a
@@ -260,7 +276,9 @@ Reference stack of the maintainer's `stack-greenfield` skill, with three deliber
   the maintainer's machine, no tracked file, path or commit message contains a term of the
   deny-list `corpus/.denylist` (one real name or code per line, never committed). Add a line to
   the manifest only for a fixture you generated or wrote yourself.
-- No content is sent to any external service other than the configured LLM provider. Embeddings
+- No content is sent to any external service other than the configured LLM provider. The one
+  exception is the API of R119, off by default: once a server administrator turns it on, what a
+  person's token reads goes to whatever model provider that person's code uses. Embeddings
   are computed on the machine that runs the tool; Qdrant runs on it, bound to the loopback
   interface, never exposed outside it, and requires an API key (`QDRANT_API_KEY`) as soon as
   several accounts share that machine.
