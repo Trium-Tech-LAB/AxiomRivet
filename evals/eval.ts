@@ -3,6 +3,7 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
+import { armsLabel, parseArms } from "./lib/arms.ts";
 import { EvalInputError } from "./lib/norm.ts";
 import { writeCitations } from "./lib/reference.ts";
 import { measure2Lines, type Report, report } from "./lib/report.ts";
@@ -12,6 +13,13 @@ import { SCRIPTED_PIPELINE_EXPECTED, scriptedRun } from "./lib/scripted.ts";
 const FICTIONAL = join(REPO_ROOT, "tests/fixtures/files/eval-reference.xlsx");
 
 async function main(argv: string[]): Promise<number> {
+  // --arms (evals/RETRIEVAL.md, section 2.1): the search arms of the pipeline pass, none by
+  // default, never the deployment's switches.
+  const at = argv.indexOf("--arms");
+  const arms = at >= 0 ? parseArms(argv[at + 1]) : [];
+  if (at >= 0) argv = [...argv.slice(0, at), ...argv.slice(at + 2)];
+  if (arms.includes("reformulation"))
+    throw new EvalInputError("the remark assessment does not use the reformulation (R117)");
   const referencePath = argv[0] ? resolve(argv[0]) : FICTIONAL;
   const stem = referencePath.replace(/\.xlsx$/, "");
   const proposalsPath = existsSync(`${stem}.proposals.json`) ? `${stem}.proposals.json` : null;
@@ -40,8 +48,13 @@ async function main(argv: string[]): Promise<number> {
   // The replay above bypasses search, prompt, model and guards. This pass runs the real
   // assessProject with a scripted reader of the reference set, so a change to what the model is
   // given or to the checks that follow it shows up here.
-  console.log("\npipeline (scripted model: measures the search and the guards, not a model)");
-  const scripted = await run(scriptedRun(referencePath, join(tmpdir(), "scripted.citations.xlsx")));
+  console.log(
+    `\npipeline (scripted model: measures the search and the guards, not a model), search arms ${armsLabel(arms)}`,
+  );
+  const scripted = await run({
+    ...scriptedRun(referencePath, join(tmpdir(), "scripted.citations.xlsx")),
+    arms,
+  });
   for (const line of measure2Lines(scripted.score.m2)) console.log(line);
   const { right, total } = scripted.score.m2;
   const expected = SCRIPTED_PIPELINE_EXPECTED;

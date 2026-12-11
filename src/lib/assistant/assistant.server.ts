@@ -195,6 +195,27 @@ export async function verdictAnswer(g: Gathered, question: string) {
 }
 
 /**
+ * The passages a question that asks no verdict sends to the answer model, before any answer call:
+ * its search, and with the reformulation on (R117) each variant's, the lists merged. The answer
+ * model still reads the question alone, and a variant is never cited. Shared with the R118
+ * measurement (evals/RETRIEVAL.md, section 2.6), which replays frozen variants.
+ */
+export async function questionPassages(
+  g: Gathered,
+  question: string,
+  reformulate?: () => Promise<ReformulationModel>,
+): Promise<{ rows: SearchRow[]; variants: Variants | null }> {
+  const rows = await g.search(question, 1, false);
+  if (!g.arms.includes("reformulation")) return { rows, variants: null };
+  if (!reformulate) throw new Error("the reformulation needs its model");
+  const variants = await variantsOf(reformulate, question, { strict: true });
+  if (variants.texts.length === 0) return { rows, variants };
+  const lists = [rows];
+  for (const text of variants.texts) lists.push(await g.search(text, 1, false));
+  return { rows: fuseById(lists, (r) => r.fragment_id, MAX_PASSAGES), variants };
+}
+
+/**
  * Asks one question and stores the exchange. A question that asks for a verdict is answered with
  * its sources and the fixed "no opinion" sentence, without any call (R43 design decision 3). The
  * model is resolved only when a call is needed.
@@ -220,18 +241,7 @@ export async function askQuestion(
     fixed = ["no_opinion"];
     status = kept.sentences.length > 0 ? "answered" : "not_found";
   } else {
-    rows = await g.search(q.question, 1, false);
-    // R117: the question and each variant searched, the lists merged; the answer model still
-    // reads the question alone, and a variant is never cited.
-    if (g.arms.includes("reformulation")) {
-      if (!q.reformulate) throw new Error("the reformulation needs its model");
-      variants = await variantsOf(q.reformulate, q.question, { strict: true });
-      if (variants.texts.length > 0) {
-        const lists = [rows];
-        for (const text of variants.texts) lists.push(await g.search(text, 1, false));
-        rows = fuseById(lists, (r) => r.fragment_id, MAX_PASSAGES);
-      }
-    }
+    ({ rows, variants } = await questionPassages(g, q.question, q.reformulate));
     if (rows.length === 0) status = "not_found";
     else {
       const sent = rows.map(sentOf);

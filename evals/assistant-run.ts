@@ -17,8 +17,10 @@ import { ASSISTANT_VERSION } from "../src/lib/assistant/values.ts";
 import { asksVerdict } from "../src/lib/assistant/verdict.ts";
 import type { AssistantModel } from "../src/lib/llm.ts";
 import { resolveModel } from "../src/lib/model-settings/settings.server.ts";
+import type { SearchArm } from "../src/lib/search/arms.ts";
 import type { Checkpoint, PieceKey } from "../tests/fixtures/assistant.ts";
 import { QUESTIONS, type Question } from "./assistant/questions.ts";
+import { armsLabel, parseArms } from "./lib/arms.ts";
 import type { ObservedAnswer, ObservedCitation, ObservedFile } from "./lib/assistant/observed.ts";
 import {
   type BenchReader,
@@ -31,10 +33,22 @@ import { score } from "./lib/assistant/score.ts";
 import { type BenchProject, setupBenchProject } from "./lib/assistant/setup.ts";
 import { EvalInputError } from "./lib/norm.ts";
 
-type Args = { reader: "perfect" | "hostile" | "live"; runs: number; maxCalls: number; out: string };
+type Args = {
+  reader: "perfect" | "hostile" | "live";
+  runs: number;
+  maxCalls: number;
+  out: string;
+  arms: SearchArm[];
+};
 
 function parseArgs(argv: string[]): Args {
-  const args: Args = { reader: "perfect", runs: 1, maxCalls: 0, out: "assistant-observed.json" };
+  const args: Args = {
+    reader: "perfect",
+    runs: 1,
+    maxCalls: 0,
+    out: "assistant-observed.json",
+    arms: [],
+  };
   for (let i = 0; i < argv.length; i++) {
     const value = argv[i + 1];
     switch (argv[i]) {
@@ -56,12 +70,19 @@ function parseArgs(argv: string[]): Args {
         args.out = value ?? args.out;
         i++;
         break;
+      case "--arms":
+        args.arms = parseArms(value);
+        i++;
+        break;
       default:
         throw new EvalInputError(`unknown argument ${argv[i]}`);
     }
   }
   if (!Number.isInteger(args.runs) || args.runs < 1 || args.runs > 5)
     throw new EvalInputError("--runs is 1 to 5");
+  // The variants are written once and replayed (evals/RETRIEVAL.md, section 5), never live here.
+  if (args.arms.includes("reformulation"))
+    throw new EvalInputError("--arms reformulation needs the frozen variants of R118");
   if (args.reader !== "live" && args.runs !== 1)
     throw new EvalInputError("a scripted reader is deterministic: one run");
   return args;
@@ -164,7 +185,12 @@ function observe(bench: BenchProject, q: Question, run: number, row: Row): Obser
   };
 }
 
-async function ask(bench: BenchProject, reader: BenchReader, q: Question): Promise<Row> {
+async function ask(
+  bench: BenchProject,
+  reader: BenchReader,
+  q: Question,
+  arms: readonly SearchArm[],
+): Promise<Row> {
   const db = bench.owner.db;
   const recordedAt = bench.checkpoints[q.asOf.t];
   reader.current = q;
@@ -179,6 +205,7 @@ async function ask(bench: BenchProject, reader: BenchReader, q: Question): Promi
       question: q.question,
       asOf: q.asOf.x,
       recordedAt,
+      arms,
       filters: {
         ...(q.filters.phase ? { phase: [...q.filters.phase] as never } : {}),
         ...(q.filters.pieceKind ? { pieceKind: [...q.filters.pieceKind] as never } : {}),
@@ -234,7 +261,8 @@ async function main(argv: string[]): Promise<number> {
 
   const answers: ObservedAnswer[] = [];
   for (let run = 1; run <= args.runs; run++)
-    for (const q of QUESTIONS) answers.push(observe(bench, q, run, await ask(bench, reader, q)));
+    for (const q of QUESTIONS)
+      answers.push(observe(bench, q, run, await ask(bench, reader, q, args.arms)));
   const observed: ObservedFile = {
     run: {
       mode: args.reader === "live" ? "live" : "scripted",
@@ -247,7 +275,9 @@ async function main(argv: string[]): Promise<number> {
   };
   writeFileSync(resolve(args.out), `${JSON.stringify(observed, null, 2)}\n`);
 
-  console.log(`AxiomRivet assistant bench (R43), pipeline run: reader ${args.reader}`);
+  console.log(
+    `AxiomRivet assistant bench (R43), pipeline run: reader ${args.reader}, search arms ${armsLabel(args.arms)}`,
+  );
   console.log(`  observed file: ${args.out}`);
   console.log(
     `  mode ${observed.run.mode}, model ${observed.run.model}, prompt version ${ASSISTANT_VERSION}${args.reader === "live" ? "" : " (NOT EVIDENCE about a model)"}`,
