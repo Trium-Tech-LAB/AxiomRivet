@@ -360,11 +360,12 @@ export type ReverseQuestionsAnswer = ReverseQuestionsProposal & { usage?: TokenU
 /**
  * R117: the variants one bounded call writes for a question of the assistant or of the search
  * screen. The server keeps at most 4 one-line variants of up to 300 characters, distinct from the
- * question, so the schema only bounds the size of the answer. A variant only helps a passage be
+ * question, and drops the rest, so the schema only bounds the size of the answer: one variant
+ * too long never loses the others. A variant only helps a passage be
  * found: it is never cited, never shown as a source and never sent to the answer model.
  */
 export const reformulationSchema = z
-  .object({ variants: z.array(z.string().max(600)).max(8) })
+  .object({ variants: z.array(z.string().max(4000)).max(20) })
   .strict();
 export type ReformulationProposal = z.infer<typeof reformulationSchema>;
 export type ReformulationAnswer = ReformulationProposal & { usage?: TokenUsage };

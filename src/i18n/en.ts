@@ -3034,7 +3034,7 @@ export const en = {
       },
       reformulation: {
         label: "Reformulated questions",
-        help: "Rewrites each question of the assistant and of the search screen into up to four variants (abbreviations, synonyms, the other language) and searches each beside the question. One model call per question: the question goes to the model configured for the task, never a passage. A variant is never cited nor shown as a source; a question that asks for an opinion gets no call.",
+        help: "Rewrites each question of the assistant and of the search screen into up to four variants (abbreviations, synonyms, the other language) and searches each beside the question. One model call per question: the question goes to the model configured for the task, never a passage. A variant is never cited nor shown as a source; an assistant question that asks for an opinion gets no call.",
       },
     },
     questions: {

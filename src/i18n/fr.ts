@@ -3080,7 +3080,7 @@ export const fr: Messages = {
       },
       reformulation: {
         label: "Questions reformulées",
-        help: "Réécrit chaque question de l'assistant et de l'écran de recherche en quatre variantes au plus (abréviations, synonymes, l'autre langue) et cherche chacune à côté de la question. Un appel au modèle par question : la question part au modèle réglé pour cette tâche, jamais un passage. Une variante n'est jamais citée ni montrée comme source ; une question qui demande un avis ne donne lieu à aucun appel.",
+        help: "Réécrit chaque question de l'assistant et de l'écran de recherche en quatre variantes au plus (abréviations, synonymes, l'autre langue) et cherche chacune à côté de la question. Un appel au modèle par question : la question part au modèle réglé pour cette tâche, jamais un passage. Une variante n'est jamais citée ni montrée comme source ; une question à l'assistant qui demande un avis ne donne lieu à aucun appel.",
       },
     },
     questions: {

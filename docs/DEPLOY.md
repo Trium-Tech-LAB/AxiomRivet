@@ -163,8 +163,9 @@ the button of the settings screen) writes the missing ones once it is on again.
 
 The reformulated questions (R117) send each question asked in the assistant or on the search
 screen, and nothing else, to the provider configured for the task `reformulation`: one call per
-question, counted toward the monthly cap, about one to three seconds more before the answer. A
-question that asks for an opinion gets no call. The variants are stored with the assistant's
+question (the same words read again within ten minutes make no new call), counted toward the
+monthly cap, about one to three seconds more before the answer. An assistant question that asks
+for an opinion gets no call. The variants are stored with the assistant's
 exchange; those of the search screen are shown and not stored.
 
 Safe default: no LLM key at all. The tool then refuses to assess (`NoProviderError`) rather than

@@ -9,8 +9,14 @@ import {
   type Variants,
 } from "./reformulation";
 
+/** Variants already written, by question and model: a screen reloads its search often. */
+const CACHE_MS = 10 * 60 * 1000;
+const CACHE_SIZE = 500;
+const written = new Map<string, { at: number; variants: Variants }>();
+
 /**
- * The variants of a question. `strict`: a missing provider or the month's cap is thrown, for a
+ * The variants of a question, read again from the last ten minutes' when the same model wrote
+ * them for the same words. `strict`: a missing provider or the month's cap is thrown, for a
  * caller that needs the model anyway (the assistant); otherwise any failure answers `failed`.
  */
 export async function variantsOf(
@@ -22,13 +28,20 @@ export async function variantsOf(
   try {
     const client = await resolve();
     model = client.model;
+    const key = `${REFORMULATION_PROMPT_VERSION}\u0000${client.model}\u0000${question}`;
+    const known = written.get(key);
+    if (known && Date.now() - known.at < CACHE_MS) return known.variants;
     const answer = await client.reformulate(buildReformulationPrompt(question), question);
-    return {
+    const variants: Variants = {
       outcome: "written",
       texts: cleanVariants(question, answer.variants),
       model,
       prompt_version: REFORMULATION_PROMPT_VERSION,
     };
+    written.delete(key);
+    written.set(key, { at: Date.now(), variants });
+    if (written.size > CACHE_SIZE) written.delete(written.keys().next().value as string);
+    return variants;
   } catch (error) {
     if (options.strict && (error instanceof NoProviderError || error instanceof CallCapError))
       throw error;
@@ -39,11 +52,20 @@ export async function variantsOf(
 }
 
 /**
- * The question's list and each variant's, merged by reciprocal rank fusion (k = 60, as the hybrid
- * search), read by an id; the question's list first on a tie.
+ * The question's list (first) and each variant's, merged by reciprocal rank fusion (k = 60, as the
+ * hybrid search), read by an id, `limit` kept. The question's own first half-limit hits always
+ * keep their place: variants that agree on a loose passage never push out the question's best.
  */
-export function fuseById<T>(lists: readonly (readonly T[])[], id: (row: T) => string): T[] {
+export function fuseById<T>(
+  lists: readonly (readonly T[])[],
+  id: (row: T) => string,
+  limit: number,
+): T[] {
   const rows = new Map<string, T>();
   for (const list of lists) for (const row of list) if (!rows.has(id(row))) rows.set(id(row), row);
-  return fuse(lists.map((list) => list.map(id))).flatMap((key) => rows.get(key) ?? []);
+  const order = fuse(lists.map((list) => list.map(id)));
+  const kept = new Set((lists[0] ?? []).slice(0, Math.ceil(limit / 2)).map(id));
+  const free = limit - kept.size;
+  for (const key of order.filter((key) => !kept.has(key)).slice(0, free)) kept.add(key);
+  return order.filter((key) => kept.has(key)).flatMap((key) => rows.get(key) ?? []);
 }

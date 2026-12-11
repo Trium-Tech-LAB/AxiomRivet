@@ -136,8 +136,9 @@ describe("the reformulation of a question (R117)", () => {
   });
 
   it("answers with the question alone when the call fails, and says so", async () => {
+    // Another model's name: the variants written for these words above are not read again.
     const failing = async (): Promise<ReformulationModel> => ({
-      model: "stub-reformulation",
+      model: "stub-failing",
       async reformulate() {
         throw new LlmError("output is not JSON");
       },
@@ -145,9 +146,13 @@ describe("the reformulation of a question (R117)", () => {
     const id = await ask("Quelles menuiseries ?", ["reformulation"], failing);
     expect((await exchange(id)).passages).toEqual([frag.other]);
     expect(await variantsOfExchange(id)).toMatchObject({ outcome: "failed", texts: [] });
+    // Only a variant would find it: the question alone finds nothing.
+    const alone = await ask(QUESTION, ["reformulation"], failing);
+    expect((await exchange(alone)).passages).toEqual([]);
+    expect(await variantsOfExchange(alone)).toMatchObject({ outcome: "failed" });
 
     const down = async (): Promise<ReformulationModel> => ({
-      model: "stub-reformulation",
+      model: "stub-failing",
       async reformulate() {
         throw new Error("LLM provider error (503)");
       },
@@ -222,5 +227,19 @@ describe("the reformulation prompt and its answer", () => {
       "Quel volume d'air pour la centrale ?",
       "Quel debit d'air neuf ?",
     ]);
+  });
+});
+
+describe("the fusion of the question's list and its variants'", () => {
+  it("keeps the question's first half-limit hits, whatever the variants agree on", async () => {
+    const { fuseById } = await import("@/lib/search/reformulation.server");
+    const question = ["q1", "q2", "q3", "q4", "q5", "q6", "q7", "q8"];
+    const loose = ["v1", "v2", "v3", "v4", "v5", "v6", "v7", "x"];
+    const fused = fuseById([question, loose, loose, loose], (id) => id, 8);
+    expect(fused).toHaveLength(8);
+    expect(fused).toEqual(expect.arrayContaining(["q1", "q2", "q3", "q4"]));
+    // The rest goes to the fusion: the passage the variants agree on comes in.
+    expect(fused).toContain("v1");
+    expect(fused).not.toContain("q8");
   });
 });

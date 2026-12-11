@@ -229,7 +229,7 @@ export async function askQuestion(
       if (variants.texts.length > 0) {
         const lists = [rows];
         for (const text of variants.texts) lists.push(await g.search(text, 1, false));
-        rows = fuseById(lists, (r) => r.fragment_id).slice(0, MAX_PASSAGES);
+        rows = fuseById(lists, (r) => r.fragment_id, MAX_PASSAGES);
       }
     }
     if (rows.length === 0) status = "not_found";

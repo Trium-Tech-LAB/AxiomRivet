@@ -72,7 +72,7 @@ export async function searchProjectWith(
     search.variants = await variantsOf(options.reformulate, filters.q);
     const lists = [data];
     for (const text of search.variants.texts) lists.push(await query(text));
-    if (lists.length > 1) data = fuseById(lists, (h) => h.id).slice(0, SCREEN_LIMIT);
+    if (lists.length > 1) data = fuseById(lists, (h) => h.id, SCREEN_LIMIT);
   }
   if (mode !== "hybrid" || (filters.phase && !VECTOR_PHASES.includes(filters.phase)))
     return { hits: data, search };
