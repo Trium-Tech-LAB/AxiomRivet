@@ -3,7 +3,7 @@ import { createServer, type IncomingHttpHeaders } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { CallCapError, type LlmAssessment } from "@/lib/llm";
+import { CallCapError, type LlmAssessment, nextCallMonth } from "@/lib/llm";
 import {
   readModelSettings,
   resolveModel,
@@ -365,7 +365,14 @@ describe("model provider settings (R1a)", () => {
     const model = await resolveModel("default", service);
     const before = seen.length;
     await model.assess(prompt, [], "c");
-    await expect(model.assess(prompt, [], "c")).rejects.toBeInstanceOf(CallCapError);
+    const refused = await model.assess(prompt, [], "c").catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(CallCapError);
+    // The refusal states the whole deployment's count, so a screen can say it is not only yours.
+    expect((refused as CallCapError).usage).toEqual({
+      cap: made + 1,
+      used: made + 1,
+      resetsOn: nextCallMonth(),
+    });
     await expect(testConnection("default", service)).resolves.toMatchObject({
       ok: false,
       error: "callCap",

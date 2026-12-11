@@ -6,6 +6,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { MIN_PASSAGE_CHARS, norm } from "../assessment/verify";
 import type { Database } from "../database.types";
 import { type AssistantModel, CallCapError, LlmError } from "../llm";
+import { databaseArms, type SearchArm } from "../search/arms";
+import { searchArmsInForce } from "../search/arms.server";
 import { type KeptAnswer, keepAnswer, type SentPassage } from "./answer";
 import { asCandidates, assistantPrompt } from "./prompt";
 import {
@@ -35,6 +37,8 @@ export type Question = {
   /** As recorded at (T): now, unless an earlier time is given (the bench's checkpoints). */
   recordedAt?: string;
   filters: AssistantFilters;
+  /** The search's arms (R115-R117); the deployment's switches when not given. */
+  arms?: readonly SearchArm[];
 };
 
 const must = <T>(r: { data: T; error: { message: string; code?: string } | null }) => {
@@ -105,6 +109,7 @@ export async function gatherQuestion(db: Db, q: Question): Promise<Gathered> {
   const recordedAt = q.recordedAt && q.recordedAt < now ? q.recordedAt : now;
   const phases = nonEmpty(q.filters.phase);
   const kinds = nonEmpty(q.filters.pieceKind);
+  const arms = databaseArms(q.arms ?? (await searchArmsInForce(db)));
   const search = async (text: string, minMatched: number, byCoverage: boolean) =>
     must(
       await db.rpc("assistant_search", {
@@ -118,6 +123,7 @@ export async function gatherQuestion(db: Db, q: Question): Promise<Gathered> {
         p_min_matched: minMatched,
         p_by_coverage: byCoverage,
         p_limit: MAX_PASSAGES,
+        p_arms: arms,
       }),
     );
   const sources = must(

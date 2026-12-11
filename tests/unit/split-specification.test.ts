@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { Document, HeadingLevel, Packer, Paragraph } from "docx";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { ZIP_LIMITS } from "@/lib/import-error";
+import { MAX_OFFICE_ENTRIES, officeExpandedLimit } from "@/lib/office-memory";
 import {
   DOCX_BLOCK_CAP,
   type FragmentDraft,
@@ -287,30 +287,24 @@ describe("splitSpecification, .docx expansion limits", () => {
     Object.fromEntries(Array.from({ length: count }, (_, i) => [`extra/${i}.bin`, strToU8("x")]));
 
   const archives: [string, () => Uint8Array][] = [
+    ["an entry declared over the memory cap", () => declareSizes(docx, officeExpandedLimit() + 1)],
     [
-      "an entry declared over the per-entry cap",
-      () => declareSizes(docx, ZIP_LIMITS.maxEntryBytes + 1),
-    ],
-    [
-      "declared sizes over the total cap",
+      "entries each under the cap, declared over it together",
       () =>
         declareSizes(
-          zipSync({
-            ...unzipSync(docx),
-            ...extra(Math.ceil(ZIP_LIMITS.maxTotalBytes / ZIP_LIMITS.maxEntryBytes) + 1),
-          }),
-          ZIP_LIMITS.maxEntryBytes,
+          zipSync({ ...unzipSync(docx), ...extra(2) }),
+          Math.ceil(officeExpandedLimit() / 2),
         ),
     ],
     [
       "more entries than the cap",
-      () => zipSync({ ...unzipSync(docx), ...extra(ZIP_LIMITS.maxEntries) }),
+      () => zipSync({ ...unzipSync(docx), ...extra(MAX_OFFICE_ENTRIES) }),
     ],
   ];
 
   it.each(archives)("refuses a document with %s, before reading it", async (_label, build) => {
     const error = await refusal(build());
     expect(error).toBeInstanceOf(ImportError);
-    expect((error as ImportError).code).toBe("archiveTooLarge");
+    expect((error as ImportError).code).toBe("officeFileTooLarge");
   });
 });

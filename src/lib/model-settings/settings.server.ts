@@ -5,12 +5,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
 import {
   CallCapError,
+  callCapUsage,
   effortsFromEnv,
   getAssessmentModel,
   loadLocalEnv,
   MeteredModel,
   type ModelClient,
   NoProviderError,
+  nextCallMonth,
   OpenAiCompatibleModel,
   SimulatedModel,
 } from "../llm";
@@ -36,6 +38,8 @@ export type ModelSettingsView = {
   keySet: boolean;
   savedAt: string | null;
   calls: Record<ModelTask, number>;
+  /** First day of the next UTC month (YYYY-MM-DD): the calls are counted from zero again. */
+  callsResetOn: string;
   /** LLM_SETTINGS_KEY is set: a key can be saved. */
   canStoreKey: boolean;
 };
@@ -85,6 +89,7 @@ export async function readModelSettings(
         ModelTask,
         number
       >,
+      callsResetOn: nextCallMonth(),
       canStoreKey: settingsKey(env) !== null,
     },
   };
@@ -210,7 +215,8 @@ export async function resolveModel(
       p_task: task,
       p_model: model.model,
     });
-    if (error?.code === "AR010") throw new CallCapError("the monthly call cap is reached");
+    if (error?.code === "AR010")
+      throw new CallCapError("the monthly call cap is reached", callCapUsage(error.details));
     if (error) throw new Error(error.message);
   });
 }

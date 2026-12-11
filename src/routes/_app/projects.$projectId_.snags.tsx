@@ -465,6 +465,7 @@ const IMPORT_ERRORS = new Set<string>([
   "tooManyRows",
   "missingFile",
   "fileTooLarge",
+  "officeFileTooLarge",
   "unsupportedFormat",
 ]);
 

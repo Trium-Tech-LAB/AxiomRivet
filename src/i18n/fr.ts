@@ -607,6 +607,7 @@ export const fr: Messages = {
     modelSettings: "Réglages du modèle",
     accounts: "Comptes",
     referenceSettings: "Réglages des normes",
+    searchSettings: "Réglages de la recherche",
     status: "État",
     appearance: "Apparence",
     notifications: "E-mails",
@@ -850,6 +851,8 @@ export const fr: Messages = {
       invalidBcf: "Cette archive BCF est illisible.",
       unsafeArchive: "Archive refusée : l'un de ses éléments pointe hors de l'archive.",
       archiveTooLarge: "Archive refusée : sa taille décompressée dépasse la limite autorisée.",
+      officeFileTooLarge:
+        "Ce fichier Excel ou Word est trop volumineux pour ce serveur une fois décompressé. Retirez les onglets ou les lignes inutiles, ou découpez-le en plusieurs fichiers. L'administrateur du serveur peut relever cette limite en donnant plus de mémoire à l'application.",
       archiveTooDeep: "Archive refusée : ses dossiers sont imbriqués trop profondément.",
       dropTooLarge: "Refusé : 300 fichiers et 250 Mo au plus par dépôt.",
       missingFile: "Choisissez un fichier à importer.",
@@ -1066,7 +1069,8 @@ export const fr: Messages = {
       done: "{proposed} propositions sur {examined} passages lus, {refused} refusés, {remaining} restant à lire.",
       noProvider:
         "Aucun modèle n'est configuré : un administrateur le règle dans les réglages du modèle.",
-      callCap: "Le plafond mensuel d'appels est atteint.",
+      callCap:
+        "Le plafond mensuel d'appels au modèle du serveur est atteint : il compte tous les appels de tous les projets, comptes et fonctions, pas seulement les vôtres. Plus aucun appel n'est fait ce mois-ci. Un administrateur du serveur peut relever ou retirer ce plafond dans Réglages du modèle.",
     },
     matrix: {
       heading: "Vos lots face aux autres",
@@ -1505,7 +1509,7 @@ export const fr: Messages = {
       noProvider:
         "Aucun modèle de langage n'est configuré. Un administrateur du déploiement peut en définir un dans les réglages du modèle, ou renseignez ANTHROPIC_API_KEY et LLM_MODEL (ou LLM_PROVIDER=simulated pour une démonstration), puis redémarrez.",
       callCap:
-        "Le plafond mensuel d'appels au modèle est atteint : plus aucun appel ce mois-ci. Un administrateur du déploiement peut le relever dans les réglages du modèle.",
+        "Le plafond mensuel d'appels au modèle du serveur est atteint : il compte tous les appels de tous les projets, comptes et fonctions, pas seulement les vôtres. Plus aucun appel n'est fait ce mois-ci. Un administrateur du serveur peut relever ou retirer ce plafond dans Réglages du modèle.",
       actionFailed: "L'action a échoué. Rien n'a été enregistré ; réessayez.",
       verdictWord:
         "Non validée : la réponse énonce un verdict (relevé : {words}). L'outil signale des écarts et ne certifie rien, il n'écrit donc pas ce mot dans une réponse. Reformulez-la (dites ce qui a été vérifié et sur quel passage), puis validez.",
@@ -2175,7 +2179,7 @@ export const fr: Messages = {
       "{proposed} proposées, {examined} passages examinés, {refused} refusées, {remaining} passages restants.",
     noProvider: "Aucun modèle de langage n'est configuré : impossible de proposer des exigences.",
     callCap:
-      "Le plafond mensuel d'appels au modèle est atteint : impossible de proposer des exigences ce mois-ci.",
+      "Le plafond mensuel d'appels au modèle du serveur est atteint : il compte tous les appels de tous les projets, comptes et fonctions, pas seulement les vôtres. Plus aucun appel n'est fait ce mois-ci. Un administrateur du serveur peut relever ou retirer ce plafond dans Réglages du modèle.",
     counts: {
       proposed: "Proposées",
       validated: "Validées",
@@ -3060,6 +3064,57 @@ export const fr: Messages = {
       saved: "Déclaration enregistrée dans la piste d'audit.",
     },
   },
+  searchSettings: {
+    title: "Recherche",
+    intro:
+      "Comment les recherches trouvent les passages : les candidats d'une remarque, l'écran de recherche et l'assistant du projet. Chaque option ci-dessous reste coupée tant que la mesure de la version 1.11 n'a pas montré qu'elle trouve davantage sans répondre là où rien n'existe. Un passage trouvé grâce à une option est cité tel qu'il est ; rien ici n'ajoute de source.",
+    forbidden: "Seul un administrateur du déploiement règle les options de recherche.",
+    arms: {
+      title: "Options",
+      intro: "Chaque changement est inscrit avec votre nom dans le journal d'audit.",
+      glossary: {
+        label: "Glossaire métier",
+        help: "Ajoute à une recherche les équivalents de ses termes pris dans le glossaire ci-dessous (un sigle et ses mots, un mot du chantier et celui des pièces écrites). Aucun appel au modèle.",
+      },
+      reverse_questions: {
+        label: "Questions écrites pour chaque passage",
+        help: "Compare une recherche aux questions que le modèle a écrites pour chaque passage à l'import de son document.",
+      },
+      reformulation: {
+        label: "Questions reformulées",
+        help: "Réécrit une question de l'assistant ou de l'écran de recherche en quelques variantes et cherche chacune.",
+      },
+    },
+    operatorName: "Votre nom, inscrit avec le changement",
+    save: "Enregistrer les options",
+    saved: "Options inscrites dans le journal d'audit.",
+    lastChange: "Dernier changement par {name} le {date}.",
+    glossary: {
+      title: "Glossaire",
+      intro:
+        "Des termes génériques du métier seulement : un sigle et son développement, ou deux mots pour la même chose. Chaque paire vaut dans les deux sens. Un terme retiré reste dans le journal d'audit.",
+      language: "Paire écrite en",
+      languages: { french: "Français", english: "Anglais" },
+      term: "Terme",
+      equivalent: "Équivalent",
+      add: "Ajouter la paire",
+      added: "Paire ajoutée au glossaire.",
+      retire: "Retirer",
+      retireTerm: "Retirer {term}",
+      retired: "Paire retirée.",
+      actions: "Actions",
+      count: {
+        one: "{count} paire en usage ({retired} retirée(s)).",
+        other: "{count} paires en usage ({retired} retirée(s)).",
+      },
+    },
+    errors: {
+      forbidden: "Seul un administrateur du déploiement règle les options de recherche.",
+      duplicate: "Cette paire est déjà dans le glossaire.",
+      noWord:
+        "Refusé : le terme ou son équivalent ne contient aucun mot utilisable par la recherche.",
+    },
+  },
   modelSettings: {
     title: "Fournisseur du modèle",
     intro:
@@ -3118,7 +3173,7 @@ export const fr: Messages = {
       "LLM_SETTINGS_KEY n'est pas défini sur le serveur : aucune clé ne peut être enregistrée, car elle est chiffrée avec. Donnez-lui 32 octets aléatoires en base64, puis redémarrez le serveur.",
     cap: "Plafond mensuel d'appels (facultatif)",
     capHint:
-      "Une fois le plafond atteint dans le mois civil (UTC), les appels suivants sont refusés.",
+      "Un nombre d'appels, pas un montant d'argent. Il compte tous les appels de ce serveur : chaque pièce importée classée, chaque réponse proposée, chaque fiche technique comparée, chaque question à l'assistant, chaque test de connexion, dans tous les projets et tous les comptes. Une fois atteint dans le mois civil (UTC), tout nouvel appel est refusé, sur tous les écrans. Laissez vide pour ne fixer aucun plafond.",
     save: "Enregistrer",
     saved: "Réglages enregistrés. Le prochain appel au modèle les utilise.",
     useEnvironment: "Utiliser les variables d'environnement",
@@ -3126,6 +3181,8 @@ export const fr: Messages = {
     callLine: "{task} : {count}",
     capLine: "Plafond : {cap} appels au total",
     noCap: "Aucun plafond",
+    capReached:
+      "Plafond atteint : {total} appels sur {cap} ce mois-ci. Tous les appels au modèle de ce serveur sont refusés jusqu'au {date}, sauf si vous relevez ou retirez le plafond ci-dessus.",
     test: "Tester la connexion",
     testing: "Test en cours…",
     testTask: "Tâche à tester",
@@ -4184,6 +4241,8 @@ export const fr: Messages = {
       fileChanged: "La feuille conservée n'est pas celle qui a été importée.",
       missingFile: "Choisissez un fichier.",
       fileTooLarge: "Ce fichier est trop volumineux.",
+      officeFileTooLarge:
+        "Ce classeur est trop volumineux pour ce serveur une fois décompressé : retirez les onglets ou les lignes inutiles, ou découpez-le. L'administrateur du serveur peut relever cette limite en donnant plus de mémoire à l'application.",
       unsupportedFormat: "Ce fichier ne se lit pas comme un classeur.",
     },
   },
@@ -4673,7 +4732,8 @@ export const fr: Messages = {
       forbidden: "Votre rôle ne le permet pas.",
       notValidated: "L'exigence n'est plus validée.",
       noProvider: "Aucun modèle n'est configuré.",
-      callCap: "Le plafond mensuel d'appels au modèle est atteint.",
+      callCap:
+        "Le plafond mensuel d'appels au modèle du serveur est atteint : il compte tous les appels de tous les projets, comptes et fonctions, pas seulement les vôtres. Plus aucun appel n'est fait ce mois-ci. Un administrateur du serveur peut relever ou retirer ce plafond dans Réglages du modèle.",
       invalid: "Refusé.",
     },
   },
@@ -6010,7 +6070,8 @@ export const fr: Messages = {
         "Seule une personne de notre partie avec un rôle de producteur ou de vérificateur fait cela.",
       invalid: "Refusé.",
       noProvider: "Aucun fournisseur de modèle n'est configuré.",
-      callCap: "Le plafond mensuel d'appels au modèle est atteint.",
+      callCap:
+        "Le plafond mensuel d'appels au modèle du serveur est atteint : il compte tous les appels de tous les projets, comptes et fonctions, pas seulement les vôtres. Plus aucun appel n'est fait ce mois-ci. Un administrateur du serveur peut relever ou retirer ce plafond dans Réglages du modèle.",
       ambiguous: "Refusé : ce nombre peut se lire de deux façons. Choisissez d'abord sa valeur.",
     },
     ambiguous:
@@ -6156,7 +6217,10 @@ export const fr: Messages = {
     openSource: "Ouvrir la source",
     errors: {
       noProvider: "Aucun fournisseur de modèle n'est configuré.",
-      callCap: "Le plafond mensuel d'appels au modèle est atteint.",
+      callCap:
+        "Le plafond mensuel d'appels au modèle du serveur est atteint. Il compte tous les appels du serveur (tous projets, tous comptes et toutes fonctions : classement des pièces importées, réponses proposées, fiches techniques…), pas seulement vos questions. Rien n'a été envoyé. Un administrateur du serveur peut relever ou retirer ce plafond dans Réglages du modèle.",
+      callCapUsage:
+        "Le plafond mensuel d'appels au modèle du serveur est atteint : {used} appels sur {cap} ce mois-ci. Ce compte réunit tous les appels du serveur (tous projets, tous comptes et toutes fonctions : classement des pièces importées, réponses proposées, fiches techniques…), pas seulement vos questions. Rien n'a été envoyé. Le compteur repart de zéro le {date} ; d'ici là, un administrateur du serveur peut relever ou retirer ce plafond dans Réglages du modèle.",
       forbidden: "Vous ne pouvez pas poser de question sur ce projet.",
     },
     preset: {
@@ -6930,7 +6994,7 @@ export const fr: Messages = {
         notLinked: "Liez d'abord le devis à une ligne de la liste de matériel.",
         linesChanged:
           "Les lignes reliées au devis ont changé pendant la comparaison : rien n'est enregistré. Comparez à nouveau.",
-        cap: "Le plafond mensuel d'appels au modèle est atteint : rien n'a été envoyé.",
+        cap: "Le plafond mensuel d'appels au modèle du serveur est atteint : il compte tous les appels de tous les projets, comptes et fonctions, pas seulement les vôtres. Plus aucun appel n'est fait ce mois-ci. Un administrateur du serveur peut relever ou retirer ce plafond dans Réglages du modèle.",
         modelError:
           "Le modèle n'a pas répondu : le devis garde sa comparaison précédente. Réessayez plus tard.",
       },
