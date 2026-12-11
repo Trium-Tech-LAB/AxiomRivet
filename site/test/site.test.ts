@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CONTENT, LOCALES } from "../src/content.ts";
-import { mediaKey } from "../src/media.ts";
+import { mediaKey, parseRange } from "../src/media.ts";
 import { escapeHtml, renderPage } from "../src/page.ts";
 import { toRelease } from "../src/releases.ts";
 import { parseReport } from "../src/reports.ts";
@@ -35,6 +35,7 @@ describe("bug reports", () => {
       "https://example.org/projects",
       "projects",
       "/projects?id=1",
+      "/projects/12345/remarks",
     ]) {
       expect(parseReport({ ...valid, screen })).toEqual({ error: "invalid", field: "screen" });
     }
@@ -49,6 +50,15 @@ describe("bug reports", () => {
       error: "invalid",
       field: "action",
     });
+  });
+
+  it("refuses an id in the comment and invisible or bidirectional characters", () => {
+    expect(
+      parseReport({ ...valid, comment: "Project 3f2b1c4d-1111-4222-8333-444455556666 fails." }),
+    ).toMatchObject({ field: "comment" });
+    expect(parseReport({ ...valid, comment: "abc\u202edef" })).toMatchObject({ field: "comment" });
+    expect(parseReport({ ...valid, comment: "abc\u0085def" })).toMatchObject({ field: "comment" });
+    expect(parseReport({ ...valid, comment: "line one\nline two" })).not.toHaveProperty("error");
   });
 
   it("bounds every field", () => {
@@ -88,11 +98,25 @@ describe("release manifest", () => {
     expect(toRelease({ ...github, draft: true })).toBeNull();
     expect(toRelease({ ...github, prerelease: true })).toBeNull();
     expect(toRelease({ ...github, tag_name: "v1.9.0; rm -rf /" })).toBeNull();
-    expect(toRelease({ ...github, html_url: "https://evil.example/x" })).toBeNull();
+    expect(toRelease({ ...github, html_url: "https://evil.example/x" })?.notes_url).toBe(
+      "https://github.com/Trium-Tech-LAB/AxiomRivet/releases/tag/v1.9.0",
+    );
   });
 });
 
 describe("media", () => {
+  it("serves one byte range, clamped to the file", () => {
+    expect(parseRange(null, 100)).toBeNull();
+    expect(parseRange("bytes=0-9", 100)).toEqual({ offset: 0, length: 10 });
+    expect(parseRange("bytes=90-", 100)).toEqual({ offset: 90, length: 10 });
+    expect(parseRange("bytes=0-999999", 100)).toEqual({ offset: 0, length: 100 });
+    expect(parseRange("bytes=-10", 100)).toEqual({ offset: 90, length: 10 });
+    expect(parseRange("bytes=-1000", 100)).toEqual({ offset: 0, length: 100 });
+    expect(parseRange("bytes=100-", 100)).toBe("unsatisfiable");
+    expect(parseRange("bytes=9-5", 100)).toBe("unsatisfiable");
+    expect(parseRange("bytes=0-1,5-6", 100)).toBeNull();
+  });
+
   it("maps plain file names only", () => {
     expect(mediaKey("/media/presentation-fr.mp4")).toBe("presentation-fr.mp4");
     expect(mediaKey("/media/../secret.mp4")).toBeNull();

@@ -74,6 +74,33 @@ async function latestRelease(ctx: ExecutionContext): Promise<Response> {
   return response;
 }
 
+/** The body as text, or null past `max` bytes: read in chunks, never buffered whole. */
+async function readCapped(request: Request, max: number): Promise<string | null> {
+  const declared = Number(request.headers.get("content-length") ?? "0");
+  if (declared > max) return null;
+  if (request.body === null) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 async function receiveReport(request: Request, env: Env): Promise<Response> {
   if (!(request.headers.get("content-type") ?? "").startsWith("application/json")) {
     return json({ error: "unsupported_media_type" }, 415);
@@ -82,8 +109,8 @@ async function receiveReport(request: Request, env: Env): Promise<Response> {
   if (!(await env.REPORT_LIMIT.limit({ key: ip })).success) {
     return json({ error: "rate_limited" }, 429, { "retry-after": "60" });
   }
-  const raw = await request.text();
-  if (raw.length > LIMITS.body) return json({ error: "too_large" }, 413);
+  const raw = await readCapped(request, LIMITS.body);
+  if (raw === null) return json({ error: "too_large" }, 413);
   let body: unknown;
   try {
     body = JSON.parse(raw);

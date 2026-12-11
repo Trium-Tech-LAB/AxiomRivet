@@ -18,16 +18,45 @@ export function mediaKey(pathname: string): string | null {
   return match?.[1] ?? null;
 }
 
+/** One byte range of an object of `size` bytes, from a Range header; "unsatisfiable" when it
+ * cannot be served, null when the header is absent or not a single byte range (the whole file). */
+export function parseRange(
+  header: string | null,
+  size: number,
+): { offset: number; length: number } | "unsatisfiable" | null {
+  const match = /^bytes=(\d*)-(\d*)$/.exec((header ?? "").trim());
+  if (!match || (match[1] === "" && match[2] === "")) return null;
+  let start: number;
+  let end: number;
+  if (match[1] === "") {
+    // A suffix: the last N bytes, all of them when N exceeds the size.
+    const suffix = Number(match[2]);
+    if (suffix === 0) return "unsatisfiable";
+    start = Math.max(0, size - suffix);
+    end = size - 1;
+  } else {
+    start = Number(match[1]);
+    end = match[2] === "" ? size - 1 : Math.min(Number(match[2]), size - 1);
+  }
+  if (start >= size || end < start) return "unsatisfiable";
+  return { offset: start, length: end - start + 1 };
+}
+
 export async function serveMedia(
   bucket: R2Bucket,
   key: string,
   request: Request,
 ): Promise<Response> {
-  const object = await bucket.get(key, { range: request.headers, onlyIf: request.headers });
-  if (object === null) return new Response("Not found", { status: 404 });
+  const head = await bucket.head(key);
+  if (head === null) {
+    return new Response("Not found", {
+      status: 404,
+      headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+    });
+  }
   const headers = new Headers();
-  object.writeHttpMetadata(headers);
-  headers.set("etag", object.httpEtag);
+  head.writeHttpMetadata(headers);
+  headers.set("etag", head.httpEtag);
   headers.set("accept-ranges", "bytes");
   // Fonts never change under one name; the rest may be replaced by the maintainer.
   headers.set(
@@ -36,16 +65,26 @@ export async function serveMedia(
   );
   const extension = key.split(".").pop() ?? "";
   headers.set("content-type", TYPES[extension] ?? "application/octet-stream");
-  // A conditional request that matched: the object has no body.
-  if (!("body" in object)) return new Response(null, { status: 304, headers });
-  const range = object.range as { offset?: number; length?: number; suffix?: number } | undefined;
-  if (range && request.headers.has("range")) {
-    const offset = range.offset ?? object.size - (range.suffix ?? 0);
-    const length = range.length ?? object.size - offset;
-    headers.set("content-range", `bytes ${offset}-${offset + length - 1}/${object.size}`);
-    headers.set("content-length", String(length));
-    return new Response(request.method === "HEAD" ? null : object.body, { status: 206, headers });
+  const ifNoneMatch = request.headers.get("if-none-match");
+  if (ifNoneMatch && ifNoneMatch.split(",").some((tag) => tag.trim() === head.httpEtag)) {
+    return new Response(null, { status: 304, headers });
   }
-  headers.set("content-length", String(object.size));
-  return new Response(request.method === "HEAD" ? null : object.body, { headers });
+  const range = parseRange(request.headers.get("range"), head.size);
+  if (range === "unsatisfiable") {
+    headers.set("content-range", `bytes */${head.size}`);
+    return new Response(null, { status: 416, headers });
+  }
+  const isHead = request.method === "HEAD";
+  if (range !== null) {
+    headers.set(
+      "content-range",
+      `bytes ${range.offset}-${range.offset + range.length - 1}/${head.size}`,
+    );
+    headers.set("content-length", String(range.length));
+    const part = isHead ? null : await bucket.get(key, { range });
+    return new Response(part?.body ?? null, { status: 206, headers });
+  }
+  headers.set("content-length", String(head.size));
+  const whole = isHead ? null : await bucket.get(key);
+  return new Response(whole?.body ?? null, { headers });
 }

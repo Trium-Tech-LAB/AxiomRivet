@@ -38,14 +38,14 @@ The body is JSON with exactly these fields (anything else is refused):
 | Field | Rule |
 | --- | --- |
 | `app_version` | A version number, `1.9.0` |
-| `screen` | The route pattern of the screen, `/_authed/projects/$projectId/remarks`; a path holding an id is refused |
+| `screen` | The route pattern of the screen, `/_authed/projects/$projectId/remarks`; a path holding an id or a segment of digits is refused |
 | `action` | Optional, at most 200 characters, no id and no e-mail address |
-| `comment` | The reviewed comment, 1 to 2,000 characters, no e-mail address |
+| `comment` | The reviewed comment, 1 to 2,000 characters, no e-mail address and no id |
 | `locale` | Optional, `fr` or `en` |
 
 Answers: `201 {"id": "…"}`, `400 {"error": "invalid", "field": "…"}`, `413` above 8 KiB, `415`
 without `content-type: application/json`, `429` past five reports a minute from one address or
-500 a day in all. The sender's IP address is used by the rate limit only and is never stored.
+500 a day in all (a sender rotating addresses can use up the day's cap and delay genuine reports until the next UTC day: the accepted price of storing no address). The sender's IP address is used by the rate limit only and is never stored.
 Reports older than twelve months are deleted each night (`triggers.crons`).
 
 The maintainer reads them with:
