@@ -41,8 +41,8 @@ const signedTag = (name: string, key: string, at = "HEAD") =>
     name,
     at,
   );
-const verify = (tag: string, file = signers) =>
-  spawnSync(SCRIPT, [repo, file, tag], { env: GIT_ENV, encoding: "utf8" });
+const verify = (tag: string, file = signers, ref = `refs/tags/${tag}`, env = GIT_ENV) =>
+  spawnSync(SCRIPT, [repo, file, tag, ref], { env, encoding: "utf8" });
 
 beforeAll(() => {
   dir = mkdtempSync(join(tmpdir(), "verify-release-"));
@@ -63,6 +63,10 @@ beforeAll(() => {
   git("tag", "v1.1.3");
   git("commit", "-q", "--allow-empty", "-m", "three");
   signedTag("v2.0.0", join(dir, "release"));
+  // A release key's signature on a tag that is not a release, which an origin could serve under a
+  // release's name.
+  signedTag("experiment-1", join(dir, "release"));
+  git("update-ref", "refs/tags/v2.1.0", git("rev-parse", "refs/tags/experiment-1"));
   git("checkout", "-q", "v1.0.0");
 });
 
@@ -79,13 +83,64 @@ describe("verify-release.sh", () => {
   it("refuses a tag signed by another key, unsigned or lightweight", () => {
     for (const [tag, reason] of [
       ["v1.1.1", "not from a release signer"],
-      ["v1.1.2", "not from a release signer"],
-      ["v1.1.3", "no annotated tag"],
+      ["v1.1.2", "carries no SSH signature"],
+      ["v1.1.3", "not an annotated tag"],
     ] as const) {
       const run = verify(tag);
       expect(run.status, tag).toBe(3);
       expect(run.stderr, tag).toContain(reason);
     }
+  });
+
+  it("refuses a release key's tag served under another name", () => {
+    const run = verify("v2.1.0");
+    expect(run.status).toBe(3);
+    expect(run.stderr).toContain("not named v2.1.0");
+  });
+
+  it("refuses an OpenPGP signature, even from a key root's keyring holds", () => {
+    const gnupg = join(dir, "gnupg");
+    execFileSync("mkdir", ["-m", "700", gnupg]);
+    const env = { ...GIT_ENV, GNUPGHOME: gnupg };
+    execFileSync(
+      "gpg",
+      [
+        "--batch",
+        "--pinentry-mode",
+        "loopback",
+        "--passphrase",
+        "",
+        "--quick-gen-key",
+        "Fabricated <pgp@example.test>",
+        "ed25519",
+        "sign",
+        "never",
+      ],
+      { env, stdio: "ignore" },
+    );
+    execFileSync(
+      "git",
+      [
+        "-C",
+        repo,
+        "-c",
+        "gpg.format=openpgp",
+        "-c",
+        "gpg.program=gpg",
+        "-c",
+        "user.signingkey=pgp@example.test",
+        "tag",
+        "-s",
+        "-m",
+        "v2.2.0",
+        "v2.2.0",
+        "v2.0.0^{commit}",
+      ],
+      { env },
+    );
+    const run = verify("v2.2.0", signers, "refs/tags/v2.2.0", env);
+    expect(run.status).toBe(3);
+    expect(run.stderr).toContain("no SSH signature");
   });
 
   it("refuses without a key, whatever the file's comments", () => {

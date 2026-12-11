@@ -53,6 +53,12 @@ if [ "$mode" = server ]; then
 	ETC=/etc/axiomrivet
 	[ "$(id -u)" = 0 ] || die "run as root (sudo deploy/install.sh), or use --evaluation on a workstation"
 	[ "$APP" = /opt/axiomrivet/app ] || die "the repository must be checked out at /opt/axiomrivet/app"
+	# Never beside an upgrade from the status page: the agent holds this lock, and runs this script
+	# itself with the lock inherited.
+	if [ -z "${AXR_UPGRADE_LOCKED:-}" ]; then
+		exec 9>/run/axiomrivet-upgrade.lock
+		flock -n 9 || die "an upgrade requested on the status page is running (journalctl -u axiomrivet-upgrade)"
+	fi
 else
 	[ "$(id -u)" != 0 ] || die "--evaluation runs as your own account, not root"
 	ETC=$HOME/.axiomrivet/etc
@@ -200,10 +206,9 @@ if [ "$mode" = server ]; then
 	say "operator command, release signers, backup, digest and upgrade timers"
 	cmp -s "$APP/deploy/axr" /usr/local/sbin/axr || install -m 755 "$APP/deploy/axr" /usr/local/sbin/axr
 	# The keys that sign the project's releases (docs/DEPLOY.md, "Updates from the status page"):
-	# copied while the installed file holds no key, then the operator's own file: an upgrade never
-	# replaces a key the operator installed.
-	grep -qsv '^[[:space:]]*\(#\|$\)' "$ETC/release-signers" ||
-		install -m 644 "$APP/deploy/release-signers" "$ETC/release-signers"
+	# copied at the first install only, then the operator's own file: an install or an upgrade never
+	# adds, restores or replaces a key there.
+	[ -e "$ETC/release-signers" ] || install -m 644 "$APP/deploy/release-signers" "$ETC/release-signers"
 	if [ -d /run/systemd/system ]; then
 		# An install of R1 ran the application and Qdrant as systemd services: they now run in
 		# Docker, on the same ports and data. The old units are stopped and disabled, not deleted.
@@ -222,9 +227,14 @@ if [ "$mode" = server ]; then
 		done
 		systemctl daemon-reload
 		systemctl enable --quiet --now axiomrivet-backup.timer
-		# The update button's agent: it does nothing until a deployment administrator asks, and
-		# refuses any release whose tag is not signed by a key of $ETC/release-signers.
-		systemctl enable --quiet --now axiomrivet-upgrade.timer
+		# The update button's agent, only where the operator turned it on (AXR_UPGRADE_AGENT=on in
+		# axiomrivet.conf): it refuses any release whose tag is not signed by a key of
+		# $ETC/release-signers.
+		if [ "$(sed -n 's/^AXR_UPGRADE_AGENT=//p' "$ETC/axiomrivet.conf" | tail -n 1)" = on ]; then
+			systemctl enable --quiet --now axiomrivet-upgrade.timer
+		else
+			systemctl disable --quiet --now axiomrivet-upgrade.timer 2>/dev/null || true
+		fi
 		# The digest sends nothing while e-mail is off (AXR_SMTP_URL unset). AXR_DIGEST=off in
 		# axiomrivet.conf turns it off for everyone, and an upgrade leaves it off.
 		if [ "$(sed -n 's/^AXR_DIGEST=//p' "$ETC/axiomrivet.conf" | tail -n 1)" = off ]; then

@@ -126,8 +126,9 @@ Other traffic, none of it carrying content:
 - The update check, only if you set `AXR_UPDATE_CHANNEL` (see
   [Updates from the status page](#updates-from-the-status-page)): when a deployment administrator
   opens the status page, at most every ten minutes, one `GET` of the channel's address, which
-  learns the server's public address and nothing else (no identifier, no version, no account). An
-  update then fetches the release tag from the checkout's `origin` with `git`.
+  learns the server's public address and nothing else (no identifier, no version, no account).
+  With the update agent on (`AXR_UPGRADE_AGENT=on`), an update requested on that page fetches the
+  release tag from the checkout's `origin` with `git`.
 - Backups leave only if you copy them off, which you should (see [Backups](#backups-and-restore)).
 
 **The tender file is apart.** The file an offer was priced from (version 1.8) holds prices. Its
@@ -766,7 +767,7 @@ running version beside the pinned one. A **deployment administrator** (see
 [Accounts with deployment rights](#accounts-with-deployment-rights)) sees the same on the
 *Status* screen of the application, with the update button when the channel announces a newer
 release (see [Updates from the status page](#updates-from-the-status-page)). Nothing of a
-document, no key and no path is shown.
+document and no key is shown; the outcome of an update names the backup's directory.
 
 ### Evaluation on a workstation
 
@@ -1003,32 +1004,43 @@ when the project announces a newer release (maintainer, 2026-12-11). Nobody else
 The application itself changes nothing: it records the request, and a root agent on the server
 carries it out the way the [Upgrade](#upgrade) section does by hand.
 
-**What the operator sets up, once.**
+**What the operator sets up, once.** All three are off after an install; each is the operator's
+choice.
 
 1. `AXR_UPDATE_CHANNEL` in `/etc/axiomrivet/app.env`, then `sudo axr up`. The project's channel
    is `https://axiomrivet.trium-tech.com/api/v1/releases/latest`; it answers with the latest
    published release (`site/README.md`). Unset, the status page says the check is off and no
    request leaves the server.
-2. The keys allowed to sign releases, in `/etc/axiomrivet/release-signers` (git's
-   allowed-signers format, one line per key). `install.sh` copies `deploy/release-signers` there
-   while that file holds no key, and never replaces a key the operator put there. Without a key,
-   every request is refused before anything changes.
+2. `AXR_UPGRADE_AGENT=on` in `/etc/axiomrivet/axiomrivet.conf`, then
+   `sudo /opt/axiomrivet/app/deploy/install.sh`, which enables `axiomrivet-upgrade.timer`. Without
+   it nothing carries out a request, and the screen says so after an hour.
+3. The keys allowed to sign releases, in `/etc/axiomrivet/release-signers` (git's
+   allowed-signers format, one line per key). The first install copies `deploy/release-signers`
+   there; from then on the file is the operator's alone: no install or upgrade adds, restores or
+   replaces a line. Without a key, every request is refused before anything changes. **To retire a
+   key, delete its line**: an option such as `valid-before` is checked against the date written in
+   the tag, which the signer chooses, so it does not stop a key that leaked.
 
 **What happens after a press.** The screen shows the version the channel announces; the server
 re-reads the channel when the button is pressed, so the browser cannot name another version. One
 request is open at a time, and each request and each outcome is a row of the audit trail. Within a
 minute `axiomrivet-upgrade.timer` runs `axr upgrade-agent`, which:
 
-1. fetches that tag only from the checkout's `origin`, and refuses it unless it is an annotated
-   tag `vX.Y.Z` signed by a key of `release-signers` (`deploy/verify-release.sh`), comes after the
-   running commit (never a downgrade), and the checkout has no local change;
+1. checks that the account that asked is still a deployment administrator, then fetches that tag
+   only from the checkout's `origin`, into a reference of its own (`refs/axr-upgrade/`, never
+   `refs/tags`), and refuses it unless it is an annotated tag object named `vX.Y.Z` in its own
+   signed header, tagging a commit, carrying an SSH signature by a key of `release-signers`
+   (`deploy/verify-release.sh`; OpenPGP and X.509 signatures are never accepted), whose commit
+   comes after the running one (never a downgrade), on a checkout with no local change;
 2. takes a backup (`axr backup`);
 3. moves the checkout to the tag and builds its image; if the build fails, the checkout goes back
    and nothing else changed;
 4. runs the new version's `install.sh` (migrations, units, the `axr` command), then
    `axr selftest`;
 5. records `succeeded`, `failed` or `refused` with one line for the operator, shown on the screen;
-   the full log is in `journalctl -u axiomrivet-upgrade`.
+   the full log is in `journalctl -u axiomrivet-upgrade`. A run stopped part way (the unit's
+   two-hour limit, a reboot) is recorded as failed, with the step it was at, at the latest by the
+   next run. `install.sh` run by hand refuses to start while an upgrade runs, and the reverse.
 
 **What it does not do.** It never restores the database on its own: after a failed migration or
 selftest the server stays on the new version, with the backup named on the screen, and the

@@ -1,6 +1,6 @@
 # The SSH public keys that sign AxiomRivet's release tags, in git's allowed-signers format
 # (docs/DEPLOY.md, "Updates from the status page"). install.sh copies this file to
-# /etc/axiomrivet/release-signers while that file holds no key; the operator may edit it there.
+# /etc/axiomrivet/release-signers at the first install only; from then on the operator edits it there.
 # Without a key, the update button's agent refuses every release.
 #
 # One line per key:

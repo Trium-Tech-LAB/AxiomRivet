@@ -14,14 +14,15 @@ const CACHE_MS = 10 * 60_000;
 const MAX_BYTES = 4_096;
 
 const SEMVER = /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/;
-const NOTES =
-  /^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/releases\/tag\/v\d{1,4}\.\d{1,4}\.\d{1,4}$/;
+/** The project's own release pages: a channel cannot send the administrator anywhere else. */
+export const RELEASE_NOTES = "https://github.com/Trium-Tech-LAB/AxiomRivet/releases/tag/";
+/^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/releases\/tag\/v\d{1,4}\.\d{1,4}\.\d{1,4}$/;
 
 const Manifest = z.object({
   schema: z.literal(1),
   version: z.string().regex(SEMVER),
   tag: z.string(),
-  notes_url: z.string().regex(NOTES).nullable().optional(),
+  notes_url: z.string().max(200).nullable().optional(),
 });
 
 export type UpdateCheck =
@@ -46,8 +47,8 @@ export function parseManifest(body: unknown): { version: string; notesUrl: strin
   const parsed = Manifest.safeParse(body);
   if (!parsed.success || parsed.data.tag !== `v${parsed.data.version}`) return null;
   const notesUrl = parsed.data.notes_url ?? null;
-  // The notes must be those of the same release, never another page.
-  if (notesUrl && !notesUrl.endsWith(`/releases/tag/${parsed.data.tag}`)) return null;
+  // The notes must be those of the same release, on the project's own page, never another one.
+  if (notesUrl !== null && notesUrl !== `${RELEASE_NOTES}${parsed.data.tag}`) return null;
   return { version: parsed.data.version, notesUrl };
 }
 

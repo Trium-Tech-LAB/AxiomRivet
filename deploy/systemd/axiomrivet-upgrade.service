@@ -5,5 +5,8 @@ After=docker.service
 [Service]
 Type=oneshot
 ExecStart=/usr/local/sbin/axr upgrade-agent
-# A build and the migrations can take several minutes; never two at once (axr holds a lock).
+# Docker's build settings (buildx) live under the home folder, which a system unit has not.
+Environment=HOME=/root
+# A build and the migrations can take several minutes; never two at once (axr holds a lock). A
+# run stopped by this limit records the request as failed.
 TimeoutStartSec=2h

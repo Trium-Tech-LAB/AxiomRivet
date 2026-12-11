@@ -4,6 +4,7 @@ import {
   checkForUpdate,
   compareVersions,
   parseManifest,
+  RELEASE_NOTES,
   resetUpdateCache,
 } from "@/lib/updates.server";
 
@@ -40,16 +41,17 @@ describe("release versions", () => {
     expect(parseManifest("1.10.0")).toBeNull();
   });
 
-  it("keeps the notes link only for the same release on GitHub", () => {
-    const own = "https://github.com/example/project/releases/tag/v1.10.0";
+  it("keeps the notes link only for the same release on the project's page", () => {
+    const own = `${RELEASE_NOTES}v1.10.0`;
     expect(parseManifest(manifest("1.10.0", own))?.notesUrl).toBe(own);
-    expect(
-      parseManifest(manifest("1.10.0", "https://github.com/example/project/releases/tag/v1.9.0")),
-    ).toBeNull();
+    expect(parseManifest(manifest("1.10.0", `${RELEASE_NOTES}v1.9.0`))).toBeNull();
     expect(
       parseManifest(manifest("1.10.0", "https://evil.example/releases/tag/v1.10.0")),
     ).toBeNull();
     expect(parseManifest(manifest("1.10.0", "javascript:alert(1)"))).toBeNull();
+    expect(
+      parseManifest(manifest("1.10.0", "https://github.com/other/fork/releases/tag/v1.10.0")),
+    ).toBeNull();
   });
 });
 

@@ -35,8 +35,13 @@ export const getUpdateState = createServerFn({ method: "GET" }).handler(
     const { supabase } = await requireUser();
     if (!(await isDeploymentAdmin(supabase))) return { ok: false };
     const [check, status] = await Promise.all([checkForUpdate(), supabase.rpc("upgrade_status")]);
-    if (status.error) throw new Error(status.error.message);
-    const row = RequestRow.parse(status.data ?? null);
+    // The health table above must show even when this section cannot.
+    const parsed = status.error ? null : RequestRow.safeParse(status.data ?? null);
+    if (!parsed?.success) {
+      console.error(`upgrade status unreadable: ${status.error?.message ?? "unexpected row"}`);
+      return { ok: true, check, request: null };
+    }
+    const row = parsed.data;
     return {
       ok: true,
       check,
