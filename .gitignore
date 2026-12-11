@@ -30,3 +30,7 @@ standards/
 
 # Output of pnpm eval:assistant:run (fabricated bench, rebuilt on every run)
 /assistant-observed.json
+
+# The public site (site/): local state of `wrangler dev` and its secrets file.
+.wrangler/
+.dev.vars

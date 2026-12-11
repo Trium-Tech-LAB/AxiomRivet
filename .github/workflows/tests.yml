@@ -35,6 +35,28 @@ jobs:
       # The production build: the server image runs it, and only it enforces server-only imports.
       - run: pnpm build
 
+  # The public site (site/): its own package, type check and unit tests. Deploying it is the
+  # maintainer's step (site/README.md), never CI's.
+  site:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: site/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: site/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm test
+
   engine:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
