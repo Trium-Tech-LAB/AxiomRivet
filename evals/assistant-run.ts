@@ -33,6 +33,7 @@ import { score } from "./lib/assistant/score.ts";
 import { setupBenchProject } from "./lib/assistant/setup.ts";
 import { EvalInputError } from "./lib/norm.ts";
 import {
+  assertQuestionsSwitchOff,
   assertVariants,
   benchAdmin,
   readFrozen,
@@ -135,6 +136,8 @@ async function main(argv: string[]): Promise<number> {
   const questions = QUESTIONS.filter((q) => !args.only || args.only.has(q.id));
   const planned = questions.filter((q) => !q.registerEntry && !asksVerdict(q.question)).length;
   const frozen = args.frozen ? readFrozen(args.frozen, args.model) : null;
+  // A replay refuses to start while imports would write fresh questions (evals/RETRIEVAL.md, 5).
+  if (frozen) assertQuestionsSwitchOff();
   if (frozen && args.arms.includes("reformulation"))
     assertVariants(
       frozen.variants,

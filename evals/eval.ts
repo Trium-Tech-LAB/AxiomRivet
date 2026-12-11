@@ -8,6 +8,7 @@ import { EvalInputError } from "./lib/norm.ts";
 import { writeCitations } from "./lib/reference.ts";
 import { measure2Lines, type Report, report } from "./lib/report.ts";
 import {
+  assertQuestionsSwitchOff,
   benchAdmin,
   readFrozen,
   replayQuestions,
@@ -45,6 +46,8 @@ async function main(argv: string[]): Promise<number> {
   if (frozenModel && !frozenDir)
     throw new EvalInputError("--model names a frozen model: add --frozen");
   const frozen = frozenDir ? readFrozen(resolve(frozenDir), frozenModel) : null;
+  // A replay refuses to start while imports would write fresh questions (evals/RETRIEVAL.md, 5).
+  if (frozen) assertQuestionsSwitchOff();
   const prepare =
     frozen && arms.includes("reverse_questions")
       ? async (projectId: string) => {
