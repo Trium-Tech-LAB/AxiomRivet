@@ -146,6 +146,9 @@ function tokenUsage(input: unknown, output: unknown): { usage: TokenUsage } | un
 /** Thrown when the model declines or its output cannot be used; the comment stays unassessed. */
 export class LlmError extends Error {}
 
+/** The provider refused the request itself (400, 413): a fault of the request, not of an answer. */
+export class LlmRejectedError extends LlmError {}
+
 /** Per call. Thinking is adaptive on current models and counts against this cap. */
 const MAX_TOKENS = 16000;
 /** The connection test asks for almost nothing and reads nothing of the answer. */
@@ -469,7 +472,7 @@ export class AnthropicModel implements ModelClient {
         error instanceof Anthropic.BadRequestError ||
         (error instanceof Anthropic.APIError && error.status === 413)
       )
-        throw new LlmError(`request rejected (${error.status})`);
+        throw new LlmRejectedError(`request rejected (${error.status})`);
       throw error;
     }
     if (response.stop_reason === "refusal") throw new LlmError("model refusal");
@@ -917,7 +920,7 @@ export class OpenAiCompatibleModel implements ModelClient {
     // A request the API refuses (400, 413) concerns this comment only; any other failure
     // (authentication, permission, unknown route) concerns the whole run.
     if (response.status === 400 || response.status === 413)
-      throw new LlmError(`request rejected (${response.status})`);
+      throw new LlmRejectedError(`request rejected (${response.status})`);
     if (!response.ok) throw new Error(`LLM provider error (${response.status})`);
     let completion: ChatCompletion;
     try {

@@ -5,7 +5,13 @@
 // in the background, one at a time per server process.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
-import { CallCapError, LlmError, NoProviderError, type QuestionModel } from "../llm";
+import {
+  CallCapError,
+  LlmError,
+  LlmRejectedError,
+  NoProviderError,
+  type QuestionModel,
+} from "../llm";
 import { resolveModel } from "../model-settings/settings.server";
 import { serviceClient } from "../service.server";
 import { searchArmsInForce } from "./arms.server";
@@ -20,7 +26,12 @@ type Db = SupabaseClient<Database>;
 /** Passages per call: one document's, at most ten (the database's own bound). */
 export const CALL_BATCH = 8;
 
-export type QuestionStop = "off" | "noProvider" | "callCap" | "providerError";
+export type QuestionStop = "off" | "noProvider" | "callCap" | "providerError" | "repeatedFailures";
+
+/** Calls in a row whose answer could not be used before the run stops: a broken model setting
+ * would otherwise spend the failures of every passage in one run. */
+const MAX_FAILED_IN_A_ROW = 3;
+const failedInARow = new WeakMap<QuestionRun, number>();
 
 export type QuestionRun = {
   calls: number;
@@ -67,8 +78,10 @@ async function record(
   });
   // The call expired, or a later call holds one of its passages: what it wrote is not kept.
   if (error?.code === "AR244" || error?.code === "AR243") return null;
-  if (error && outcome === "written") {
-    // An answer the database could not read ends the call as failed for its passages.
+  // An answer the database could not read (a data exception or a check, SQLSTATE classes 22 and
+  // 23) ends the call as failed for its passages; any other error (connection, server) stops the
+  // run, charged to no passage.
+  if (error && outcome === "written" && /^2[23]/.test(error.code ?? "")) {
     console.warn(`reverse questions: answer not recorded: ${error.message}`);
     return record(db, callId, [], "failed").then(() => null);
   }
@@ -84,6 +97,14 @@ export async function writeDocumentQuestions(
   run: QuestionRun,
   options: { maxCalls: number; version: number },
 ): Promise<void> {
+  // Counted over the run, across its documents.
+  const failed = () => {
+    run.failed += 1;
+    const inARow = (failedInARow.get(run) ?? 0) + 1;
+    failedInARow.set(run, inARow);
+    if (inARow >= MAX_FAILED_IN_A_ROW) run.stopped = "repeatedFailures";
+    return run.stopped !== null;
+  };
   while (run.calls < options.maxCalls) {
     const claimed = await db.rpc("claim_reverse_question_call", {
       p_document_id: documentId,
@@ -118,11 +139,12 @@ export async function writeDocumentQuestions(
         return;
       }
       // An answer that cannot be used counts against these passages. Any other failure is the
-      // provider's (key, rate limit, outage): refused, it counts against no passage, and the run
+      // provider's (key, rate limit, outage, a request it rejects whatever the passages, such as
+      // a setting the model does not take): refused, it counts against no passage, and the run
       // stops.
-      if (error instanceof LlmError) {
+      if (error instanceof LlmError && !(error instanceof LlmRejectedError)) {
         await record(db, callId, [], "failed");
-        run.failed += 1;
+        if (failed()) return;
         continue;
       }
       await record(db, callId, [], "refused");
@@ -137,9 +159,10 @@ export async function writeDocumentQuestions(
     });
     const result = await record(db, callId, items, "written");
     if (!result) {
-      run.failed += 1;
+      if (failed()) return;
       continue;
     }
+    failedInARow.set(run, 0);
     run.written += result.written;
     run.dropped += result.dropped;
   }

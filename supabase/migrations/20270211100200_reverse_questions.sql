@@ -478,15 +478,31 @@ $$;
 create function public.reverse_question_documents(p_prompt_version integer)
 returns table (document_id uuid, project_id uuid, to_write bigint, failed bigint)
 language sql stable security definer set search_path = '' as $$
+  -- The failures of reverse_question_failures, counted on sets: only passages that went through
+  -- a call are read (measured at 2.8 s per page for 25 000 passages when counted one by one).
+  with failures as (
+    select cf.fragment_id, c.language, count(*) as n
+    from public.reverse_question_call_fragment cf
+    join public.reverse_question_call c on c.id = cf.call_id
+    left join public.reverse_question_call_end e on e.call_id = c.id
+    where c.prompt_version = p_prompt_version
+      and not exists (
+        select 1 from public.reverse_question q
+        where q.call_id = c.id and q.fragment_id = cf.fragment_id)
+      and not exists (
+        select 1 from public.reverse_question_none n
+        where n.call_id = c.id and n.fragment_id = cf.fragment_id)
+      and ((e.outcome is not null and e.outcome <> 'refused')
+        or (e.call_id is null and c.claimed_at <= clock_timestamp() - public.reverse_question_lease()))
+    group by cf.fragment_id, c.language
+  )
   select d.id, d.project_id,
-    count(*) filter (where s.failures < 2),
-    count(*) filter (where s.failures >= 2)
+    count(*) filter (where coalesce(x.n, 0) < 2),
+    count(*) filter (where coalesce(x.n, 0) >= 2)
   from public.document d
   join public.fragment f on f.document_id = d.id and f.phase <> 'reference'
     and f.comment_id is null and f.reply_id is null
-  cross join lateral (
-    select public.reverse_question_failures(f.id, p_prompt_version, d.language) as failures
-  ) s
+  left join failures x on x.fragment_id = f.id and x.language = d.language
   where not exists (
     select 1 from public.reverse_question q
     where q.fragment_id = f.id and q.prompt_version = p_prompt_version
