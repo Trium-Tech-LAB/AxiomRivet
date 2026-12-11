@@ -1859,6 +1859,8 @@ export const LEFT_OUT: Record<string, LeftOutReason> = {
   tender_sampled_audit_stratum: "tender",
   tender_sampled_audit_verdict: "tender",
   totp_code_use: "deployment",
+  upgrade_outcome: "deployment",
+  upgrade_request: "deployment",
   validation_decision: "deployment",
   validation_subject: "deployment",
   validator_grant: "deployment",

@@ -39,6 +39,8 @@ usage: axr <command>
   digest [--dry-run] send today's daily digest (run each morning by axiomrivet-digest.timer);
                      --dry-run reads as each person and sends nothing
   mail-events        send the event e-mails of the last minutes (run by axiomrivet-mail-events.timer)
+  upgrade-agent      carry out the upgrade a deployment administrator requested on the status
+                     page, if any (run each minute by axiomrivet-upgrade.timer)
   second-factor [on|off|status]
                      whether every account must pass its TOTP second factor (default: on);
                      each change enters the audit chain
@@ -225,6 +227,132 @@ cmd_demo() {
 	in_app pnpm -s demo:load ${1:+--email "$1"}
 }
 
+# One outcome row for an upgrade request, as the database owner (the only role that writes them).
+# The detail is cut to printable ASCII, then travels as a psql variable, quoted by psql, never
+# spliced into the statement. A failure to record is logged, never fatal: the next run of the agent
+# closes a request left as started.
+upgrade_record() {
+	local detail
+	detail=$(printf '%s' "${3:-}" | LC_ALL=C tr -c '[:print:]' ' ' | head -c 1000)
+	printf '%s\n' "set role postgres;" \
+		"insert into public.upgrade_outcome (request_id, state, detail) values (:'id', :'state', nullif(:'detail', ''));" |
+		psql_admin -v id="$1" -v state="$2" -v detail="$detail" ||
+		echo "axr: could not record '$2' for upgrade request $1: $detail" >&2
+}
+
+# The request being carried out and its step, for the exit trap: an agent stopped part way (a
+# timeout, a signal, a failed command) records it as failed, with the step it was at.
+upgrade_id=
+upgrade_step=
+upgrade_on_exit() {
+	if [ -n "$upgrade_id" ]; then
+		upgrade_record "$upgrade_id" failed "stopped while it was at: $upgrade_step; see journalctl -u axiomrivet-upgrade"
+	fi
+}
+
+# Ends the request: its final outcome, and no more work for the exit trap.
+upgrade_end() {
+	upgrade_record "$upgrade_id" "$1" "$2"
+	upgrade_id=
+}
+
+# The update button (docs/DEPLOY.md, "Updates from the status page"): run every minute by
+# axiomrivet-upgrade.timer, which install.sh enables only with AXR_UPGRADE_AGENT=on. Takes the
+# latest open request of an account that is still a deployment administrator, checks the release
+# tag's signature against $ETC/release-signers, backs up, builds the new image, then installs and
+# checks it. A request it cannot carry out is refused before anything changes.
+cmd_upgrade_agent() {
+	if [ "${AXR_UPGRADE_AGENT:-off}" != on ]; then
+		echo "upgrade-agent: off (AXR_UPGRADE_AGENT=on in axiomrivet.conf turns it on)"
+		return 0
+	fi
+	exec 9>/run/axiomrivet-upgrade.lock
+	flock -n 9 || return 0
+	export AXR_UPGRADE_LOCKED=1
+	# Quiet while the database is down: the timer tries again in a minute.
+	[ "$(compose ps --format '{{.Health}}' db 2>/dev/null)" = healthy ] || return 0
+	# A request an earlier run started and never ended (a reboot, a kill): its state is unknown.
+	local stuck
+	for stuck in $(psql_admin -tA -c "select r.id from public.upgrade_request r
+		where (select o.state from public.upgrade_outcome o where o.request_id = r.id
+		       order by o.id desc limit 1) = 'started'"); do
+		upgrade_record "$stuck" failed "interrupted; the server's state is unknown: check sudo axr status, journalctl -u axiomrivet-upgrade"
+	done
+	local row id tag
+	row=$(psql_admin -tA -F ' ' -c "select r.id, r.tag from public.upgrade_request r
+		where public.upgrade_request_open(r.id)
+		  and not exists (select 1 from public.upgrade_outcome o where o.request_id = r.id)
+		  and coalesce((select g.action = 'grant' from public.deployment_admin_grant g
+		                where g.user_id = r.requested_by order by g.seq desc limit 1), false)
+		order by r.id desc limit 1")
+	[ -n "$row" ] || return 0
+	read -r id tag <<<"$row"
+	[[ $id =~ ^[0-9]+$ ]] && [[ $tag =~ ^v[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$ ]] || return 1
+	trap upgrade_on_exit EXIT
+	trap 'exit 143' TERM INT HUP
+	upgrade_id=$id
+	upgrade_step="start"
+	upgrade_record "$id" started "axr upgrade-agent, from $(app_version | cut -c1-12)"
+	echo "upgrade-agent: request $id for $tag"
+
+	local new old out backup ref="refs/axr-upgrade/$tag" code
+	old=$(app_version)
+	gitc() { LC_ALL=C git -c safe.directory="$APP" -C "$APP" "$@"; }
+	# That tag only, into a namespace of the agent's own, replaced at each try: a tag the origin
+	# moved never sticks in refs/tags. Its error output stays in the journal, not on the screen.
+	upgrade_step="fetch"
+	code=0
+	timeout 600 git -c safe.directory="$APP" -C "$APP" -c http.lowSpeedLimit=1000 \
+		-c http.lowSpeedTime=60 fetch --quiet --no-tags --force origin "+refs/tags/$tag:$ref" || code=$?
+	if [ "$code" != 0 ]; then
+		gitc update-ref -d "$ref" 2>/dev/null || true
+		upgrade_end refused "fetch of $tag from origin failed (exit $code)"
+		return 0
+	fi
+	upgrade_step="verify"
+	if ! out=$("$APP/deploy/verify-release.sh" "$APP" "$ETC/release-signers" "$tag" "$ref" 2>&1); then
+		gitc update-ref -d "$ref" 2>/dev/null || true
+		upgrade_end refused "$out"
+		return 0
+	fi
+	new=$out
+
+	# A process of its own, so that any failed step stops the backup.
+	upgrade_step="backup"
+	if ! out=$("$0" backup) || ! backup=$(printf '%s\n' "$out" | sed -n 's/^backup: //p') ||
+		[ -z "$backup" ]; then
+		upgrade_end failed "backup failed; nothing changed"
+		return 0
+	fi
+	upgrade_step="checkout"
+	if ! gitc merge --ff-only --quiet "$new"; then
+		upgrade_end failed "the checkout did not move to $tag; nothing changed; backup $backup"
+		return 0
+	fi
+	gitc update-ref -d "$ref" 2>/dev/null || true
+	# The new image first: if it does not build, the checkout goes back and nothing else changed.
+	upgrade_step="image build"
+	AXR_REVISION=$new
+	if ! compose build app; then
+		gitc reset --quiet --keep "$old"
+		AXR_REVISION=$old
+		upgrade_end failed "the image of $tag did not build; back at $(echo "$old" | cut -c1-12), nothing else changed"
+		return 0
+	fi
+	# The new version's own install (migrations, units, the axr command), then its checks.
+	upgrade_step="install"
+	if ! "$APP/deploy/install.sh"; then
+		upgrade_end failed "install of $tag failed after the backup $backup: see journalctl -u axiomrivet-upgrade and docs/DEPLOY.md, Upgrade"
+		return 0
+	fi
+	upgrade_step="selftest"
+	if ! "$APP/deploy/selftest.sh"; then
+		upgrade_end failed "$tag installed but sudo axr selftest fails; backup $backup"
+		return 0
+	fi
+	upgrade_end succeeded "$tag installed and checked; backup $backup"
+}
+
 cmd_backup() {
 	local stamp dir
 	stamp=$(date -u +%Y%m%dT%H%M%SZ)
@@ -355,6 +483,11 @@ audit-verify) cmd_audit_verify ;;
 digest) cmd_digest "$@" ;;
 mail-events) cmd_mail_events ;;
 second-factor) cmd_second_factor "$@" ;;
+# An upgrade replaces this file: once the agent is done, nothing more of it is read.
+upgrade-agent)
+	cmd_upgrade_agent
+	exit $?
+	;;
 pnpm) in_app pnpm "$@" ;;
 selftest) "$APP/deploy/selftest.sh" ;;
 compose) compose "$@" ;;

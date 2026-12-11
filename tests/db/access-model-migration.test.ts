@@ -817,6 +817,10 @@ describe("the catalog (design test 2)", () => {
         "set_tender_model_setting",
         "subject_status",
         "tender_model_enabled",
+        // The update button: a deployment administrator's request, and the latest request's
+        // outcome for a deployment administrator only (docs/DEPLOY.md).
+        "request_upgrade",
+        "upgrade_status",
       ],
     };
     const exposed = sql(`select p.proname from pg_proc p join pg_namespace n

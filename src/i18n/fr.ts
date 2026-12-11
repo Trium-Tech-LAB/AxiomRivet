@@ -44,6 +44,35 @@ export const fr: Messages = {
       lean: "Vérificateur Lean",
       mail: "Courriel",
     },
+    updates: {
+      title: "Mises à jour",
+      running: "Version en service : {version}.",
+      off: "La recherche de mises à jour est coupée. L'exploitant l'active avec AXR_UPDATE_CHANNEL dans app.env (docs/DEPLOY.md, Updates from the status page).",
+      unreachable: "Le canal des mises à jour n'a pas répondu. Réessayez plus tard.",
+      upToDate: "C'est la dernière version annoncée ({version}).",
+      available: "La version {version} est disponible.",
+      notes: "Notes de version",
+      button: "Mettre à jour vers {version}",
+      confirm:
+        "Le serveur sauvegarde ses données, puis installe {version} et la contrôle. L'application est indisponible quelques minutes, et chaque personne connectée devra recharger la page.",
+      confirmButton: "Mettre à jour maintenant",
+      cancel: "Annuler",
+      signed:
+        "Le serveur n'installe une version que si son étiquette est signée par une clé que l'exploitant a installée dans /etc/axiomrivet/release-signers.",
+      requested:
+        "Mise à jour vers {version} demandée à {time} : le serveur la lance dans la minute.",
+      stale:
+        "Le serveur n'a pas lancé la mise à jour vers {version} demandée à {time}. Vérifiez que son agent tourne : sudo systemctl status axiomrivet-upgrade.timer.",
+      started: "Mise à jour vers {version} en cours depuis {time}.",
+      succeeded: "Version {version} installée à {time}.",
+      failed: "La mise à jour vers {version} a échoué à {time}.",
+      refused: "Le serveur a refusé la mise à jour vers {version} à {time}.",
+      errors: {
+        forbidden: "Seul un administrateur du déploiement peut mettre le serveur à jour.",
+        not_available: "Cette version n'est plus celle annoncée : rechargez la page.",
+        already_requested: "Une mise à jour est déjà demandée.",
+      },
+    },
   },
   language: {
     label: "Langue",

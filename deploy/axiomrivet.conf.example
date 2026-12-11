@@ -40,3 +40,9 @@ AXR_BACKUP_KEEP=14
 # window, in minutes, go in one e-mail; the timer runs every 5 minutes. "off" stops them.
 #AXR_MAIL_EVENTS=off
 #AXR_MAIL_WINDOW_MINUTES=15
+
+# The update button's agent (docs/DEPLOY.md, "Updates from the status page"): off unless "on".
+# On, root carries out an upgrade a deployment administrator requested on the status page, to a
+# release whose tag is signed by a key of /etc/axiomrivet/release-signers; run install.sh after a
+# change.
+#AXR_UPGRADE_AGENT=on

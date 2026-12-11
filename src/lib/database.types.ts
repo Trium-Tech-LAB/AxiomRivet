@@ -7089,6 +7089,40 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"upgrade_outcome": {
+                  Row: {
+                    "detail": string | null,"id": number,"recorded_at": string,"request_id": number,"state": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "detail"?: string | null,"id"?: never,"recorded_at"?: string,"request_id": number,"state": string
+                  }
+                  Update: {
+                    "detail"?: string | null,"id"?: never,"recorded_at"?: string,"request_id"?: number,"state"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "upgrade_outcome_request_id_fkey"
+      columns: ["request_id"]
+isOneToOne: false
+      referencedRelation: "upgrade_request"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"upgrade_request": {
+                  Row: {
+                    "id": number,"requested_at": string,"requested_by": string,"tag": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: never,"requested_at"?: string,"requested_by": string,"tag": string
+                  }
+                  Update: {
+                    "id"?: never,"requested_at"?: string,"requested_by"?: string,"tag"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"validation_decision": {
                   Row: {
                     "basis": string | null,"created_at": string,"decided_by": string,"decider_name": string,"id": string,"key": string,"kind": Database["public"]['Enums']["subject_kind"],"scope": string | null,"seq": number,"status": Database["public"]['Enums']["validation_status"],"version": number
@@ -9251,6 +9285,9 @@ isOneToOne: false
 "request_project_archive":
 { Args: { "p_project_id": string }; Returns: string
                            },
+"request_upgrade":
+{ Args: { "p_tag": string }; Returns: number
+                           },
 "require_aal2":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -9901,6 +9938,12 @@ isOneToOne: false
                            },
 "unlink_document_work_package":
 { Args: { "p_confirm_common"?: boolean,"p_document_id": string,"p_reason": string,"p_work_package_id": string }; Returns: string
+                           },
+"upgrade_request_open":
+{ Args: { "p_id": number }; Returns: boolean
+                           },
+"upgrade_status":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "upper_median":
 { Args: { "p_values": (number)[] }; Returns: number
