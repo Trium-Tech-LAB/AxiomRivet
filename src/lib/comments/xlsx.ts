@@ -1,5 +1,5 @@
 import ExcelJS from "exceljs";
-import { ImportError, requireZip, requireZipWithinLimits } from "../import-error";
+import { ImportError, requireZip, withOfficeFile } from "../import-error";
 import { cleanText } from "../text";
 import { parseSheetDate } from "./due";
 import { type CommentDraft, type Reconciliation, reconcile, type SkippedEntry } from "./types";
@@ -31,16 +31,25 @@ export type SheetPreview = {
 /** How many of the first rows with values a person may pick the header row from. */
 const HEADER_CANDIDATES = 15;
 
-export async function loadWorkbook(bytes: Uint8Array) {
+/**
+ * Reads a workbook into memory and hands it to `use`, holding its share of the memory cap
+ * (office-memory.ts) until `use` returns: a workbook never outlives the call, so that the cap
+ * counts every workbook held. Refused with `officeFileTooLarge` when it would expand beyond it.
+ */
+export async function withWorkbook<T>(
+  bytes: Uint8Array,
+  use: (workbook: ExcelJS.Workbook) => T | Promise<T>,
+): Promise<T> {
   requireZip(bytes);
-  requireZipWithinLimits(bytes);
-  const workbook = new ExcelJS.Workbook();
-  try {
-    await workbook.xlsx.load(bytes as unknown as ArrayBuffer);
-  } catch {
-    throw new ImportError("unsupportedFormat");
-  }
-  return workbook;
+  return withOfficeFile(bytes, async () => {
+    const workbook = new ExcelJS.Workbook();
+    try {
+      await workbook.xlsx.load(bytes as unknown as ArrayBuffer);
+    } catch {
+      throw new ImportError("unsupportedFormat");
+    }
+    return use(workbook);
+  });
 }
 
 type Cell = ExcelJS.Cell;
@@ -102,7 +111,10 @@ function columnsAt(sheet: ExcelJS.Worksheet, row: number): SheetColumn[] {
 }
 
 export async function previewSheets(bytes: Uint8Array): Promise<SheetPreview[]> {
-  const workbook = await loadWorkbook(bytes);
+  return withWorkbook(bytes, sheetPreviews);
+}
+
+function sheetPreviews(workbook: ExcelJS.Workbook): SheetPreview[] {
   return workbook.worksheets.map((sheet) => {
     const headerRow = headerRowOf(sheet);
     const rows: NonNullable<SheetPreview["rows"]> = [];
@@ -133,7 +145,15 @@ export async function parseReviewSheet(
   mapping: ColumnMapping,
   headerRow?: number | null,
 ): Promise<Reconciliation> {
-  const workbook = await loadWorkbook(bytes);
+  return withWorkbook(bytes, (workbook) => reviewSheet(workbook, sheetName, mapping, headerRow));
+}
+
+function reviewSheet(
+  workbook: ExcelJS.Workbook,
+  sheetName: string,
+  mapping: ColumnMapping,
+  headerRow?: number | null,
+): Reconciliation {
   const sheet = workbook.getWorksheet(sheetName);
   if (!sheet) throw new ImportError("unknownSheet");
   const comments: CommentDraft[] = [];

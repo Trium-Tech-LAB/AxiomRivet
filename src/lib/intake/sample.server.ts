@@ -3,13 +3,8 @@
 // by this module.
 import mammoth from "mammoth";
 import { getDocumentProxy } from "unpdf";
-import { cellText, loadWorkbook } from "../comments/xlsx";
-import {
-  ImportError,
-  type ImportErrorCode,
-  requireZipWithinLimits,
-  startsWith,
-} from "../import-error";
+import { cellText, withWorkbook } from "../comments/xlsx";
+import { ImportError, type ImportErrorCode, startsWith, withOfficeFile } from "../import-error";
 import { cleanText } from "../text";
 import { TEXT_SAMPLE_CHARS } from "./classify";
 
@@ -48,20 +43,22 @@ export async function readSample(path: string, bytes: Uint8Array): Promise<Readi
     if (!startsWith(bytes, ZIP)) return failed("unsupportedFormat");
     const ext = extension(path);
     if (ext === "docx") {
-      requireZipWithinLimits(bytes);
-      const { value } = await mammoth.extractRawText({ buffer: Buffer.from(bytes) });
+      const { value } = await withOfficeFile(bytes, () =>
+        mammoth.extractRawText({ buffer: Buffer.from(bytes) }),
+      );
       return { error: null, text: cleanText(value).slice(0, TEXT_SAMPLE_CHARS), sheets: null };
     }
     if (ext === "xlsx") {
-      const workbook = await loadWorkbook(bytes);
-      const sheets = workbook.worksheets.slice(0, SHEET_PREVIEW.sheets).map((sheet) => ({
-        name: sheet.name,
-        rows: Array.from({ length: Math.min(sheet.rowCount, SHEET_PREVIEW.rows) }, (_, r) =>
-          Array.from({ length: SHEET_PREVIEW.columns }, (_, c) =>
-            (cellText(sheet.getCell(r + 1, c + 1)) ?? "").slice(0, SHEET_PREVIEW.chars),
+      const sheets = await withWorkbook(bytes, (workbook) =>
+        workbook.worksheets.slice(0, SHEET_PREVIEW.sheets).map((sheet) => ({
+          name: sheet.name,
+          rows: Array.from({ length: Math.min(sheet.rowCount, SHEET_PREVIEW.rows) }, (_, r) =>
+            Array.from({ length: SHEET_PREVIEW.columns }, (_, c) =>
+              (cellText(sheet.getCell(r + 1, c + 1)) ?? "").slice(0, SHEET_PREVIEW.chars),
+            ),
           ),
-        ),
-      }));
+        })),
+      );
       const text = sheets
         .flatMap((s) => [s.name, ...s.rows.map((row) => row.filter(Boolean).join(" "))])
         .join("\n")

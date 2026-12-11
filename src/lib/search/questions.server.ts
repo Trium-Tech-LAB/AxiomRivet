@@ -183,9 +183,20 @@ export async function writeMissingQuestions(
   let todo: readonly string[];
   if (options.documentIds) todo = options.documentIds;
   else {
-    const docs = await db.rpc("reverse_question_documents", { p_prompt_version: version });
-    fail("documents", docs.error);
-    todo = (docs.data ?? []).filter((d) => d.to_write > 0).map((d) => d.document_id);
+    // Paged, and filtered before the page: the server answers at most 1000 rows at a time, and
+    // documents with no work left must not fill a page.
+    const ids: string[] = [];
+    for (let from = 0; ; from += 1000) {
+      const docs = await db
+        .rpc("reverse_question_documents", { p_prompt_version: version })
+        .gt("to_write", 0)
+        .order("document_id")
+        .range(from, from + 999);
+      fail("documents", docs.error);
+      ids.push(...(docs.data ?? []).map((d) => d.document_id));
+      if ((docs.data ?? []).length < 1000) break;
+    }
+    todo = ids;
   }
   if (todo.length === 0) return run;
   let model: QuestionModel;

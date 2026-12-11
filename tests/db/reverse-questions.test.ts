@@ -488,6 +488,33 @@ describe("questions per passage (R116)", () => {
     expect((await assistant([])).length).toBeGreaterThan(0);
     expect((await remark([])).length).toBeGreaterThan(1);
   });
+
+  it("lets a later prompt version's empty answer supersede the earlier questions", async () => {
+    // Runs last: the fan passage stops matching its question once version 2 answers nothing.
+    const query = `Quel ventilateur pour le b${A_GRAVE}timent nord ?`;
+    const found = async () =>
+      (
+        await searchCandidates(owner.db, projectId, query, null, { arms: ["reverse_questions"] })
+      ).candidates.map((c) => c.id);
+    expect(await found()).toContain(frag.fan);
+    await setArm(true);
+    const result = await writeMissingQuestions({
+      db: serviceClient(),
+      resolve: async () => stub((text) => (text === PASSAGES.fan ? [] : undefined)),
+      documentIds: [doc.fan],
+      version: 2,
+    });
+    expect(result).toMatchObject({ stopped: null });
+    expect(
+      must(
+        await serviceClient()
+          .from("reverse_question_none")
+          .select("prompt_version")
+          .eq("fragment_id", frag.fan),
+      ),
+    ).toEqual([{ prompt_version: 2 }]);
+    expect(await found()).not.toContain(frag.fan);
+  });
 });
 
 describe("the questions prompt", () => {

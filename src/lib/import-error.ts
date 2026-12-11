@@ -1,4 +1,5 @@
 import { unzipSync } from "fflate";
+import { MAX_OFFICE_ENTRIES, officeExpandedLimit, officeMemory } from "./office-memory";
 
 export type ImportErrorCode =
   | "pdfWithoutText"
@@ -11,10 +12,14 @@ export type ImportErrorCode =
   | "invalidBcf"
   | "unsafeArchive"
   | "archiveTooLarge"
+  | "officeFileTooLarge"
   | "archiveTooDeep"
   | "dropTooLarge";
 
-/** Caps on what a zip (BCF, .xlsx, .docx) may declare it expands to; the archive is untrusted. */
+/**
+ * Caps on what a BCF archive may declare it expands to; the archive is untrusted. An Office file
+ * (.xlsx, .docx) has its own cap, which follows the application's memory (office-memory.ts).
+ */
 export const ZIP_LIMITS = {
   maxEntries: 5000,
   maxEntryBytes: 20 * 1024 * 1024,
@@ -42,30 +47,35 @@ export function requireZip(bytes: Uint8Array) {
 }
 
 /**
- * Refuses a zip whose central directory declares more entries or bytes than ZIP_LIMITS. Nothing is
- * inflated: the filter rejects every entry, only the declared sizes are read. Used before a zip is
- * handed to a library that would inflate it (exceljs, mammoth).
+ * Refuses an Office file whose central directory declares more entries, or more expanded bytes in
+ * all, than the application's memory allows (office-memory.ts), and returns the declared expanded
+ * size. Nothing is inflated: the filter rejects every entry, only the declared sizes are read.
+ * Used before a zip is handed to a library that would inflate it (exceljs, mammoth).
  */
-export function requireZipWithinLimits(bytes: Uint8Array) {
+export function requireZipWithinLimits(bytes: Uint8Array): number {
+  const limit = officeExpandedLimit();
   let entries = 0;
   let declared = 0;
-  let tooLarge = false;
   try {
     unzipSync(bytes, {
       filter: (file) => {
         entries++;
         declared += file.originalSize;
-        if (
-          entries > ZIP_LIMITS.maxEntries ||
-          file.originalSize > ZIP_LIMITS.maxEntryBytes ||
-          declared > ZIP_LIMITS.maxTotalBytes
-        )
-          tooLarge = true;
         return false;
       },
     });
   } catch {
     throw new ImportError("unsupportedFormat");
   }
-  if (tooLarge) throw new ImportError("archiveTooLarge");
+  if (entries > MAX_OFFICE_ENTRIES || declared > limit) throw new ImportError("officeFileTooLarge");
+  return declared;
+}
+
+/**
+ * Checks an Office file against the caps, then runs `use`, which reads it into memory (exceljs,
+ * mammoth), while the file's share of the memory cap is held: a large file opened while others
+ * are held waits for them (office-memory.ts). What `use` loads must not outlive it.
+ */
+export function withOfficeFile<T>(bytes: Uint8Array, use: () => Promise<T>): Promise<T> {
+  return officeMemory.run(requireZipWithinLimits(bytes), use);
 }

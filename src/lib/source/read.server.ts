@@ -1,8 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import ExcelJS from "exceljs";
 import mammoth from "mammoth";
-import { cellText, loadWorkbook } from "../comments/xlsx";
+import { cellText, withWorkbook } from "../comments/xlsx";
 import type { Database } from "../database.types";
+import { withOfficeFile } from "../import-error";
 import { isStandardKind } from "../reference/kinds";
 import { readReferenceSettings } from "../reference/settings.server";
 import { browserUrl } from "../supabase-config";
@@ -158,7 +159,6 @@ function columnOf(cell: string | null) {
  * result the file stores, never a computed one.
  */
 async function sheetView(bytes: Uint8Array, target: Target, db: Db) {
-  const workbook = await loadWorkbook(bytes);
   let wanted = target.sheet;
   if (!wanted && target.documentId) {
     // A whole DPGF opens at its priced sheet, the one its fragments come from.
@@ -170,8 +170,13 @@ async function sheetView(bytes: Uint8Array, target: Target, db: Db) {
       .limit(1);
     wanted = data?.[0]?.sheet ?? null;
   }
-  const sheet = (wanted && workbook.getWorksheet(wanted)) || workbook.worksheets[0];
-  if (!sheet) return null;
+  return withWorkbook(bytes, (workbook) => {
+    const sheet = (wanted && workbook.getWorksheet(wanted)) || workbook.worksheets[0];
+    return sheet ? rowsAround(sheet, target) : null;
+  });
+}
+
+function rowsAround(sheet: ExcelJS.Worksheet, target: Target) {
   const firstRow = Math.max(1, (target.row ?? 1) - ROWS_AROUND);
   const lastRow = Math.min(sheet.rowCount, (target.row ?? 1) + ROWS_AROUND);
   const columns = Math.min(sheet.columnCount, MAX_COLUMNS);
@@ -231,7 +236,9 @@ export async function readSource(db: Db, source: Source): Promise<SourceView | n
       return view && { fileName, ...view };
     }
     if (ext === "docx") {
-      const { value } = await mammoth.extractRawText({ buffer: Buffer.from(bytes) });
+      const { value } = await withOfficeFile(bytes, () =>
+        mammoth.extractRawText({ buffer: Buffer.from(bytes) }),
+      );
       return { fileName, kind: "text", text: cleanText(value).slice(0, MAX_TEXT), passage: "" };
     }
   } catch {
