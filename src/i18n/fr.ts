@@ -3177,12 +3177,24 @@ export const fr: Messages = {
       },
       reverse_questions: {
         label: "Questions écrites pour chaque passage",
-        help: "Compare une recherche aux questions que le modèle a écrites pour chaque passage à l'import de son document.",
+        help: "Compare une recherche à de courtes questions que le modèle du déploiement a écrites pour chaque passage (jamais pour une norme importée). Activée, elle envoie une fois au modèle chaque passage de chaque document, puis ceux de chaque nouveau document après son import. Une question n'est jamais citée ni montrée comme source.",
       },
       reformulation: {
         label: "Questions reformulées",
         help: "Réécrit une question de l'assistant ou de l'écran de recherche en quelques variantes et cherche chacune.",
       },
+    },
+    questions: {
+      title: "Questions par passage",
+      intro:
+        "Le serveur écrit les questions en arrière-plan, quelques passages d'un même document par appel, dans la langue du document.",
+      counts:
+        "{done} passages traités sur {fragments} ; {toWrite} à écrire dans {documents} documents ; {failed} laissés de côté après deux réponses inutilisables.",
+      unread: "Les comptes n'ont pas pu être lus.",
+      run: "Écrire les questions manquantes",
+      started: "Écriture lancée en arrière-plan. Rechargez la page pour voir les comptes avancer.",
+      running: "Une écriture est en cours sur ce serveur.",
+      off: "Activez d'abord l'option et enregistrez-la.",
     },
     operatorName: "Votre nom, inscrit avec le changement",
     save: "Enregistrer les options",
@@ -3261,6 +3273,7 @@ export const fr: Messages = {
       datasheet_comparison: "Comparaison de fiches techniques",
       remark_sort: "Tri des remarques retournées",
       offer_item_proposal: "Hypothèses de l'offre proposées depuis le dossier d'offre",
+      reverse_question: "Questions écrites par passage pour la recherche",
     },
     apiKey: "Clé d'API",
     apiKeyHint:

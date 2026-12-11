@@ -310,6 +310,13 @@ function do1Expected(): Record<string, string[]> {
     "sampled_audit_stratum",
     "sampled_audit_verdict",
     // The operator's second-factor setting: no account reads the table (second_factor_required).
+    // R116: the questions per passage of the fragments it reads (none written here), and their
+    // calls, a deployment administrator's (reverse-questions.test.ts).
+    "reverse_question",
+    "reverse_question_call",
+    "reverse_question_call_end",
+    "reverse_question_call_fragment",
+    "reverse_question_none",
     // R115: the deployment's search switches, a deployment administrator's.
     "search_arm_setting",
     "second_factor_setting",

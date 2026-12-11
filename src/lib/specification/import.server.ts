@@ -7,6 +7,7 @@ import { startsWith } from "../import-error";
 import { importerOf } from "../imports/importer.server";
 import { searchMode } from "../search/config";
 import { indexDocument } from "../search/index.server";
+import { questionsAfterImport } from "../search/questions.server";
 import { cleanText } from "../text";
 import { type DpgfMapping, parseDpgf } from "./dpgf";
 import { detectLanguage } from "./language";
@@ -207,6 +208,8 @@ export async function importSpecificationFile(
       console.warn(`specification not indexed for the vector search: ${error.message}`),
     );
   }
+  // R116: the questions per passage, in the background, when the deployment switched them on.
+  await questionsAfterImport(supabase, imported.data);
   return {
     ok: true,
     documentId: imported.data,

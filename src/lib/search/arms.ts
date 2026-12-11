@@ -14,7 +14,7 @@ export const SEARCH_ARMS = [
 ] as const satisfies readonly SearchArm[];
 
 /** The arms built so far, in the order the settings screen lists them. */
-export const BUILT_ARMS: readonly SearchArm[] = ["glossary"];
+export const BUILT_ARMS: readonly SearchArm[] = ["glossary", "reverse_questions"];
 
 /** The arms a database search applies itself; the reformulation runs on the server (R117). */
 export const databaseArms = (arms: readonly SearchArm[]): SearchArm[] =>

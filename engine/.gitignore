@@ -1,1 +1,3 @@
 target/
+# Also a link named target (a worktree pointing at another build).
+/target

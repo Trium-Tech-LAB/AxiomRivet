@@ -150,6 +150,16 @@ question; each is off after an install or an upgrade, each change is a row of th
 and none is turned on by default until the measurement of 1.11 (R118) shows a gain. The trade
 glossary (R115) makes no model call and sends nothing: it adds to a query the equivalents of its
 terms (an abbreviation and its words), from a list of generic trade terms the administrator edits.
+The questions per passage (R116) do send text to the model: once switched on, the server sends
+every passage of every document of every project to the provider configured for the task
+`reverse_question` (a few passages of one document per call, standards imported under R17
+never), then each new document's passages after its import, and asks for short questions each
+passage answers. That is once per prompt version and document language, plus at most two retries
+of a passage whose answer could not be used; each call counts toward the monthly cap. The
+questions stay in the database, are read only through their passage's access rules, and are never
+cited or shown as a source. Switching the option off stops the runs at their next call and the
+searches stop reading the questions; the questions written stay, and `pnpm search:questions` (or
+the button of the settings screen) writes the missing ones once it is on again.
 
 Safe default: no LLM key at all. The tool then refuses to assess (`NoProviderError`) rather than
 send anything; `LLM_PROVIDER=simulated` gives a deterministic stand-in for a trial with fabricated

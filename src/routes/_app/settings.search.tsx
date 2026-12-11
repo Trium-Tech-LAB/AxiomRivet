@@ -11,6 +11,7 @@ import {
   getSearchSettings,
   retireGlossaryTerm,
   setSearchArm,
+  startQuestionRun,
 } from "@/lib/search/settings";
 
 export const Route = createFileRoute("/_app/settings/search")({
@@ -34,6 +35,7 @@ function SearchSettingsPage() {
       {loaded.ok ? (
         <>
           <ArmsForm loaded={loaded} />
+          <Questions loaded={loaded} />
           <Glossary loaded={loaded} />
         </>
       ) : (
@@ -123,6 +125,69 @@ function ArmsForm({ loaded }: { loaded: Loaded }) {
         </Button>
       </div>
     </form>
+  );
+}
+
+/** R116: how far the questions per passage are written, and a run started by hand. */
+function Questions({ loaded }: { loaded: Loaded }) {
+  const t = useT();
+  const router = useRouter();
+  const hydrated = useHydrated();
+  const start = useServerFn(startQuestionRun);
+  const [pending, setPending] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome>(null);
+  const counts = loaded.questions.counts;
+
+  async function onRun() {
+    setPending(true);
+    setOutcome(null);
+    try {
+      const result = await start();
+      if (result.ok) setOutcome({ ok: true, text: t("searchSettings.questions.started") });
+      else
+        setOutcome({
+          ok: false,
+          text:
+            result.error === "off"
+              ? t("searchSettings.questions.off")
+              : t("searchSettings.errors.forbidden"),
+        });
+      await router.invalidate();
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <section
+      className="flex flex-col gap-3 rounded-md border p-4"
+      aria-labelledby="questions-title"
+    >
+      <h2 id="questions-title" className="text-lg font-semibold">
+        {t("searchSettings.questions.title")}
+      </h2>
+      <p className="text-sm text-muted-foreground">{t("searchSettings.questions.intro")}</p>
+      <p className="text-sm">
+        {counts
+          ? t("searchSettings.questions.counts", {
+              done: counts.written,
+              fragments: counts.fragments,
+              toWrite: counts.to_write,
+              documents: counts.documents,
+              failed: counts.failed,
+            })
+          : t("searchSettings.questions.unread")}
+      </p>
+      {loaded.questions.running && (
+        <p className="text-sm text-muted-foreground">{t("searchSettings.questions.running")}</p>
+      )}
+      <Status outcome={outcome} />
+      <div>
+        <Button type="button" onClick={onRun} disabled={pending || !hydrated}>
+          {t("searchSettings.questions.run")}
+        </Button>
+      </div>
+    </section>
   );
 }
 

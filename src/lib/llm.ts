@@ -18,6 +18,7 @@ import { simulatedInterfaces } from "./interfaces/simulated";
 import { simulatedSorts } from "./register/sort-simulated";
 import { simulatedRequirement } from "./requirements/simulated";
 import { COMPARATORS, PROPOSED_QUANTITY_KINDS } from "./requirements/values";
+import { simulatedQuestions } from "./search/questions-simulated";
 import { simulatedOfferItems } from "./tender/items-simulated";
 import { TENDER_ITEM_KINDS } from "./tender/kinds";
 
@@ -144,6 +145,9 @@ function tokenUsage(input: unknown, output: unknown): { usage: TokenUsage } | un
 
 /** Thrown when the model declines or its output cannot be used; the comment stays unassessed. */
 export class LlmError extends Error {}
+
+/** The provider refused the request itself (400, 413): a fault of the request, not of an answer. */
+export class LlmRejectedError extends LlmError {}
 
 /** Per call. Thinking is adaptive on current models and counts against this cap. */
 const MAX_TOKENS = 16000;
@@ -329,6 +333,39 @@ export interface OfferItemModel {
   proposeOfferItems(prompt: Prompt, fragment: CandidateFragment): Promise<OfferItemsAnswer>;
 }
 
+/**
+ * R116: the questions one bounded call writes for a batch of passages of one document, each
+ * passage named by its index in the list the prompt gives, never by an identifier. The database
+ * keeps at most 5 one-line questions of up to 200 characters per passage and drops the rest, so
+ * the schema only bounds the size of the answer. A question is never cited and never shown as a
+ * source. Strict: a key the schema does not name refuses the whole answer.
+ */
+export const reverseQuestionsSchema = z
+  .object({
+    items: z
+      .array(
+        z
+          .object({
+            index: z.number().int(),
+            questions: z.array(z.string().max(400)).max(10),
+          })
+          .strict(),
+      )
+      .max(20),
+  })
+  .strict();
+export type ReverseQuestionsProposal = z.infer<typeof reverseQuestionsSchema>;
+export type ReverseQuestionsAnswer = ReverseQuestionsProposal & { usage?: TokenUsage };
+
+/** A passage as the questions prompt lists it. */
+export type QuestionPassage = { index: number; text: string };
+
+/** What the questions per passage need from a model (R116). */
+export interface QuestionModel {
+  readonly model: string;
+  writeQuestions(prompt: Prompt, passages: QuestionPassage[]): Promise<ReverseQuestionsAnswer>;
+}
+
 export interface ClassificationModel {
   readonly model: string;
   classifyPiece(prompt: Prompt): Promise<PieceClassification & { usage?: TokenUsage }>;
@@ -343,7 +380,8 @@ export type ModelClient = AssessmentModel &
   InventoryModel &
   AssistantModel &
   SortModel &
-  OfferItemModel & {
+  OfferItemModel &
+  QuestionModel & {
     /** One minimal call; resolves when the provider answered, never returns its content. */
     ping(): Promise<void>;
   };
@@ -410,6 +448,10 @@ export class AnthropicModel implements ModelClient {
     return this.call(prompt, offerItemsSchema);
   }
 
+  async writeQuestions(prompt: Prompt): Promise<ReverseQuestionsAnswer> {
+    return this.call(prompt, reverseQuestionsSchema);
+  }
+
   private async call<T extends z.ZodType>(
     prompt: Prompt,
     schema: T,
@@ -430,7 +472,7 @@ export class AnthropicModel implements ModelClient {
         error instanceof Anthropic.BadRequestError ||
         (error instanceof Anthropic.APIError && error.status === 413)
       )
-        throw new LlmError(`request rejected (${error.status})`);
+        throw new LlmRejectedError(`request rejected (${error.status})`);
       throw error;
     }
     if (response.stop_reason === "refusal") throw new LlmError("model refusal");
@@ -510,6 +552,14 @@ export class SimulatedModel implements ModelClient {
     fragment: CandidateFragment,
   ): Promise<OfferItemsProposal> {
     return simulatedOfferItems(fragment.text);
+  }
+
+  /** One question from each passage's opening words: it measures the pipeline, not a model. */
+  async writeQuestions(
+    _prompt: Prompt,
+    passages: QuestionPassage[],
+  ): Promise<ReverseQuestionsProposal> {
+    return simulatedQuestions(passages);
   }
 
   /** Never claims a kind: what the rules leave open stays open, and is listed as unclassified. */
@@ -661,6 +711,13 @@ export class MeteredModel implements ModelClient {
     return this.inner.proposeOfferItems(...args);
   }
 
+  async writeQuestions(
+    ...args: Parameters<ModelClient["writeQuestions"]>
+  ): Promise<ReverseQuestionsAnswer> {
+    await this.before();
+    return this.inner.writeQuestions(...args);
+  }
+
   async ping(): Promise<void> {
     await this.before();
     return this.inner.ping();
@@ -713,13 +770,14 @@ export const LLM_TASKS = [
   "assistant",
   "sort",
   "offer_item",
+  "reverse_question",
 ] as const;
 export type LlmTask = (typeof LLM_TASKS)[number];
 export type TaskEfforts = Partial<Record<LlmTask, ReasoningEffort>>;
 
 /**
  * LLM_EFFORT for every task, LLM_EFFORT_ASSESSMENT (_REQUIREMENT, _CLASSIFICATION, _DATASHEET,
- * _INVENTORY, _INTERFACE, _ASSISTANT, _SORT, _OFFER_ITEM) for
+ * _INVENTORY, _INTERFACE, _ASSISTANT, _SORT, _OFFER_ITEM, _REVERSE_QUESTION) for
  * one.
  * Unset: no effort is sent and the provider's default applies. A value outside the list stops
  * the run instead of being dropped silently.
@@ -867,6 +925,15 @@ export class OpenAiCompatibleModel implements ModelClient {
     return this.call(prompt, offerItemsSchema, schemaInstruction(offerItemsSchema), "offer_item");
   }
 
+  async writeQuestions(prompt: Prompt): Promise<ReverseQuestionsAnswer> {
+    return this.call(
+      prompt,
+      reverseQuestionsSchema,
+      schemaInstruction(reverseQuestionsSchema),
+      "reverse_question",
+    );
+  }
+
   private async call<T extends z.ZodType>(
     prompt: Prompt,
     schema: T,
@@ -891,7 +958,7 @@ export class OpenAiCompatibleModel implements ModelClient {
     // A request the API refuses (400, 413) concerns this comment only; any other failure
     // (authentication, permission, unknown route) concerns the whole run.
     if (response.status === 400 || response.status === 413)
-      throw new LlmError(`request rejected (${response.status})`);
+      throw new LlmRejectedError(`request rejected (${response.status})`);
     if (!response.ok) throw new Error(`LLM provider error (${response.status})`);
     let completion: ChatCompletion;
     try {

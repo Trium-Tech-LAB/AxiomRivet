@@ -1826,6 +1826,12 @@ export const LEFT_OUT: Record<string, LeftOutReason> = {
   note_carry_setting: "deployment",
   person_preference: "deployment",
   reference_setting: "deployment",
+  // R116: questions written per passage, derived from the fragments and written again on demand.
+  reverse_question: "derivedIndex",
+  reverse_question_call: "derivedIndex",
+  reverse_question_call_end: "derivedIndex",
+  reverse_question_call_fragment: "derivedIndex",
+  reverse_question_none: "derivedIndex",
   remark_theme: "deployment",
   remark_theme_name: "deployment",
   search_arm_setting: "deployment",
