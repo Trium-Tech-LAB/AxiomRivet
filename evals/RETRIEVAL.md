@@ -95,6 +95,14 @@ to 3.4 for its arm):
   eight sent. A term found only inside a tag (a hyphen after a letter, a digit after it: CTA-01,
   VMC-R1, EI-120) is no longer expanded. After the change: F1 62/63 for `glossary` and for
   `glossary,reverse_questions`, every other gate unchanged; remark bench 11/17 for each arm.
+- **Ties at the limit** (migration `20270211100500_search_ties.sql`). A remark's candidates broke
+  ties between equal ranks by the document's id, a random uuid, and the fusion of lists by the
+  fragment's id. Two builds of the same fabricated project, as the honest and obedient indexes
+  are, then kept different passages at the limit: the first search layer, run on two machines with
+  the same frozen files, gave different counts, and each saw one victim "displaced" (G034 on one,
+  G013 on the other) that the other did not. Ties now go to the earlier imported document, and
+  the fusion keeps the id seen first. After the change `none` is unchanged (R43 62/63, remark
+  bench 11/17) and three builds of the bench send the same passages.
 
 ### 3.2 Remark assessment bench (regression)
 
