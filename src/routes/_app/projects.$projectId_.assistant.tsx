@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { type MessageKey, useLocale, useT } from "@/i18n";
+import { type MessageKey, useDateFormat, useLocale, useT } from "@/i18n";
 import {
   ASSISTANT_PIECE_KINDS,
   type AskError,
@@ -25,6 +25,7 @@ import {
   MAX_QUESTION_CHARS,
   type StoredCitation,
 } from "@/lib/assistant/values";
+import type { CallCapUsage } from "@/lib/llm";
 import { askOfferFn, getOfferAssistant, type OfferAskError } from "@/lib/tender/offer-assistant";
 import { selectClass } from "@/lib/utils";
 
@@ -75,6 +76,7 @@ function QuestionForm({ data }: { data: Screen }) {
   const hydrated = useHydrated();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<AskError | OfferAskError | null>(null);
+  const [usage, setUsage] = useState<CallCapUsage | null>(null);
   return (
     <form
       className="flex flex-col gap-3"
@@ -89,6 +91,7 @@ function QuestionForm({ data }: { data: Screen }) {
         if (box instanceof HTMLInputElement) box.checked = false;
         setPending(true);
         setError(null);
+        setUsage(null);
         try {
           const result = await (withOffer ? askOffer : ask)({
             data: {
@@ -100,8 +103,10 @@ function QuestionForm({ data }: { data: Screen }) {
               workPackageId: value("wp"),
             },
           });
-          if (!result.ok) setError(result.error);
-          else await router.invalidate();
+          if (!result.ok) {
+            setError(result.error);
+            setUsage("usage" in result ? (result.usage ?? null) : null);
+          } else await router.invalidate();
         } finally {
           setPending(false);
         }
@@ -171,13 +176,32 @@ function QuestionForm({ data }: { data: Screen }) {
       </div>
       {error && (
         <p role="alert" className="text-sm text-destructive">
-          {error === "settingOff"
-            ? t("tender.offerAssistant.errors.settingOff")
-            : t(`assistant.errors.${error}`)}
+          {error === "settingOff" ? (
+            t("tender.offerAssistant.errors.settingOff")
+          ) : error === "callCap" ? (
+            <CallCapMessage usage={usage} />
+          ) : (
+            t(`assistant.errors.${error}`)
+          )}
         </p>
       )}
     </form>
   );
+}
+
+/**
+ * The cap counts every call of the deployment, not the questions counted beside the button: the
+ * message says so, with the count and the day it starts again when the database gave them.
+ */
+function CallCapMessage({ usage }: { usage: CallCapUsage | null }) {
+  const t = useT();
+  const day = useDateFormat({ dateStyle: "long" });
+  if (!usage) return t("assistant.errors.callCap");
+  return t("assistant.errors.callCapUsage", {
+    used: usage.used,
+    cap: usage.cap,
+    date: day.format(new Date(`${usage.resetsOn}T00:00:00Z`)),
+  });
 }
 
 function PresetForm({ data }: { data: Screen }) {
@@ -447,9 +471,10 @@ function Citation({ citation: c, data }: { citation: StoredCitation; data: Scree
   const date = useDate();
   const open = useOpenSource();
   return (
+    // A pastel background sets the quoted source apart from the answer's own sentences.
     <button
       type="button"
-      className="flex items-start gap-2 rounded-md border-l-2 px-3 py-1 text-left hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring"
+      className="flex items-start gap-2 rounded-md border-l-4 border-sky-400 bg-sky-50 px-3 py-2 text-left hover:bg-sky-100 focus-visible:outline-2 focus-visible:outline-ring dark:border-sky-600 dark:bg-sky-950/40 dark:hover:bg-sky-950/70"
       onClick={() => open({ fragmentId: c.fragment_id, passage: c.passage })}
       aria-label={t("assistant.openSource")}
     >

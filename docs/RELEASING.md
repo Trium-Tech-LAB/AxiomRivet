@@ -13,8 +13,11 @@ criteria and its gate, if it has one, has run ([BUILD-STATUS.md](BUILD-STATUS.md
    server (`deploy/install.sh --demo`, then `sudo axr selftest`), and the upgrade from the
    previous release on a copy of a server that runs it.
 3. The pull request is merged into `main` with the maintainer's OK (`CLAUDE.md`).
-4. The maintainer tags the merge commit: `git tag -a v1.0.0 -m "AxiomRivet 1.0.0"`, then pushes
-   the tag. A tag is never moved; a fix is a new release (`1.0.1`).
+4. The maintainer tags the merge commit with a signed tag, made with a key of
+   `deploy/release-signers`: `git tag -s v1.0.0 -m "AxiomRivet 1.0.0"`, then pushes the tag and
+   publishes the GitHub release of that tag with its notes (the project's site announces the
+   latest release to the servers). A tag is never moved; a fix is a new release (`1.0.1`). A tag
+   made on GitHub's release page is not signed, and every server's update agent refuses it.
 
 The application shows its version and commit on the status page and in `sudo axr status`.
 

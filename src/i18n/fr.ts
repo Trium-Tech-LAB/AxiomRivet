@@ -1067,7 +1067,8 @@ export const fr: Messages = {
       done: "{proposed} propositions sur {examined} passages lus, {refused} refusés, {remaining} restant à lire.",
       noProvider:
         "Aucun modèle n'est configuré : un administrateur le règle dans les réglages du modèle.",
-      callCap: "Le plafond mensuel d'appels est atteint.",
+      callCap:
+        "Le plafond mensuel d'appels au modèle du serveur est atteint : il compte tous les appels de tous les projets, comptes et fonctions, pas seulement les vôtres. Plus aucun appel n'est fait ce mois-ci. Un administrateur du serveur peut relever ou retirer ce plafond dans Réglages du modèle.",
     },
     matrix: {
       heading: "Vos lots face aux autres",
@@ -1506,7 +1507,7 @@ export const fr: Messages = {
       noProvider:
         "Aucun modèle de langage n'est configuré. Un administrateur du déploiement peut en définir un dans les réglages du modèle, ou renseignez ANTHROPIC_API_KEY et LLM_MODEL (ou LLM_PROVIDER=simulated pour une démonstration), puis redémarrez.",
       callCap:
-        "Le plafond mensuel d'appels au modèle est atteint : plus aucun appel ce mois-ci. Un administrateur du déploiement peut le relever dans les réglages du modèle.",
+        "Le plafond mensuel d'appels au modèle du serveur est atteint : il compte tous les appels de tous les projets, comptes et fonctions, pas seulement les vôtres. Plus aucun appel n'est fait ce mois-ci. Un administrateur du serveur peut relever ou retirer ce plafond dans Réglages du modèle.",
       actionFailed: "L'action a échoué. Rien n'a été enregistré ; réessayez.",
       verdictWord:
         "Non validée : la réponse énonce un verdict (relevé : {words}). L'outil signale des écarts et ne certifie rien, il n'écrit donc pas ce mot dans une réponse. Reformulez-la (dites ce qui a été vérifié et sur quel passage), puis validez.",
@@ -2176,7 +2177,7 @@ export const fr: Messages = {
       "{proposed} proposées, {examined} passages examinés, {refused} refusées, {remaining} passages restants.",
     noProvider: "Aucun modèle de langage n'est configuré : impossible de proposer des exigences.",
     callCap:
-      "Le plafond mensuel d'appels au modèle est atteint : impossible de proposer des exigences ce mois-ci.",
+      "Le plafond mensuel d'appels au modèle du serveur est atteint : il compte tous les appels de tous les projets, comptes et fonctions, pas seulement les vôtres. Plus aucun appel n'est fait ce mois-ci. Un administrateur du serveur peut relever ou retirer ce plafond dans Réglages du modèle.",
     counts: {
       proposed: "Proposées",
       validated: "Validées",
@@ -3183,7 +3184,7 @@ export const fr: Messages = {
       "LLM_SETTINGS_KEY n'est pas défini sur le serveur : aucune clé ne peut être enregistrée, car elle est chiffrée avec. Donnez-lui 32 octets aléatoires en base64, puis redémarrez le serveur.",
     cap: "Plafond mensuel d'appels (facultatif)",
     capHint:
-      "Une fois le plafond atteint dans le mois civil (UTC), les appels suivants sont refusés.",
+      "Un nombre d'appels, pas un montant d'argent. Il compte tous les appels de ce serveur : chaque pièce importée classée, chaque réponse proposée, chaque fiche technique comparée, chaque question à l'assistant, chaque test de connexion, dans tous les projets et tous les comptes. Une fois atteint dans le mois civil (UTC), tout nouvel appel est refusé, sur tous les écrans. Laissez vide pour ne fixer aucun plafond.",
     save: "Enregistrer",
     saved: "Réglages enregistrés. Le prochain appel au modèle les utilise.",
     useEnvironment: "Utiliser les variables d'environnement",
@@ -3191,6 +3192,8 @@ export const fr: Messages = {
     callLine: "{task} : {count}",
     capLine: "Plafond : {cap} appels au total",
     noCap: "Aucun plafond",
+    capReached:
+      "Plafond atteint : {total} appels sur {cap} ce mois-ci. Tous les appels au modèle de ce serveur sont refusés jusqu'au {date}, sauf si vous relevez ou retirez le plafond ci-dessus.",
     test: "Tester la connexion",
     testing: "Test en cours…",
     testTask: "Tâche à tester",
@@ -4738,7 +4741,8 @@ export const fr: Messages = {
       forbidden: "Votre rôle ne le permet pas.",
       notValidated: "L'exigence n'est plus validée.",
       noProvider: "Aucun modèle n'est configuré.",
-      callCap: "Le plafond mensuel d'appels au modèle est atteint.",
+      callCap:
+        "Le plafond mensuel d'appels au modèle du serveur est atteint : il compte tous les appels de tous les projets, comptes et fonctions, pas seulement les vôtres. Plus aucun appel n'est fait ce mois-ci. Un administrateur du serveur peut relever ou retirer ce plafond dans Réglages du modèle.",
       invalid: "Refusé.",
     },
   },
@@ -6075,7 +6079,8 @@ export const fr: Messages = {
         "Seule une personne de notre partie avec un rôle de producteur ou de vérificateur fait cela.",
       invalid: "Refusé.",
       noProvider: "Aucun fournisseur de modèle n'est configuré.",
-      callCap: "Le plafond mensuel d'appels au modèle est atteint.",
+      callCap:
+        "Le plafond mensuel d'appels au modèle du serveur est atteint : il compte tous les appels de tous les projets, comptes et fonctions, pas seulement les vôtres. Plus aucun appel n'est fait ce mois-ci. Un administrateur du serveur peut relever ou retirer ce plafond dans Réglages du modèle.",
       ambiguous: "Refusé : ce nombre peut se lire de deux façons. Choisissez d'abord sa valeur.",
     },
     ambiguous:
@@ -6221,7 +6226,10 @@ export const fr: Messages = {
     openSource: "Ouvrir la source",
     errors: {
       noProvider: "Aucun fournisseur de modèle n'est configuré.",
-      callCap: "Le plafond mensuel d'appels au modèle est atteint.",
+      callCap:
+        "Le plafond mensuel d'appels au modèle du serveur est atteint. Il compte tous les appels du serveur (tous projets, tous comptes et toutes fonctions : classement des pièces importées, réponses proposées, fiches techniques…), pas seulement vos questions. Rien n'a été envoyé. Un administrateur du serveur peut relever ou retirer ce plafond dans Réglages du modèle.",
+      callCapUsage:
+        "Le plafond mensuel d'appels au modèle du serveur est atteint : {used} appels sur {cap} ce mois-ci. Ce compte réunit tous les appels du serveur (tous projets, tous comptes et toutes fonctions : classement des pièces importées, réponses proposées, fiches techniques…), pas seulement vos questions. Rien n'a été envoyé. Le compteur repart de zéro le {date} ; d'ici là, un administrateur du serveur peut relever ou retirer ce plafond dans Réglages du modèle.",
       forbidden: "Vous ne pouvez pas poser de question sur ce projet.",
     },
     preset: {
@@ -6995,7 +7003,7 @@ export const fr: Messages = {
         notLinked: "Liez d'abord le devis à une ligne de la liste de matériel.",
         linesChanged:
           "Les lignes reliées au devis ont changé pendant la comparaison : rien n'est enregistré. Comparez à nouveau.",
-        cap: "Le plafond mensuel d'appels au modèle est atteint : rien n'a été envoyé.",
+        cap: "Le plafond mensuel d'appels au modèle du serveur est atteint : il compte tous les appels de tous les projets, comptes et fonctions, pas seulement les vôtres. Plus aucun appel n'est fait ce mois-ci. Un administrateur du serveur peut relever ou retirer ce plafond dans Réglages du modèle.",
         modelError:
           "Le modèle n'a pas répondu : le devis garde sa comparaison précédente. Réessayez plus tard.",
       },
