@@ -153,7 +153,8 @@ begin
   from (
     select s.seq, s.created_at as saved_at, s.host, s.port, s.from_address,
       u.email as saved_by,
-      s.password_fingerprint is distinct from lag(s.password_fingerprint)
+      -- A return to the environment carries no password: it changes none.
+      s.host is not null and s.password_fingerprint is distinct from lag(s.password_fingerprint)
         over (order by s.seq) as password_changed
     from public.mail_settings s
     left join auth.users u on u.id = s.created_by

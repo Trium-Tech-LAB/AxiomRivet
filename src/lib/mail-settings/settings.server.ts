@@ -65,7 +65,8 @@ export type MailSettingsError =
   | "noSettingsKey"
   | "reenterPassword"
   | "tooManyTests"
-  | "environmentOff";
+  | "environmentOff"
+  | "passwordNeedsUsername";
 
 /** What a refused connection or send says: a class, the SMTP reply code, never its text. */
 export type MailFailure = {
@@ -119,7 +120,11 @@ export async function readMailSettings(
       password_changed: boolean;
     }[];
   };
-  const inForce = await resolveMail(service, env);
+  // Settings that cannot be read are shown as sending nothing, not as an error page.
+  const inForce = await resolveMail(service, env).catch((cause: unknown) => {
+    console.error("e-mail settings not read:", (cause as Error).message);
+    return { source: "none" as const, problem: null };
+  });
   return {
     ok: true,
     settings: {
@@ -163,6 +168,8 @@ async function formSettings(
   const host = input.host.trim().toLowerCase();
   const username = input.username?.trim() || null;
   if (input.security === "none" && !LOOPBACK.has(host)) return failure("invalid");
+  // A password logs in with a user name: typed alone, it would be dropped without a word.
+  if (!username && password.action === "replace") return failure("passwordNeedsUsername");
   let clear: string | null = null;
   if (username && password.action === "replace") clear = password.value;
   if (username && password.action === "keep") {

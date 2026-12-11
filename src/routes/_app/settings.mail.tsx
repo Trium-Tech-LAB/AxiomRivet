@@ -193,129 +193,131 @@ function SettingsForm({ settings }: { settings: MailSettingsView }) {
           )}
         </fieldset>
 
-        {mode === "screen" && (
-          <>
-            <div className="grid gap-4 sm:grid-cols-[1fr_7rem]">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="host">{t("mailSettings.host")}</Label>
-                <Input
-                  id="host"
-                  name="host"
-                  required
-                  maxLength={253}
-                  autoComplete="off"
-                  defaultValue={settings.host ?? ""}
-                  aria-describedby="host-hint"
-                />
-                <p id="host-hint" className="text-xs text-muted-foreground">
-                  {t("mailSettings.hostHint")}
-                </p>
-              </div>
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="port">{t("mailSettings.port")}</Label>
-                <Input
-                  id="port"
-                  name="port"
-                  type="number"
-                  required
-                  min={1}
-                  max={65_535}
-                  step={1}
-                  value={port}
-                  onChange={(event) => setPort(event.target.value)}
-                />
-              </div>
-            </div>
-
+        {/* Kept mounted while the file is chosen, so that switching back loses nothing typed;
+            disabled, it is neither checked by the browser nor sent. */}
+        <fieldset
+          disabled={mode !== "screen"}
+          hidden={mode !== "screen"}
+          className={mode === "screen" ? "flex flex-col gap-4" : "hidden"}
+        >
+          <div className="grid gap-4 sm:grid-cols-[1fr_7rem]">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="security">{t("mailSettings.security")}</Label>
-              <select
-                id="security"
-                name="security"
-                className="w-fit rounded-md border bg-background px-2 py-1 text-sm"
-                value={security}
-                onChange={(event) => {
-                  const next = event.target.value as MailSecurity;
-                  // The usual port follows the encryption, unless one was typed.
-                  if (Object.values(DEFAULT_PORT).includes(Number(port)))
-                    setPort(String(DEFAULT_PORT[next]));
-                  setSecurity(next);
-                }}
-              >
-                {MAIL_SECURITIES.map((option) => (
-                  <option key={option} value={option}>
-                    {t(`mailSettings.securities.${option}`)}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="username">{t("mailSettings.username")}</Label>
+              <Label htmlFor="host">{t("mailSettings.host")}</Label>
               <Input
-                id="username"
-                name="username"
-                maxLength={320}
-                autoComplete="off"
-                defaultValue={settings.username ?? ""}
-              />
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="password">{t("mailSettings.password")}</Label>
-              <p className="text-sm" data-testid="password-state">
-                {t(
-                  settings.passwordSet ? "mailSettings.passwordSet" : "mailSettings.passwordNotSet",
-                )}
-              </p>
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="new-password"
-                maxLength={1000}
-                disabled={!settings.canStorePassword}
-                aria-describedby="password-hint"
-              />
-              <p id="password-hint" className="text-xs text-muted-foreground">
-                {t("mailSettings.passwordHint")}
-              </p>
-              {settings.passwordSet && (
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" name="removePassword" />
-                  {t("mailSettings.removePassword")}
-                </label>
-              )}
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="fromAddress">{t("mailSettings.fromAddress")}</Label>
-              <Input
-                id="fromAddress"
-                name="fromAddress"
-                type="email"
+                id="host"
+                name="host"
                 required
-                maxLength={320}
-                defaultValue={settings.fromAddress ?? ""}
-                aria-describedby="fromAddress-hint"
+                maxLength={253}
+                autoComplete="off"
+                defaultValue={settings.host ?? ""}
+                aria-describedby="host-hint"
               />
-              <p id="fromAddress-hint" className="text-xs text-muted-foreground">
-                {t("mailSettings.fromAddressHint")}
+              <p id="host-hint" className="text-xs text-muted-foreground">
+                {t("mailSettings.hostHint")}
               </p>
             </div>
-
             <div className="flex flex-col gap-2">
-              <Label htmlFor="fromName">{t("mailSettings.fromName")}</Label>
+              <Label htmlFor="port">{t("mailSettings.port")}</Label>
               <Input
-                id="fromName"
-                name="fromName"
-                maxLength={100}
-                pattern={'[^<>"]*'}
-                defaultValue={settings.fromName ?? ""}
+                id="port"
+                name="port"
+                type="number"
+                required
+                min={1}
+                max={65_535}
+                step={1}
+                value={port}
+                onChange={(event) => setPort(event.target.value)}
               />
             </div>
-          </>
-        )}
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="security">{t("mailSettings.security")}</Label>
+            <select
+              id="security"
+              name="security"
+              className="w-fit rounded-md border bg-background px-2 py-1 text-sm"
+              value={security}
+              onChange={(event) => {
+                const next = event.target.value as MailSecurity;
+                // The usual port follows the encryption, unless one was typed.
+                if (Object.values(DEFAULT_PORT).includes(Number(port)))
+                  setPort(String(DEFAULT_PORT[next]));
+                setSecurity(next);
+              }}
+            >
+              {MAIL_SECURITIES.map((option) => (
+                <option key={option} value={option}>
+                  {t(`mailSettings.securities.${option}`)}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="username">{t("mailSettings.username")}</Label>
+            <Input
+              id="username"
+              name="username"
+              maxLength={320}
+              autoComplete="off"
+              defaultValue={settings.username ?? ""}
+            />
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="password">{t("mailSettings.password")}</Label>
+            <p className="text-sm" data-testid="password-state">
+              {t(settings.passwordSet ? "mailSettings.passwordSet" : "mailSettings.passwordNotSet")}
+            </p>
+            <Input
+              id="password"
+              name="password"
+              type="password"
+              autoComplete="new-password"
+              maxLength={1000}
+              disabled={!settings.canStorePassword}
+              aria-describedby="password-hint"
+            />
+            <p id="password-hint" className="text-xs text-muted-foreground">
+              {t("mailSettings.passwordHint")}
+            </p>
+            {settings.passwordSet && (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="removePassword" />
+                {t("mailSettings.removePassword")}
+              </label>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="fromAddress">{t("mailSettings.fromAddress")}</Label>
+            <Input
+              id="fromAddress"
+              name="fromAddress"
+              type="email"
+              required
+              maxLength={320}
+              defaultValue={settings.fromAddress ?? ""}
+              aria-describedby="fromAddress-hint"
+            />
+            <p id="fromAddress-hint" className="text-xs text-muted-foreground">
+              {t("mailSettings.fromAddressHint")}
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="fromName">{t("mailSettings.fromName")}</Label>
+            <Input
+              id="fromName"
+              name="fromName"
+              maxLength={100}
+              pattern={'[^<>"]*'}
+              defaultValue={settings.fromName ?? ""}
+            />
+          </div>
+        </fieldset>
 
         <OutcomeLine outcome={outcome} />
         <p className="text-xs text-muted-foreground">{t("mailSettings.saveHint")}</p>

@@ -3079,6 +3079,7 @@ export const en = {
         "Enter the password again: the saved one is never sent to another server, port or user name.",
       tooManyTests: "Five test e-mails were sent in the last ten minutes: wait a few minutes.",
       environmentOff: "The server's file sets no SMTP server: there is nothing to test.",
+      passwordNeedsUsername: "A password is used with a user name: enter the user name too.",
     },
     failures: {
       connection: "The server could not be reached: check the host name and the port.",

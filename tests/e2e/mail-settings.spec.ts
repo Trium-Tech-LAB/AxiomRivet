@@ -92,7 +92,11 @@ test("mail server: administrators only, test e-mail, checked save, history, back
 
   // Back to the server's file: the saved server no longer applies.
   await page.getByLabel(t("mailSettings.modeEnvironment")).check();
-  await expect(page.getByLabel(t("mailSettings.host"))).toHaveCount(0);
+  await expect(page.getByLabel(t("mailSettings.host"))).toBeHidden();
+  // What was typed stays while the choice goes back and forth.
+  await page.getByLabel(t("mailSettings.modeScreen")).check();
+  await expect(page.getByLabel(t("mailSettings.fromAddress"))).toHaveValue(sender);
+  await page.getByLabel(t("mailSettings.modeEnvironment")).check();
   await page.getByRole("button", { name: t("mailSettings.save") }).click();
   await expect(page.getByTestId("mail-outcome")).toHaveText(t("mailSettings.saved"));
   await expect(page.getByTestId("mail-source")).not.toHaveText(

@@ -3131,6 +3131,8 @@ export const fr: Messages = {
         "Cinq e-mails de test ont été envoyés ces dix dernières minutes : patientez quelques minutes.",
       environmentOff:
         "Le fichier du serveur ne définit aucun serveur SMTP : il n’y a rien à tester.",
+      passwordNeedsUsername:
+        "Un mot de passe s’utilise avec un identifiant : saisissez aussi l’identifiant.",
     },
     failures: {
       connection: "Le serveur est injoignable : vérifiez le nom d’hôte et le port.",

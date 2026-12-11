@@ -137,6 +137,20 @@ describe("the mail server screen", () => {
     expect(ownerSql("select count(*) from public.mail_settings")).toBe(before);
   }, 60_000);
 
+  it("asks for a user name with a password", async () => {
+    const input = {
+      smtp: catcherSettings({ username: null }),
+      password: { action: "replace" as const, value: password },
+    };
+    expect(await saveMailSettings(admin.db, input, env, service)).toEqual({
+      ok: false,
+      error: "passwordNeedsUsername",
+    });
+    expect(
+      await sendTestMail(admin.db, { id: admin.userId, email: admin.email }, input, "en", env),
+    ).toEqual({ ok: false, error: "passwordNeedsUsername" });
+  });
+
   it("refuses a server without encryption beyond this machine", async () => {
     const result = await saveMailSettings(
       admin.db,
@@ -152,7 +166,7 @@ describe("the mail server screen", () => {
       p_username: null as unknown as string,
       p_from_address: sender,
     });
-    expect(direct.error).not.toBeNull();
+    expect(direct.error?.code).toBe("23514");
   });
 
   it("saves a server that answers, keeps its password encrypted and sends through it", async () => {
@@ -333,7 +347,11 @@ describe("the mail server screen", () => {
       source: "environment",
       passwordSet: false,
     });
-    expect(read.settings.history[0]).toMatchObject({ host: null, savedBy: admin.email });
+    expect(read.settings.history[0]).toMatchObject({
+      host: null,
+      savedBy: admin.email,
+      passwordChanged: false,
+    });
     expect(
       ownerSql(`select count(*) from public.mail_settings_secret k
         join public.mail_settings s on s.id = k.settings_id
