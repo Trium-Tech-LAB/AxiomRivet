@@ -22,7 +22,7 @@ The site does three things:
 { "schema": 1, "version": "1.9.0", "tag": "v1.9.0", "published_at": "…", "notes_url": "…", "repository": "https://github.com/Trium-Tech-LAB/AxiomRivet.git" }
 ```
 
-A server uses it only to show its administrator that a version exists. The site sends no code to
+`published_at` is null when GitHub's API refused and the release page answered. A server uses it only to show its administrator that a version exists. The site sends no code to
 any server. Before an upgrade runs, the server fetches the tag from the repository itself and
 verifies its signature against the release keys of the version already installed; a tag that is
 not signed by one of those keys is refused. Whoever controls this site, or the Cloudflare
@@ -78,7 +78,7 @@ With an API token in `CLOUDFLARE_API_TOKEN` holding *Workers Scripts: Edit*, *D1
 
 ```bash
 cd site
-pnpm wrangler d1 create axiomrivet-reports --location weur   # once; put its id in wrangler.jsonc
+pnpm wrangler d1 create axiomrivet-reports --jurisdiction eu # once; put its id in wrangler.jsonc
 pnpm wrangler r2 bucket create axiomrivet-site-media          # once
 pnpm wrangler r2 object put axiomrivet-site-media/presentation-fr.mp4 --file presentation-fr.mp4 --remote
 pnpm wrangler r2 object put axiomrivet-site-media/presentation-fr.jpg --file presentation-fr.jpg --remote

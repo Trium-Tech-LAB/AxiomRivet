@@ -14,7 +14,7 @@
     {
       "binding": "REPORTS",
       "database_name": "axiomrivet-reports",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "312f56ef-88c7-4489-9820-7211ba9d2ee4",
       "migrations_dir": "migrations"
     }
   ],

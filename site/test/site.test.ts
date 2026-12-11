@@ -147,4 +147,24 @@ describe("release fetch", () => {
     const failing = (async () => new Response("", { status: 403 })) as unknown as typeof fetch;
     expect(await fetchLatestRelease(failing)).toBeNull();
   });
+
+  it("falls back on the release page's redirect when the API refuses", async () => {
+    const { fetchLatestRelease } = await import("../src/releases.ts");
+    const fake = (async (url: string) =>
+      url.startsWith("https://api.github.com/")
+        ? new Response("rate limited", { status: 403 })
+        : new Response(null, {
+            status: 302,
+            headers: {
+              location: "https://github.com/Trium-Tech-LAB/AxiomRivet/releases/tag/v1.9.0",
+            },
+          })) as unknown as typeof fetch;
+    expect(await fetchLatestRelease(fake)).toMatchObject({ version: "1.9.0", published_at: null });
+    const elsewhere = (async () =>
+      new Response(null, {
+        status: 302,
+        headers: { location: "https://evil.example/releases/tag/v9.9.9" },
+      })) as unknown as typeof fetch;
+    expect(await fetchLatestRelease(elsewhere)).toBeNull();
+  });
 });

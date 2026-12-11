@@ -5,6 +5,9 @@
 // announce a version that the server then refuses.
 
 const GITHUB_LATEST = "https://api.github.com/repos/Trium-Tech-LAB/AxiomRivet/releases/latest";
+/** The release page, which redirects to the latest release's tag; not under the API's rate limit,
+ * which Cloudflare's shared addresses often exhaust. Drafts and pre-releases are never "latest". */
+const GITHUB_LATEST_PAGE = "https://github.com/Trium-Tech-LAB/AxiomRivet/releases/latest";
 /** How long an answer is reused, at Cloudflare's edge and by the servers that ask. */
 export const RELEASE_TTL_SECONDS = 900;
 
@@ -12,7 +15,8 @@ export type Release = {
   schema: 1;
   version: string;
   tag: string;
-  published_at: string;
+  /** Null when only the release page answered. */
+  published_at: string | null;
   notes_url: string;
   repository: string;
 };
@@ -39,15 +43,41 @@ export function toRelease(input: unknown): Release | null {
   };
 }
 
-/** Asks GitHub for the latest release; the caller caches the answer. */
+/** The release the latest-release page redirects to, from its Location header. */
+export function fromRedirect(location: string | null): Release | null {
+  const match =
+    /^https:\/\/github\.com\/Trium-Tech-LAB\/AxiomRivet\/releases\/tag\/([^/?#]+)$/.exec(
+      location ?? "",
+    );
+  if (!match?.[1]) return null;
+  const tag = decodeURIComponent(match[1]);
+  const version = TAG.exec(tag)?.[1];
+  if (!version) return null;
+  return {
+    schema: 1,
+    version,
+    tag,
+    published_at: null,
+    notes_url: `https://github.com/Trium-Tech-LAB/AxiomRivet/releases/tag/${tag}`,
+    repository: "https://github.com/Trium-Tech-LAB/AxiomRivet.git",
+  };
+}
+
+/** Asks GitHub for the latest release, API first then the release page; the caller caches it. */
 export async function fetchLatestRelease(fetcher: typeof fetch = fetch): Promise<Release | null> {
-  const response = await fetcher(GITHUB_LATEST, {
+  const headers = { "user-agent": "axiomrivet-site" };
+  const api = await fetcher(GITHUB_LATEST, {
     headers: {
+      ...headers,
       accept: "application/vnd.github+json",
-      "user-agent": "axiomrivet-site",
       "x-github-api-version": "2022-11-28",
     },
-  });
-  if (!response.ok) return null;
-  return toRelease(await response.json());
+  }).catch(() => null);
+  if (api?.ok) {
+    const release = toRelease(await api.json());
+    if (release) return release;
+  }
+  const page = await fetcher(GITHUB_LATEST_PAGE, { headers, redirect: "manual" }).catch(() => null);
+  if (page === null || page.status < 300 || page.status >= 400) return null;
+  return fromRedirect(page.headers.get("location"));
 }
