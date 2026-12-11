@@ -219,6 +219,19 @@ findings; the maintainer asked for all six correction lots, in order. No rule is
 | 6b | Checks without a standard (R107 to R111) | built | Migrations `20270129100100` (enum values) and `20270129100200`. The specific fan power as the quotient of a power by a flow (`ratio_max`, quantity kind `specific_fan_power`, note units W/(m³/s), W/(m³/h), W/(l/s)); a coil's power by enthalpy (`coil_enthalpy_consistency`, kJ/kg); the drop cumulated from the origin (`cumulated_voltage_drop`, a sum of validated section drops); a valve's drop from its Kv (`valve_pressure_drop_consistency`, Kv the flow under one bar); the sprinkler demand from the heads in operation (`sprinkler_heads_flow`, fire safety). Each proved and refuted by Lean (new methods `coilEnthalpy`, `valveDrop`, `dropSum`; `covers` for the heads). Tests: `engine/tests/audit_models.rs`, `tests/unit/lean-audit-models.test.ts`, `tests/db/audit-models.test.ts`, `tests/e2e/sprinkler-heads.spec.ts`. **Limits.** A negative enthalpy cannot be entered: R108 does not check a heating coil on outdoor air below about 0 °C. R109 adds validated drops and does not recompute each section (R52 does, section by section); the enthalpies, k and A²s are not proposed by the model from a note (a person enters them; the note reader reads the units). Gate unchanged: no practitioner validated any rule. |
 | 6c | Checks with a standard's table (R112 to R114) | built | Same migrations. Sound levels band by band against an NR curve (`nr_band_limit`, unweighted dB, `le` only, the largest excess shown); the thermal withstand of a conductor (`conductor_thermal_withstand`, (k S)² against I² t or the let-through energy; quantity kind `let_through_energy`); the section of a neutral or protective conductor against the table's minimum (`conductor_section_vs_table`). The curves, k and the minimum sections are values a person reads in the table the deployment imported (R17); no figure of a standard is in the repository, the tests use invented values. Lean methods `bandExcess`, `thermal`, and `covers` over areas. **Limits.** The band in excess is not named, only the excess; the tool holds no table and chooses no row; a check missing its limit or minimum is not run. |
 
+## Mail server screen (maintainer, 2026-12-11)
+
+Built beside the plan, at the maintainer's request: a deployment administrator sets the SMTP
+server from the interface (`/settings/mail`) instead of `app.env`, which it takes precedence over
+(migration `20270207100000`, `src/lib/mail-settings/`, `axr mail-settings environment` as the way
+back). The password is encrypted with `LLM_SETTINGS_KEY`, bound to the host, port and user name,
+never shown again; a server is saved only after it accepted the credentials; a test e-mail goes to
+the administrator's own address; each save is a new, audited row. Tests:
+`tests/db/mail-settings.test.ts`, `tests/unit/mail-settings.test.ts`,
+`tests/e2e/mail-settings.spec.ts`. **Limits.** SMTP only: no provider's HTTP API, no OAuth sign-in
+(an application password instead). The test e-mail and save limits live in the application's
+memory, like the other e-mail limits. Not yet demonstrated on a server.
+
 ## 1.11 — Reverse questions, then the code-mode API (R115 to R124)
 
 Specified in `docs/ROADMAP.md`, section "Reverse questions and the code-mode API" (maintainer,

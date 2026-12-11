@@ -45,6 +45,10 @@ usage: axr <command>
   second-factor [on|off|status]
                      whether every account must pass its TOTP second factor (default: on);
                      each change enters the audit chain
+  mail-settings [environment|status]
+                     which SMTP server e-mail goes through; `environment` drops the server saved
+                     on the mail server screen and returns to AXR_SMTP_URL and AXR_MAIL_FROM of
+                     app.env (the way back when it no longer sends); enters the audit chain
   pnpm ARGS...       run a pnpm script of the application in its container, with its environment
   compose ARGS...    docker compose with the deployment's files and settings
   selftest           check what the deployment promises (docs/DEPLOY.md, Verification)
@@ -249,6 +253,30 @@ cmd_second_factor() {
 		;;
 	esac
 	psql_admin -tA -c "select 'second factor: ' || case when public.second_factor_required() then 'required' else 'off' end;"
+}
+
+# The mail server screen (docs/DEPLOY.md, "Invitation and password-reset e-mails"): a server saved
+# there wins over app.env. `environment` writes the row that returns to app.env, as the database
+# owner, for when the saved server no longer sends and nobody can sign in with an e-mailed code.
+cmd_mail_settings() {
+	case "${1:-status}" in
+	environment)
+		wait_healthy db
+		psql_admin -c "set role postgres;
+			insert into public.mail_settings (note) values ('axr mail-settings environment');
+			reset role;"
+		;;
+	status) ;;
+	*)
+		echo "usage: axr mail-settings [environment|status]" >&2
+		exit 2
+		;;
+	esac
+	psql_admin -tA -c "select 'e-mail: ' || coalesce((select case when s.host is null
+		then 'the server file (AXR_SMTP_URL in app.env)'
+		else 'the server saved on the screen, ' || s.host || ':' || s.port end
+		from public.mail_settings s order by s.seq desc limit 1),
+		'the server file (AXR_SMTP_URL in app.env)');"
 }
 
 cmd_demo() {
@@ -520,6 +548,7 @@ audit-verify) cmd_audit_verify ;;
 digest) cmd_digest "$@" ;;
 mail-events) cmd_mail_events ;;
 second-factor) cmd_second_factor "$@" ;;
+mail-settings) cmd_mail_settings "$@" ;;
 # An upgrade replaces this file: once the agent is done, nothing more of it is read.
 upgrade-agent)
 	cmd_upgrade_agent
