@@ -197,8 +197,13 @@ elif docker info --format '{{range .SecurityOptions}}{{.}} {{end}}' | grep -q 'n
 fi
 
 if [ "$mode" = server ]; then
-	say "operator command, backup and digest timers"
+	say "operator command, release signers, backup, digest and upgrade timers"
 	cmp -s "$APP/deploy/axr" /usr/local/sbin/axr || install -m 755 "$APP/deploy/axr" /usr/local/sbin/axr
+	# The keys that sign the project's releases (docs/DEPLOY.md, "Updates from the status page"):
+	# copied while the installed file holds no key, then the operator's own file: an upgrade never
+	# replaces a key the operator installed.
+	grep -qsv '^[[:space:]]*\(#\|$\)' "$ETC/release-signers" ||
+		install -m 644 "$APP/deploy/release-signers" "$ETC/release-signers"
 	if [ -d /run/systemd/system ]; then
 		# An install of R1 ran the application and Qdrant as systemd services: they now run in
 		# Docker, on the same ports and data. The old units are stopped and disabled, not deleted.
@@ -210,12 +215,16 @@ if [ "$mode" = server ]; then
 		done
 		for unit in axiomrivet-backup.service axiomrivet-backup.timer \
 			axiomrivet-digest.service axiomrivet-digest.timer \
-			axiomrivet-mail-events.service axiomrivet-mail-events.timer; do
+			axiomrivet-mail-events.service axiomrivet-mail-events.timer \
+			axiomrivet-upgrade.service axiomrivet-upgrade.timer; do
 			cmp -s "$APP/deploy/systemd/$unit" "/etc/systemd/system/$unit" ||
 				install -m 644 "$APP/deploy/systemd/$unit" /etc/systemd/system/
 		done
 		systemctl daemon-reload
 		systemctl enable --quiet --now axiomrivet-backup.timer
+		# The update button's agent: it does nothing until a deployment administrator asks, and
+		# refuses any release whose tag is not signed by a key of $ETC/release-signers.
+		systemctl enable --quiet --now axiomrivet-upgrade.timer
 		# The digest sends nothing while e-mail is off (AXR_SMTP_URL unset). AXR_DIGEST=off in
 		# axiomrivet.conf turns it off for everyone, and an upgrade leaves it off.
 		if [ "$(sed -n 's/^AXR_DIGEST=//p' "$ETC/axiomrivet.conf" | tail -n 1)" = off ]; then

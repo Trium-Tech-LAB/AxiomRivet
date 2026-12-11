@@ -1,0 +1,9 @@
+[Unit]
+Description=AxiomRivet upgrade requested on the status page, if any
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/axr upgrade-agent
+# A build and the migrations can take several minutes; never two at once (axr holds a lock).
+TimeoutStartSec=2h

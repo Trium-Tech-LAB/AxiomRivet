@@ -39,6 +39,8 @@ usage: axr <command>
   digest [--dry-run] send today's daily digest (run each morning by axiomrivet-digest.timer);
                      --dry-run reads as each person and sends nothing
   mail-events        send the event e-mails of the last minutes (run by axiomrivet-mail-events.timer)
+  upgrade-agent      carry out the upgrade a deployment administrator requested on the status
+                     page, if any (run each minute by axiomrivet-upgrade.timer)
   second-factor [on|off|status]
                      whether every account must pass its TOTP second factor (default: on);
                      each change enters the audit chain
@@ -225,6 +227,77 @@ cmd_demo() {
 	in_app pnpm -s demo:load ${1:+--email "$1"}
 }
 
+# One outcome row for an upgrade request, as the database owner (the only role that writes them).
+# The detail travels as a psql variable, quoted by psql, never spliced into the statement.
+upgrade_record() {
+	printf '%s\n' "set role postgres;" \
+		"insert into public.upgrade_outcome (request_id, state, detail) values (:'id', :'state', nullif(:'detail', ''));" |
+		psql_admin -v id="$1" -v state="$2" -v detail="${3:0:1000}"
+}
+
+# The update button (docs/DEPLOY.md, "Updates from the status page"): run every minute by
+# axiomrivet-upgrade.timer. Takes the latest open request a deployment administrator made, checks
+# the release tag's signature against $ETC/release-signers, backs up, builds the new image, then
+# installs and checks it. A request it cannot carry out is refused before anything changes.
+cmd_upgrade_agent() {
+	exec 9>/run/axiomrivet-upgrade.lock
+	flock -n 9 || return 0
+	# Quiet while the database is down: the timer tries again in a minute.
+	[ "$(compose ps --format '{{.Health}}' db 2>/dev/null)" = healthy ] || return 0
+	local row id tag
+	row=$(psql_admin -tA -F ' ' -c "select r.id, r.tag from public.upgrade_request r
+		where public.upgrade_request_open(r.id)
+		  and not exists (select 1 from public.upgrade_outcome o where o.request_id = r.id)
+		order by r.id desc limit 1")
+	[ -n "$row" ] || return 0
+	read -r id tag <<<"$row"
+	[[ $id =~ ^[0-9]+$ ]] || return 1
+	upgrade_record "$id" started "axr upgrade-agent, from $(app_version | cut -c1-12)"
+	echo "upgrade-agent: request $id for $tag"
+
+	local new old out backup
+	old=$(app_version)
+	if ! out=$(git -c safe.directory="$APP" -C "$APP" fetch --quiet --no-tags origin \
+		"refs/tags/$tag:refs/tags/$tag" 2>&1); then
+		upgrade_record "$id" refused "fetch of $tag failed: $(printf %s "$out" | tr '\n' ' ' | head -c 300)"
+		return 0
+	fi
+	if ! out=$("$APP/deploy/verify-release.sh" "$APP" "$ETC/release-signers" "$tag" 2>&1); then
+		upgrade_record "$id" refused "$(printf %s "$out" | tr '\n' ' ' | head -c 300)"
+		return 0
+	fi
+	new=$out
+
+	# A process of its own, so that any failed step stops the backup.
+	if ! out=$("$0" backup) || ! backup=$(printf '%s\n' "$out" | sed -n 's/^backup: //p') ||
+		[ -z "$backup" ]; then
+		upgrade_record "$id" failed "backup failed; nothing changed"
+		return 0
+	fi
+	if ! git -c safe.directory="$APP" -C "$APP" merge --ff-only --quiet "$new"; then
+		upgrade_record "$id" failed "the checkout did not move to $tag; nothing changed; backup $backup"
+		return 0
+	fi
+	# The new image first: if it does not build, the checkout goes back and nothing else changed.
+	AXR_REVISION=$new
+	if ! compose build app; then
+		git -c safe.directory="$APP" -C "$APP" reset --quiet --keep "$old"
+		AXR_REVISION=$old
+		upgrade_record "$id" failed "the image of $tag did not build; back at $(echo "$old" | cut -c1-12), nothing else changed"
+		return 0
+	fi
+	# The new version's own install (migrations, units, the axr command), then its checks.
+	if ! "$APP/deploy/install.sh"; then
+		upgrade_record "$id" failed "install of $tag failed after the backup $backup: see journalctl -u axiomrivet-upgrade and docs/DEPLOY.md, Upgrade"
+		return 0
+	fi
+	if ! "$APP/deploy/selftest.sh"; then
+		upgrade_record "$id" failed "$tag installed but sudo axr selftest fails; backup $backup"
+		return 0
+	fi
+	upgrade_record "$id" succeeded "$tag installed and checked; backup $backup"
+}
+
 cmd_backup() {
 	local stamp dir
 	stamp=$(date -u +%Y%m%dT%H%M%SZ)
@@ -355,6 +428,11 @@ audit-verify) cmd_audit_verify ;;
 digest) cmd_digest "$@" ;;
 mail-events) cmd_mail_events ;;
 second-factor) cmd_second_factor "$@" ;;
+# An upgrade replaces this file: once the agent is done, nothing more of it is read.
+upgrade-agent)
+	cmd_upgrade_agent
+	exit $?
+	;;
 pnpm) in_app pnpm "$@" ;;
 selftest) "$APP/deploy/selftest.sh" ;;
 compose) compose "$@" ;;

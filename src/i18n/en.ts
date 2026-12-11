@@ -43,6 +43,34 @@ export const en = {
       lean: "Lean checker",
       mail: "E-mail",
     },
+    updates: {
+      title: "Updates",
+      running: "Running version: {version}.",
+      off: "The update check is off. The operator turns it on with AXR_UPDATE_CHANNEL in app.env (docs/DEPLOY.md, Updates from the status page).",
+      unreachable: "The update channel did not answer. Try again later.",
+      upToDate: "This is the latest release announced ({version}).",
+      available: "Version {version} is available.",
+      notes: "Release notes",
+      button: "Update to {version}",
+      confirm:
+        "The server backs up its data, then installs {version} and checks it. The application is unavailable for a few minutes, and everyone signed in will have to reload the page.",
+      confirmButton: "Update now",
+      cancel: "Cancel",
+      signed:
+        "The server installs a release only if its tag is signed by a key the operator installed in /etc/axiomrivet/release-signers.",
+      requested: "Update to {version} requested at {time}: the server starts it within a minute.",
+      stale:
+        "The server did not start the update to {version} requested at {time}. Check that its agent runs: sudo systemctl status axiomrivet-upgrade.timer.",
+      started: "Update to {version} in progress since {time}.",
+      succeeded: "Version {version} installed at {time}.",
+      failed: "The update to {version} failed at {time}.",
+      refused: "The server refused the update to {version} at {time}.",
+      errors: {
+        forbidden: "Only a deployment administrator may update the server.",
+        not_available: "This version is no longer the one announced: reload the page.",
+        already_requested: "An update is already requested.",
+      },
+    },
   },
   language: {
     label: "Language",

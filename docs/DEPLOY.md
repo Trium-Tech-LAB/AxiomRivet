@@ -116,13 +116,18 @@ Other traffic, none of it carrying content:
   (snapshot.debian.org), Lean (GitHub releases), pnpm and npm packages (registry.npmjs.org),
   Rust crates (crates.io) and the embedding model (Hugging Face). Each download names only what it
   fetches. Nothing is installed on the host itself but the AppArmor profile, the `axr` command and
-  the backup and digest timers.
+  the backup, digest, event e-mail and upgrade timers, and `/etc/axiomrivet/release-signers`.
 - E-mails, when you turn them on (see [Invitation and password-reset e-mails](#invitation-and-password-reset-e-mails)
   and [The daily digest](#the-daily-digest)): links and counts, no document content and no
   project name, through your own SMTP server.
 - The off-server anchor machine reads the audit chain: sequence numbers, ids, action names,
   digests and hashes, no document content (see [Audit anchors](#audit-anchors-off-the-server)).
 - With the domain option and Let's Encrypt, the certificate authority learns the domain name.
+- The update check, only if you set `AXR_UPDATE_CHANNEL` (see
+  [Updates from the status page](#updates-from-the-status-page)): when a deployment administrator
+  opens the status page, at most every ten minutes, one `GET` of the channel's address, which
+  learns the server's public address and nothing else (no identifier, no version, no account). An
+  update then fetches the release tag from the checkout's `origin` with `git`.
 - Backups leave only if you copy them off, which you should (see [Backups](#backups-and-restore)).
 
 **The tender file is apart.** The file an offer was priced from (version 1.8) holds prices. Its
@@ -662,7 +667,9 @@ database, read by the project's administrators and the operator.
 - Where AppArmor is on (Ubuntu, Debian, SUSE), `apparmor_parser` (package `apparmor`, installed
   by default on Ubuntu). Docker must not run rootless or with `userns-remap`: both change how user
   namespaces nest, untested here.
-- An administrator account with `sudo`, reached with an SSH key; `git`, `openssl` and `curl`.
+- An administrator account with `sudo`, reached with an SSH key; `git` (2.34 or later),
+  `openssl`, `curl` and `ssh-keygen` (package `openssh-client`), with which the update agent checks
+  the signature of a release.
 - Outgoing HTTPS during installation (see [What leaves the server](#what-leaves-the-server)).
   Behind a proxy that re-signs TLS, put its root certificate in a file and set `AXR_BUILD_CA` to
   it in `/etc/axiomrivet/axiomrivet.conf` before installing: the build receives it as a secret,
@@ -757,7 +764,9 @@ PostgREST, Auth, Storage, Qdrant with its key, the model's files against their d
 sandbox, the rule engine and Lean on a fixed, fabricated check that must be proved, with the
 running version beside the pinned one. A **deployment administrator** (see
 [Accounts with deployment rights](#accounts-with-deployment-rights)) sees the same on the
-*Status* screen of the application. Nothing of a document, no key and no path is shown.
+*Status* screen of the application, with the update button when the channel announces a newer
+release (see [Updates from the status page](#updates-from-the-status-page)). Nothing of a
+document, no key and no path is shown.
 
 ### Evaluation on a workstation
 
@@ -986,6 +995,61 @@ The packages the earlier `install.sh` installed (`cargo`, `rustc`, `bubblewrap`)
 needed by the deployment; remove them only if nothing else on the server uses them. This
 migration was rehearsed on test servers only, not on a server running the earlier layout: back up
 first.
+
+## Updates from the status page
+
+A deployment administrator can upgrade the server from the *Status* screen, without a terminal,
+when the project announces a newer release (maintainer, 2026-12-11). Nobody else sees the button.
+The application itself changes nothing: it records the request, and a root agent on the server
+carries it out the way the [Upgrade](#upgrade) section does by hand.
+
+**What the operator sets up, once.**
+
+1. `AXR_UPDATE_CHANNEL` in `/etc/axiomrivet/app.env`, then `sudo axr up`. The project's channel
+   is `https://axiomrivet.trium-tech.com/api/v1/releases/latest`; it answers with the latest
+   published release (`site/README.md`). Unset, the status page says the check is off and no
+   request leaves the server.
+2. The keys allowed to sign releases, in `/etc/axiomrivet/release-signers` (git's
+   allowed-signers format, one line per key). `install.sh` copies `deploy/release-signers` there
+   while that file holds no key, and never replaces a key the operator put there. Without a key,
+   every request is refused before anything changes.
+
+**What happens after a press.** The screen shows the version the channel announces; the server
+re-reads the channel when the button is pressed, so the browser cannot name another version. One
+request is open at a time, and each request and each outcome is a row of the audit trail. Within a
+minute `axiomrivet-upgrade.timer` runs `axr upgrade-agent`, which:
+
+1. fetches that tag only from the checkout's `origin`, and refuses it unless it is an annotated
+   tag `vX.Y.Z` signed by a key of `release-signers` (`deploy/verify-release.sh`), comes after the
+   running commit (never a downgrade), and the checkout has no local change;
+2. takes a backup (`axr backup`);
+3. moves the checkout to the tag and builds its image; if the build fails, the checkout goes back
+   and nothing else changed;
+4. runs the new version's `install.sh` (migrations, units, the `axr` command), then
+   `axr selftest`;
+5. records `succeeded`, `failed` or `refused` with one line for the operator, shown on the screen;
+   the full log is in `journalctl -u axiomrivet-upgrade`.
+
+**What it does not do.** It never restores the database on its own: after a failed migration or
+selftest the server stays on the new version, with the backup named on the screen, and the
+operator follows [Backups and restore](#backups-and-restore) (restore needs a fresh install at the
+backup's version). A request the agent never started is dropped after an hour, so a server
+without the agent does not lock the button. The channel is a hint only: a compromised channel can
+at most announce a version, which the agent refuses unless its tag carries a valid signature.
+
+**Signing a release (maintainer).** The private key stays on the maintainer's machine:
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/axiomrivet-release -C axiomrivet-release
+git config gpg.format ssh
+git config user.signingkey ~/.ssh/axiomrivet-release.pub
+git tag -s v1.10.0 -m "AxiomRivet 1.10.0"
+git push origin v1.10.0
+```
+
+and its public key goes, once, into `deploy/release-signers` as
+`axiomrivet-release namespaces="git" ssh-ed25519 AAAA...`. A tag made on GitHub's release page is
+not signed with that key, and every server refuses it.
 
 ## Hardening checklist
 

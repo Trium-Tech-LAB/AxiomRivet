@@ -1,10 +1,22 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { useLocale, useT } from "@/i18n";
 import { getDeploymentStatus } from "@/lib/status";
+import {
+  getUpdateState,
+  type RequestUpdateError,
+  requestUpdate,
+  type UpdateState,
+} from "@/lib/updates";
 
 export const Route = createFileRoute("/_app/settings/status")({
-  loader: () => getDeploymentStatus(),
+  loader: async () => {
+    const [status, update] = await Promise.all([getDeploymentStatus(), getUpdateState()]);
+    return { status, update };
+  },
   component: StatusPage,
 });
 
@@ -12,7 +24,7 @@ export const Route = createFileRoute("/_app/settings/status")({
 function StatusPage() {
   const t = useT();
   const locale = useLocale();
-  const loaded = Route.useLoaderData();
+  const { status: loaded, update } = Route.useLoaderData();
   if (!loaded.ok)
     return (
       <section className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-10">
@@ -63,6 +75,125 @@ function StatusPage() {
         </tbody>
       </table>
       <p className="text-xs text-muted-foreground">{t("status.checkedAt", { time })}</p>
+      {update.ok && <Updates update={update} />}
+    </section>
+  );
+}
+
+/**
+ * The update button (docs/DEPLOY.md, "Updates from the status page"): shown to a deployment
+ * administrator when the channel announces a newer release. A press records a request; the
+ * server's own agent checks the release's signature, backs up and installs it.
+ */
+function Updates({ update }: { update: Extract<UpdateState, { ok: true }> }) {
+  const t = useT();
+  const locale = useLocale();
+  const router = useRouter();
+  const request = useServerFn(requestUpdate);
+  const [confirming, setConfirming] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<RequestUpdateError | null>(null);
+  const { check, request: last } = update;
+  const at = (iso: string) =>
+    new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" }).format(
+      new Date(iso),
+    );
+  const open = last?.open ?? false;
+
+  async function confirm(version: string) {
+    setPending(true);
+    setError(null);
+    try {
+      const result = await request({ data: { version } });
+      if (!result.ok) setError(result.error);
+      setConfirming(false);
+      await router.invalidate();
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="updates-title" className="flex flex-col gap-3 border-t pt-6">
+      <h2 id="updates-title" className="text-lg font-semibold">
+        {t("status.updates.title")}
+      </h2>
+      {check.channel === "off" && <p className="text-sm">{t("status.updates.off")}</p>}
+      {check.channel === "unreachable" && (
+        <p className="text-sm">{t("status.updates.unreachable")}</p>
+      )}
+      {check.channel === "on" && (
+        <>
+          <p className="text-sm">{t("status.updates.running", { version: check.current })}</p>
+          {check.available ? (
+            <p className="text-sm font-medium">
+              {t("status.updates.available", { version: check.latest })}
+              {check.notesUrl && (
+                <>
+                  {" "}
+                  <a
+                    className="underline underline-offset-4"
+                    href={check.notesUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    {t("status.updates.notes")}
+                  </a>
+                </>
+              )}
+            </p>
+          ) : (
+            <p className="text-sm">{t("status.updates.upToDate", { version: check.latest })}</p>
+          )}
+        </>
+      )}
+      {last && (
+        <p className="text-sm" role="status" data-upgrade-state={last.state ?? "requested"}>
+          {last.state === null
+            ? t(open ? "status.updates.requested" : "status.updates.stale", {
+                version: last.tag,
+                time: at(last.requestedAt),
+              })
+            : t(`status.updates.${last.state}`, {
+                version: last.tag,
+                time: at(last.recordedAt ?? last.requestedAt),
+              })}
+          {last.detail && last.state !== "started" && (
+            <span className="block font-mono text-xs break-all text-muted-foreground">
+              {last.detail}
+            </span>
+          )}
+        </p>
+      )}
+      {check.channel === "on" && check.available && !open && (
+        <div className="flex flex-col gap-3">
+          {confirming ? (
+            <div className="flex flex-col gap-3 rounded-lg border p-4">
+              <p className="text-sm">{t("status.updates.confirm", { version: check.latest })}</p>
+              <div className="flex gap-2">
+                <Button disabled={pending} onClick={() => confirm(check.latest)}>
+                  {t("status.updates.confirmButton")}
+                </Button>
+                <Button variant="outline" disabled={pending} onClick={() => setConfirming(false)}>
+                  {t("status.updates.cancel")}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <div>
+              <Button onClick={() => setConfirming(true)}>
+                {t("status.updates.button", { version: check.latest })}
+              </Button>
+            </div>
+          )}
+          <p className="text-xs text-muted-foreground">{t("status.updates.signed")}</p>
+        </div>
+      )}
+      {error && (
+        <p className="text-sm text-destructive" role="alert">
+          {t(`status.updates.errors.${error}`)}
+        </p>
+      )}
     </section>
   );
 }
