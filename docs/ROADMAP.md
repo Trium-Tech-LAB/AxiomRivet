@@ -3107,6 +3107,8 @@ changes no state. Written in `docs/MEASUREMENT-v3.md`.
   person's client; it never writes a validated status, a decision or a sending.
 - Cost estimated by the study: about $1 to $7 once to index the step 28 sample with the
   configured model at 2026-12-11 prices, under a cent per reformulated question.
+- The model credit is not a limit on indexing: the maintainer adds credit as needed
+  (2026-12-11).
 
 ## Lean feasibility
 
@@ -3148,7 +3150,7 @@ only, and records counts, ratios and durations, never a passage, a name or a fil
   where the project manager imposes one, the layout of a question sheet (R94), of an approval
   request form (R101) and of a snag list (R104), described and never committed.
 - For R118, the maintainer's run of the real-sample comparison on their machine, and the model
-  credit to index the sample once.
+  credit to index the sample once (the maintainer adds credit as needed, 2026-12-11).
 
 ## Correspondence with PLAN-v3
 
