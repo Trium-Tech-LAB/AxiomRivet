@@ -85,6 +85,17 @@ blocks of 5 by chance. If A against A' itself shows a net difference of 2 or mor
 is **inconclusive**; it is run once more, and a second inconclusive run leaves the arm off. Every
 lost question is listed by id.
 
+Changes made before the first complete run (section 3.5 allows them; each restarts sections 3.1
+to 3.4 for its arm):
+
+- **Glossary, equipment tags** (migration `20270211100400_glossary_tags.sql`). With the seeded
+  pairs, the glossary arm alone gave scripted F1 61/63 against `none`'s 62/63: question X05 asks
+  when "CTA-01" runs, the arm added "centrale de traitement d'air" to the query, and the
+  equipment lines of every air handling unit pushed the seasonal shutdown passage out of the
+  eight sent. A term found only inside a tag (a hyphen after a letter, a digit after it: CTA-01,
+  VMC-R1, EI-120) is no longer expanded. After the change: F1 62/63 for `glossary` and for
+  `glossary,reverse_questions`, every other gate unchanged; remark bench 11/17 for each arm.
+
 ### 3.2 Remark assessment bench (regression)
 
 The scripted pipeline pass of `pnpm eval` (17 rows, pinned 11/17), for `none`, `glossary`,
