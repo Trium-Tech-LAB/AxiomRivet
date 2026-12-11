@@ -162,6 +162,15 @@ export async function writeDocumentQuestions(
       if (failed()) return;
       continue;
     }
+    // An answer that completed no passage (no item, or every question dropped, and no empty list)
+    // is unusable too: it counts toward the stop, or a model answering nothing would spend the
+    // whole bound.
+    const emptyLists = items.filter((item) => item.questions.length === 0).length;
+    if (result.written === 0 && emptyLists === 0) {
+      run.dropped += result.dropped;
+      if (failed()) return;
+      continue;
+    }
     failedInARow.set(run, 0);
     run.written += result.written;
     run.dropped += result.dropped;
