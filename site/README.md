@@ -1,0 +1,90 @@
+# The public site
+
+`site/` is the project's public site, served by a Cloudflare Worker at
+`https://axiomrivet.trium-tech.com`. It is not the application: AxiomRivet itself never runs on
+Cloudflare, each deployer runs it on a server they control (`docs/DEPLOY.md`). The maintainer
+decided on 2026-12-11 that the site runs on Cloudflare Workers.
+
+The site does three things:
+
+| Path | What |
+| --- | --- |
+| `/`, `/en/` | The landing page, French and English (`src/content.ts`, `src/page.ts`). No script, no cookie, no analytics, no font or image from another site. |
+| `/media/*.mp4`, `/media/*.jpg` | The presentation video and its poster, from the R2 bucket `axiomrivet-site-media` (binaries stay out of git). Byte ranges are served. |
+| `GET /api/v1/releases/latest` | The update channel: the latest published release of the public repository, read from GitHub and cached 15 minutes. |
+| `POST /api/v1/reports` | Bug reports a server sends after its administrator reviewed them; stored in the D1 database `axiomrivet-reports`. |
+
+## The update channel is a hint, never a trust anchor
+
+`/api/v1/releases/latest` answers:
+
+```json
+{ "schema": 1, "version": "1.9.0", "tag": "v1.9.0", "published_at": "…", "notes_url": "…", "repository": "https://github.com/Trium-Tech-LAB/AxiomRivet.git" }
+```
+
+A server uses it only to show its administrator that a version exists. The site sends no code to
+any server. Before an upgrade runs, the server fetches the tag from the repository itself and
+verifies its signature against the release keys of the version already installed; a tag that is
+not signed by one of those keys is refused. Whoever controls this site, or the Cloudflare
+account, can at most announce a version that servers then refuse.
+
+The request carries nothing about the server: no identifier, no account, no count.
+
+## Bug reports
+
+A report reaches the site only after the server's administrator read it and chose to send it.
+The body is JSON with exactly these fields (anything else is refused):
+
+| Field | Rule |
+| --- | --- |
+| `app_version` | A version number, `1.9.0` |
+| `screen` | The route pattern of the screen, `/_authed/projects/$projectId/remarks`; a path holding an id is refused |
+| `action` | Optional, at most 200 characters, no id and no e-mail address |
+| `comment` | The reviewed comment, 1 to 2,000 characters, no e-mail address |
+| `locale` | Optional, `fr` or `en` |
+
+Answers: `201 {"id": "…"}`, `400 {"error": "invalid", "field": "…"}`, `413` above 8 KiB, `415`
+without `content-type: application/json`, `429` past five reports a minute from one address or
+500 a day in all. The sender's IP address is used by the rate limit only and is never stored.
+Reports older than twelve months are deleted each night (`triggers.crons`).
+
+The maintainer reads them with:
+
+```bash
+pnpm wrangler d1 execute axiomrivet-reports --remote \
+  --command "SELECT received_at, app_version, screen, action, comment FROM report WHERE status = 'new' ORDER BY received_at"
+```
+
+A report is never copied into an issue or a commit as it is (CLAUDE.md, "Continuous improvement").
+
+## Develop
+
+```bash
+cd site
+pnpm install
+pnpm wrangler d1 migrations apply axiomrivet-reports --local
+pnpm dev            # http://localhost:8787
+pnpm check && pnpm test
+```
+
+`pnpm wrangler r2 object put axiomrivet-site-media/presentation-fr.mp4 --file … --local` puts a
+video in the local bucket.
+
+## Deploy (maintainer)
+
+With an API token in `CLOUDFLARE_API_TOKEN` holding *Workers Scripts: Edit*, *D1: Edit* and
+*Workers R2 Storage: Edit* on the account, and *DNS: Edit* and *Workers Routes: Edit* on the zone
+`trium-tech.com`:
+
+```bash
+cd site
+pnpm wrangler d1 create axiomrivet-reports --location weur   # once; put its id in wrangler.jsonc
+pnpm wrangler r2 bucket create axiomrivet-site-media          # once
+pnpm wrangler r2 object put axiomrivet-site-media/presentation-fr.mp4 --file presentation-fr.mp4 --remote
+pnpm wrangler r2 object put axiomrivet-site-media/presentation-fr.jpg --file presentation-fr.jpg --remote
+pnpm db:migrate
+pnpm deploy
+```
+
+The custom domain of `wrangler.jsonc` creates the DNS record of `axiomrivet.trium-tech.com`; an
+existing A or CNAME record of that name has to be deleted first.

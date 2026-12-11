@@ -14,7 +14,7 @@
 //    any of its terms, ignoring case and accents. Hits are reported by entry number, never by the
 //    term or the line, so the report can be pasted anywhere.
 // 4. Every database file (.sqlite, .db, .sql, .mdb, .accdb) is a listed fabricated fixture, like a
-//    binary; the schema's own SQL (supabase/migrations/, deploy/db/) is code and exempt.
+//    binary; the schema's own SQL (supabase/migrations/, deploy/db/, site/migrations/) is code and exempt.
 // 5. If the deployment's reference texts were fingerprinted (`pnpm standards:fingerprint` writes
 //    standards/.fingerprints, or the file named by AXIOMRIVET_FINGERPRINTS), no tracked text file
 //    or commit message shares a run of 12 consecutive words with them. Reported by count only.
@@ -40,7 +40,7 @@ const DOCUMENT_EXTENSIONS =
 
 const DATABASE_EXTENSIONS = /\.(sqlite3?|db|sql|mdb|accdb)$/i;
 /** SQL that is the schema itself, not data: migrations and the deployment's database setup. */
-const SCHEMA_SQL = /^(supabase\/migrations|deploy\/db)\/[^/]+\.sql$/;
+const SCHEMA_SQL = /^(supabase\/migrations|deploy\/db|site\/migrations)\/[^/]+\.sql$/;
 
 function normalise(text: string): string {
   return text

@@ -1,0 +1,30 @@
+// The public site at axiomrivet.trium-tech.com (site/README.md). Deployed by the maintainer with
+// `pnpm deploy` and an API token; the ids below are not secrets.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "axiomrivet-site",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "axiomrivet.trium-tech.com", "custom_domain": true }],
+  // Files of public/ are served as they are; every other path reaches the Worker.
+  "assets": { "directory": "./public", "not_found_handling": "none" },
+  "d1_databases": [
+    {
+      "binding": "REPORTS",
+      "database_name": "axiomrivet-reports",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "axiomrivet-site-media" }],
+  // Five reports a minute from one address; the daily cap of src/reports.ts bounds the rest.
+  "ratelimits": [
+    { "name": "REPORT_LIMIT", "namespace_id": "4201", "simple": { "limit": 5, "period": 60 } }
+  ],
+  // Deletes the reports older than twelve months, each night.
+  "triggers": { "crons": ["17 3 * * *"] },
+  // No stored request logs: `wrangler tail` shows them live when needed.
+  "observability": { "enabled": false }
+}

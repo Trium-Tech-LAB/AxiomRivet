@@ -1,0 +1,133 @@
+// The public site of AxiomRivet (axiomrivet.trium-tech.com): the landing page, the update channel
+// servers read, and the endpoint where a server sends a bug report its administrator reviewed.
+// The application itself never runs here: each deployer runs it on their own server.
+import type { Locale } from "./content.ts";
+import { mediaKey, serveMedia } from "./media.ts";
+import { renderPage } from "./page.ts";
+import { fetchLatestRelease, RELEASE_TTL_SECONDS, type Release } from "./releases.ts";
+import { LIMITS, parseReport, purgeReports, storeReport } from "./reports.ts";
+
+/** The rate-limit binding of wrangler.jsonc: a few calls per minute and per key. */
+type RateLimiter = { limit(options: { key: string }): Promise<{ success: boolean }> };
+
+export type Env = {
+  REPORTS: D1Database;
+  MEDIA: R2Bucket;
+  REPORT_LIMIT: RateLimiter;
+};
+
+const SECURITY_HEADERS: Record<string, string> = {
+  "content-security-policy":
+    "default-src 'none'; style-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "strict-transport-security": "max-age=31536000; includeSubDomains",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
+  "permissions-policy": "camera=(), microphone=(), geolocation=(), interest-cohort=()",
+  "cross-origin-opener-policy": "same-origin",
+};
+
+function withSecurity(response: Response): Response {
+  const out = new Response(response.body, response);
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) out.headers.set(name, value);
+  return out;
+}
+
+function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      ...headers,
+    },
+  });
+}
+
+function page(locale: Locale, url: URL): Response {
+  return new Response(renderPage(locale, url.origin), {
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "public, max-age=300",
+      "content-language": locale,
+    },
+  });
+}
+
+let lastRelease: { at: number; release: Release } | null = null;
+
+async function latestRelease(ctx: ExecutionContext): Promise<Response> {
+  const cache = caches.default;
+  const key = new Request("https://cache.internal/api/v1/releases/latest");
+  const cached = await cache.match(key);
+  if (cached) return cached;
+  let release = await fetchLatestRelease().catch(() => null);
+  // GitHub unreachable: the last answer this instance had, if it is not too old.
+  if (release === null && lastRelease && Date.now() - lastRelease.at < 6 * 3600_000) {
+    release = lastRelease.release;
+  }
+  if (release === null) return json({ error: "unavailable" }, 503, { "retry-after": "600" });
+  lastRelease = { at: Date.now(), release };
+  const response = json(release, 200, {
+    "cache-control": `public, max-age=${RELEASE_TTL_SECONDS}`,
+  });
+  ctx.waitUntil(cache.put(key, response.clone()));
+  return response;
+}
+
+async function receiveReport(request: Request, env: Env): Promise<Response> {
+  if (!(request.headers.get("content-type") ?? "").startsWith("application/json")) {
+    return json({ error: "unsupported_media_type" }, 415);
+  }
+  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+  if (!(await env.REPORT_LIMIT.limit({ key: ip })).success) {
+    return json({ error: "rate_limited" }, 429, { "retry-after": "60" });
+  }
+  const raw = await request.text();
+  if (raw.length > LIMITS.body) return json({ error: "too_large" }, 413);
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return json({ error: "invalid", field: "body" }, 400);
+  }
+  const report = parseReport(body);
+  if ("error" in report) return json(report, 400);
+  const id = await storeReport(env.REPORTS, report, new Date());
+  if (id === null) return json({ error: "daily_cap" }, 429, { "retry-after": "3600" });
+  return json({ id }, 201);
+}
+
+export async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const url = new URL(request.url);
+  const { pathname } = url;
+  const method = request.method;
+
+  if (pathname === "/api/v1/reports") {
+    if (method !== "POST") return json({ error: "method_not_allowed" }, 405, { allow: "POST" });
+    return receiveReport(request, env);
+  }
+  if (method !== "GET" && method !== "HEAD") {
+    return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
+  }
+  if (pathname === "/api/v1/releases/latest") return latestRelease(ctx);
+  if (pathname === "/") return page("fr", url);
+  if (pathname === "/en/") return page("en", url);
+  if (pathname === "/en" || pathname === "/fr" || pathname === "/fr/") {
+    return Response.redirect(`${url.origin}${pathname.startsWith("/en") ? "/en/" : "/"}`, 301);
+  }
+  const key = mediaKey(pathname);
+  if (key !== null) return serveMedia(env.MEDIA, key, request);
+  return new Response("Not found", {
+    status: 404,
+    headers: { "content-type": "text/plain; charset=utf-8" },
+  });
+}
+
+export default {
+  async fetch(request, env, ctx): Promise<Response> {
+    return withSecurity(await route(request, env, ctx));
+  },
+  async scheduled(_controller, env, ctx): Promise<void> {
+    ctx.waitUntil(purgeReports(env.REPORTS, new Date()));
+  },
+} satisfies ExportedHandler<Env>;

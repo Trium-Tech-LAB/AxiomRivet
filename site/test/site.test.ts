@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vitest";
+import { CONTENT, LOCALES } from "../src/content.ts";
+import { mediaKey } from "../src/media.ts";
+import { escapeHtml, renderPage } from "../src/page.ts";
+import { toRelease } from "../src/releases.ts";
+import { parseReport } from "../src/reports.ts";
+
+const valid = {
+  app_version: "1.9.0",
+  screen: "/_authed/projects/$projectId/remarks",
+  action: "export the reply sheet",
+  comment: "The export button does nothing.",
+  locale: "fr",
+};
+
+describe("bug reports", () => {
+  it("accepts the fields the bug button records", () => {
+    expect(parseReport(valid)).toEqual(valid);
+    expect(parseReport({ ...valid, action: undefined, locale: undefined })).toEqual({
+      ...valid,
+      action: "",
+      locale: null,
+    });
+  });
+
+  it("refuses anything beyond those fields", () => {
+    expect(parseReport({ ...valid, project: "x" })).toEqual({ error: "invalid", field: "body" });
+    expect(parseReport([valid])).toEqual({ error: "invalid", field: "body" });
+    expect(parseReport(null)).toEqual({ error: "invalid", field: "body" });
+  });
+
+  it("refuses a screen that is a URL with ids rather than a route pattern", () => {
+    for (const screen of [
+      "/projects/3f2b1c4d-1111-4222-8333-444455556666/remarks",
+      "https://example.org/projects",
+      "projects",
+      "/projects?id=1",
+    ]) {
+      expect(parseReport({ ...valid, screen })).toEqual({ error: "invalid", field: "screen" });
+    }
+  });
+
+  it("refuses an e-mail address or an id in free text", () => {
+    expect(parseReport({ ...valid, comment: "call me at someone@example.org" })).toEqual({
+      error: "invalid",
+      field: "comment",
+    });
+    expect(parseReport({ ...valid, action: "open 3f2b1c4d-1111-4222-8333-444455556666" })).toEqual({
+      error: "invalid",
+      field: "action",
+    });
+  });
+
+  it("bounds every field", () => {
+    expect(parseReport({ ...valid, comment: "x".repeat(2001) })).toMatchObject({
+      field: "comment",
+    });
+    expect(parseReport({ ...valid, comment: "  " })).toMatchObject({ field: "comment" });
+    expect(parseReport({ ...valid, app_version: "latest" })).toMatchObject({
+      field: "app_version",
+    });
+    expect(parseReport({ ...valid, locale: "de" })).toMatchObject({ field: "locale" });
+    expect(parseReport({ ...valid, comment: "a\u0000b" })).toMatchObject({ field: "comment" });
+  });
+});
+
+describe("release manifest", () => {
+  const github = {
+    tag_name: "v1.9.0",
+    published_at: "2026-12-10T19:00:00Z",
+    html_url: "https://github.com/Trium-Tech-LAB/AxiomRivet/releases/tag/v1.9.0",
+    draft: false,
+    prerelease: false,
+  };
+
+  it("keeps only what a server needs", () => {
+    expect(toRelease(github)).toEqual({
+      schema: 1,
+      version: "1.9.0",
+      tag: "v1.9.0",
+      published_at: "2026-12-10T19:00:00Z",
+      notes_url: github.html_url,
+      repository: "https://github.com/Trium-Tech-LAB/AxiomRivet.git",
+    });
+  });
+
+  it("refuses drafts, pre-releases and tags that are not versions", () => {
+    expect(toRelease({ ...github, draft: true })).toBeNull();
+    expect(toRelease({ ...github, prerelease: true })).toBeNull();
+    expect(toRelease({ ...github, tag_name: "v1.9.0; rm -rf /" })).toBeNull();
+    expect(toRelease({ ...github, html_url: "https://evil.example/x" })).toBeNull();
+  });
+});
+
+describe("media", () => {
+  it("maps plain file names only", () => {
+    expect(mediaKey("/media/presentation-fr.mp4")).toBe("presentation-fr.mp4");
+    expect(mediaKey("/media/../secret.mp4")).toBeNull();
+    expect(mediaKey("/media/a/b.mp4")).toBeNull();
+    expect(mediaKey("/media/x.exe")).toBeNull();
+  });
+});
+
+describe("landing page", () => {
+  it("escapes text", () => {
+    expect(escapeHtml(`<a href="x">'&'</a>`)).toBe(
+      "&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;",
+    );
+  });
+
+  for (const locale of LOCALES) {
+    it(`renders in ${locale} with its language and links to the other`, () => {
+      const html = renderPage(locale, "https://axiomrivet.trium-tech.com");
+      expect(html).toContain(`<html lang="${locale}">`);
+      expect(html).toContain('hreflang="fr" href="https://axiomrivet.trium-tech.com/"');
+      expect(html).toContain('hreflang="en" href="https://axiomrivet.trium-tech.com/en/"');
+      expect(html).toContain(escapeHtml(CONTENT[locale].hero.title));
+      expect(html).not.toMatch(/<script/i);
+    });
+  }
+
+  it("states no verdict on a document, in any language", () => {
+    const banned = /\b(compliant|compliance|conforming|conforme|conformité|certifié|certified)\b/i;
+    for (const locale of LOCALES) {
+      const text = JSON.stringify(CONTENT[locale]);
+      expect(text).not.toMatch(banned);
+    }
+  });
+});
+
+describe("release fetch", () => {
+  it("asks GitHub's latest release and maps it", async () => {
+    const { fetchLatestRelease } = await import("../src/releases.ts");
+    let asked = "";
+    const fake = (async (url: string) => {
+      asked = url;
+      return new Response(
+        JSON.stringify({
+          tag_name: "v2.0.0",
+          published_at: "2027-01-01T00:00:00Z",
+          html_url: "https://github.com/Trium-Tech-LAB/AxiomRivet/releases/tag/v2.0.0",
+        }),
+      );
+    }) as unknown as typeof fetch;
+    expect((await fetchLatestRelease(fake))?.version).toBe("2.0.0");
+    expect(asked).toBe("https://api.github.com/repos/Trium-Tech-LAB/AxiomRivet/releases/latest");
+    const failing = (async () => new Response("", { status: 403 })) as unknown as typeof fetch;
+    expect(await fetchLatestRelease(failing)).toBeNull();
+  });
+});

@@ -19,7 +19,10 @@ specification and a flag on requests that fall outside the contract. A human val
   to R93, section "Tender file" of ROADMAP.md, 2026-12-08), and version 1.9, the daily exchanges
   (steps R94 to R105, section "Daily exchanges" of ROADMAP.md, 2026-12-09), and the calculation
   models after the 1.7 audit (steps R106 to R114, section "Calculation models after the 1.7
-  audit" of ROADMAP.md, 2026-12-09). Nothing else beyond 1.9 is approved.
+  audit" of ROADMAP.md, 2026-12-09). The project's public site (`site/`, see its README) is approved
+  too (maintainer, 2026-12-11): a landing page, an update channel read by the servers with an
+  update button for the server's administrator alone, and the bug reports an administrator
+  reviewed and chose to send. Nothing else beyond 1.9 is approved.
 - Earlier plans: [docs/PLAN.md](docs/PLAN.md) (v0) and [docs/PLAN-v1.md](docs/PLAN-v1.md) (v1) are delivered and
   measured in [docs/MEASUREMENT-v0.md](docs/MEASUREMENT-v0.md) and
   [docs/MEASUREMENT-v1.md](docs/MEASUREMENT-v1.md); steps 20 to 27 of v2 are delivered on fabricated
@@ -202,7 +205,9 @@ Reference stack of the maintainer's `stack-greenfield` skill, with three deliber
   insufficient recall.
 - **Deviation 1 — no Cloudflare**: the tool runs on the user's machine, or on a server that the
   organisation deploying it controls and that its people share (from v2), so client documents
-  only leave it towards the LLM provider that organisation configures.
+  only leave it towards the LLM provider that organisation configures. The one exception is the
+  project's public site (`site/`), a Cloudflare Worker that holds no client content (maintainer,
+  2026-12-11); the application itself is never deployed on Cloudflare.
 - **Deviation 2 — no Motion**: no animation is needed.
 - **Deviation 3 — a single LLM adapter** (`src/lib/llm.ts`), bounded calls with structured output
   validated by Zod. No agent framework. Load the `claude-api` skill before writing or changing
