@@ -1,12 +1,12 @@
 import { expect, type Page } from "@playwright/test";
 
 /**
- * Unfolds every group of the side menu, so that a test finds a screen's link wherever it sits,
- * and an assertion that a link is absent is not satisfied by a folded group. A click before
- * hydration is lost: each group is clicked until it reports itself expanded.
- *
- * With `link`, the name of the menu link the test is about to use: unfolds until that link shows,
- * since a navigation still under way (a project just created) brings its groups folded.
+ * Finds a screen's link wherever it sits (audit of simplicity, 2026-12-10): in the side menu,
+ * where the settings group is unfolded, or as a tab of one of the project's sections. Each
+ * section entry of the menu is opened in turn until the tab shows; the test then clicks it.
+ * Without `link`, only unfolds the menu's groups, so that an assertion that a menu link is
+ * absent is not satisfied by a folded group. A click before hydration is lost: each group is
+ * clicked until it reports itself expanded.
  */
 export async function expandMenu(page: Page, link?: { name: string; exact?: boolean }) {
   const unfold = async () => {
@@ -21,8 +21,23 @@ export async function expandMenu(page: Page, link?: { name: string; exact?: bool
     }
   };
   if (!link) return unfold();
+  const target = page.getByRole("link", link).first();
+  // A navigation still under way (a project just created) shows the menu late: wait for the
+  // link itself or for the project's section entries.
   await expect(async () => {
     await unfold();
-    await expect(page.getByRole("link", link).first()).toBeVisible({ timeout: 1000 });
+    if (await target.isVisible()) return;
+    await expect(page.locator("a[data-section]").first()).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 30_000 });
+  if (await target.isVisible()) return;
+  const sections = page.locator("a[data-section]");
+  const ids = await sections.evaluateAll((links) =>
+    links.map((a) => a.getAttribute("data-section") ?? ""),
+  );
+  for (const id of ids) {
+    await page.locator(`a[data-section="${id}"]`).click();
+    await expect(page.locator(`[data-section-tabs="${id}"]`)).toBeVisible();
+    if (await target.isVisible()) return;
+  }
+  await expect(target).toBeVisible({ timeout: 1000 });
 }

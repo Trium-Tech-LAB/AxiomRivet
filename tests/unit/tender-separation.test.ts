@@ -56,7 +56,8 @@ describe("the tender file in the source", () => {
         ),
       )
       .map((f) => f.name);
-    // The side menu names the screens' addresses and their labels, and the list of the kinds of
+    // The side menu and its sections (sections.ts) name the screens' addresses and their labels,
+    // and the list of the kinds of
     // result feedback is sent on names the finding's and the item's. R90: the adapter takes the
     // kinds of an item and its deterministic stand-in from the tender file's modules, and the
     // model settings screen shows the deployment's setting. R91: the deadlines list the end of
@@ -68,6 +69,7 @@ describe("the tender file in the source", () => {
     // R103: the archive's catalog of tables names the tender file's tables to leave them out.
     expect(naming).toEqual([
       "components/nav/SideNav.tsx",
+      "components/nav/sections.ts",
       "components/steering/ItemLink.tsx",
       "lib/archive/tables.ts",
       "lib/deadlines/build.ts",

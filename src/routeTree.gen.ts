@@ -65,6 +65,7 @@ import { Route as AppProjectsProjectIdRequirementsRouteImport } from './routes/_
 import { Route as AppProjectsProjectIdReviewRouteImport } from './routes/_app/projects.$projectId_.review'
 import { Route as AppProjectsProjectIdReviewersRouteImport } from './routes/_app/projects.$projectId_.reviewers'
 import { Route as AppProjectsProjectIdSearchRouteImport } from './routes/_app/projects.$projectId_.search'
+import { Route as AppProjectsProjectIdSettingsRouteImport } from './routes/_app/projects.$projectId_.settings'
 import { Route as AppProjectsProjectIdSmokeRouteImport } from './routes/_app/projects.$projectId_.smoke'
 import { Route as AppProjectsProjectIdSnagsRouteImport } from './routes/_app/projects.$projectId_.snags'
 import { Route as AppProjectsProjectIdSprinklerRouteImport } from './routes/_app/projects.$projectId_.sprinkler'
@@ -394,6 +395,12 @@ const AppProjectsProjectIdSearchRoute =
     path: '/projects/$projectId/search',
     getParentRoute: () => AppRoute,
   } as any)
+const AppProjectsProjectIdSettingsRoute =
+  AppProjectsProjectIdSettingsRouteImport.update({
+    id: '/projects/$projectId_/settings',
+    path: '/projects/$projectId/settings',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppProjectsProjectIdSmokeRoute =
   AppProjectsProjectIdSmokeRouteImport.update({
     id: '/projects/$projectId_/smoke',
@@ -523,6 +530,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/review': typeof AppProjectsProjectIdReviewRoute
   '/projects/$projectId/reviewers': typeof AppProjectsProjectIdReviewersRoute
   '/projects/$projectId/search': typeof AppProjectsProjectIdSearchRoute
+  '/projects/$projectId/settings': typeof AppProjectsProjectIdSettingsRoute
   '/projects/$projectId/smoke': typeof AppProjectsProjectIdSmokeRoute
   '/projects/$projectId/snags': typeof AppProjectsProjectIdSnagsRoute
   '/projects/$projectId/sprinkler': typeof AppProjectsProjectIdSprinklerRoute
@@ -592,6 +600,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId/review': typeof AppProjectsProjectIdReviewRoute
   '/projects/$projectId/reviewers': typeof AppProjectsProjectIdReviewersRoute
   '/projects/$projectId/search': typeof AppProjectsProjectIdSearchRoute
+  '/projects/$projectId/settings': typeof AppProjectsProjectIdSettingsRoute
   '/projects/$projectId/smoke': typeof AppProjectsProjectIdSmokeRoute
   '/projects/$projectId/snags': typeof AppProjectsProjectIdSnagsRoute
   '/projects/$projectId/sprinkler': typeof AppProjectsProjectIdSprinklerRoute
@@ -663,6 +672,7 @@ export interface FileRoutesById {
   '/_app/projects/$projectId_/review': typeof AppProjectsProjectIdReviewRoute
   '/_app/projects/$projectId_/reviewers': typeof AppProjectsProjectIdReviewersRoute
   '/_app/projects/$projectId_/search': typeof AppProjectsProjectIdSearchRoute
+  '/_app/projects/$projectId_/settings': typeof AppProjectsProjectIdSettingsRoute
   '/_app/projects/$projectId_/smoke': typeof AppProjectsProjectIdSmokeRoute
   '/_app/projects/$projectId_/snags': typeof AppProjectsProjectIdSnagsRoute
   '/_app/projects/$projectId_/sprinkler': typeof AppProjectsProjectIdSprinklerRoute
@@ -734,6 +744,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/review'
     | '/projects/$projectId/reviewers'
     | '/projects/$projectId/search'
+    | '/projects/$projectId/settings'
     | '/projects/$projectId/smoke'
     | '/projects/$projectId/snags'
     | '/projects/$projectId/sprinkler'
@@ -803,6 +814,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/review'
     | '/projects/$projectId/reviewers'
     | '/projects/$projectId/search'
+    | '/projects/$projectId/settings'
     | '/projects/$projectId/smoke'
     | '/projects/$projectId/snags'
     | '/projects/$projectId/sprinkler'
@@ -873,6 +885,7 @@ export interface FileRouteTypes {
     | '/_app/projects/$projectId_/review'
     | '/_app/projects/$projectId_/reviewers'
     | '/_app/projects/$projectId_/search'
+    | '/_app/projects/$projectId_/settings'
     | '/_app/projects/$projectId_/smoke'
     | '/_app/projects/$projectId_/snags'
     | '/_app/projects/$projectId_/sprinkler'
@@ -1293,6 +1306,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectsProjectIdSearchRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/projects/$projectId_/settings': {
+      id: '/_app/projects/$projectId_/settings'
+      path: '/projects/$projectId/settings'
+      fullPath: '/projects/$projectId/settings'
+      preLoaderRoute: typeof AppProjectsProjectIdSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/projects/$projectId_/smoke': {
       id: '/_app/projects/$projectId_/smoke'
       path: '/projects/$projectId/smoke'
@@ -1428,6 +1448,7 @@ interface AppRouteChildren {
   AppProjectsProjectIdReviewRoute: typeof AppProjectsProjectIdReviewRoute
   AppProjectsProjectIdReviewersRoute: typeof AppProjectsProjectIdReviewersRoute
   AppProjectsProjectIdSearchRoute: typeof AppProjectsProjectIdSearchRoute
+  AppProjectsProjectIdSettingsRoute: typeof AppProjectsProjectIdSettingsRoute
   AppProjectsProjectIdSmokeRoute: typeof AppProjectsProjectIdSmokeRoute
   AppProjectsProjectIdSnagsRoute: typeof AppProjectsProjectIdSnagsRoute
   AppProjectsProjectIdSprinklerRoute: typeof AppProjectsProjectIdSprinklerRoute
@@ -1492,6 +1513,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProjectsProjectIdReviewRoute: AppProjectsProjectIdReviewRoute,
   AppProjectsProjectIdReviewersRoute: AppProjectsProjectIdReviewersRoute,
   AppProjectsProjectIdSearchRoute: AppProjectsProjectIdSearchRoute,
+  AppProjectsProjectIdSettingsRoute: AppProjectsProjectIdSettingsRoute,
   AppProjectsProjectIdSmokeRoute: AppProjectsProjectIdSmokeRoute,
   AppProjectsProjectIdSnagsRoute: AppProjectsProjectIdSnagsRoute,
   AppProjectsProjectIdSprinklerRoute: AppProjectsProjectIdSprinklerRoute,

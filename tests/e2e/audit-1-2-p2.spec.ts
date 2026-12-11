@@ -61,11 +61,10 @@ test("the demonstration opens on today's work, and held-back actions say which r
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.today.title);
   await hydrated(page);
 
-  // The imports page says that nobody grants a role to themself.
-  await expandMenu(page, { name: c.nav.project, exact: true });
+  // The project's settings say that nobody grants a role to themself.
   await page
     .getByRole("navigation", { name: c.nav.main })
-    .getByRole("link", { name: c.nav.project, exact: true })
+    .getByRole("link", { name: c.nav.projectSettings, exact: true })
     .click();
   await expect(page.getByTestId("no-self-grant")).toHaveText(c.workflow.noSelfGrant);
 

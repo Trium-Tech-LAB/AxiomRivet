@@ -75,7 +75,7 @@ for (const locale of ["en", "fr"] as const) {
       translate(locale, key, vars);
     const { owner, projectId, sha } = await seed();
     await signIn(page, locale, owner);
-    await page.goto(`/projects/${projectId}`);
+    await page.goto(`/projects/${projectId}/settings`);
     const panel = page.getByRole("region", { name: t("archive.title") });
     await expect(panel.getByText(t("archive.none"))).toBeVisible();
     await panel.getByRole("button", { name: t("archive.request") }).click();

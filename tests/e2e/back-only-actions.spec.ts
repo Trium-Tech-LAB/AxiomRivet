@@ -75,7 +75,7 @@ test("roles, names, shared pieces and validations have their screens", async ({ 
 
   page.on("dialog", (dialog) => void dialog.accept());
   await signIn(page, owner);
-  await page.goto(`/projects/${projectId}`);
+  await page.goto(`/projects/${projectId}/settings`);
   await hydrated(page);
 
   // 1. Remove a role: the colleague is no longer a checker.
