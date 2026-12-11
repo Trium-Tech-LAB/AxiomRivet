@@ -96,7 +96,11 @@ function Citation({
   const ofOffer = "tender_fragment_id" in c;
   return (
     <span
-      className={`flex flex-col gap-1 border-l-2 px-3 py-1 ${ofOffer ? "border-amber-500" : ""}`}
+      className={`flex flex-col gap-1 rounded-md border-l-4 px-3 py-2 ${
+        ofOffer
+          ? "border-amber-500 bg-amber-50 dark:bg-amber-950/40"
+          : "border-sky-400 bg-sky-50 dark:border-sky-600 dark:bg-sky-950/40"
+      }`}
       data-testid={ofOffer ? "offer-citation" : "offer-contract-citation"}
     >
       {c.passage ? (
