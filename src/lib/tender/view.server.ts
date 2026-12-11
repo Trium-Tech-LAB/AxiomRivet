@@ -2,7 +2,7 @@
 // the row policies; an account that does not read the tender file gets `null`.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
-import { all } from "./reading.server";
+import { all, allIn } from "./reading.server";
 
 type Client = SupabaseClient<Database>;
 
@@ -12,19 +12,29 @@ export type ReaderBasis = "owner" | "administrator" | "named" | "limited" | "non
 export async function readTenderFile(supabase: Client, projectId: string) {
   const reads = await supabase.rpc("reads_tender", { p_project_id: projectId });
   if (reads.error || reads.data !== true) return null;
-  const [writes, names, pieces, counts, standings, links, packages] = await Promise.all([
+  // Every row of each list, page by page: a large tender file holds more pieces, counts and links
+  // than one page of the API returns (PGRST_DB_MAX_ROWS), and a short page is not an error.
+  const [writes, names, list, counts, standings, links, workPackages] = await Promise.all([
     supabase.rpc("writes_tender", { p_project_id: projectId }),
     supabase.rpc("names_tender_readers", { p_project_id: projectId }),
-    supabase
-      .from("tender_piece")
-      .select(
-        "id, kind, kind_label, piece_kind, piece_index, dated_on, file_name, sha256, source_entry_count, skipped_entries, page_count, pages_without_text, created_at",
-      )
-      .eq("project_id", projectId)
-      .order("seq"),
-    supabase.rpc("tender_piece_counts", { p_project_id: projectId }),
-    // Every record, page by page: a piece's standing is its latest one, and a project holds
-    // more records than one page as soon as standings are corrected (R92 review).
+    all((from, to) =>
+      supabase
+        .from("tender_piece")
+        .select(
+          "id, kind, kind_label, piece_kind, piece_index, dated_on, file_name, sha256, source_entry_count, skipped_entries, page_count, pages_without_text, created_at",
+        )
+        .eq("project_id", projectId)
+        .order("seq")
+        .range(from, to),
+    ),
+    all((from, to) =>
+      supabase
+        .rpc("tender_piece_counts", { p_project_id: projectId })
+        .order("piece_id")
+        .range(from, to),
+    ),
+    // A piece's standing is its latest record, and a project holds more records than one page as
+    // soon as standings are corrected (R92 review).
     all((from, to) =>
       supabase
         .from("tender_piece_standing")
@@ -32,40 +42,56 @@ export async function readTenderFile(supabase: Client, projectId: string) {
         .eq("project_id", projectId)
         .order("seq")
         .range(from, to),
-    ).then((data) => ({ data, error: null })),
-    supabase
-      .from("tender_piece_work_package")
-      .select("piece_id, work_package_id")
-      .eq("project_id", projectId),
-    supabase.from("work_package").select("id, code").eq("project_id", projectId).order("code"),
+    ),
+    all((from, to) =>
+      supabase
+        .from("tender_piece_work_package")
+        .select("piece_id, work_package_id")
+        .eq("project_id", projectId)
+        .order("piece_id")
+        .order("work_package_id")
+        .range(from, to),
+    ),
+    all((from, to) =>
+      supabase
+        .from("work_package")
+        .select("id, code")
+        .eq("project_id", projectId)
+        .order("code")
+        .order("id")
+        .range(from, to),
+    ),
   ]);
-  for (const answer of [writes, names, pieces, counts, standings, links, packages])
+  for (const answer of [writes, names])
     if (answer.error) throw new Error(`tender file: ${answer.error.code}`);
-  const list = pieces.data ?? [];
-  // The same bytes as a piece of the contract baseline, whichever was imported first.
-  const baseline = list.length
-    ? await supabase
+  // The same bytes as a piece of the contract baseline, whichever was imported first. The digests
+  // go by chunks: all of them in one filter make a query string longer than the gateway takes.
+  const baseline = await allIn(
+    list.map((p) => p.sha256),
+    (chunk, from, to) =>
+      supabase
         .from("document")
-        .select("sha256")
+        .select("id, sha256")
         .eq("project_id", projectId)
         .in("phase", ["contract", "change_order"])
-        .in(
-          "sha256",
-          list.map((p) => p.sha256),
-        )
-    : { data: [], error: null };
-  if (baseline.error) throw new Error(`document: ${baseline.error.code}`);
-  const inBaseline = new Set((baseline.data ?? []).map((d) => d.sha256));
-  const countOf = new Map((counts.data ?? []).map((c) => [c.piece_id, c]));
+        .in("sha256", chunk)
+        .order("id")
+        .range(from, to),
+  );
+  const inBaseline = new Set(baseline.map((d) => d.sha256));
+  const countOf = new Map(counts.map((c) => [c.piece_id, c]));
   // Rows come in order: the last one of a piece is its standing.
-  const standingOf = new Map((standings.data ?? []).map((s) => [s.piece_id, s.standing]));
+  const standingOf = new Map(standings.map((s) => [s.piece_id, s.standing]));
+  const packagesOf = new Map<string, string[]>();
+  for (const l of links)
+    packagesOf.set(l.piece_id, [...(packagesOf.get(l.piece_id) ?? []), l.work_package_id]);
   const readers =
     names.data === true ? await supabase.rpc("tender_readers", { p_project_id: projectId }) : null;
   if (readers?.error) throw new Error(`tender readers: ${readers.error.code}`);
   return {
     canWrite: writes.data === true,
     canName: names.data === true,
-    workPackages: packages.data ?? [],
+    workPackages,
     readers:
       readers?.data.map((r) => ({
         userId: r.user_id,
@@ -86,9 +112,7 @@ export async function readTenderFile(supabase: Client, projectId: string) {
         datedOn: p.dated_on,
         fileName: p.file_name,
         standing: standingOf.get(p.id) ?? null,
-        workPackageIds: (links.data ?? [])
-          .filter((l) => l.piece_id === p.id)
-          .map((l) => l.work_package_id),
+        workPackageIds: packagesOf.get(p.id) ?? [],
         inBaseline: inBaseline.has(p.sha256),
         fragments: c?.fragments ?? 0,
         rows: p.source_entry_count,

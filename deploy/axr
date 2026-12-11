@@ -22,7 +22,8 @@ ETC=${AXR_ETC:-/etc/axiomrivet}
 usage() {
 	cat <<'EOF'
 usage: axr <command>
-  up                 build the application image if this commit has none, start (or restart)
+  up                 build the application image if this commit has none (or the checkout's
+                     uncommitted changes differ from the image's), start (or restart)
                      every part, apply the migrations, wait until the application answers
   down               stop every part (data is kept)
   status             state of each container, then versions and health of each part
@@ -64,6 +65,24 @@ set +a
 # The commit of the checkout; a copy unpacked from `git archive` (no .git) has it in REVISION.
 app_version() {
 	git -c safe.directory="$APP" -C "$APP" rev-parse HEAD 2>/dev/null || cat "$APP/REVISION"
+}
+
+# What the image holds beyond its commit: a digest of the changes not committed to the files the
+# image is built from (the allow-list of .dockerignore, the list itself and the Dockerfile), empty
+# for a clean checkout or a copy without .git. The image is tagged by commit alone; this digest, kept as one of its labels, is
+# what makes `axr up` rebuild it when such a change is made in place, and again once it is undone.
+local_changes() {
+	local paths out
+	git -c safe.directory="$APP" -C "$APP" rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
+	mapfile -t paths < <(sed -n 's/^!//p' "$APP/.dockerignore")
+	paths+=(.dockerignore deploy/image/Dockerfile)
+	out=$(
+		cd "$APP"
+		git -c safe.directory="$APP" diff --binary HEAD -- "${paths[@]}"
+		git -c safe.directory="$APP" ls-files -z --others --exclude-standard -- "${paths[@]}" |
+			xargs -0r sha256sum --
+	)
+	[ -z "$out" ] || printf '%s' "$out" | sha256sum | cut -c1-64
 }
 
 # What compose.yml reads besides the two files: the image's tag, the account of the data, the
@@ -148,8 +167,17 @@ cmd_up() {
 	install -d -m 700 "$AXR_DATA/storage" "$AXR_DATA/caddy"
 	# Public files only: the proxy serves them to anyone under /media/.
 	install -d -m 755 "$AXR_DATA/media"
-	# Built only when this commit has no image yet (an upgrade), from the pinned inputs.
-	if ! docker image inspect "axiomrivet-app:$AXR_REVISION" >/dev/null 2>&1; then
+	# Built only when this commit has no image yet (an upgrade), from the pinned inputs, or when
+	# the checkout's uncommitted changes are not the ones the image was built with.
+	local built
+	AXR_LOCAL_CHANGES=$(local_changes)
+	export AXR_LOCAL_CHANGES
+	if ! built=$(docker image inspect -f '{{ index .Config.Labels "org.axiomrivet.local-changes" }}' \
+		"axiomrivet-app:$AXR_REVISION" 2>/dev/null) || [ "$built" != "$AXR_LOCAL_CHANGES" ]; then
+		if [ -n "$AXR_LOCAL_CHANGES" ]; then
+			echo "axr: the checkout has changes not committed to the files the image is built from;" \
+				"the image of $(echo "$AXR_REVISION" | cut -c1-12) is built with them and still shows that commit" >&2
+		fi
 		compose build app
 	fi
 	# Recreates only the containers whose settings or image changed.
@@ -316,6 +344,13 @@ cmd_upgrade_agent() {
 		return 0
 	fi
 	new=$out
+	# A signed release is built from its own files only. verify-release.sh refuses changes to
+	# tracked files; a new file left in the build context would enter the image as well.
+	if [ -n "$(local_changes)" ]; then
+		gitc update-ref -d "$ref" 2>/dev/null || true
+		upgrade_end refused "the checkout has changes not committed to the files the image is built from; commit or undo them, then ask again"
+		return 0
+	fi
 
 	# A process of its own, so that any failed step stops the backup.
 	upgrade_step="backup"
@@ -333,6 +368,8 @@ cmd_upgrade_agent() {
 	# The new image first: if it does not build, the checkout goes back and nothing else changed.
 	upgrade_step="image build"
 	AXR_REVISION=$new
+	AXR_LOCAL_CHANGES=$(local_changes)
+	export AXR_LOCAL_CHANGES
 	if ! compose build app; then
 		gitc reset --quiet --keep "$old"
 		AXR_REVISION=$old
