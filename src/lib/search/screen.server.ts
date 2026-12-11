@@ -1,10 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
+import type { ReformulationModel } from "../llm";
 import { databaseArms, type SearchArm } from "./arms";
 import { searchArmsInForce } from "./arms.server";
 import { type SearchMode, searchMode } from "./config";
 import { fuse, VectorSearchUnavailable, vectorCandidates } from "./hybrid.server";
 import type { IndexDeps } from "./index.server";
+import { keepsItsWording } from "./reformulation";
+import { fuseById, variantsOf } from "./reformulation.server";
 import type { ScreenSearch, SearchFilters, SearchHit } from "./screen";
 
 // Server only: the vector search reaches Qdrant and the embedder, which a client bundle cannot hold.
@@ -13,22 +16,36 @@ type Client = SupabaseClient<Database>;
 /** The phases the vector index holds (the contract and its change orders). */
 const VECTOR_PHASES: readonly string[] = ["contract", "change_order"];
 
+/** The screen's limit, as search_project_fragments' default. */
+const SCREEN_LIMIT = 50;
+
+type Options = {
+  mode?: SearchMode;
+  deps?: IndexDeps;
+  arms?: readonly SearchArm[];
+  /** The model of the reformulation (R117), resolved only when that arm is on. */
+  reformulate?: () => Promise<ReformulationModel>;
+};
+
 /**
  * The search screen's query (R9): full text over the project's fragments, filtered in the
  * database before the limit, read with the caller's own rights. No model. In hybrid mode
  * (SEARCH_MODE=hybrid, off by default: step 28 did not measure it better), the vector index
  * proposes the nearest fragments of the contract and its change orders; they are read back by id
  * through the same filters and rights, and both lists are merged by reciprocal rank fusion. A
- * vector search that fails answers with full text alone, and says so.
+ * vector search that fails answers with full text alone, and says so. With the reformulation on
+ * (R117), the query and each of its variants are searched and the lists merged by the same fusion;
+ * a query asking for a phrase or excluding a word is searched as written, and a failed call
+ * answers with the query alone and says so. The vector search reads the query alone.
  */
 export async function searchProjectWith(
   supabase: Client,
   projectId: string,
   filters: SearchFilters,
-  options: { mode?: SearchMode; deps?: IndexDeps; arms?: readonly SearchArm[] } = {},
+  options: Options = {},
 ): Promise<{ hits: SearchHit[]; search: ScreenSearch }> {
   const mode = options.mode ?? searchMode();
-  const search: ScreenSearch = { mode, fallback: null };
+  const search: ScreenSearch = { mode, fallback: null, variants: null };
   if (!filters.q) return { hits: [], search };
   const where = {
     p_project_id: projectId,
@@ -38,13 +55,25 @@ export async function searchProjectWith(
     p_effective_on: filters.on,
   };
   // R115-R117: the arms switched on for the deployment, unless the caller names them.
-  const arms = databaseArms(options.arms ?? (await searchArmsInForce(supabase)));
-  const { data, error } = await supabase.rpc("search_project_fragments", {
-    ...where,
-    p_query: filters.q,
-    p_arms: arms,
-  });
-  if (error) throw new Error(error.message);
+  const inForce = options.arms ?? (await searchArmsInForce(supabase));
+  const arms = databaseArms(inForce);
+  const query = async (text: string) => {
+    const { data, error } = await supabase.rpc("search_project_fragments", {
+      ...where,
+      p_query: text,
+      p_arms: arms,
+    });
+    if (error) throw new Error(error.message);
+    return data;
+  };
+  let data = await query(filters.q);
+  if (inForce.includes("reformulation") && !keepsItsWording(filters.q)) {
+    if (!options.reformulate) throw new Error("the reformulation needs its model");
+    search.variants = await variantsOf(options.reformulate, filters.q);
+    const lists = [data];
+    for (const text of search.variants.texts) lists.push(await query(text));
+    if (lists.length > 1) data = fuseById(lists, (h) => h.id).slice(0, SCREEN_LIMIT);
+  }
   if (mode !== "hybrid" || (filters.phase && !VECTOR_PHASES.includes(filters.phase)))
     return { hits: data, search };
   let vector: string[];
@@ -59,7 +88,7 @@ export async function searchProjectWith(
   } catch (failure) {
     if (!(failure instanceof VectorSearchUnavailable)) throw failure;
     console.warn(`search screen fell back to full text (${failure.reason}): ${failure.message}`);
-    return { hits: data, search: { mode, fallback: failure.reason } };
+    return { hits: data, search: { ...search, fallback: failure.reason } };
   }
   const known = new Set(data.map((h) => h.id));
   const missing = vector.filter((id) => !known.has(id));
@@ -78,7 +107,7 @@ export async function searchProject(
   supabase: Client,
   projectId: string,
   filters: SearchFilters,
-  options: { mode?: SearchMode; deps?: IndexDeps; arms?: readonly SearchArm[] } = {},
+  options: Options = {},
 ) {
   return (await searchProjectWith(supabase, projectId, filters, options)).hits;
 }

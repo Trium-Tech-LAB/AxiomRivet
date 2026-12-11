@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { FileSearch } from "lucide-react";
 import { useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
+import { VariantsNote } from "@/components/search/VariantsNote";
 import { useOpenSource } from "@/components/source/SourceViewer";
 import { OFFER_FIELD, OfferHistory, OfferSourceToggle } from "@/components/tender/OfferAssistant";
 import { Button } from "@/components/ui/button";
@@ -398,6 +399,10 @@ function ExchangeItem({ exchange: e, data }: { exchange: Exchange; data: Screen 
             {t.plural("assistant.undatedMinutes", e.searched.undated_minutes)}
           </p>
         )}
+
+      {e.kind === "question" && e.searched?.variants && (
+        <VariantsNote variants={e.searched.variants} />
+      )}
 
       <FeedbackButton kind="assistant_exchange" subjectId={e.id} />
     </li>

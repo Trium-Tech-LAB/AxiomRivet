@@ -3034,7 +3034,7 @@ export const en = {
       },
       reformulation: {
         label: "Reformulated questions",
-        help: "Rewrites a question of the assistant or of the search screen into a few variants and searches each.",
+        help: "Rewrites each question of the assistant and of the search screen into up to four variants (abbreviations, synonyms, the other language) and searches each beside the question. One model call per question: the question goes to the model configured for the task, never a passage. A variant is never cited nor shown as a source; a question that asks for an opinion gets no call.",
       },
     },
     questions: {
@@ -3126,6 +3126,7 @@ export const en = {
       remark_sort: "Sort of returned remarks",
       offer_item_proposal: "Offer assumptions proposed from tender pieces",
       reverse_question: "Questions written per passage for the search",
+      reformulation: "Reformulated questions for the search",
     },
     apiKey: "API key",
     apiKeyHint: "Leave empty to keep the current key. A local server often needs none.",
@@ -6073,6 +6074,14 @@ export const en = {
           "The check is set up again, but the engine could not compute it: run it from the checks screen.",
       },
     },
+  },
+  reformulation: {
+    searchedAs: {
+      one: "Also searched as {count} reformulated question",
+      other: "Also searched as {count} reformulated questions",
+    },
+    notSources: "Written by the model to find more passages; only the passages found are sources.",
+    failed: "The question could not be reformulated: it was searched as written.",
   },
   assistant: {
     open: "Assistant",

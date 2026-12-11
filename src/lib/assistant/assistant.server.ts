@@ -5,9 +5,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { MIN_PASSAGE_CHARS, norm } from "../assessment/verify";
 import type { Database } from "../database.types";
-import { type AssistantModel, CallCapError, LlmError } from "../llm";
+import { type AssistantModel, CallCapError, LlmError, type ReformulationModel } from "../llm";
 import { databaseArms, type SearchArm } from "../search/arms";
 import { searchArmsInForce } from "../search/arms.server";
+import type { Variants } from "../search/reformulation";
+import { fuseById, variantsOf } from "../search/reformulation.server";
 import { type KeptAnswer, keepAnswer, type SentPassage } from "./answer";
 import { asCandidates, assistantPrompt } from "./prompt";
 import {
@@ -39,6 +41,8 @@ export type Question = {
   filters: AssistantFilters;
   /** The search's arms (R115-R117); the deployment's switches when not given. */
   arms?: readonly SearchArm[];
+  /** The model of the reformulation (R117), resolved only when that arm is on. */
+  reformulate?: () => Promise<ReformulationModel>;
 };
 
 const must = <T>(r: { data: T; error: { message: string; code?: string } | null }) => {
@@ -87,6 +91,8 @@ export const sentOf = (row: SearchRow): SentPassage => ({
 export type Gathered = {
   recordedAt: string;
   verdict: boolean;
+  /** The arms in force for this question, the reformulation included. */
+  arms: readonly SearchArm[];
   search: (text: string, minMatched: number, byCoverage: boolean) => Promise<SearchRow[]>;
   searched: {
     filters: { phase: string[]; piece_kind: string[]; work_package_id: string | null };
@@ -109,7 +115,8 @@ export async function gatherQuestion(db: Db, q: Question): Promise<Gathered> {
   const recordedAt = q.recordedAt && q.recordedAt < now ? q.recordedAt : now;
   const phases = nonEmpty(q.filters.phase);
   const kinds = nonEmpty(q.filters.pieceKind);
-  const arms = databaseArms(q.arms ?? (await searchArmsInForce(db)));
+  const inForce = q.arms ?? (await searchArmsInForce(db));
+  const arms = databaseArms(inForce);
   const search = async (text: string, minMatched: number, byCoverage: boolean) =>
     must(
       await db.rpc("assistant_search", {
@@ -147,6 +154,7 @@ export async function gatherQuestion(db: Db, q: Question): Promise<Gathered> {
   return {
     recordedAt,
     verdict: asksVerdict(q.question),
+    arms: inForce,
     search,
     searched: {
       filters: {
@@ -204,6 +212,7 @@ export async function askQuestion(
   let kept: KeptAnswer = { sentences: [], removed: [], contradictions: [] };
   let model: string | null = null;
   let fixed: string[] = [];
+  let variants: Variants | null = null;
   if (g.verdict) {
     const answer = await verdictAnswer(g, q.question);
     rows = answer.rows;
@@ -212,6 +221,17 @@ export async function askQuestion(
     status = kept.sentences.length > 0 ? "answered" : "not_found";
   } else {
     rows = await g.search(q.question, 1, false);
+    // R117: the question and each variant searched, the lists merged; the answer model still
+    // reads the question alone, and a variant is never cited.
+    if (g.arms.includes("reformulation")) {
+      if (!q.reformulate) throw new Error("the reformulation needs its model");
+      variants = await variantsOf(q.reformulate, q.question, { strict: true });
+      if (variants.texts.length > 0) {
+        const lists = [rows];
+        for (const text of variants.texts) lists.push(await g.search(text, 1, false));
+        rows = fuseById(lists, (r) => r.fragment_id).slice(0, MAX_PASSAGES);
+      }
+    }
     if (rows.length === 0) status = "not_found";
     else {
       const sent = rows.map(sentOf);
@@ -255,7 +275,7 @@ export async function askQuestion(
         sentences: status === "answered" ? kept.sentences : [],
         removed: kept.removed,
         contradictions: status === "answered" ? kept.contradictions : [],
-        searched: g.searched,
+        searched: variants ? { ...g.searched, variants } : g.searched,
       })
       .select("id")
       .single(),

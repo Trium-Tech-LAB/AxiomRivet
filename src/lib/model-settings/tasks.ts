@@ -13,6 +13,7 @@ export const MODEL_TASKS = [
   "remark_sort",
   "offer_item_proposal",
   "reverse_question",
+  "reformulation",
 ] as const satisfies readonly Database["public"]["Enums"]["model_task"][];
 export type ModelTask = (typeof MODEL_TASKS)[number];
 export const OVERRIDE_TASKS = MODEL_TASKS.filter(

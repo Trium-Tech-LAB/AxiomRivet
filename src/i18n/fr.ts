@@ -3080,7 +3080,7 @@ export const fr: Messages = {
       },
       reformulation: {
         label: "Questions reformulées",
-        help: "Réécrit une question de l'assistant ou de l'écran de recherche en quelques variantes et cherche chacune.",
+        help: "Réécrit chaque question de l'assistant et de l'écran de recherche en quatre variantes au plus (abréviations, synonymes, l'autre langue) et cherche chacune à côté de la question. Un appel au modèle par question : la question part au modèle réglé pour cette tâche, jamais un passage. Une variante n'est jamais citée ni montrée comme source ; une question qui demande un avis ne donne lieu à aucun appel.",
       },
     },
     questions: {
@@ -3173,6 +3173,7 @@ export const fr: Messages = {
       remark_sort: "Tri des remarques retournées",
       offer_item_proposal: "Hypothèses de l'offre proposées depuis le dossier d'offre",
       reverse_question: "Questions écrites par passage pour la recherche",
+      reformulation: "Questions reformulées pour la recherche",
     },
     apiKey: "Clé d'API",
     apiKeyHint:
@@ -6161,6 +6162,15 @@ export const fr: Messages = {
           "La vérification est remise en place, mais le moteur n'a pas pu la calculer : lancez-la depuis l'écran des vérifications.",
       },
     },
+  },
+  reformulation: {
+    searchedAs: {
+      one: "Aussi cherchée sous {count} question reformulée",
+      other: "Aussi cherchée sous {count} questions reformulées",
+    },
+    notSources:
+      "Écrites par le modèle pour trouver plus de passages ; seuls les passages trouvés sont des sources.",
+    failed: "La question n'a pas pu être reformulée : elle a été cherchée telle qu'écrite.",
   },
   assistant: {
     open: "Assistant",
