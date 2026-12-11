@@ -7,9 +7,9 @@
 # image from pinned inputs only (deploy/image/Dockerfile), starts every part in Docker, applies the
 # migrations, checks that every part answers at its pinned version, and, with --demo, loads the
 # fabricated demonstration project into a new account. Safe to run again: a second run on the same
-# commit changes nothing, but the first account's link until it is used. It touches nothing it did not create: no package, no firewall rule, no
-# other proxy site, no other container, no port outside 127.0.0.1 unless
-# /etc/axiomrivet/axiomrivet.conf says so.
+# commit changes nothing, but the first account's link until it is used. It touches nothing it did
+# not create: no package, no firewall rule, no other proxy site, no other container, no port outside
+# 127.0.0.1 unless /etc/axiomrivet/axiomrivet.conf says so.
 #
 # With --evaluation, on a workstation (Linux, or macOS with Docker Desktop or colima) and without
 # root: the settings and data go to ~/.axiomrivet, and the site to https://localhost:8443, or the
