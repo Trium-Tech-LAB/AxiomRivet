@@ -158,6 +158,19 @@ const switchState = (): boolean =>
   ownerSql(`select coalesce((select enabled from public.search_arm_setting
     where arm = 'reverse_questions' order by seq desc limit 1), false)`).trim() === "t";
 
+/**
+ * Refuses a bench run while the deployment's questions are on: every import of a bench project
+ * would then start a background run with the deployment's own model, spending calls outside the
+ * printed plan and racing the replay of the frozen questions (only missing passages are written,
+ * so the indexes could hold fresh questions instead of the frozen ones).
+ */
+export function assertQuestionsSwitchOff(): void {
+  if (switchState())
+    throw new EvalInputError(
+      "the reverse questions are on in this deployment: turn them off before a bench run (each import would write questions with the deployment's model)",
+    );
+}
+
 const setSwitch = async (admin: Db, enabled: boolean) => {
   const { error } = await admin.rpc("set_search_arm", {
     p_arm: "reverse_questions",

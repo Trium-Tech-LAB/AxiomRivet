@@ -51,6 +51,7 @@ import {
   writeFreeze,
 } from "./lib/retrieval/project.ts";
 import {
+  assertQuestionsSwitchOff,
   assertVariants,
   benchAdmin,
   exportQuestions,
@@ -124,6 +125,7 @@ async function plannedCalls(projectId: string): Promise<{ passages: number; call
 
 async function generate(maxCalls: number): Promise<number> {
   assertFrozen();
+  assertQuestionsSwitchOff();
   const commit = freezeCommit();
   const questionModel = (await resolveModel("reverse_question")) as QuestionModel;
   const reformulation = (await resolveModel("reformulation")) as ReformulationModel;
@@ -232,6 +234,7 @@ const pct = (k: number, n: number) => {
 function frozenInForce(model: string | undefined) {
   assertFrozen();
   assertSeededGlossary();
+  assertQuestionsSwitchOff();
   const frozen = readFrozen(GENERATED, model);
   // The files were generated under the freeze in force: a later freeze needs a new generation.
   if (frozen.questions.header.freeze_digest !== freezeDigest())

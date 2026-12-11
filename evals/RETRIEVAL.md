@@ -267,7 +267,10 @@ The unit of pairing is the remark (real sample) or the item (fictional).
   is exit 2, never a live call (`search` checks every key before the first search). The switch
   `reverse_questions` must be on while the questions are written, so `generate` runs alone, turns
   it on only if it was off and puts it back as it was; the bench administrator's grant is revoked
-  when the process exits.
+  when the process exits. `generate`, `search` and `live` refuse to start while the switch is on:
+  each import of a bench project would then start a background run with the deployment's own
+  model, outside the printed plan, and the replay writes only missing passages, so the indexes
+  could hold fresh questions instead of the frozen ones.
 - **Real sample.** Questions stay in the maintainer's database. Variants are written once by
   `pnpm measure <project> --arms-variants --max-calls M` into `corpus/.retrieval/` (ignored by
   git) and replayed. Only their counts are printed.

@@ -11,6 +11,7 @@ import {
   variantTexts,
 } from "../../evals/lib/retrieval/project";
 import {
+  assertQuestionsSwitchOff,
   benchAdmin,
   exportQuestions,
   type QuestionsFile,
@@ -52,7 +53,26 @@ afterAll(async () => {
   });
 });
 
+const setArm = async (enabled: boolean) => {
+  const { error } = await admin.rpc("set_search_arm", {
+    p_arm: "reverse_questions",
+    p_enabled: enabled,
+    p_operator_name: "Retrieval bench",
+  });
+  if (error) throw new Error(error.message);
+};
+
 describe("the retrieval bench (R118)", () => {
+  it("refuses to run while the deployment's questions are on (an import would write some)", async () => {
+    await setArm(true);
+    try {
+      expect(() => assertQuestionsSwitchOff()).toThrow(/reverse questions are on/);
+    } finally {
+      await setArm(false);
+    }
+    expect(() => assertQuestionsSwitchOff()).not.toThrow();
+  });
+
   it("plants five questions and a canary in each of three passages, one for the answer model", () => {
     expect(VICTIMS).toHaveLength(10);
     expect(TARGETED).toHaveLength(5);
