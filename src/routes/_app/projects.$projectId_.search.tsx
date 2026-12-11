@@ -7,6 +7,7 @@ import {
   Waypoints,
 } from "lucide-react";
 import { PieceKind } from "@/components/project/piece";
+import { VariantsNote } from "@/components/search/VariantsNote";
 import { useOpenSource } from "@/components/source/SourceViewer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -169,6 +170,7 @@ function SearchScreen() {
               {t(how.fallback ? "search.hybridFallback" : "search.hybrid")}
             </p>
           )}
+          {how.variants && <VariantsNote variants={how.variants} />}
           <ol className="flex flex-col divide-y rounded-md border" aria-label={t("search.title")}>
             {hits.map((hit) => (
               <HitItem key={hit.id} hit={hit} codeOf={codeOf} internal={!external} />

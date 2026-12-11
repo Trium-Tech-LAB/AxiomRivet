@@ -4,6 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { CallCapError, NoProviderError } from "../llm";
 import { resolveModel } from "../model-settings/settings.server";
+import type { Variants } from "../search/reformulation";
 import { requireUser } from "../supabase.server";
 import { all, allIn } from "../tags/tags.server";
 import { featureIndicative, validatedFeatures } from "../validation/features";
@@ -61,6 +62,8 @@ export type Searched = {
   filters: { phase: string[]; piece_kind: string[]; work_package_id: string | null };
   pieces: string[];
   undated_minutes: number;
+  /** R117: the variants searched beside the question, when the reformulation was on. */
+  variants?: Variants;
 };
 
 export type Exchange = {
@@ -204,6 +207,7 @@ export const askFn = createServerFn({ method: "POST" })
     const { supabase } = await requireUser();
     try {
       const id = await askQuestion(supabase, () => resolveModel("assistant"), {
+        reformulate: () => resolveModel("reformulation"),
         projectId: data.projectId,
         question: data.question,
         asOf: data.asOf,

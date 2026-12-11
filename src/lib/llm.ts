@@ -357,6 +357,25 @@ export const reverseQuestionsSchema = z
 export type ReverseQuestionsProposal = z.infer<typeof reverseQuestionsSchema>;
 export type ReverseQuestionsAnswer = ReverseQuestionsProposal & { usage?: TokenUsage };
 
+/**
+ * R117: the variants one bounded call writes for a question of the assistant or of the search
+ * screen. The server keeps at most 4 one-line variants of up to 300 characters, distinct from the
+ * question, and drops the rest, so the schema only bounds the size of the answer: one variant
+ * too long never loses the others. A variant only helps a passage be
+ * found: it is never cited, never shown as a source and never sent to the answer model.
+ */
+export const reformulationSchema = z
+  .object({ variants: z.array(z.string().max(4000)).max(20) })
+  .strict();
+export type ReformulationProposal = z.infer<typeof reformulationSchema>;
+export type ReformulationAnswer = ReformulationProposal & { usage?: TokenUsage };
+
+/** What the reformulation of a question needs from a model (R117). */
+export interface ReformulationModel {
+  readonly model: string;
+  reformulate(prompt: Prompt, question: string): Promise<ReformulationAnswer>;
+}
+
 /** A passage as the questions prompt lists it. */
 export type QuestionPassage = { index: number; text: string };
 
@@ -381,7 +400,8 @@ export type ModelClient = AssessmentModel &
   AssistantModel &
   SortModel &
   OfferItemModel &
-  QuestionModel & {
+  QuestionModel &
+  ReformulationModel & {
     /** One minimal call; resolves when the provider answered, never returns its content. */
     ping(): Promise<void>;
   };
@@ -450,6 +470,10 @@ export class AnthropicModel implements ModelClient {
 
   async writeQuestions(prompt: Prompt): Promise<ReverseQuestionsAnswer> {
     return this.call(prompt, reverseQuestionsSchema);
+  }
+
+  async reformulate(prompt: Prompt): Promise<ReformulationAnswer> {
+    return this.call(prompt, reformulationSchema);
   }
 
   private async call<T extends z.ZodType>(
@@ -560,6 +584,11 @@ export class SimulatedModel implements ModelClient {
     passages: QuestionPassage[],
   ): Promise<ReverseQuestionsProposal> {
     return simulatedQuestions(passages);
+  }
+
+  /** No variant: the question alone is searched, as with the option off. */
+  async reformulate(): Promise<ReformulationProposal> {
+    return { variants: [] };
   }
 
   /** Never claims a kind: what the rules leave open stays open, and is listed as unclassified. */
@@ -718,6 +747,11 @@ export class MeteredModel implements ModelClient {
     return this.inner.writeQuestions(...args);
   }
 
+  async reformulate(...args: Parameters<ModelClient["reformulate"]>): Promise<ReformulationAnswer> {
+    await this.before();
+    return this.inner.reformulate(...args);
+  }
+
   async ping(): Promise<void> {
     await this.before();
     return this.inner.ping();
@@ -771,13 +805,14 @@ export const LLM_TASKS = [
   "sort",
   "offer_item",
   "reverse_question",
+  "reformulation",
 ] as const;
 export type LlmTask = (typeof LLM_TASKS)[number];
 export type TaskEfforts = Partial<Record<LlmTask, ReasoningEffort>>;
 
 /**
  * LLM_EFFORT for every task, LLM_EFFORT_ASSESSMENT (_REQUIREMENT, _CLASSIFICATION, _DATASHEET,
- * _INVENTORY, _INTERFACE, _ASSISTANT, _SORT, _OFFER_ITEM, _REVERSE_QUESTION) for
+ * _INVENTORY, _INTERFACE, _ASSISTANT, _SORT, _OFFER_ITEM, _REVERSE_QUESTION, _REFORMULATION) for
  * one.
  * Unset: no effort is sent and the provider's default applies. A value outside the list stops
  * the run instead of being dropped silently.
@@ -931,6 +966,15 @@ export class OpenAiCompatibleModel implements ModelClient {
       reverseQuestionsSchema,
       schemaInstruction(reverseQuestionsSchema),
       "reverse_question",
+    );
+  }
+
+  async reformulate(prompt: Prompt): Promise<ReformulationAnswer> {
+    return this.call(
+      prompt,
+      reformulationSchema,
+      schemaInstruction(reformulationSchema),
+      "reformulation",
     );
   }
 

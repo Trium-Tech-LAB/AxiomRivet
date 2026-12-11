@@ -161,6 +161,13 @@ cited or shown as a source. Switching the option off stops the runs at their nex
 searches stop reading the questions; the questions written stay, and `pnpm search:questions` (or
 the button of the settings screen) writes the missing ones once it is on again.
 
+The reformulated questions (R117) send each question asked in the assistant or on the search
+screen, and nothing else, to the provider configured for the task `reformulation`: one call per
+question (the same words read again within ten minutes make no new call), counted toward the
+monthly cap, about one to three seconds more before the answer. An assistant question that asks
+for an opinion gets no call. The variants are stored with the assistant's
+exchange; those of the search screen are shown and not stored.
+
 Safe default: no LLM key at all. The tool then refuses to assess (`NoProviderError`) rather than
 send anything; `LLM_PROVIDER=simulated` gives a deterministic stand-in for a trial with fabricated
 documents.

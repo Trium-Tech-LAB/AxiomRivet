@@ -69,7 +69,7 @@ describe("search screen, hybrid mode", () => {
     const full = await searchProjectWith(db, projectId, { q }, { mode: "full_text" });
     expect(full.hits).toEqual([]);
     const found = await searchProjectWith(db, projectId, { q }, hybrid);
-    expect(found.search).toEqual({ mode: "hybrid", fallback: null });
+    expect(found.search).toEqual({ mode: "hybrid", fallback: null, variants: null });
     expect(found.hits[0]?.id).toBe(ids.cctp?.[0]);
     expect(found.hits[0]).toMatchObject({
       file_name: "cctp.pdf",
