@@ -1,6 +1,6 @@
-# Proposal: reverse questions in AxiomRivet's search, then an API for models in code mode (study, not approved)
+# Proposal: reverse questions in AxiomRivet's search, then an API for models in code mode (study)
 
-Status: **proposal only, nothing here is approved or built.** It answers two requests of the
+Status: **approved by the maintainer on 2026-12-11 ("yes, and the code-mode API after"); the steps are specified in `docs/ROADMAP.md`, section "Reverse questions and the code-mode API", which wins over this study where they differ. Nothing is built.** It answers two requests of the
 maintainer (2026-12-11):
 
 1. Make AxiomRivet's own intelligence better at finding the right passages, with "reverse
@@ -9,8 +9,7 @@ maintainer (2026-12-11):
    (RAG), in "code mode" rather than through an MCP server, without bypassing AxiomRivet's own
    analysis (part B, steps R119 to R124, which would then call the improved search).
 
-The step numbers are the next free ones on 2026-12-11; they enter `docs/ROADMAP.md` only once the
-maintainer approves them.
+The step numbers were the next free ones on 2026-12-11.
 
 ## 0. What exists today (inventory of `main` at 648eead)
 
@@ -180,7 +179,7 @@ changes rights; the tender file left out of the first version.
 The code always runs on the caller's side; running a model's code on the AxiomRivet server, next
 to client documents, is not proposed.
 
-## Decisions owed by the maintainer
+## Decisions that were owed by the maintainer (answered 2026-12-11: parts A and B approved, B after A)
 
 1. Part A: approve R115 to R118, and whether the trade glossary arm (R115) stays.
 2. Part A: questions at indexing send every passage of every imported document to the configured

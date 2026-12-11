@@ -2912,6 +2912,202 @@ refuted by Lean; a check without a validated minimum is not run (tests).
 - None of these rules is validated by a practitioner; each adds to the set the first sampled
   audit of its trade (R30, M-CFO, M-sprinkler, M-piping) must cover.
 
+## Reverse questions and the code-mode API (1.11, maintainer, 2026-12-11)
+
+**Status.** Written on 2026-12-11 from the study `docs/PROPOSAL-REVERSE-QUESTIONS-AND-API.md`.
+The maintainer chose on 2026-12-11 to improve AxiomRivet's own search with reverse questions,
+all of it done inside AxiomRivet (steps R115 to R118), and to build the API for an outside model
+in code mode after them (steps R119 to R124); `CLAUDE.md` names them. Nothing of it is built when
+this section is written. Build part A first; part B starts once R118 is measured, whatever its
+result.
+
+**Purpose.** Full-text search misses a passage when the question and the passage do not share
+their words (abbreviations, synonyms, site wording against specification wording): on the real
+sample of step 28, 27 of 201 remarks did not find their page with full text, 23 with neither
+full text nor the vector index. Part A gives AxiomRivet's own model the work of bridging that gap,
+behind the same rights and citation checks. Part B lets an outside model reach the result
+through AxiomRivet's own functions rather than through raw passages.
+
+**What it is not.**
+
+- **No new source.** A generated question or a variant only helps a passage be found. It is never
+  cited, never shown as a source, never sent to the answer model as text; invariant 2 is
+  unchanged.
+- **No agent and no code run by AxiomRivet.** The outside model's code runs on the caller's side;
+  AxiomRivet exposes an API and ships no agent.
+- **No state changed from outside.** The API validates, decides, sends, deletes, imports and
+  changes rights nothing; the tender file stays out of it.
+- **No default changed without a measure.** Each arm of part A stays an option, off, until R118
+  shows a gain on the real sample and no regression on the fictional benches.
+
+| R | Step | Depends on | Model call | Human gate |
+|---|---|---|---|---|
+| R115 | Trade glossary applied to the query | R9, R43, step 6 | no | no |
+| R116 | Questions written per passage at indexing | R9, R43, step 6, R1a, step 28 | yes, at import | no |
+| R117 | Reformulation of a question into variants | R43, R9, R1a | yes, per question | no |
+| R118 | Measurement M-retrieval | R115 to R117 | for the runs | the maintainer's real-sample run |
+| R119 | API switch, personal tokens, sessions minted under row-level security | 0.7 access model | no | no |
+| R120 | Read endpoints | R119 | no | no |
+| R121 | Analysis endpoints | R119, R43, step 6, checks | as the screens | no |
+| R122 | OpenAPI document, typed client, guide for models | R120, R121 | no | no |
+| R123 | Call log, limits, administrator screen | R119 | no | no |
+| R124 | Measurement M-api | R120 to R123 | as R43's bench | no |
+
+### R115 — Trade glossary applied to the query (new)
+
+A table of generic trade terms and their equivalents (an abbreviation and its expansion, a site
+word and the specification's word), in French and English, seeded with generic terms only and
+editable by a server administrator. The three searches (a remark's candidates, the search
+screen, the assistant) add the equivalents of the query's terms to the query, in the document's
+full-text configuration. No model call. It is the third arm of R118: what a plain dictionary
+gains, against which the model's arms are judged. A setting, off until R118.
+
+**Done when**: on a fabricated piece, a question written with an abbreviation finds the passage
+written in full, and the reverse; with the setting off, every search returns exactly what it
+returned before (tests).
+
+### R116 — Questions written per passage at indexing (new)
+
+- At import, and for existing documents by a batch job, the deployment's model (a new task,
+  `reverse_question`, reasoning effort off by default) writes for each fragment at most 5
+  questions of at most 200 characters that the fragment answers, in the document's language, as
+  a site person would ask them; several fragments per call. Structured output validated by Zod;
+  the prompt treats the fragment as data (invariant 7).
+- The questions are inserted rows tied to their fragment, with the model and the prompt version;
+  a new prompt version adds a new set, the searches read the latest. They are read through their
+  fragment only: same project, row-level security, contract baseline at a date, filters.
+- The three searches match the query against the fragment's text and against its questions, and
+  merge both lists by reciprocal rank fusion; a fragment found through a question is returned as
+  the fragment. When the hybrid search is on, the questions are embedded too.
+- The job advances in bounded, resumable batches; every call counts against the model cap (R1a);
+  a document whose questions are missing or failed is searched as before and counted on the
+  status page.
+- A deployment setting, off until R118; `docs/DEPLOY.md` says that every passage of every
+  imported document goes once to the configured provider.
+- `expert` review of the schema (CLAUDE.md case 1) and of the injection path (case 2) before
+  merge.
+
+**Done when**: on a fabricated project, a question worded without the words of its passage finds
+it through a generated question; a passage holding an injected instruction gets at most its 5
+questions and never a citation it does not hold; a design office account never finds a fragment
+of another work package through a question; with the setting off, the searches return what they
+returned before; the job resumes after an interruption without writing twice (tests).
+
+### R117 — Reformulation of a question into variants (new)
+
+For the assistant and the search screen, one bounded call rewrites the question into at most 4
+variants (abbreviations expanded, trade synonyms, the other language); the original question
+and each variant are searched and the lists merged by reciprocal rank fusion. The variants are
+stored with the assistant's exchange and shown on demand. A question that asks for a verdict
+keeps R43's answer without a call. The remark assessment uses it only if R118 shows a gain there.
+A setting, off until R118.
+
+**Done when**: on the fabricated project, a question with an abbreviation finds the passage
+through a variant; a failed call answers with the original question alone and says so; with the
+setting off, the assistant answers as before (tests).
+
+### R118 — Measurement M-retrieval (new)
+
+- **Method by `expert`** (CLAUDE.md case 4), written in `evals/` before any run.
+- **Fictional regression.** The R43 assistant bench: F1 (63 questions with an answer) and F2 (41
+  questions without one) must not fall, since better recall can also make the assistant answer
+  where nothing exists; the remark assessment's fictional bench likewise.
+- **Vocabulary gap.** A new fictional set of questions worded without the words of their passage,
+  written and frozen before any question is generated; written by a person where one is
+  available, since a model writing both sides favours itself.
+- **Real sample.** The comparison of step 28 (`pnpm measure <project> --search-compare`) extended
+  to the arms of R115 to R117, each paired against full text alone, exact one-sided McNemar, pass
+  at p <= 0.025, on the maintainer's machine; only counts leave it. This is a human gate: it is
+  recorded only from the maintainer's own run.
+- **Defaults.** An arm becomes the default only if it passes on the real sample and nothing
+  regresses on the fictional benches; otherwise it stays an option, off, and the result is
+  written as it is.
+
+**Done when**: the fictional runs are written in `docs/MEASUREMENT-v3.md` with their figures; the
+real-sample run is recorded from the maintainer's run, or left pending and said so.
+
+### R119 — API switch, personal tokens and sessions (new)
+
+- A deployment setting, **off by default**, turned on by a server administrator; `docs/DEPLOY.md`
+  says that what a caller's code reads goes to the caller's model provider, which the deployment
+  did not choose, and that some code-mode runtimes keep data (Claude API programmatic tool
+  calling is not eligible for zero data retention).
+- A personal token per account, created on the account screen after a recent sign-in (and the
+  second factor where it is on), shown once, stored as a hash, with a recognisable prefix,
+  scopes `read` and `analyse`, an optional list of projects and an expiry of at most 90 days;
+  revoked by its owner or a server administrator, who sees the list.
+- The server turns a valid token into a short-lived session for its person, so row-level security
+  decides every read as on the screens. The API layer never uses the service role, except where
+  the screen already does.
+- `expert` review of the token table and of the session minting (CLAUDE.md cases 1 and 2).
+
+**Done when**: a revoked, expired or out-of-scope token is refused; a design office token reads
+only its work packages; with the setting off, every endpoint answers as absent (tests).
+
+### R120 — Read endpoints (new)
+
+Under `/api/v1`: the projects a person reads; the project search (R9, with part A's arms where
+on); a fragment with its document, article and page; remarks with their latest assessment,
+reply, thread and status; requirements; checks with their assurance level, validation status and
+the label of R5a; the register and the steering counts. Every item carries its sources and its
+status; enums are the stored English identifiers; pages of at most 100 items.
+
+**Done when**: each endpoint returns what the matching screen shows to the same person, tested
+per role (owner, member, design office, trade access, tender reader); no verdict word in any
+field the tool writes (tests).
+
+### R121 — Analysis endpoints (new)
+
+Ask the project assistant (R43, with part A's arms where on), assess a remark (step 6), run a
+check (engine and Lean, validated values only). Each goes through the screen's own server code,
+counts against the model cap and is stored as on the screen; nothing is validated.
+
+**Done when**: an answer through the API holds the same citations as the same question asked on
+the screen; a check run through the API gives the screen's result; the model cap refuses the
+call beyond it (tests).
+
+### R122 — OpenAPI document, typed client and guide for models (new)
+
+An OpenAPI 3.1 document generated from the server's Zod schemas, served at
+`/api/v1/openapi.json`; a typed TypeScript client in the repository; a guide written for a model
+(what each endpoint does and never does, how to cite), with examples for the Claude API with
+programmatic tool calling, Claude Code in code mode and a Cloudflare Code Mode connector built
+from the OpenAPI document. Examples run on fabricated data only.
+
+**Done when**: the document validates; the client compiles against it; each example runs against
+the fabricated demonstration project (tests).
+
+### R123 — Call log, limits and administrator screen (new)
+
+One row per call (token, person, endpoint, project, status, counts, duration), never the content;
+token creation and revocation in the audit chain; per token a rate limit on reads and a daily cap
+on analysis calls, answered `429` with `Retry-After`; an administrator screen of tokens and calls,
+in the catalogs (en and fr).
+
+**Done when**: a call beyond a limit is refused and logged; no logged row holds a passage, a
+question or an answer (tests).
+
+### R124 — Measurement M-api (new)
+
+The R43 assistant bench run through the API from a code-mode script on the fictional set gives
+the same citations as the screen; the tokens returned to the outside model are counted; a design
+office token reads nothing outside its lots; an injected instruction in a fabricated piece
+changes no state. Written in `docs/MEASUREMENT-v3.md`.
+
+**Done when**: those four figures are written from a run.
+
+### Decisions recorded for this section
+
+- The maintainer's choice of 2026-12-11, "yes, and the code-mode API after", among three options
+  (reverse questions and then the API; reverse questions without the API; nothing for now).
+- The maintainer asked that the reformulation work be done inside AxiomRivet, not by the outside
+  model (2026-12-11).
+- Part B's settings are the study's: off by default, reading and proposals only, tender file out,
+  tokens of at most 90 days. An outside model reaching the API through a person's token is that
+  person's client; it never writes a validated status, a decision or a sending.
+- Cost estimated by the study: about $1 to $7 once to index the step 28 sample with the
+  configured model at 2026-12-11 prices, under a cent per reformulated question.
+
 ## Lean feasibility
 
 | Form | Examples | Lean without mathlib |
@@ -2929,6 +3125,7 @@ refuted by Lean; a check without a validated minimum is not run (tests).
 | M0 (R5) | waived (maintainer, 2026-12-04) | none: the time saved stays unmeasured and is stated so |
 | M-CVCD (R30) | first sampled audit of 0.9 | the inventory's precision and the rules' miss rate on real notes; which rules a practitioner moves to `validated` |
 | M-CFO, M-CFA, M-sprinkler, M-piping | first sampled audit of each package | the same, per trade |
+| M-retrieval (R118) | after R115 to R117 | which arm of the reverse questions becomes the default search |
 
 Each gate writes its thresholds in `evals/` before the run, measures through `pnpm measure`
 only, and records counts, ratios and durations, never a passage, a name or a file name.
@@ -2950,6 +3147,8 @@ only, and records counts, ratios and durations, never a passage, a name or a fil
 - For 1.9, the six answers listed in "Decisions recorded" of the section "Daily exchanges", and,
   where the project manager imposes one, the layout of a question sheet (R94), of an approval
   request form (R101) and of a snag list (R104), described and never committed.
+- For R118, the maintainer's run of the real-sample comparison on their machine, and the model
+  credit to index the sample once.
 
 ## Correspondence with PLAN-v3
 
