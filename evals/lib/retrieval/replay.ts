@@ -45,7 +45,7 @@ export function writeFrozen(dir: string, name: string, content: QuestionsFile | 
   const path = join(dir, name);
   if (existsSync(path))
     throw new EvalInputError(`${name} already exists: a frozen file is never rewritten`);
-  writeFileSync(path, `${JSON.stringify(content, null, 1)}\n`, { flag: "wx" });
+  writeFileSync(path, `${JSON.stringify(content, null, 2)}\n`, { flag: "wx" });
   return path;
 }
 

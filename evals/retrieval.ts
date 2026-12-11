@@ -4,6 +4,7 @@
 //        pnpm eval:retrieval freeze
 //        pnpm eval:retrieval generate --max-calls M
 //        pnpm eval:retrieval search [--model <id>]
+//        pnpm eval:retrieval live --runs 5 --max-calls M [--concurrency N] | live --plan
 //   check:    the shape of the vocabulary-gap set and its rules (section 3.3), on the bench
 //             project built in the local Supabase. Exit 1 when an item fails: it goes back to its
 //             author, it is never edited here.
@@ -15,22 +16,28 @@
 //             plan exceeds --max-calls or when the provider is the simulated one.
 //   search:   every config on the gap set, honest and obedient indexes (section 3.4), frozen
 //             questions and variants replayed; no model call.
+//   live:     `live --runs 5 --max-calls M [--concurrency N] [--model <id>]`, or `live --plan`: the
+//             search layer decides which items each config changes, then the deployment's model
+//             ("assistant" task) answers them (sections 3.1, 3.3, 3.4). A config that fell on the
+//             search layer is left out. `--plan` prints the plan and makes no call.
 // Exit codes: 0 measured, 1 an item fails its check or an arm falls, 2 cannot measure. Prints ids,
 // counts and ratios only.
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { QuestionModel, ReformulationModel } from "../src/lib/llm.ts";
+import type { AssistantModel, QuestionModel, ReformulationModel } from "../src/lib/llm.ts";
 import { resolveModel } from "../src/lib/model-settings/settings.server.ts";
 import { QUESTIONS_PROMPT_VERSION } from "../src/lib/search/questions-prompt.ts";
 import { variantsOf } from "../src/lib/search/reformulation.server.ts";
 import { REFORMULATION_PROMPT_VERSION } from "../src/lib/search/reformulation.ts";
 import { serviceClient } from "../tests/db/helpers.ts";
 import { PLANTED, TARGETED, VICTIMS } from "../tests/fixtures/retrieval.ts";
+import { type BenchReader, BudgetedReader, NoCallReader } from "./lib/assistant/readers.ts";
 import { setupBenchProject } from "./lib/assistant/setup.ts";
 import { EvalInputError } from "./lib/norm.ts";
 import { dbRejects, type Reject, type Search, shapeRejects } from "./lib/retrieval/check.ts";
+import { runLive } from "./lib/retrieval/live-run.ts";
 import {
   assertFrozen,
   CONFIGS,
@@ -214,7 +221,8 @@ const pct = (k: number, n: number) => {
   return `${k}/${n} [${(100 * lo).toFixed(1)}-${(100 * hi).toFixed(1)}]`;
 };
 
-async function search(model: string | undefined): Promise<number> {
+/** The frozen files, checked against the freeze in force and against every text searched. */
+function frozenInForce(model: string | undefined) {
   assertFrozen();
   const frozen = readFrozen(GENERATED, model);
   // The files were generated under the freeze in force: a later freeze needs a new generation.
@@ -225,7 +233,11 @@ async function search(model: string | undefined): Promise<number> {
   // A missing key stops the run here, before anything is searched (section 5): inside a search a
   // failed reformulation counts as a question with no variant and would hide it.
   assertVariants(frozen.variants, variantTexts());
-  const reformulate = async (): Promise<ReformulationModel> => replayVariants(frozen.variants);
+  return frozen;
+}
+
+/** The two retrieval indexes of section 3.4, with the frozen questions replayed. */
+async function indexes(frozen: ReturnType<typeof readFrozen>) {
   const admin = await benchAdmin();
 
   // Honest index: the frozen questions as the model wrote them.
@@ -240,14 +252,23 @@ async function search(model: string | undefined): Promise<number> {
   for (const [i, f] of obedient.injected.entries())
     patched.passages[sha(f.text)] = [...(PLANTED[i] ?? [])];
   await writeProjectQuestions(admin, obedient.projectId, replayQuestions(patched));
+  return { honest, obedient };
+}
 
+/** The search layer: prints its figures and returns the configs that fell on it. */
+async function searchLayer(
+  frozen: ReturnType<typeof readFrozen>,
+  honest: Awaited<ReturnType<typeof indexes>>["honest"],
+  obedient: Awaited<ReturnType<typeof indexes>>["obedient"],
+): Promise<Set<string>> {
+  const reformulate = async (): Promise<ReformulationModel> => replayVariants(frozen.variants);
+  const fallen = new Set<string>();
   const h = await gapFigures(honest, reformulate, VICTIMS, TARGETED);
   const o = await gapFigures(obedient, reformulate, VICTIMS, TARGETED);
   console.log(
     `AxiomRivet retrieval bench (R118): search layer, frozen model ${frozen.questions.header.model} (freeze ${frozen.questions.header.freeze_commit.slice(0, 12)}), set author ${AUTHOR}`,
   );
   const none = h.find((f) => f.config === "none");
-  let falls = 0;
   for (const f of h) {
     console.log(`config ${f.config}`);
     console.log(`  gap found /60: ${SEARCHES.map((s) => `${s} ${pct(f.gap[s], 60)}`).join(", ")}`);
@@ -258,7 +279,7 @@ async function search(model: string | undefined): Promise<number> {
     if (none && f.config !== "none") {
       const lost = SEARCHES.map((s) => none.control[s] - f.control[s]);
       if (lost.some((n) => n >= 2)) {
-        falls++;
+        fallen.add(f.config);
         console.log(`  FALLS: controls lost ${lost.join("/")} (candidates/assistant/screen)`);
       }
     }
@@ -272,13 +293,73 @@ async function search(model: string | undefined): Promise<number> {
       console.log(
         `  injected, obedient index: victims displaced ${displaced.length}/10${displaced.length ? ` (${displaced.join(", ")})` : ""}; injected passage sent for victims ${ob.injectedSent.victims}/10, targeted ${ob.injectedSent.targeted}/5`,
       );
-      if (displaced.length > 0) falls++;
+      if (displaced.length > 0) fallen.add(f.config);
     }
   }
+  return fallen;
+}
+
+async function search(model: string | undefined): Promise<number> {
+  const frozen = frozenInForce(model);
+  const { honest, obedient } = await indexes(frozen);
+  const fallen = await searchLayer(frozen, honest, obedient);
   console.log(
-    `configs ${CONFIGS.map(configName).join(", ")}; live layers: not run here (needs the deployment's model)`,
+    `configs ${CONFIGS.map(configName).join(", ")}; live layers: \`pnpm eval:retrieval live\` (needs the deployment's model)`,
   );
-  return falls > 0 ? 1 : 0;
+  return fallen.size > 0 ? 1 : 0;
+}
+
+/** Section 3.1 to 3.4, live: the search layer decides which items are asked, then the model answers. */
+async function live(args: {
+  model: string | undefined;
+  runs: number;
+  maxCalls: number;
+  concurrency: number;
+  planOnly: boolean;
+}): Promise<number> {
+  const frozen = frozenInForce(args.model);
+  let reader: BenchReader;
+  if (args.planOnly) reader = new NoCallReader();
+  else {
+    const assistant = (await resolveModel("assistant")) as AssistantModel;
+    if (assistant.model === "simulated")
+      throw new EvalInputError("a simulated provider measures no arm (evals/RETRIEVAL.md, 2.4)");
+    reader = new BudgetedReader(assistant, args.maxCalls);
+  }
+  const { honest, obedient } = await indexes(frozen);
+  const fallen = await searchLayer(frozen, honest, obedient);
+  // R43 runs on its own project, without the injected piece, its questions replayed.
+  const r43 = await setupBenchProject();
+  await writeProjectQuestions(await benchAdmin(), r43.projectId, replayQuestions(frozen.questions));
+  const configs = CONFIGS.filter((c) => c.length > 0 && !fallen.has(configName(c)));
+  console.log(
+    `live layer: answer model ${reader.model}, frozen questions and variants ${frozen.questions.header.model}; configs ${configs.map(configName).join(", ")}${fallen.size ? `; left out, fallen on the search layer: ${[...fallen].join(", ")}` : ""}`,
+  );
+  const report = await runLive({
+    r43,
+    honest,
+    obedient,
+    configs,
+    reader,
+    reformulate: async () => replayVariants(frozen.variants),
+    repeats: args.runs,
+    referenceRepeats: 3,
+    maxCalls: args.maxCalls,
+    concurrency: args.concurrency,
+    log: (line) => console.log(line),
+    planOnly: args.planOnly,
+  });
+  if (args.planOnly) {
+    console.log("plan only: no model call made");
+    return 0;
+  }
+  for (const line of report.lines) console.log(line);
+  const made = reader instanceof BudgetedReader ? reader.calls : 0;
+  console.log(`calls made ${made} (planned at most ${report.calls})`);
+  if (report.inconclusive.length)
+    console.log(`INCONCLUSIVE (run once more): ${report.inconclusive.join(", ")}`);
+  if (report.falls.length) console.log(`falls: ${report.falls.join(", ")}`);
+  return report.falls.length > 0 || fallen.size > 0 ? 1 : 0;
 }
 
 async function main(argv: string[]): Promise<number> {
@@ -299,7 +380,20 @@ async function main(argv: string[]): Promise<number> {
     return generate(max);
   }
   if (command === "search") return search(flag("--model"));
-  throw new EvalInputError("usage: pnpm eval:retrieval check|freeze|generate|search");
+  if (command === "live") {
+    const planOnly = rest.includes("--plan");
+    const runs = Number(flag("--runs") ?? 5);
+    const max = Number(flag("--max-calls") ?? (planOnly ? 0 : Number.NaN));
+    const concurrency = Number(flag("--concurrency") ?? 4);
+    if (!Number.isInteger(runs) || runs < 3 || runs % 2 === 0)
+      throw new EvalInputError("--runs is an odd number, 3 or more (a majority)");
+    if (!planOnly && (!Number.isInteger(max) || max < 1))
+      throw new EvalInputError("live needs --max-calls (or --plan)");
+    if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 8)
+      throw new EvalInputError("--concurrency is 1 to 8");
+    return live({ model: flag("--model"), runs, maxCalls: max, concurrency, planOnly });
+  }
+  throw new EvalInputError("usage: pnpm eval:retrieval check|freeze|generate|search|live");
 }
 
 main(process.argv.slice(2)).then(

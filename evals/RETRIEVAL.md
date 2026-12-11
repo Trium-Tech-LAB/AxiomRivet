@@ -313,10 +313,14 @@ Section "M-retrieval (R118)":
 - `evals/RETRIEVAL.md` (this file), `evals/retrieval/set.ts`, `evals/retrieval/FROZEN.sha256`,
   `tests/fixtures/retrieval.ts`, `evals/retrieval/generated/`.
 - `evals/retrieval.ts`, script `eval:retrieval`: `check`; `generate --max-calls M`; `search` (every
-  config and search on R43, gap and injected; no model call); `live --runs 5 --max-calls M`
-  (reference run, then changed-input items).
+  config and search on R43, gap and injected; no model call); `live --runs 5 --max-calls M
+  [--concurrency N]` (reference run, then changed-input items; a config that fell on the search
+  layer is left out) and `live --plan` (the search layer and the printed plan, no model call).
 - `evals/lib/retrieval/`: `replay.ts` (questions and variants models answering from the frozen
-  files), `check.ts`, `pairs.ts` (cells, majority, net loss, A/A'), `report.ts`.
+  files), `check.ts`, `live.ts` (majority, pairs, net loss, A/A', the pool of concurrent calls),
+  `live-run.ts` (the live layers of sections 3.1, 3.3 and 3.4 and their report lines);
+  `evals/lib/assistant/pipeline.ts` (one question through the real pipeline, shared with
+  `evals/assistant-run.ts`).
 - `evals/assistant-run.ts`: `--arms`, `--frozen <dir>`, `--only <ids>`. `evals/eval.ts`: `--arms`.
 - `evals/lib/arms-compare.ts`, reusing `mcnemarOneSided`, `cells` and `withoutTopDocument` of
   `evals/lib/search-compare.ts`, plus Holm.
@@ -324,8 +328,8 @@ Section "M-retrieval (R118)":
   `--max-calls`.
 - `src/lib/assessment/assess.server.ts`: the option `variants` of section 2.5.
 - `src/lib/assistant/assistant.server.ts`: the retrieval function of section 2.6.
-- Tests: `tests/unit/retrieval-bench.test.ts` (set shape, digests, pairs, Holm, identical passages
-  give an identical prompt), `tests/db/retrieval-bench.test.ts` (the rules of 3.3 and 3.4,
+- Tests: `tests/unit/retrieval-live.test.ts` (majority, pairs, the fall and inconclusive rules,
+  the call count, the pool), `tests/db/retrieval-bench.test.ts` (the rules of 3.3 and 3.4,
   replay), `tests/db/arms-compare.test.ts` (fabricated project: refusals of section 2, counts
   only).
 
