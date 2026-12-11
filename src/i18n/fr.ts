@@ -3119,7 +3119,7 @@ export const fr: Messages = {
       "LLM_SETTINGS_KEY n'est pas défini sur le serveur : aucune clé ne peut être enregistrée, car elle est chiffrée avec. Donnez-lui 32 octets aléatoires en base64, puis redémarrez le serveur.",
     cap: "Plafond mensuel d'appels (facultatif)",
     capHint:
-      "Un nombre d'appels, pas un montant en euros. Il compte tous les appels de ce serveur : chaque pièce importée classée, chaque réponse proposée, chaque fiche technique comparée, chaque question à l'assistant, chaque test de connexion, dans tous les projets et tous les comptes. Une fois atteint dans le mois civil (UTC), tout nouvel appel est refusé, sur tous les écrans. Laissez vide pour ne fixer aucun plafond.",
+      "Un nombre d'appels, pas un montant d'argent. Il compte tous les appels de ce serveur : chaque pièce importée classée, chaque réponse proposée, chaque fiche technique comparée, chaque question à l'assistant, chaque test de connexion, dans tous les projets et tous les comptes. Une fois atteint dans le mois civil (UTC), tout nouvel appel est refusé, sur tous les écrans. Laissez vide pour ne fixer aucun plafond.",
     save: "Enregistrer",
     saved: "Réglages enregistrés. Le prochain appel au modèle les utilise.",
     useEnvironment: "Utiliser les variables d'environnement",
