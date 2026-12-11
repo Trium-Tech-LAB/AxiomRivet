@@ -220,10 +220,12 @@ async function readProject(db: Db, projectId: string) {
  * versions, a glossary other than the seeded pairs. Read with the service role, counts only.
  */
 export async function preconditions(service: Db, projectId: string): Promise<Preconditions> {
-  const docs = await service.rpc("reverse_question_documents", {
-    p_prompt_version: QUESTIONS_PROMPT_VERSION,
-  });
+  // Filtered by the server: the whole list is cut at 1000 rows on a database with many projects.
+  const docs = await service
+    .rpc("reverse_question_documents", { p_prompt_version: QUESTIONS_PROMPT_VERSION })
+    .eq("project_id", projectId);
   if (docs.error) throw new Error(docs.error.message);
+  if (docs.data.length >= 1000) throw new Error("1000 documents or more: page this read");
   const missing = docs.data.filter((d) => d.project_id === projectId);
   const toWrite = missing.reduce((s, d) => s + Number(d.to_write), 0);
   const leftOut = missing.reduce((s, d) => s + Number(d.failed), 0);

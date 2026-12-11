@@ -184,10 +184,12 @@ export async function writeProjectQuestions(
       ...(maxCalls === undefined ? {} : { maxCalls }),
     });
     if (run.stopped) throw new EvalInputError(`the questions stopped: ${run.stopped}`);
-    const left = await service.rpc("reverse_question_documents", {
-      p_prompt_version: QUESTIONS_PROMPT_VERSION,
-    });
+    // Filtered by the server: the whole list is cut at 1000 rows on a database with many projects.
+    const left = await service
+      .rpc("reverse_question_documents", { p_prompt_version: QUESTIONS_PROMPT_VERSION })
+      .eq("project_id", projectId);
     if (left.error) throw new Error(left.error.message);
+    if (left.data.length >= 1000) throw new Error("1000 documents or more: page this read");
     const toWrite = left.data
       .filter((d) => d.project_id === projectId)
       .reduce((s, d) => s + Number(d.to_write), 0);
