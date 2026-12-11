@@ -1,5 +1,6 @@
+import type ExcelJS from "exceljs";
 import type { SkippedEntry } from "../comments/types";
-import { cellText, headerRowOf, loadWorkbook } from "../comments/xlsx";
+import { cellText, headerRowOf, withWorkbook } from "../comments/xlsx";
 import { ImportError } from "../import-error";
 import type { FragmentDraft } from "./split";
 
@@ -24,7 +25,15 @@ export async function parseDpgf(
   mapping: DpgfMapping,
   headerRow?: number | null,
 ): Promise<DpgfReading> {
-  const workbook = await loadWorkbook(bytes);
+  return withWorkbook(bytes, (workbook) => readDpgf(workbook, sheetName, mapping, headerRow));
+}
+
+function readDpgf(
+  workbook: ExcelJS.Workbook,
+  sheetName: string,
+  mapping: DpgfMapping,
+  headerRow?: number | null,
+): DpgfReading {
   const sheet = workbook.getWorksheet(sheetName);
   if (!sheet) throw new ImportError("unknownSheet");
   const optional = (column: string | null | undefined, row: number) =>

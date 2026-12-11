@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
-import { cellText, loadWorkbook, type SheetPreview } from "./xlsx";
+import { cellText, type SheetPreview, withWorkbook } from "./xlsx";
 
 type Client = SupabaseClient<Database>;
 
@@ -148,7 +148,9 @@ export async function saveMapping(
 /** The review code written in the mapped cell of the sheet, if any. */
 export async function readCodeCell(bytes: Uint8Array, sheet: string, cell: string | null) {
   if (!cell) return null;
-  const worksheet = (await loadWorkbook(bytes)).getWorksheet(sheet);
-  const text = worksheet ? cellText(worksheet.getCell(cell)) : null;
+  const text = await withWorkbook(bytes, (workbook) => {
+    const worksheet = workbook.getWorksheet(sheet);
+    return worksheet ? cellText(worksheet.getCell(cell)) : null;
+  });
   return text ? text.slice(0, 50) : null;
 }

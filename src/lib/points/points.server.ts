@@ -4,7 +4,7 @@
 // reading: the stored file parsed with a person's mapping, checked again by the database.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { loadWorkbook } from "../comments/xlsx";
+import { withWorkbook } from "../comments/xlsx";
 import type { Database } from "../database.types";
 import { ImportError } from "../import-error";
 import { all, allIn, currentDocuments, currentPattern } from "../tags/tags.server";
@@ -193,7 +193,8 @@ export async function recordPointsReading(
   if (file.error || !file.data) return { ok: false, error: "unreadableFile" };
   let rows: ReturnType<typeof sheetRows>["rows"];
   try {
-    rows = sheetRows(await loadWorkbook(new Uint8Array(await file.data.arrayBuffer()))).rows;
+    const bytes = new Uint8Array(await file.data.arrayBuffer());
+    rows = (await withWorkbook(bytes, sheetRows)).rows;
   } catch (e) {
     if (e instanceof ImportError) return { ok: false, error: "unreadableFile" };
     throw e;

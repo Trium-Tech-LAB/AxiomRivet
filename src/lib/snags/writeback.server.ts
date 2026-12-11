@@ -8,7 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Worksheet } from "exceljs";
 import { z } from "zod";
 import { type Locale, locales, translate } from "@/i18n";
-import { loadWorkbook } from "../comments/xlsx";
+import { withWorkbook } from "../comments/xlsx";
 import type { Database } from "../database.types";
 import { ImportError } from "../import-error";
 import { type CellWrite, fillCells } from "../reply-sheet/patch";
@@ -75,19 +75,32 @@ export async function writeBackSnagSheet(
   // The object is named by its digest: bytes that do not hash to it are not the imported sheet.
   if (createHash("sha256").update(bytes).digest("hex") !== list.sha256)
     return { ok: false, error: "fileChanged" };
-  let sheet: Worksheet | undefined;
+  // The state cells first; a row whose state cell is blocked (a formula, a merged cell) gets no
+  // date either, so that no row shows a date without its state.
+  const stated = list.rows.filter((r) => r.state !== "open");
+  const date = list.columns.statusDate;
+  // What the cells to write hold before, read while the workbook is open (office-memory.ts).
+  let held: Map<string, { text: string; day: string | null }> | null;
   try {
-    sheet = (await loadWorkbook(bytes)).getWorksheet(list.sheetName);
-    if (!sheet || !headersMatch(sheet, list.headerRow, list.columns))
-      return { ok: false, error: "layoutChanged" };
+    held = await withWorkbook(bytes, (workbook) => {
+      const sheet = workbook.getWorksheet(list.sheetName);
+      if (!sheet || !headersMatch(sheet, list.headerRow, list.columns)) return null;
+      const cells = new Map<string, { text: string; day: string | null }>();
+      for (const r of stated)
+        for (const column of [status.column, date?.column]) {
+          const ref = column ? `${column}${r.row}` : null;
+          if (ref) cells.set(ref, { text: cellText(sheet, ref), day: cellDay(sheet, ref) });
+        }
+      return cells;
+    });
   } catch (error) {
     if (error instanceof ImportError) return { ok: false, error: "fileChanged" };
     throw error;
   }
+  if (!held) return { ok: false, error: "layoutChanged" };
+  const cells = held;
+  const before = (ref: string) => cells.get(ref) ?? { text: "", day: null };
 
-  // The state cells first; a row whose state cell is blocked (a formula, a merged cell) gets no
-  // date either, so that no row shows a date without its state.
-  const stated = list.rows.filter((r) => r.state !== "open");
   const states: CellWrite[] = stated.map((r) => ({
     cell: `${status.column}${r.row}`,
     text: translate(locale, `snags.states.${r.state}`),
@@ -95,7 +108,6 @@ export async function writeBackSnagSheet(
   const first = fillCells(bytes, list.sheetName, states, { replace: true });
   const blocked = new Set(first.blocked);
   const kept = stated.filter((r) => !blocked.has(`${status.column}${r.row}`));
-  const date = list.columns.statusDate;
   const dates: CellWrite[] = date
     ? kept.flatMap((r) =>
         r.statedOn ? [{ cell: `${date.column}${r.row}`, text: r.statedOn }] : [],
@@ -111,15 +123,15 @@ export async function writeBackSnagSheet(
   const replaced: { cell: string; before: string }[] = [];
   for (const r of kept) {
     const stateCell = `${status.column}${r.row}`;
-    const before = cellText(sheet, stateCell);
+    const stateText = before(stateCell).text;
     const labels = locales.map((l) => fold(translate(l, `snags.states.${r.state}`)));
-    if (before && !labels.includes(fold(before))) replaced.push({ cell: stateCell, before });
+    if (stateText && !labels.includes(fold(stateText)))
+      replaced.push({ cell: stateCell, before: stateText });
     if (!date || !r.statedOn) continue;
     const dateCell = `${date.column}${r.row}`;
     if (written.has(dateCell)) continue;
-    const day = cellDay(sheet, dateCell);
-    if (day !== null && day !== r.statedOn)
-      replaced.push({ cell: dateCell, before: cellText(sheet, dateCell) });
+    const { text, day } = before(dateCell);
+    if (day !== null && day !== r.statedOn) replaced.push({ cell: dateCell, before: text });
   }
   return {
     ok: true,

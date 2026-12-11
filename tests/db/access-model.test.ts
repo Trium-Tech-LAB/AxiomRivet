@@ -220,6 +220,9 @@ function do1Expected(): Record<string, string[]> {
     "link_request",
     // R22a: rejected suggestions, read as R12a's links (link-suggestions.test.ts).
     "link_suggestion_rejection",
+    // The mail server screen: read through its functions only, by a deployment administrator.
+    "mail_settings",
+    "mail_settings_secret",
     "model_call",
     // The price a deployment administrator recorded for a model, for the review's quote.
     "model_price",

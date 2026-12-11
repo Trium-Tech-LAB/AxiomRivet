@@ -388,7 +388,9 @@ links last an hour): someone who copied it can still fetch that one file until i
 operator chooses, never through Supabase Auth: the invitation (R31), the password reset and the
 sign-in code. The operator's own server keeps them on infrastructure it controls; a sending
 service (an "e-mail API" with SMTP submission) is the operator's choice, and then sees every
-address, link and code the application sends. It sends them only when all three of these are set:
+address, link and code the application sends. The server can be set in `app.env`, as below, or
+by a deployment administrator from the interface ("From the interface" further down), which
+takes precedence. From `app.env`, it sends them only when all three of these are set:
 
 | Variable | Where | Example |
 |---|---|---|
@@ -406,6 +408,41 @@ in its dashboard for days. Every link in an e-mail starts from `AXR_PUBLIC_URL`,
 request came in on, so a forged `Host` header cannot redirect a link. The application container
 is on the `default` network, which reaches the server's own routes: the SMTP server must be
 reachable from the server, on its port. Then `sudo axr up`.
+
+**From the interface.** A deployment administrator may set the SMTP server on the *Mail server*
+screen (`/settings/mail`, in the settings group of the menu, shown to deployment administrators
+only) instead of `app.env`: host name, port, encryption (TLS, STARTTLS, or none, which is allowed
+only towards the server itself), user name, password or token, sender address and sender name.
+
+- **Which one applies.** Settings saved on the screen take precedence over `AXR_SMTP_URL` and
+  `AXR_MAIL_FROM`. Choosing "The server's file" on the screen, or `sudo axr mail-settings
+  environment` on the server, returns to `app.env`; `sudo axr mail-settings` prints which one is in
+  force. Without a saved server, `app.env` applies, as before the screen. `AXR_PUBLIC_URL` stays in
+  `axiomrivet.conf` either way, and no e-mail is sent without it. The settings are read before
+  each e-mail: a change applies to the next one, with no restart.
+- **The password.** It is encrypted by the server with `LLM_SETTINGS_KEY` (AES-256-GCM, the key
+  that also protects the model's API key), bound to the host name, port and user name it was
+  entered for, and never shown again: the screen only says whether one is saved. Changing the
+  host, the port or the user name asks for the password again, so that an administrator's session
+  cannot send the saved password to another server. If `LLM_SETTINGS_KEY` changes, the saved
+  password no longer decrypts: nothing is sent (there is no silent fall back to `app.env`), and the
+  screen and the status page say so until the password is entered again or the operator returns to
+  `app.env`.
+- **Checked before it is saved.** Saving connects to the server and logs in with the user name and
+  password first; if the server does not answer or refuses them, nothing changes. Sign-in codes go
+  through this server, so settings that cannot send would otherwise keep out whoever signs in by
+  e-mail. "Send a test e-mail" sends one message with the settings of the form, saved or not, to
+  the administrator's own address only, five at most in ten minutes. A failure shows its class
+  (unreachable, timeout, encryption, refused credentials, refused message) and the server's
+  numeric reply code, never the server's text.
+- **Recorded.** Each save is a new row, never overwritten, entered in the audit chain with the
+  account that saved it; the screen lists the last ten changes (when, by whom, which server and
+  sender, whether the password changed). The password and its encrypted form are in neither.
+- **Providers.** Any provider that offers SMTP submission works (Cloudflare Email Service, Brevo,
+  Mailgun, Amazon SES, Microsoft 365, Google Workspace, the organisation's own server). Sending
+  through a provider's own HTTP API is not offered: every one of them also accepts SMTP. Sign-in
+  methods that need OAuth (some Microsoft 365 and Google accounts) are not supported: use an
+  application password or a provider that accepts a user name and password.
 
 - **What an e-mail holds.** Plain text in the language the administrator chose for the person
   (invitation) or the language of the page that asked (reset): who invites, the link and its
@@ -631,6 +668,22 @@ could not prove rather than a result. The image takes about 3.5 GB of disk and i
 several more; each upgrade builds a new image beside the earlier ones, which
 `docker image rm axiomrivet-app:<old commit>` removes once the new one passes `sudo axr selftest`
 (never `docker system prune` on a shared server: it removes other services' images too).
+
+**Size of an Excel or Word file.** The upload itself is capped at 50 MB (the application, Storage
+and the HTTPS proxy's 64 MB). What decides whether a workbook or a document can be read is the size
+its parts expand to once unzipped, since it is read whole into memory: measured with exceljs, a
+workbook takes 8 to 15 bytes of memory per byte of its expanded sheets, as long as it is read.
+The cap on that expanded size therefore follows the memory the application has: the lower of
+Node's heap limit and half the container's memory, divided by 16. Node 26 sets its heap limit at
+about 2 GB in a container of 4 GB or 8 GB, so the cap is 128 MB by default, about 20 MB of .xlsx
+in our measurements (a sheet compresses 5 to 7 times). A larger file is refused with a message
+that names the cause; files read at the same time share the cap, so a second large file waits for
+the first instead of exhausting the memory. To read larger files, give the application both more
+memory and a larger heap: `AXR_APP_MEMORY=8g` in `/etc/axiomrivet/axiomrivet.conf` and
+`NODE_OPTIONS=--max-old-space-size=4096` in `/etc/axiomrivet/app.env` raise the cap to 200 MB,
+the default ceiling. `AXR_OFFICE_MAX_EXPANDED_MB` in `app.env` lowers the cap, or raises it above
+200 MB when the memory allows; a value the memory does not allow is capped, and the application's
+log says so. BCF archives keep their own caps (20 MB per part, 200 MB in all).
 
 ### Accounts with deployment rights
 

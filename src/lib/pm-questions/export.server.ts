@@ -4,7 +4,7 @@
 
 import ExcelJS from "exceljs";
 import { type Locale, type MessageKey, translate } from "@/i18n";
-import { cellText, loadWorkbook } from "../comments/xlsx";
+import { cellText, withWorkbook } from "../comments/xlsx";
 import { ImportError } from "../import-error";
 import { type CellWrite, fillCells } from "../reply-sheet/patch";
 import { columnHeaders, headerRows } from "../reply-sheet/template";
@@ -106,14 +106,36 @@ export async function fillPmSheet(
   questions: PmQuestion[],
   locale: Locale,
 ): Promise<PmFillResult> {
-  const t = translator(locale);
-  let workbook: ExcelJS.Workbook;
+  let planned: PlannedWrites | null;
   try {
-    workbook = await loadWorkbook(bytes);
+    planned = await withWorkbook(bytes, (workbook) =>
+      plannedWrites(workbook, columns, questions, locale),
+    );
   } catch (error) {
     if (error instanceof ImportError) return { ok: false, error: "unreadable" };
     throw error;
   }
+  if (!planned) return { ok: false, error: "layoutChanged" };
+  const filled = fillCells(bytes, planned.sheet, planned.writes, { createRows: true });
+  return {
+    ok: true,
+    bytes: filled.bytes,
+    updated: planned.updated,
+    added: planned.added,
+    notWritten: filled.blocked,
+  };
+}
+
+type PlannedWrites = { sheet: string; writes: CellWrite[]; updated: number; added: number };
+
+/** The cells to write, read while the workbook is open; null when no sheet has the headers. */
+function plannedWrites(
+  workbook: ExcelJS.Workbook,
+  columns: PmSheetColumns,
+  questions: PmQuestion[],
+  locale: Locale,
+): PlannedWrites | null {
+  const t = translator(locale);
   const fields = PM_SHEET_FIELDS.flatMap((field) => {
     const m = columns[field];
     return m ? [{ field, ...m }] : [];
@@ -122,7 +144,7 @@ export async function fillPmSheet(
     const headers = columnHeaders(ws);
     return fields.every((f) => headers.get(f.column) === f.header);
   });
-  if (!sheet) return { ok: false, error: "layoutChanged" };
+  if (!sheet) return null;
 
   const { last: headerLast } = headerRows(sheet);
   const rowOf = new Map<string, number>();
@@ -163,6 +185,5 @@ export async function fillPmSheet(
       if (v[f.field] && empty) writes.push({ cell: `${f.column}${row}`, text: v[f.field] });
     }
   }
-  const filled = fillCells(bytes, sheet.name, writes, { createRows: true });
-  return { ok: true, bytes: filled.bytes, updated, added, notWritten: filled.blocked };
+  return { sheet: sheet.name, writes, updated, added };
 }
