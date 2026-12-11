@@ -55,14 +55,23 @@ async function record(
   callId: string,
   items: { fragment_id: string; questions: string[] }[],
   outcome: "written" | "failed" | "refused",
-) {
+): Promise<{ written: number; dropped: number } | null> {
   const { data, error } = await db.rpc("record_reverse_questions", {
     p_call_id: callId,
-    p_items: items,
+    // A NUL character makes the whole argument unreadable to the database: it goes first.
+    p_items: items.map((item) => ({
+      ...item,
+      questions: item.questions.map((q) => q.replaceAll("\u0000", "")),
+    })),
     p_outcome: outcome,
   });
   // The call expired, or a later call holds one of its passages: what it wrote is not kept.
   if (error?.code === "AR244" || error?.code === "AR243") return null;
+  if (error && outcome === "written") {
+    // An answer the database could not read ends the call as failed for its passages.
+    console.warn(`reverse questions: answer not recorded: ${error.message}`);
+    return record(db, callId, [], "failed").then(() => null);
+  }
   fail("record", error);
   return data?.[0] ?? { written: 0, dropped: 0 };
 }
@@ -108,10 +117,15 @@ export async function writeDocumentQuestions(
         run.stopped = "callCap";
         return;
       }
-      await record(db, callId, [], "failed");
-      run.failed += 1;
-      // An answer that cannot be used concerns these passages; any other failure, the provider.
-      if (error instanceof LlmError) continue;
+      // An answer that cannot be used counts against these passages. Any other failure is the
+      // provider's (key, rate limit, outage): refused, it counts against no passage, and the run
+      // stops.
+      if (error instanceof LlmError) {
+        await record(db, callId, [], "failed");
+        run.failed += 1;
+        continue;
+      }
+      await record(db, callId, [], "refused");
       run.stopped = "providerError";
       console.warn(`reverse questions: provider error: ${(error as Error).message}`);
       return;

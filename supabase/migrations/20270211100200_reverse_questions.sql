@@ -43,6 +43,9 @@ create table public.reverse_question_call (
   -- The document's language when the call was claimed: a later correction (R16) starts a new set.
   language public.document_language not null,
   model text not null check (char_length(btrim(model)) between 1 and 200),
+  -- The digest of the ordered ids of the fragments sent, for the audit chain (audit_row reads it):
+  -- the chain names what went to the provider, one row per call.
+  snapshot_digest text not null check (snapshot_digest ~ '^[0-9a-f]{64}$'),
   claimed_at timestamptz not null default clock_timestamp()
 );
 create index reverse_question_call_document_idx on public.reverse_question_call (document_id, seq);
@@ -171,7 +174,8 @@ begin
       'for each row execute function public.audit_refuse_delete()', v_table);
     execute format('create trigger %1$s_refuse_truncate before truncate on public.%1$I '
       'for each statement execute function public.refuse_truncate()', v_table);
-    if v_table not in ('reverse_question', 'reverse_question_none') then
+    if v_table not in ('reverse_question', 'reverse_question_none',
+      'reverse_question_call_fragment') then
       execute format('create trigger audit after insert on public.%I '
         'for each row execute function public.audit_row()', v_table);
     end if;
@@ -192,8 +196,8 @@ $$;
 create policy reverse_question_select on public.reverse_question for select to authenticated
   using (project_id in (select public.full_projects())
     or document_id in (select public.readable_documents()));
+-- The searches read the words only: the text a model wrote is never handed to a caller.
 grant select (id, call_id, project_id, document_id, fragment_id, prompt_version, language, ordinal,
-  question,
   search_text) on public.reverse_question to authenticated;
 -- The calls, their fragments and their ends: a deployment administrator's counts only.
 create policy reverse_question_call_select on public.reverse_question_call for select
@@ -202,8 +206,10 @@ create policy reverse_question_call_fragment_select on public.reverse_question_c
   for select to authenticated using ((select public.is_deployment_admin()));
 create policy reverse_question_call_end_select on public.reverse_question_call_end for select
   to authenticated using ((select public.is_deployment_admin()));
+-- Read as the questions are: a search tells a passage done from one still to write.
 create policy reverse_question_none_select on public.reverse_question_none for select
-  to authenticated using ((select public.is_deployment_admin()));
+  to authenticated using (project_id in (select public.full_projects())
+    or document_id in (select public.readable_documents()));
 grant select (id, call_id, project_id, document_id, fragment_id, prompt_version, language)
   on public.reverse_question_none to authenticated;
 grant select (id, project_id, document_id, prompt_version, language, claimed_at)
@@ -333,8 +339,9 @@ begin
     return;
   end if;
   insert into public.reverse_question_call (project_id, document_id, prompt_version, language,
-    model)
-  values (v_project, p_document_id, p_prompt_version, v_language, btrim(p_model))
+    model, snapshot_digest)
+  values (v_project, p_document_id, p_prompt_version, v_language, btrim(p_model),
+    encode(sha256(convert_to(array_to_string(v_ids, ','), 'UTF8')), 'hex'))
   returning id, seq into v_call, v_seq;
   insert into public.reverse_question_call_fragment (call_id, call_seq, fragment_id)
   select v_call, v_seq, i from unnest(v_ids) as i;
@@ -581,21 +588,33 @@ language sql stable set search_path = '' as $$
   group by h.fragment_id;
 $$;
 
-/** Whether a fragment holds questions in its document's current language. */
-create function public.reverse_question_covered(p_fragment_id uuid) returns boolean
+/**
+ * Whether fragments the caller reads may still get questions in its document's current language:
+ * one that can hold questions (never a standard, a remark or a reply) and holds neither questions
+ * nor an empty answer yet. Its text rank counts twice in a fused search, so that a passage not
+ * written yet is not pushed down by written ones; a fragment the caller does not read is not returned.
+ */
+create function public.reverse_question_pending(p_fragment_ids uuid[])
+returns table (fragment_id uuid, pending boolean)
 language sql stable set search_path = '' as $$
-  select exists (
-    select 1 from public.reverse_question q
-    join public.fragment f on f.id = q.fragment_id
-    join public.document d on d.id = f.document_id
-    where q.fragment_id = p_fragment_id and q.language = d.language);
+  -- One call per search, on sets: called row by row, each call planned the read rules again.
+  select f.id, f.phase <> 'reference' and f.comment_id is null and f.reply_id is null
+    and not exists (
+      select 1 from public.reverse_question q
+      where q.fragment_id = f.id and q.language = d.language)
+    and not exists (
+      select 1 from public.reverse_question_none n
+      where n.fragment_id = f.id and n.language = d.language)
+  from public.fragment f
+  join public.document d on d.id = f.document_id
+  where f.id = any (p_fragment_ids);
 $$;
 
 do $$
 declare
   v_function text;
 begin
-  foreach v_function in array array['reverse_question_ranks', 'reverse_question_covered'] loop
+  foreach v_function in array array['reverse_question_ranks', 'reverse_question_pending'] loop
     execute format('revoke execute on function public.%I from public, anon, authenticated, '
       'service_role', v_function);
     execute format('grant execute on function public.%I to authenticated, service_role',
@@ -652,45 +671,66 @@ select pg_temp.dispatch(
           public.search_query_text(left(p_query, 5000), p_arms)))) as en
   ),
   lim as (select least(greatest(p_limit, 1), 20) as n),
-  -- How deep each list is read: a fragment below this rank in both lists scores less than the
-  -- n-th text hit (3 / (60 + k) < 1 / (60 + n)), so the n chosen are the same.
+  -- How deep the lists are read: a fragment below this rank in both lists scores less than the
+  -- n-th text hit (3 / (60 + k) < 1 / (60 + n)), so the n chosen are the same; a fragment within
+  -- it in either list keeps both its terms.
   depth as (select 3 * lim.n + 150 as k from lim),
-  text_hits as (
-    select f.id, f.document_id, f.ordinal,
-      row_number() over (order by case d.language
-        when 'english' then ts_rank_cd(f.search_english, terms.en)
-        else ts_rank_cd(f.search, terms.fr) end desc, f.document_id, f.ordinal) as rn
-    from public.fragment f
-    join public.document d on d.id = f.document_id
-    cross join terms
-    where f.project_id = p_project_id
-      and f.phase in ('contract', 'change_order')
-      and (f.phase = 'contract'
-        or public.change_order_in_force(f.document_id, (now() at time zone 'utc')::date, now()))
-      and ((d.language = 'french' and f.search @@ terms.fr)
-        or (d.language = 'english' and f.search_english @@ terms.en))
-  ),
   question_ranks as materialized (
     select q.* from terms
     cross join lateral public.reverse_question_ranks(p_project_id, terms.fr, terms.en) q
   ),
-  question_hits as (
+  -- The question hits by fragment, read once per fragment (see search_project_fragments).
+  qmap as (
+    select coalesce(jsonb_object_agg(r.fragment_id::text, r.rank), '{}'::jsonb) as m
+    from question_ranks r
+  ),
+  -- Materialized: each row keeps its two ranks, never the map they were read from.
+  eligible as materialized (
     select f.id, f.document_id, f.ordinal,
-      row_number() over (order by q.rank desc, f.document_id, f.ordinal) as rn
-    from question_ranks q
-    join public.fragment f on f.id = q.fragment_id
+      case d.language when 'english' then ts_rank_cd(f.search_english, terms.en)
+        else ts_rank_cd(f.search, terms.fr) end as trank,
+      ((d.language = 'french' and f.search @@ terms.fr)
+        or (d.language = 'english' and f.search_english @@ terms.en)) as by_text,
+      (qmap.m ->> f.id::text)::real as qrank
+    from public.fragment f
+    join public.document d on d.id = f.document_id
+    cross join terms
+    cross join qmap
     where f.project_id = p_project_id
       and f.phase in ('contract', 'change_order')
       and (f.phase = 'contract'
         or public.change_order_in_force(f.document_id, (now() at time zone 'utc')::date, now()))
+      and (((d.language = 'french' and f.search @@ terms.fr)
+          or (d.language = 'english' and f.search_english @@ terms.en))
+        or qmap.m ? f.id::text)
+  ),
+  -- Both ranks by window over the one list, with no join between lists.
+  listed as (
+    select e.*,
+      case when e.by_text then row_number() over (partition by e.by_text
+        order by e.trank desc, e.document_id, e.ordinal) end as trn,
+      case when e.qrank is not null then row_number() over (partition by e.qrank is not null
+        order by e.qrank desc, e.document_id, e.ordinal) end as qrn
+    from eligible e
+  ),
+  pairs as materialized (
+    select l.id, l.document_id, l.ordinal, not coalesce(l.by_text, false) as question_only,
+      l.trn, l.qrn
+    from listed l
+    cross join depth
+    where l.trn <= depth.k or l.qrn <= depth.k
+  ),
+  weights as materialized (
+    select w.fragment_id, w.pending
+    from public.reverse_question_pending(array(
+      select x.id from pairs x where x.trn is not null)) w
   ),
   fused as (
-    select coalesce(t.id, q.id) as id, coalesce(t.document_id, q.document_id) as document_id,
-      coalesce(t.ordinal, q.ordinal) as ordinal, t.id is null as question_only,
-      coalesce((case when public.reverse_question_covered(t.id) then 1.0 else 2.0 end)
-        / (60 + t.rn), 0) + coalesce(1.0 / (60 + q.rn), 0) as score
-    from (select x.* from text_hits x, depth where x.rn <= depth.k) t
-    full join (select x.* from question_hits x, depth where x.rn <= depth.k) q on q.id = t.id
+    select x.id, x.document_id, x.ordinal, x.question_only,
+      coalesce((case when w.pending then 2.0 else 1.0 end) / (60 + x.trn), 0)
+        + coalesce(1.0 / (60 + x.qrn), 0) as score
+    from pairs x
+    left join weights w on w.fragment_id = x.id
   ),
   capped as (
     select fu.*, row_number() over (partition by fu.question_only
@@ -734,13 +774,13 @@ select pg_temp.dispatch(
   $q$
 );
 
--- The search screen (R9). A query that excludes a word or asks for a phrase keeps full text alone:
--- a question would match where the passage holds the excluded word.
+-- The search screen (R9). A query that excludes a word (a leading "-") or asks for a phrase (in
+-- quotes) keeps full text alone: a question would match where the passage holds the excluded word.
+-- A hyphen inside a word (CTA-01, coupe-feu) is no exclusion and keeps the arm.
 select pg_temp.dispatch(
   'public.search_project_fragments(uuid, text, public.fragment_phase, uuid, public.piece_kind, date, integer, public.search_arm[])',
   $c$'reverse_questions' = any(coalesce(p_arms, '{}'))
-    and websearch_to_tsquery('french'::regconfig, left(p_query, 500))::text !~ '!|<[0-9-]+>'
-    and websearch_to_tsquery('english'::regconfig, left(p_query, 500))::text !~ '!|<[0-9-]+>'$c$,
+    and left(p_query, 500) !~ '"' and left(p_query, 500) !~ '(^|\s)-\S'$c$,
   $q$
   with terms as (
     select public.search_glossary_query('french'::regconfig, left(p_query, 500),
@@ -808,15 +848,23 @@ select pg_temp.dispatch(
         order by e.qrank desc, e.imported_at, e.ordinal) end as qrn
     from eligible e
   ),
-  fused as (
-    select l.id, l.imported_at, l.ordinal, not l.by_text as question_only,
-      case when l.trn <= depth.k
-        then (case when public.reverse_question_covered(l.id) then 1.0 else 2.0 end) / (60 + l.trn)
-        else 0 end
-      + case when l.qrn <= depth.k then 1.0 / (60 + l.qrn) else 0 end as score
+  pairs as materialized (
+    select l.id, l.imported_at, l.ordinal, not l.by_text as question_only, l.trn, l.qrn
     from listed l
     cross join depth
     where l.trn <= depth.k or l.qrn <= depth.k
+  ),
+  weights as materialized (
+    select w.fragment_id, w.pending
+    from public.reverse_question_pending(array(
+      select x.id from pairs x where x.trn is not null)) w
+  ),
+  fused as (
+    select x.id, x.imported_at, x.ordinal, x.question_only,
+      coalesce((case when w.pending then 2.0 else 1.0 end) / (60 + x.trn), 0)
+        + coalesce(1.0 / (60 + x.qrn), 0) as score
+    from pairs x
+    left join weights w on w.fragment_id = x.id
   ),
   capped as (
     select fu.*, row_number() over (partition by fu.question_only
@@ -938,22 +986,37 @@ select pg_temp.dispatch(
   lim as (select least(greatest(p_limit, 1), 8) as n),
   -- How deep each list is read (see search_fragments).
   depth as (select 3 * lim.n + 150 as k from lim),
-  text_hits as (
-    select h.id, row_number() over (order by h.rank desc, h.imported_at, h.document_id,
-      h.ordinal) as rn
-    from hits h where h.by_text and h.matched >= greatest(p_min_matched, 1)
+  -- Both ranks by window over the one list, with no join between lists.
+  listed as (
+    select h.id, h.by_text and h.matched >= greatest(p_min_matched, 1) as in_text,
+      coalesce(h.qwords, 0) >= greatest(p_min_matched, 1) and h.qrank is not null as in_questions,
+      h.rank, h.qrank, h.imported_at, h.document_id, h.ordinal
+    from hits h
   ),
-  question_hits as (
-    select h.id, row_number() over (order by h.qrank desc, h.imported_at, h.document_id,
-      h.ordinal) as rn
-    from hits h where h.qrank is not null and h.qwords >= greatest(p_min_matched, 1)
+  pairs as materialized (
+    select l.id, not l.in_text as question_only, l.trn, l.qrn
+    from (
+      select l.id, l.in_text,
+        case when l.in_text then row_number() over (partition by l.in_text
+          order by l.rank desc, l.imported_at, l.document_id, l.ordinal) end as trn,
+        case when l.in_questions then row_number() over (partition by l.in_questions
+          order by l.qrank desc, l.imported_at, l.document_id, l.ordinal) end as qrn
+      from listed l
+    ) l
+    cross join depth
+    where l.trn <= depth.k or l.qrn <= depth.k
+  ),
+  weights as materialized (
+    select w.fragment_id, w.pending
+    from public.reverse_question_pending(array(
+      select x.id from pairs x where x.trn is not null)) w
   ),
   fused as (
-    select coalesce(t.id, q.id) as id, t.id is null as question_only,
-      coalesce((case when public.reverse_question_covered(t.id) then 1.0 else 2.0 end)
-        / (60 + t.rn), 0) + coalesce(1.0 / (60 + q.rn), 0) as score
-    from (select x.* from text_hits x, depth where x.rn <= depth.k) t
-    full join (select x.* from question_hits x, depth where x.rn <= depth.k) q on q.id = t.id
+    select x.id, x.question_only,
+      coalesce((case when w.pending then 2.0 else 1.0 end) / (60 + x.trn), 0)
+        + coalesce(1.0 / (60 + x.qrn), 0) as score
+    from pairs x
+    left join weights w on w.fragment_id = x.id
   ),
   capped as (
     select fu.*, h.imported_at, h.document_id, h.ordinal,

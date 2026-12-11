@@ -200,6 +200,23 @@ describe("questions per passage (R116)", () => {
       ).hits.map((h) => h.id);
     expect(await screen([])).toEqual([]);
     expect(await screen(["reverse_questions"])).toEqual([frag.fan]);
+    // A phrase or an excluded word keeps full text alone.
+    for (const q of ['"ventilateur nord"', "ventilateur nord -menuiseries"])
+      expect(
+        (
+          await searchProjectWith(
+            owner.db,
+            projectId,
+            { q },
+            {
+              arms: ["reverse_questions"],
+              mode: "full_text",
+            },
+          )
+        ).hits,
+      ).toEqual([]);
+    // The words of a question are read by the searches; its text is never handed to a caller.
+    expect((await owner.db.from("reverse_question").select("question")).error).not.toBeNull();
 
     const g = await gatherQuestion(owner.db, {
       projectId,
@@ -222,6 +239,21 @@ describe("questions per passage (R116)", () => {
       await serviceClient().from("reverse_question_none").select("fragment_id"),
     ).map((r) => r.fragment_id);
     expect(none).toContain(frag.heading);
+    // Its text rank no longer counts twice; a passage still to write does.
+    const pending = new Map(
+      must(
+        await owner.db.rpc("reverse_question_pending", {
+          p_fragment_ids: [frag.heading, frag.fan, frag.other],
+        }),
+      ).map((r) => [r.fragment_id, r.pending]),
+    );
+    expect(pending).toEqual(
+      new Map([
+        [frag.heading, false],
+        [frag.fan, false],
+        [frag.other, true],
+      ]),
+    );
   });
 
   it("never lets a design office find another work package's passage through a question", async () => {
@@ -337,6 +369,27 @@ describe("questions per passage (R116)", () => {
     expect(done.calls).toBe(0);
   });
 
+  it("counts a provider's failure against no passage", async () => {
+    await setArm(true);
+    const fresh = await piece(owner.db, projectId, "cctp", [], "Les registres sont motorises.");
+    const down: QuestionModel = {
+      model: "stub-model",
+      async writeQuestions() {
+        throw new Error("LLM provider error (401)");
+      },
+    };
+    for (let i = 0; i < 3; i++)
+      expect(await run(down, [fresh])).toMatchObject({
+        calls: 1,
+        failed: 0,
+        stopped: "providerError",
+      });
+    const left = must(
+      await serviceClient().rpc("reverse_question_documents", { p_prompt_version: 1 }),
+    ).find((d) => d.document_id === fresh);
+    expect(left).toMatchObject({ to_write: 1, failed: 0 });
+  });
+
   it("does not send the same passage in two open calls", async () => {
     await setArm(true);
     const fresh = await piece(
@@ -358,20 +411,37 @@ describe("questions per passage (R116)", () => {
     expect(held).toHaveLength(1);
   });
 
-  it("returns exactly what the searches returned before when the arm is not passed", async () => {
-    for (const query of ["centrale soufflage", "menuiseries aluminium"]) {
-      const before = must(
-        await owner.db.rpc("search_fragments", { p_project_id: projectId, p_query: query }),
-      );
-      const none = must(
-        await owner.db.rpc("search_fragments", {
-          p_project_id: projectId,
-          p_query: query,
-          p_arms: [],
-        }),
-      );
-      expect(none).toEqual(before);
-    }
+  it("finds the same passages, in the same order, with the arm in a project with no question", async () => {
+    const bare = must(
+      await owner.db.from("project").insert({ name: "No questions" }).select().single(),
+    ).id;
+    for (const [i, text] of [
+      "La centrale de traitement d'air assure le soufflage du hall.",
+      "Le soufflage des bureaux passe par des diffuseurs plafonniers.",
+      "Les menuiseries sont en aluminium.",
+    ].entries())
+      await piece(owner.db, bare, "cctp", [], `${text} Article ${i}.`);
+    const query = "Quel soufflage pour la centrale ?";
+    const remark = async (arms: "reverse_questions"[] | []) =>
+      (await searchCandidates(owner.db, bare, query, null, { arms })).candidates.map((c) => c.id);
+    expect(await remark(["reverse_questions"])).toEqual(await remark([]));
+    const screen = async (arms: "reverse_questions"[] | []) =>
+      (
+        await searchProjectWith(owner.db, bare, { q: "soufflage" }, { arms, mode: "full_text" })
+      ).hits.map((h) => h.id);
+    expect(await screen(["reverse_questions"])).toEqual(await screen([]));
+    const assistant = async (arms: "reverse_questions"[] | []) => {
+      const g = await gatherQuestion(owner.db, {
+        projectId: bare,
+        question: query,
+        asOf: new Date().toISOString().slice(0, 10),
+        filters: {},
+        arms,
+      });
+      return (await g.search(query, 1, false)).map((r) => r.fragment_id);
+    };
+    expect(await assistant(["reverse_questions"])).toEqual(await assistant([]));
+    expect((await remark([])).length).toBeGreaterThan(1);
   });
 });
 

@@ -5243,14 +5243,14 @@ isOneToOne: false
                   ]
                 },"reverse_question_call": {
                   Row: {
-                    "claimed_at": string,"document_id": string,"id": string,"language": Database["public"]['Enums']["document_language"],"model": string,"project_id": string,"prompt_version": number,"seq": number
+                    "claimed_at": string,"document_id": string,"id": string,"language": Database["public"]['Enums']["document_language"],"model": string,"project_id": string,"prompt_version": number,"seq": number,"snapshot_digest": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "claimed_at"?: string,"document_id": string,"id"?: string,"language": Database["public"]['Enums']["document_language"],"model": string,"project_id": string,"prompt_version": number,"seq"?: never
+                    "claimed_at"?: string,"document_id": string,"id"?: string,"language": Database["public"]['Enums']["document_language"],"model": string,"project_id": string,"prompt_version": number,"seq"?: never,"snapshot_digest": string
                   }
                   Update: {
-                    "claimed_at"?: string,"document_id"?: string,"id"?: string,"language"?: Database["public"]['Enums']["document_language"],"model"?: string,"project_id"?: string,"prompt_version"?: number,"seq"?: never
+                    "claimed_at"?: string,"document_id"?: string,"id"?: string,"language"?: Database["public"]['Enums']["document_language"],"model"?: string,"project_id"?: string,"prompt_version"?: number,"seq"?: never,"snapshot_digest"?: string
                   }
                   Relationships: [
                     {
@@ -9713,9 +9713,6 @@ isOneToOne: false
               "documents": number,"failed": number,"fragments": number,"to_write": number,"written": number
             }[]
                            },
-"reverse_question_covered":
-{ Args: { "p_fragment_id": string }; Returns: boolean
-                           },
 "reverse_question_documents":
 { Args: { "p_prompt_version": number }; Returns: {
               "document_id": string,"failed": number,"project_id": string,"to_write": number
@@ -9726,6 +9723,11 @@ isOneToOne: false
                            },
 "reverse_question_lease":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"reverse_question_pending":
+{ Args: { "p_fragment_ids": (string)[] }; Returns: {
+              "fragment_id": string,"pending": boolean
+            }[]
                            },
 "reverse_question_ranks":
 { Args: { "p_en": unknown,"p_en_words"?: (string)[],"p_fr": unknown,"p_fr_words"?: (string)[],"p_project_id": string }; Returns: {
