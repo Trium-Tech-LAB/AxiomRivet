@@ -54,6 +54,8 @@ export interface RunInput {
   model?: (reference: Reference) => AssessmentModel;
   /** The search arms of the assessment; none when not given (evals/RETRIEVAL.md, section 2.1). */
   arms?: readonly SearchArm[];
+  /** Runs once the sources are imported, before any assessment (R118: the frozen questions). */
+  prepare?: (projectId: string) => Promise<void>;
 }
 
 export interface RunResult {
@@ -174,6 +176,7 @@ export async function run(input: RunInput): Promise<RunResult> {
     }
   }
 
+  if (input.prepare) await input.prepare(projectId);
   const observed: Observed = await readBack(db, projectId, refusedSources);
   const matches = matchComments(reference, observed);
 

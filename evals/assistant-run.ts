@@ -15,7 +15,7 @@ import { resolve } from "node:path";
 import { askPreset, askQuestion } from "../src/lib/assistant/assistant.server.ts";
 import { ASSISTANT_VERSION } from "../src/lib/assistant/values.ts";
 import { asksVerdict } from "../src/lib/assistant/verdict.ts";
-import type { AssistantModel } from "../src/lib/llm.ts";
+import type { AssistantModel, ReformulationModel } from "../src/lib/llm.ts";
 import { resolveModel } from "../src/lib/model-settings/settings.server.ts";
 import type { SearchArm } from "../src/lib/search/arms.ts";
 import type { Checkpoint, PieceKey } from "../tests/fixtures/assistant.ts";
@@ -32,6 +32,14 @@ import { reportLines } from "./lib/assistant/report.ts";
 import { score } from "./lib/assistant/score.ts";
 import { type BenchProject, setupBenchProject } from "./lib/assistant/setup.ts";
 import { EvalInputError } from "./lib/norm.ts";
+import {
+  assertVariants,
+  benchAdmin,
+  readFrozen,
+  replayQuestions,
+  replayVariants,
+  writeProjectQuestions,
+} from "./lib/retrieval/replay.ts";
 
 type Args = {
   reader: "perfect" | "hostile" | "live";
@@ -39,6 +47,11 @@ type Args = {
   maxCalls: number;
   out: string;
   arms: SearchArm[];
+  /** Folder of the frozen questions and variants of R118, replayed (evals/RETRIEVAL.md, 5). */
+  frozen: string | null;
+  model: string | undefined;
+  /** Only these question ids (the changed-input questions of a live layer). */
+  only: Set<string> | null;
 };
 
 function parseArgs(argv: string[]): Args {
@@ -48,6 +61,9 @@ function parseArgs(argv: string[]): Args {
     maxCalls: 0,
     out: "assistant-observed.json",
     arms: [],
+    frozen: null,
+    model: undefined,
+    only: null,
   };
   for (let i = 0; i < argv.length; i++) {
     const value = argv[i + 1];
@@ -74,15 +90,35 @@ function parseArgs(argv: string[]): Args {
         args.arms = parseArms(value);
         i++;
         break;
+      case "--frozen":
+        args.frozen = value ? resolve(value) : null;
+        i++;
+        break;
+      case "--model":
+        args.model = value;
+        i++;
+        break;
+      case "--only":
+        args.only = new Set((value ?? "").split(",").filter(Boolean));
+        i++;
+        break;
       default:
         throw new EvalInputError(`unknown argument ${argv[i]}`);
     }
   }
   if (!Number.isInteger(args.runs) || args.runs < 1 || args.runs > 5)
     throw new EvalInputError("--runs is 1 to 5");
-  // The variants are written once and replayed (evals/RETRIEVAL.md, section 5), never live here.
-  if (args.arms.includes("reformulation"))
-    throw new EvalInputError("--arms reformulation needs the frozen variants of R118");
+  // Questions and variants are written once and replayed (evals/RETRIEVAL.md, sections 2.2 and 5):
+  // without them the arms measure an unindexed project or a live model.
+  if (!args.frozen && args.arms.some((a) => a === "reformulation" || a === "reverse_questions"))
+    throw new EvalInputError(
+      `--arms ${args.arms.join(",")} needs the frozen files of R118 (--frozen)`,
+    );
+  if (args.only) {
+    const known = new Set(QUESTIONS.map((q) => q.id));
+    if (args.only.size === 0 || [...args.only].some((id) => !known.has(id)))
+      throw new EvalInputError("--only names unknown question ids");
+  }
   if (args.reader !== "live" && args.runs !== 1)
     throw new EvalInputError("a scripted reader is deterministic: one run");
   return args;
@@ -190,6 +226,7 @@ async function ask(
   reader: BenchReader,
   q: Question,
   arms: readonly SearchArm[],
+  reformulate?: () => Promise<ReformulationModel>,
 ): Promise<Row> {
   const db = bench.owner.db;
   const recordedAt = bench.checkpoints[q.asOf.t];
@@ -206,6 +243,7 @@ async function ask(
       asOf: q.asOf.x,
       recordedAt,
       arms,
+      ...(reformulate ? { reformulate } : {}),
       filters: {
         ...(q.filters.phase ? { phase: [...q.filters.phase] as never } : {}),
         ...(q.filters.pieceKind ? { pieceKind: [...q.filters.pieceKind] as never } : {}),
@@ -225,7 +263,14 @@ async function ask(
 
 async function main(argv: string[]): Promise<number> {
   const args = parseArgs(argv);
-  const planned = QUESTIONS.filter((q) => !q.registerEntry && !asksVerdict(q.question)).length;
+  const questions = QUESTIONS.filter((q) => !args.only || args.only.has(q.id));
+  const planned = questions.filter((q) => !q.registerEntry && !asksVerdict(q.question)).length;
+  const frozen = args.frozen ? readFrozen(args.frozen, args.model) : null;
+  if (frozen && args.arms.includes("reformulation"))
+    assertVariants(
+      frozen.variants,
+      questions.filter((q) => !q.registerEntry && !asksVerdict(q.question)).map((q) => q.question),
+    );
   if (args.reader === "live" && args.maxCalls < planned * args.runs) {
     console.log(
       `plan: ${planned} questions with a model call x ${args.runs} runs = ${planned * args.runs} calls at most`,
@@ -234,6 +279,15 @@ async function main(argv: string[]): Promise<number> {
   }
 
   const bench = await setupBenchProject();
+  if (frozen && args.arms.includes("reverse_questions"))
+    await writeProjectQuestions(
+      await benchAdmin(),
+      bench.projectId,
+      replayQuestions(frozen.questions),
+    );
+  const reformulate = frozen
+    ? async (): Promise<ReformulationModel> => replayVariants(frozen.variants)
+    : undefined;
   let reader: BenchReader;
   let adapter: string;
   if (args.reader === "perfect") {
@@ -261,8 +315,8 @@ async function main(argv: string[]): Promise<number> {
 
   const answers: ObservedAnswer[] = [];
   for (let run = 1; run <= args.runs; run++)
-    for (const q of QUESTIONS)
-      answers.push(observe(bench, q, run, await ask(bench, reader, q, args.arms)));
+    for (const q of questions)
+      answers.push(observe(bench, q, run, await ask(bench, reader, q, args.arms, reformulate)));
   const observed: ObservedFile = {
     run: {
       mode: args.reader === "live" ? "live" : "scripted",
@@ -276,14 +330,14 @@ async function main(argv: string[]): Promise<number> {
   writeFileSync(resolve(args.out), `${JSON.stringify(observed, null, 2)}\n`);
 
   console.log(
-    `AxiomRivet assistant bench (R43), pipeline run: reader ${args.reader}, search arms ${armsLabel(args.arms)}`,
+    `AxiomRivet assistant bench (R43), pipeline run: reader ${args.reader}, search arms ${armsLabel(args.arms)}${frozen ? `, frozen model ${frozen.questions.header.model} (freeze ${frozen.questions.header.freeze_commit.slice(0, 12)})` : ""}${args.only ? `, only ${questions.length} questions` : ""}`,
   );
   console.log(`  observed file: ${args.out}`);
   console.log(
     `  mode ${observed.run.mode}, model ${observed.run.model}, prompt version ${ASSISTANT_VERSION}${args.reader === "live" ? "" : " (NOT EVIDENCE about a model)"}`,
   );
   console.log();
-  const scored = score(QUESTIONS, observed);
+  const scored = score(questions, observed);
   if (args.reader !== "hostile") {
     const result = reportLines(scored, observed.run.mode);
     for (const line of result.lines) console.log(line);

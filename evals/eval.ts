@@ -7,6 +7,12 @@ import { armsLabel, parseArms } from "./lib/arms.ts";
 import { EvalInputError } from "./lib/norm.ts";
 import { writeCitations } from "./lib/reference.ts";
 import { measure2Lines, type Report, report } from "./lib/report.ts";
+import {
+  benchAdmin,
+  readFrozen,
+  replayQuestions,
+  writeProjectQuestions,
+} from "./lib/retrieval/replay.ts";
 import { REPO_ROOT, run } from "./lib/run.ts";
 import { SCRIPTED_PIPELINE_EXPECTED, scriptedRun } from "./lib/scripted.ts";
 
@@ -20,6 +26,29 @@ async function main(argv: string[]): Promise<number> {
   if (at >= 0) argv = [...argv.slice(0, at), ...argv.slice(at + 2)];
   if (arms.includes("reformulation"))
     throw new EvalInputError("the remark assessment does not use the reformulation (R117)");
+  // The questions of R116 are written once and replayed (evals/RETRIEVAL.md, sections 2.2 and 5).
+  const take = (flag: string) => {
+    const i = argv.indexOf(flag);
+    if (i < 0) return undefined;
+    const value = argv[i + 1];
+    argv = [...argv.slice(0, i), ...argv.slice(i + 2)];
+    return value;
+  };
+  const frozenDir = take("--frozen");
+  const frozenModel = take("--model");
+  if (arms.includes("reverse_questions") && !frozenDir)
+    throw new EvalInputError("--arms reverse_questions needs the frozen files of R118 (--frozen)");
+  const frozen = frozenDir ? readFrozen(resolve(frozenDir), frozenModel) : null;
+  const prepare =
+    frozen && arms.includes("reverse_questions")
+      ? async (projectId: string) => {
+          await writeProjectQuestions(
+            await benchAdmin(),
+            projectId,
+            replayQuestions(frozen.questions),
+          );
+        }
+      : undefined;
   const referencePath = argv[0] ? resolve(argv[0]) : FICTIONAL;
   const stem = referencePath.replace(/\.xlsx$/, "");
   const proposalsPath = existsSync(`${stem}.proposals.json`) ? `${stem}.proposals.json` : null;
@@ -54,6 +83,7 @@ async function main(argv: string[]): Promise<number> {
   const scripted = await run({
     ...scriptedRun(referencePath, join(tmpdir(), "scripted.citations.xlsx")),
     arms,
+    ...(prepare ? { prepare } : {}),
   });
   for (const line of measure2Lines(scripted.score.m2)) console.log(line);
   const { right, total } = scripted.score.m2;
