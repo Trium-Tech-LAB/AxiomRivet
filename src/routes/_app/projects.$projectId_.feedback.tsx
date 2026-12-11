@@ -6,9 +6,15 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { subjectLabel } from "@/components/validation/subject";
-import { type MessageKey, useT } from "@/i18n";
-import { exportFeedbackFn, getFeedback, triageFeedbackFn } from "@/lib/feedback/feedback";
+import { type MessageKey, useLocale, useT } from "@/i18n";
+import {
+  exportFeedbackFn,
+  getFeedback,
+  sendBugReportFn,
+  triageFeedbackFn,
+} from "@/lib/feedback/feedback";
 import { TRIAGE_DECISIONS } from "@/lib/feedback/values";
 import { getProject } from "@/lib/projects";
 import { selectClass } from "@/lib/utils";
@@ -24,6 +30,8 @@ export const Route = createFileRoute("/_app/projects/$projectId_/feedback")({
 
 type Loaded = Extract<Awaited<ReturnType<typeof getFeedback>>, { allowed: true }>;
 type Report = Loaded["reports"][number];
+type BugReport = Loaded["bugs"][number];
+type SendResult = Awaited<ReturnType<typeof sendBugReportFn>>;
 
 const LIMITS = [
   "silentMisses",
@@ -106,15 +114,7 @@ function FeedbackPage() {
             )}
             <ul className="flex flex-col gap-2">
               {feedback.bugs.map((bug) => (
-                <li key={bug.id} className="rounded-md border p-3">
-                  <p className="text-xs text-muted-foreground">
-                    {t("feedbackAdmin.screen")}: {bug.screen} ·{" "}
-                    {t("feedbackAdmin.version", { version: bug.appVersion })} ·{" "}
-                    {new Date(bug.createdAt).toISOString().slice(0, 16)}
-                  </p>
-                  {bug.action && <p>{bug.action}</p>}
-                  <p>{bug.comment}</p>
-                </li>
+                <BugCard key={bug.id} bug={bug} canSend={feedback.canSend} />
               ))}
             </ul>
           </section>
@@ -243,5 +243,119 @@ function ReportCard({ report }: { report: Report }) {
         </Alert>
       )}
     </article>
+  );
+}
+
+/**
+ * One bug report, and the form that sends a reviewed copy of it to the project (docs/DEPLOY.md,
+ * "Bug reports sent to the project"): shown only where the operator set the project's address,
+ * once per report.
+ */
+function BugCard({ bug, canSend }: { bug: BugReport; canSend: boolean }) {
+  const t = useT();
+  const locale = useLocale();
+  const router = useRouter();
+  const send = useServerFn(sendBugReportFn);
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState<Extract<SendResult, { ok: false }> | null>(null);
+  const time = (iso: string) =>
+    new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" }).format(
+      new Date(iso),
+    );
+  const failureText = (f: Extract<SendResult, { ok: false }>) =>
+    f.error === "invalid"
+      ? t(`feedbackAdmin.send.errors.invalid.${f.field}`)
+      : t(`feedbackAdmin.send.errors.${f.error}`);
+  return (
+    <li className="flex flex-col gap-2 rounded-md border p-3">
+      <p className="text-xs text-muted-foreground">
+        {t("feedbackAdmin.screen")}: {bug.screen} ·{" "}
+        {t("feedbackAdmin.version", { version: bug.appVersion })} · {time(bug.createdAt)}
+      </p>
+      {bug.action && <p>{bug.action}</p>}
+      <p>{bug.comment}</p>
+      {bug.sent ? (
+        <div className="rounded-md bg-muted p-2 text-xs" data-testid="bug-sent">
+          <p className="font-medium">
+            {t("feedbackAdmin.send.sent", { time: time(bug.sent.sentAt) })}
+          </p>
+          {bug.sent.action && <p>{bug.sent.action}</p>}
+          <p className="whitespace-pre-wrap">{bug.sent.comment}</p>
+        </div>
+      ) : (
+        canSend &&
+        (open ? (
+          <form
+            className="flex flex-col gap-2"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              setPending(true);
+              setFailure(null);
+              try {
+                const result = await send({
+                  data: {
+                    bugReportId: bug.id,
+                    action: String(form.get("action") ?? ""),
+                    comment: String(form.get("comment") ?? ""),
+                    locale,
+                  },
+                });
+                if (result.ok) {
+                  setOpen(false);
+                  await router.invalidate();
+                } else setFailure(result);
+              } finally {
+                setPending(false);
+              }
+            }}
+          >
+            <p className="text-xs text-muted-foreground">{t("feedbackAdmin.send.intro")}</p>
+            <Label htmlFor={`${id}-action`}>{t("feedbackAdmin.send.action")}</Label>
+            <Input
+              id={`${id}-action`}
+              name="action"
+              maxLength={200}
+              defaultValue={(bug.action ?? "").slice(0, 200)}
+            />
+            <Label htmlFor={`${id}-comment`}>{t("feedbackAdmin.send.comment")}</Label>
+            <Textarea
+              id={`${id}-comment`}
+              name="comment"
+              required
+              maxLength={2000}
+              rows={4}
+              defaultValue={bug.comment.slice(0, 2000)}
+            />
+            <div className="flex gap-2">
+              <Button type="submit" disabled={pending}>
+                {t("feedbackAdmin.send.submit")}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={pending}
+                onClick={() => setOpen(false)}
+              >
+                {t("feedbackAdmin.send.cancel")}
+              </Button>
+            </div>
+            {failure && (
+              <p className="text-destructive" role="alert">
+                {failureText(failure)}
+              </p>
+            )}
+          </form>
+        ) : (
+          <div>
+            <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+              {t("feedbackAdmin.send.button")}
+            </Button>
+          </div>
+        ))
+      )}
+    </li>
   );
 }

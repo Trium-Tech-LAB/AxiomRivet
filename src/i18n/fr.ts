@@ -2294,6 +2294,31 @@ export const fr: Messages = {
     failed: "Le signalement de bogue n'a pas pu être enregistré.",
   },
   feedbackAdmin: {
+    send: {
+      button: "Relire et envoyer au projet",
+      intro:
+        "Seuls ces cinq champs quittent le serveur, vers l'adresse réglée par l'exploitant : la version, l'écran, l'action et le commentaire ci-dessous tels que vous les réécrivez, et la langue de votre interface. Retirez d'abord tout nom, adresse, numéro ou passage d'un document.",
+      action: "Ce qui était en cours (facultatif)",
+      comment: "Ce qui n'a pas marché",
+      submit: "Envoyer au projet",
+      cancel: "Annuler",
+      sent: "Envoyé au projet le {time} :",
+      errors: {
+        off: "L'envoi est coupé sur ce serveur.",
+        forbidden: "Seuls les administrateurs du projet envoient ses rapports de bug.",
+        already_sent: "Ce rapport a déjà été envoyé.",
+        invalid: {
+          action:
+            "L'action est trop longue, ou contient une adresse de courriel, un identifiant ou un caractère caché.",
+          comment:
+            "Le commentaire est vide, trop long, ou contient une adresse de courriel, un identifiant ou un caractère caché.",
+          screen: "L'écran de ce rapport ne peut pas être envoyé.",
+          version: "La version de ce rapport ne peut pas être envoyée.",
+        },
+        refused: "L'adresse du projet a refusé le rapport. Réessayez plus tard.",
+        unreachable: "L'adresse du projet n'a pas répondu. Réessayez plus tard.",
+      },
+    },
     open: "Retours",
     title: "Retours et signalements de bogues",
     intro:

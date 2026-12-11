@@ -375,6 +375,7 @@ describe("the catalog (design test 2)", () => {
         "save_reply_sheet_template",
         "set_work_package",
         "sort_remarks",
+        "record_bug_report_sent",
         "submit_revision",
         "triage_feedback",
         "withdraw_refusal",

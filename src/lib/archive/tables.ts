@@ -1805,6 +1805,7 @@ export const LEFT_OUT: Record<string, LeftOutReason> = {
   audit_event: "auditChain",
   baseline_review_lease: "secret",
   bug_report: "deployment",
+  bug_report_sent: "deployment",
   check_result: "displayedInstead",
   checklist_item: "deployment",
   checklist_item_state: "deployment",

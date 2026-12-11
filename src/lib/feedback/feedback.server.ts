@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import pkg from "../../../package.json" with { type: "json" };
 import type { Database } from "../database.types";
+import { reportUrl } from "./send.server";
 
 type Db = SupabaseClient<Database>;
 type Enums = Database["public"]["Enums"];
@@ -159,12 +160,17 @@ export async function readFeedback(db: Db, projectId: string) {
   const counts = await db.rpc("feedback_export", { p_project_id: projectId });
   if (counts.error?.code === "42501") return { allowed: false as const };
   if (counts.error) throw new Error(counts.error.message);
-  const [reports, triage, bugs] = await Promise.all([
+  const [reports, triage, bugs, sent] = await Promise.all([
     db.from("feedback").select("*").eq("project_id", projectId).order("seq"),
     db.from("current_feedback_triage").select("*").eq("project_id", projectId),
     db.from("bug_report").select("*").eq("project_id", projectId).order("seq"),
+    db
+      .from("bug_report_sent")
+      .select("bug_report_id, action, comment, sent_at")
+      .eq("project_id", projectId),
   ]);
-  for (const r of [reports, triage, bugs]) if (r.error) throw new Error(r.error.message);
+  for (const r of [reports, triage, bugs, sent]) if (r.error) throw new Error(r.error.message);
+  const sentOf = new Map((sent.data ?? []).map((x) => [x.bug_report_id, x]));
   const triageOf = new Map((triage.data ?? []).map((t) => [t.feedback_id as string, t]));
   return {
     allowed: true as const,
@@ -199,7 +205,14 @@ export async function readFeedback(db: Db, projectId: string) {
       comment: b.comment,
       appVersion: b.app_version,
       createdAt: b.created_at,
+      sent: (() => {
+        const x = sentOf.get(b.id);
+        return x ? { action: x.action, comment: x.comment, sentAt: x.sent_at } : null;
+      })(),
     })),
+    // Whether the operator set the project's address (AXR_BUG_REPORT_URL): the send button shows
+    // only then.
+    canSend: reportUrl() !== null,
   };
 }
 

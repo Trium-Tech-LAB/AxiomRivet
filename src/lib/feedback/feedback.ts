@@ -9,6 +9,7 @@ import {
   sendItemFeedback,
   triageFeedback,
 } from "./feedback.server";
+import { SEND_LIMITS, sendBugReport } from "./send.server";
 import {
   COMPUTED_KINDS,
   FEEDBACK_CATEGORIES,
@@ -67,6 +68,17 @@ export const reportBugFn = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data }) => reportBug((await requireUser()).supabase, data));
+
+export const sendBugReportFn = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      bugReportId: z.uuid(),
+      action: z.string().max(SEND_LIMITS.action),
+      comment: z.string().min(1).max(SEND_LIMITS.comment),
+      locale: z.enum(["fr", "en"]),
+    }),
+  )
+  .handler(async ({ data }) => sendBugReport((await requireUser()).supabase, data));
 
 export const getFeedback = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid() }))

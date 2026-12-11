@@ -597,6 +597,32 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"bug_report_sent": {
+                  Row: {
+                    "action": string,"app_version": string,"bug_report_id": string,"comment": string,"id": number,"locale": string,"project_id": string,"receipt": string,"screen": string,"sent_at": string,"sent_by": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"app_version": string,"bug_report_id": string,"comment": string,"id"?: never,"locale": string,"project_id": string,"receipt": string,"screen": string,"sent_at"?: string,"sent_by": string
+                  }
+                  Update: {
+                    "action"?: string,"app_version"?: string,"bug_report_id"?: string,"comment"?: string,"id"?: never,"locale"?: string,"project_id"?: string,"receipt"?: string,"screen"?: string,"sent_at"?: string,"sent_by"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "bug_report_sent_bug_report_id_fkey"
+      columns: ["bug_report_id"]
+isOneToOne: true
+      referencedRelation: "bug_report"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bug_report_sent_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"calibration_setting": {
                   Row: {
                     "decided_at": string,"decided_by": string,"id": string,"minimum_m": number,"project_id": string,"seq": number,"window_k": number
@@ -9033,6 +9059,9 @@ isOneToOne: false
                            },
 "record_baseline_finding":
 { Args: { "p_actor_id": string,"p_counterparts"?: (string)[],"p_detail": Json,"p_kind": Database["public"]['Enums']["review_finding_kind"],"p_object_key": string,"p_packages"?: (string)[],"p_review_id": string,"p_sources": Json,"p_token": string,"p_work_package_id": string }; Returns: string
+                           },
+"record_bug_report_sent":
+{ Args: { "p_action": string,"p_app_version": string,"p_bug_report_id": string,"p_comment": string,"p_locale": string,"p_receipt": string,"p_screen": string }; Returns: number
                            },
 "record_change_order_status":
 { Args: { "p_document_id": string,"p_effective_on"?: string,"p_reason": string,"p_status": Database["public"]['Enums']["change_order_status"] }; Returns: string
