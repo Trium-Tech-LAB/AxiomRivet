@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAction } from "@/components/use-action";
-import { useLocale, useT } from "@/i18n";
+import { useDateFormat, useLocale, useT } from "@/i18n";
 import { getModelPrices, recordModelPrice } from "@/lib/model-settings/prices";
 import {
   getModelSettings,
@@ -253,7 +253,9 @@ function SettingsForm({ settings }: { settings: ModelSettingsView }) {
 
 function Calls({ settings }: { settings: ModelSettingsView }) {
   const t = useT();
+  const day = useDateFormat({ dateStyle: "long" });
   const total = MODEL_TASKS.reduce((sum, task) => sum + settings.calls[task], 0);
+  const reached = settings.monthlyCallCap !== null && total >= settings.monthlyCallCap;
   return (
     <div className="flex flex-col gap-1">
       <p className="text-sm text-muted-foreground">
@@ -261,8 +263,20 @@ function Calls({ settings }: { settings: ModelSettingsView }) {
           ? t("modelSettings.noCap")
           : t("modelSettings.capLine", { cap: settings.monthlyCallCap })}
       </p>
-      {/* The count per function, folded: the total is what the cap is compared with. */}
-      <details>
+      {reached && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            {t("modelSettings.capReached", {
+              total,
+              cap: settings.monthlyCallCap ?? 0,
+              date: day.format(new Date(`${settings.callsResetOn}T00:00:00Z`)),
+            })}
+          </AlertDescription>
+        </Alert>
+      )}
+      {/* The count per function, folded unless the cap is reached: the total is what the cap is
+          compared with, and the detail says which functions spent it. */}
+      <details open={reached}>
         <summary className="cursor-pointer text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
           {t("modelSettings.callsTotal", { count: total })}
         </summary>

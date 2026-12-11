@@ -229,6 +229,16 @@ the administrator's own address; each save is a new, audited row. Tests:
 (an application password instead). The test e-mail and save limits live in the application's
 memory, like the other e-mail limits. Not yet demonstrated on a server.
 
+## 1.11 — Reverse questions, then the code-mode API (R115 to R124)
+
+Specified in `docs/ROADMAP.md`, section "Reverse questions and the code-mode API" (maintainer,
+2026-12-11), from the study `docs/PROPOSAL-REVERSE-QUESTIONS-AND-API.md`. Part A first; every arm
+stays an option, off, until R118 measures it.
+
+| Step | Content | State | Notes |
+|---|---|---|---|
+| R115 | Trade glossary applied to the query | built | Migration `20270211100000`. Tables `search_arm_setting` (the deployment's switches, one row per change, latest wins, off when none), `search_glossary_term` and `search_glossary_retirement` (insert-only, audited); 59 generic pairs seeded, French and English, no text of any standard. The three searches (`search_fragments`, `search_project_fragments`, `assistant_search`) take `p_arms` with an empty default and never read the switches: the server passes the arms in force (`searchArmsInForce`), so a search with none runs exactly as before and a measurement runs arms side by side. With the glossary, the searches that take any word of the query add the equivalents of the glossary terms it holds (`search_query_text`); the search screen, whose query takes every word, rewrites each term as "the term or its equivalent", the equivalent as a phrase (`search_glossary_query`, `ts_rewrite`). A pair matches when every word of one side, as the entry's language reads it, is in the query. Screen `/settings/search` (deployment administrators): the switch, the glossary, a pair added or retired. Tests: `tests/db/search-glossary.test.ts`, `tests/db/search-arms.test.ts` (runs alone: it switches the deployment), `tests/e2e/search-settings.spec.ts` (never switches). **Limits.** On the assistant, a passage holding the expansion's several words counts each of them toward the words matched, which can rank it above a passage holding the abbreviation alone; the measurement decides. A pair is applied in its own language only on the search screen; the two other searches add every pair found to both languages' queries. |
+
 ## Model spend
 
 Hard cap set by the maintainer: 5 EUR prepaid on OpenRouter for real model calls during the build

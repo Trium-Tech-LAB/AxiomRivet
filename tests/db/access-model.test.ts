@@ -63,6 +63,15 @@ const KEY: Record<string, (r: Record<string, unknown>) => unknown> = {
  * the schema has a line, so a new one fails here until its line says what an external account
  * reads of it. Ids, not counts.
  */
+const seededGlossary = () =>
+  ownerSql("select id from public.search_glossary_term where created_by is null").split("\n");
+
+/** The rows compared, for a relation other test files write to at the same time. */
+const COMPARED: Record<string, (r: Record<string, unknown>, seeded: Set<string>) => boolean> = {
+  search_glossary_term: (r, seeded) => seeded.has(String(r.id)),
+  search_glossary_retirement: (r, seeded) => seeded.has(String(r.term_id)),
+};
+
 function do1Expected(): Record<string, string[]> {
   const { projectId, parties, do1, wp, docs, entries } = t;
   const none = [
@@ -301,6 +310,8 @@ function do1Expected(): Record<string, string[]> {
     "sampled_audit_stratum",
     "sampled_audit_verdict",
     // The operator's second-factor setting: no account reads the table (second_factor_required).
+    // R115: the deployment's search switches, a deployment administrator's.
+    "search_arm_setting",
     "second_factor_setting",
     // The setup link of a new server: read through no policy at all, only by its functions.
     "setup_link",
@@ -399,6 +410,10 @@ function do1Expected(): Record<string, string[]> {
   ];
   return {
     ...Object.fromEntries(none.map((r) => [r, []])),
+    // R115: generic trade words, read by every signed-in account. Only the seeded pairs are
+    // compared: other test files add and retire pairs of their own meanwhile.
+    search_glossary_term: sorted(seededGlossary()),
+    search_glossary_retirement: [],
     project: [projectId],
     party: sorted([parties.internal, parties.X]),
     party_member: [do1.userId],
@@ -428,9 +443,14 @@ describe("an external account (DO1, scoped to A)", () => {
       order by 1`).split("\n");
     const expected = do1Expected();
     expect(Object.keys(expected).sort()).toEqual(relations);
+    const seeded = new Set(seededGlossary());
     for (const relation of relations) {
       const key = KEY[relation] ?? ((r: Record<string, unknown>) => r.id);
-      const got = sorted((await rows(t.do1.db, relation)).map((r) => key(r) as string));
+      const compared = COMPARED[relation];
+      const read = await rows(t.do1.db, relation);
+      const got = sorted(
+        (compared ? read.filter((r) => compared(r, seeded)) : read).map((r) => key(r) as string),
+      );
       expect({ relation, got }).toEqual({ relation, got: expected[relation] });
     }
   });

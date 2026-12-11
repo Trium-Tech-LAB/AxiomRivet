@@ -218,7 +218,7 @@ export const askFn = createServerFn({ method: "POST" })
       if (error instanceof NoProviderError)
         return { ok: false as const, error: "noProvider" as AskError };
       if (error instanceof CallCapError)
-        return { ok: false as const, error: "callCap" as AskError };
+        return { ok: false as const, error: "callCap" as AskError, usage: error.usage };
       if ((error as { code?: string }).code === "42501")
         return { ok: false as const, error: "forbidden" as AskError };
       throw error;

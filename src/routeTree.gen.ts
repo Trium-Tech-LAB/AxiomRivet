@@ -28,6 +28,7 @@ import { Route as AppSettingsMailRouteImport } from './routes/_app/settings.mail
 import { Route as AppSettingsModelRouteImport } from './routes/_app/settings.model'
 import { Route as AppSettingsNotificationsRouteImport } from './routes/_app/settings.notifications'
 import { Route as AppSettingsReferencesRouteImport } from './routes/_app/settings.references'
+import { Route as AppSettingsSearchRouteImport } from './routes/_app/settings.search'
 import { Route as AppSettingsStatusRouteImport } from './routes/_app/settings.status'
 import { Route as AppSettingsValidationsRouteImport } from './routes/_app/settings.validations'
 import { Route as AppProjectsProjectIdAcrossRouteImport } from './routes/_app/projects.$projectId_.across'
@@ -173,6 +174,11 @@ const AppSettingsNotificationsRoute =
 const AppSettingsReferencesRoute = AppSettingsReferencesRouteImport.update({
   id: '/settings/references',
   path: '/settings/references',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsSearchRoute = AppSettingsSearchRouteImport.update({
+  id: '/settings/search',
+  path: '/settings/search',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSettingsStatusRoute = AppSettingsStatusRouteImport.update({
@@ -498,6 +504,7 @@ export interface FileRoutesByFullPath {
   '/settings/model': typeof AppSettingsModelRoute
   '/settings/notifications': typeof AppSettingsNotificationsRoute
   '/settings/references': typeof AppSettingsReferencesRoute
+  '/settings/search': typeof AppSettingsSearchRoute
   '/settings/status': typeof AppSettingsStatusRoute
   '/settings/validations': typeof AppSettingsValidationsRoute
   '/projects/': typeof AppProjectsIndexRoute
@@ -569,6 +576,7 @@ export interface FileRoutesByTo {
   '/settings/model': typeof AppSettingsModelRoute
   '/settings/notifications': typeof AppSettingsNotificationsRoute
   '/settings/references': typeof AppSettingsReferencesRoute
+  '/settings/search': typeof AppSettingsSearchRoute
   '/settings/status': typeof AppSettingsStatusRoute
   '/settings/validations': typeof AppSettingsValidationsRoute
   '/projects': typeof AppProjectsIndexRoute
@@ -642,6 +650,7 @@ export interface FileRoutesById {
   '/_app/settings/model': typeof AppSettingsModelRoute
   '/_app/settings/notifications': typeof AppSettingsNotificationsRoute
   '/_app/settings/references': typeof AppSettingsReferencesRoute
+  '/_app/settings/search': typeof AppSettingsSearchRoute
   '/_app/settings/status': typeof AppSettingsStatusRoute
   '/_app/settings/validations': typeof AppSettingsValidationsRoute
   '/_app/projects/': typeof AppProjectsIndexRoute
@@ -715,6 +724,7 @@ export interface FileRouteTypes {
     | '/settings/model'
     | '/settings/notifications'
     | '/settings/references'
+    | '/settings/search'
     | '/settings/status'
     | '/settings/validations'
     | '/projects/'
@@ -786,6 +796,7 @@ export interface FileRouteTypes {
     | '/settings/model'
     | '/settings/notifications'
     | '/settings/references'
+    | '/settings/search'
     | '/settings/status'
     | '/settings/validations'
     | '/projects'
@@ -858,6 +869,7 @@ export interface FileRouteTypes {
     | '/_app/settings/model'
     | '/_app/settings/notifications'
     | '/_app/settings/references'
+    | '/_app/settings/search'
     | '/_app/settings/status'
     | '/_app/settings/validations'
     | '/_app/projects/'
@@ -1057,6 +1069,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/references'
       fullPath: '/settings/references'
       preLoaderRoute: typeof AppSettingsReferencesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/search': {
+      id: '/_app/settings/search'
+      path: '/settings/search'
+      fullPath: '/settings/search'
+      preLoaderRoute: typeof AppSettingsSearchRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/settings/status': {
@@ -1429,6 +1448,7 @@ interface AppRouteChildren {
   AppSettingsModelRoute: typeof AppSettingsModelRoute
   AppSettingsNotificationsRoute: typeof AppSettingsNotificationsRoute
   AppSettingsReferencesRoute: typeof AppSettingsReferencesRoute
+  AppSettingsSearchRoute: typeof AppSettingsSearchRoute
   AppSettingsStatusRoute: typeof AppSettingsStatusRoute
   AppSettingsValidationsRoute: typeof AppSettingsValidationsRoute
   AppProjectsIndexRoute: typeof AppProjectsIndexRoute
@@ -1493,6 +1513,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsModelRoute: AppSettingsModelRoute,
   AppSettingsNotificationsRoute: AppSettingsNotificationsRoute,
   AppSettingsReferencesRoute: AppSettingsReferencesRoute,
+  AppSettingsSearchRoute: AppSettingsSearchRoute,
   AppSettingsStatusRoute: AppSettingsStatusRoute,
   AppSettingsValidationsRoute: AppSettingsValidationsRoute,
   AppProjectsIndexRoute: AppProjectsIndexRoute,

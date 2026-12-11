@@ -586,6 +586,7 @@ export const en = {
     mailSettings: "Mail server",
     accounts: "Accounts",
     referenceSettings: "Standards settings",
+    searchSettings: "Search settings",
     status: "Status",
     appearance: "Appearance",
     notifications: "E-mails",
@@ -1058,7 +1059,8 @@ export const en = {
         "The model reads, one by one, the passages of the contract pieces in force that name another work package (at most 20 per click), and proposes items with their passage. Nothing is validated without you.",
       done: "{proposed} proposed from {examined} passages read, {refused} refused, {remaining} still to read.",
       noProvider: "No model is configured: an administrator sets it in the model settings.",
-      callCap: "The monthly call cap is reached.",
+      callCap:
+        "The server's monthly cap on model calls is reached: it counts every call of every project, account and function, not only yours. No further call is made this month. A server administrator can raise or remove the cap in Model settings.",
     },
     matrix: {
       heading: "Your work packages against the others",
@@ -1489,7 +1491,7 @@ export const en = {
       noProvider:
         "No language model is configured. A deployment administrator can set one in the model settings, or set ANTHROPIC_API_KEY and LLM_MODEL (or LLM_PROVIDER=simulated for a demonstration), then restart.",
       callCap:
-        "The monthly cap on model calls is reached: no further call is made this month. A deployment administrator can raise it in the model settings.",
+        "The server's monthly cap on model calls is reached: it counts every call of every project, account and function, not only yours. No further call is made this month. A server administrator can raise or remove the cap in Model settings.",
       actionFailed: "The action failed. Nothing was recorded; try again.",
       verdictWord:
         "Not validated: the reply states a verdict (found: {words}). The tool flags gaps and certifies nothing, so it writes no such word in a reply. Reword it (say what was checked and against which passage), then validate.",
@@ -2143,7 +2145,7 @@ export const en = {
       "{proposed} proposed, {examined} passages examined, {refused} refused, {remaining} passages left.",
     noProvider: "No language model is configured: requirements cannot be proposed.",
     callCap:
-      "The monthly cap on model calls is reached: requirements cannot be proposed this month.",
+      "The server's monthly cap on model calls is reached: it counts every call of every project, account and function, not only yours. No further call is made this month. A server administrator can raise or remove the cap in Model settings.",
     counts: {
       proposed: "Proposed",
       validated: "Validated",
@@ -3105,6 +3107,56 @@ export const en = {
     recovery:
       "If saved settings stop working and nobody can sign in, the server's operator returns to the server's file with: sudo axr mail-settings environment",
   },
+  searchSettings: {
+    title: "Search",
+    intro:
+      "How the searches find passages: a remark's candidates, the search screen and the project assistant. Each option below is off until the measurement of version 1.11 shows that it finds more without answering where nothing exists. A passage found through an option is still cited as itself; nothing here adds a source.",
+    forbidden: "Only a deployment administrator sets the search options.",
+    arms: {
+      title: "Options",
+      intro: "Each change is recorded with your name in the audit trail.",
+      glossary: {
+        label: "Trade glossary",
+        help: "Adds to a search the equivalents of its terms from the glossary below (an abbreviation and its words, a site word and the written pieces' word). No model call.",
+      },
+      reverse_questions: {
+        label: "Questions written per passage",
+        help: "Matches a search against questions the model wrote for each passage when its document was imported.",
+      },
+      reformulation: {
+        label: "Reformulated questions",
+        help: "Rewrites a question of the assistant or of the search screen into a few variants and searches each.",
+      },
+    },
+    operatorName: "Your name, recorded with the change",
+    save: "Save the options",
+    saved: "Options recorded in the audit trail.",
+    lastChange: "Last change by {name} on {date}.",
+    glossary: {
+      title: "Glossary",
+      intro:
+        "Generic trade terms only: an abbreviation and its expansion, or two words for the same thing. Each pair works both ways. A term retired stays in the audit trail.",
+      language: "Pair written in",
+      languages: { french: "French", english: "English" },
+      term: "Term",
+      equivalent: "Equivalent",
+      add: "Add the pair",
+      added: "Pair added to the glossary.",
+      retire: "Retire",
+      retireTerm: "Retire {term}",
+      retired: "Pair retired.",
+      actions: "Actions",
+      count: {
+        one: "{count} pair in use ({retired} retired).",
+        other: "{count} pairs in use ({retired} retired).",
+      },
+    },
+    errors: {
+      forbidden: "Only a deployment administrator sets the search options.",
+      duplicate: "This pair is already in the glossary.",
+      noWord: "Refused: the term or its equivalent holds no word a search can use.",
+    },
+  },
   modelSettings: {
     title: "Model provider",
     intro:
@@ -3161,7 +3213,8 @@ export const en = {
     noSettingsKey:
       "LLM_SETTINGS_KEY is not set on the server, so a key cannot be stored: the key is encrypted with it. Set it to 32 random bytes in base64, then restart the server.",
     cap: "Monthly call cap (optional)",
-    capHint: "Once the cap is reached in the calendar month (UTC), further calls are refused.",
+    capHint:
+      "A number of calls, not an amount of money. It counts every call of this server: each imported piece classified, each proposed reply, each datasheet compared, each question to the assistant, each connection test, in every project and account. Once it is reached in the calendar month (UTC), every further call is refused, on every screen. Leave it empty for no cap.",
     save: "Save",
     saved: "Settings saved. The next model call uses them.",
     useEnvironment: "Use the environment variables",
@@ -3169,6 +3222,8 @@ export const en = {
     callLine: "{task}: {count}",
     capLine: "Cap: {cap} calls in all",
     noCap: "No cap",
+    capReached:
+      "Cap reached: {total} calls of {cap} this month. Every model call of this server is refused until {date}, unless you raise or remove the cap above.",
     test: "Test connection",
     testing: "Testing\u2026",
     testTask: "Task to test",
@@ -4690,7 +4745,8 @@ export const en = {
       forbidden: "Your role does not allow this.",
       notValidated: "The requirement is no longer validated.",
       noProvider: "No model is configured.",
-      callCap: "The month's model call cap is reached.",
+      callCap:
+        "The server's monthly cap on model calls is reached: it counts every call of every project, account and function, not only yours. No further call is made this month. A server administrator can raise or remove the cap in Model settings.",
       invalid: "Refused.",
     },
   },
@@ -6015,7 +6071,8 @@ export const en = {
       forbidden: "Only a person of our party with a producer or checker role does this.",
       invalid: "Refused.",
       noProvider: "No model provider is configured.",
-      callCap: "The monthly call cap of the model is reached.",
+      callCap:
+        "The server's monthly cap on model calls is reached: it counts every call of every project, account and function, not only yours. No further call is made this month. A server administrator can raise or remove the cap in Model settings.",
       ambiguous: "Refused: this number can be read two ways. Choose its value first.",
     },
     ambiguous:
@@ -6158,7 +6215,10 @@ export const en = {
     openSource: "Open the source",
     errors: {
       noProvider: "No model provider is configured.",
-      callCap: "The monthly call cap of the model is reached.",
+      callCap:
+        "The server's monthly cap on model calls is reached. It counts every call the server makes (every project, account and function: classifying imported pieces, proposed replies, datasheets…), not only your questions. Nothing was sent. A server administrator can raise or remove the cap in Model settings.",
+      callCapUsage:
+        "The server's monthly cap on model calls is reached: {used} calls of {cap} this month. That count covers every call the server makes (every project, account and function: classifying imported pieces, proposed replies, datasheets…), not only your questions. Nothing was sent. The counter starts again from zero on {date}; until then, a server administrator can raise or remove the cap in Model settings.",
       forbidden: "You cannot ask questions on this project.",
     },
     preset: {
@@ -6924,7 +6984,7 @@ export const en = {
         notLinked: "Link the quote to a line of the equipment list first.",
         linesChanged:
           "The lines linked to the quote changed during the comparison: nothing was recorded. Compare again.",
-        cap: "The monthly cap of model calls is reached: nothing was sent.",
+        cap: "The server's monthly cap on model calls is reached: it counts every call of every project, account and function, not only yours. No further call is made this month. A server administrator can raise or remove the cap in Model settings.",
         modelError:
           "The model did not answer: the quote keeps its earlier comparison. Try again later.",
       },

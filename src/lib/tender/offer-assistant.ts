@@ -50,7 +50,8 @@ export const askOfferFn = createServerFn({ method: "POST" })
     } catch (error) {
       const fail = (e: OfferAskError) => ({ ok: false as const, error: e });
       if (error instanceof NoProviderError) return fail("noProvider");
-      if (error instanceof CallCapError) return fail("callCap");
+      if (error instanceof CallCapError)
+        return { ok: false as const, error: "callCap" as OfferAskError, usage: error.usage };
       if (error instanceof TenderTextWithheld) return fail("settingOff");
       const code = (error as { code?: string }).code;
       if (code === "AR124") return fail("settingOff");
