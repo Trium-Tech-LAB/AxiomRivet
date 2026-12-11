@@ -296,6 +296,8 @@ function do1Expected(): Record<string, string[]> {
     "sampled_audit_verdict",
     // The operator's second-factor setting: no account reads the table (second_factor_required).
     "second_factor_setting",
+    // The setup link of a new server: read through no policy at all, only by its functions.
+    "setup_link",
     // R27: smoke zones, read by our accounts only (smoke-control.test.ts).
     "smoke_zone",
     // R54: emergency lighting zones, read by our accounts only (emergency-lighting.test.ts).

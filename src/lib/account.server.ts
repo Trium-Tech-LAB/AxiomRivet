@@ -57,6 +57,33 @@ export async function openInvitationWith(
 }
 
 /**
+ * Opens the first account of a new server from its setup link, and makes it the deployment
+ * administrator (claim_setup_link). The link is checked before any account is created. An attempt
+ * cut short after that is finished by submitting again: the address then signs in.
+ */
+export async function openSetupWith(
+  supabase: Db,
+  service: Db,
+  input: { token: string; email: string; password: string },
+): Promise<{ error: "setupInvalid" | "passwordRefused" | "passwordWrong" | null }> {
+  const { email, password } = input;
+  const open = await service.rpc("setup_link_open", { p_token: input.token });
+  if (open.error) throw open.error;
+  if (!open.data) return { error: "setupInvalid" };
+  const created = await service.auth.admin.createUser({ email, password, email_confirm: true });
+  if (created.error?.code === "weak_password") return { error: "passwordRefused" };
+  if (created.error && created.error.code !== "email_exists") throw created.error;
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) return { error: "passwordWrong" };
+  const claimed = await service.rpc("claim_setup_link", {
+    p_token: input.token,
+    p_user_id: data.user.id,
+  });
+  if (claimed.error) throw claimed.error;
+  return { error: claimed.data ? null : "setupInvalid" };
+}
+
+/**
  * Whether the browser's session was opened by an e-mailed link (Auth records it as `otp`) and
  * not by a password: the only session an already used link may go on with.
  */

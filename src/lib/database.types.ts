@@ -5673,6 +5673,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"setup_link": {
+                  Row: {
+                    "created_at": string,"id": number,"token_hash": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: never,"token_hash": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: never,"token_hash"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"smoke_zone": {
                   Row: {
                     "author_id": string,"created_at": string,"devices": (string)[],"document_id": string,"fans": (string)[],"fragment_id": string | null,"id": string,"passage": string | null,"project_id": string,"seq": number,"withdrawn": boolean,"zone": string
@@ -8130,6 +8144,9 @@ isOneToOne: false
 "claim_review_lease":
 { Args: { "p_review_id": string,"p_seconds": number }; Returns: string
                            },
+"claim_setup_link":
+{ Args: { "p_token": string,"p_user_id": string }; Returns: boolean
+                           },
 "claim_tender_item_call":
 { Args: { "p_model": string,"p_prompt_version": string,"p_run_id": string }; Returns: {
               "call_id": string,"fragment_id": string,"reason": Database["public"]['Enums']["tender_run_end_reason"],"state": string
@@ -9591,6 +9608,9 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: {
               "created_at": string,"id": string,"name": string
             }[]
+                           },
+"setup_link_open":
+{ Args: { "p_token": string }; Returns: boolean
                            },
 "share_document":
 { Args: { "p_action": Database["public"]['Enums']["share_action"],"p_document_id": string,"p_party_id": string,"p_reason"?: string }; Returns: string

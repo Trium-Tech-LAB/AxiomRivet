@@ -290,6 +290,8 @@ sudo git clone https://github.com/<owner>/axiomrivet.git /opt/axiomrivet/app
 sudo /opt/axiomrivet/app/deploy/install.sh --demo
 ```
 
+The install ends with a one-time link: the first account, created there, administers the server.
+
 [docs/DEPLOY.md](docs/DEPLOY.md) is the operator's guide, with each choice that belongs to the
 organisation deploying it; [docs/RELEASING.md](docs/RELEASING.md) says how releases are cut and
 installed.

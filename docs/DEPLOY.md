@@ -254,11 +254,27 @@ on `127.0.0.1:8443` with a certificate from its own private authority. Each user
 with their SSH account on the server and uses `https://localhost:8443`. This needs every user to
 have an SSH account; for a team, the [domain option](#the-domain-option) is usually the next step.
 
+### The first account
+
+The first account of a new server is its **deployment administrator**: it chooses the model
+provider and manages the other accounts. `install.sh` ends by printing a link to create it, in the
+terminal of the person who installs; no e-mail is involved. Open it, give an e-mail address and a
+password, and pass the second factor.
+
+The link is random (32 bytes; the database keeps only its SHA-256), makes one administrator and
+expires after **seven days**. Until an account exists, running `install.sh` again, or
+`sudo axr setup-link`, replaces it with a new one. **Once an account exists, the database refuses
+any new link**, to `install.sh`, to `axr` and to the application alike; once an administrator was
+ever named, it refuses the link already printed too. With `--demo` the link is made before the
+demonstration account, so note it down: it cannot be printed again. A server whose accounts have
+no administrator (one installed before this step, a lost link) gets one from its operator, in SQL:
+see [Accounts with deployment rights](#accounts-with-deployment-rights).
+
 ### Accounts and directory federation
 
-Sign-up is disabled (`GOTRUE_DISABLE_SIGNUP=true`): an administrator creates the first account
-with `sudo axr user-add EMAIL`, which prints a generated password once, to hand over through
-another channel. Every later account comes from an invitation (below). Supabase Auth itself sends
+Sign-up is disabled (`GOTRUE_DISABLE_SIGNUP=true`). After the first account, every account comes
+from an invitation (below), or from the operator: `sudo axr user-add EMAIL` creates an ordinary
+account and prints a generated password once, to hand over through another channel. Supabase Auth itself sends
 no e-mail: invitations and password resets are sent by the application, see
 [Invitation and password-reset e-mails](#invitation-and-password-reset-e-mails).
 
@@ -276,8 +292,8 @@ Every account of a project belongs to one party (R11). The contractor's party ho
 accounts, each reading every work package of the project or a list of them; an **external design
 office** is a party of its own, created on the project's *Parties and access* screen. An account
 is internal unless it belongs to an external party of some project, and only an internal account
-creates projects: on a fresh deployment, the first account an operator creates with
-`sudo axr user-add` is internal and creates the first project. A deployment right (validator,
+creates projects: the first account of a fresh deployment is internal and creates the first
+project. A deployment right (validator,
 deployment administrator) is refused to an external account.
 
 A project administrator invites an address to a party from that screen, with its work packages
@@ -598,7 +614,8 @@ administrator** changes the model provider on the settings screen and decides th
 the text of a tender file may go to it (off by default, see
 [What leaves the server](#what-leaves-the-server)). The application holds the
 service-role key while it runs, so neither it nor any account can grant these rights: only the
-database owner does, in SQL, on the server. Each grant is an inserted row in the audit trail; the
+database owner does, in SQL, on the server. The one exception is the
+[first account](#the-first-account) of a new server, through the link its operator received. Each grant is an inserted row in the audit trail; the
 latest row of an account wins, and the same statement with `'revoke'` withdraws the right. Open
 the database as its owner with:
 
@@ -684,7 +701,8 @@ An upgrade of such a copy sends the new commit the same way, in place of `git pu
 directory first, so that a file the new commit deletes does not stay behind.
 
 `install.sh` is safe to run again: a second run on the same commit changes nothing (same
-containers, images, settings, secrets, ownership and listeners; see [Verification](#verification)).
+containers, images, settings, secrets, ownership and listeners; see [Verification](#verification)),
+except the link to [the first account](#the-first-account), made anew until that account exists.
 It:
 
 1. checks the prerequisites; installs no package and upgrades none, restarts no other service;
@@ -700,7 +718,8 @@ It:
 8. starts everything (`axr up`): builds the application's image if this commit has none (the
    first build takes several minutes), starts the containers, applies the migrations of
    `supabase/migrations`, waits until the application answers;
-9. with `--demo`, loads the demonstration project;
+9. while no account exists, makes the link to [the first account](#the-first-account); then, with
+   `--demo`, loads the demonstration project;
 10. checks every part at its pinned version (`pnpm status`, below), and stops with an error if one
     is not healthy; then prints how long the install took.
 
@@ -710,9 +729,10 @@ or afterwards followed by `sudo axr up`. Then:
 ```bash
 sudoedit /etc/axiomrivet/app.env      # choose the LLM provider
 sudo axr up
-sudo axr user-add first.user@example.org
 sudo axr selftest
 ```
+
+and open the link `install.sh` printed to create [the first account](#the-first-account).
 
 `sudo axr selftest` checks, on the running server: the site answers over HTTPS with a
 certificate it can verify; every port of the deployment listens on the loopback only (unless the
@@ -725,10 +745,10 @@ with a read-only root; the engine, sandbox and Lean tests pass in bubblewrap ins
 network, no write outside the work directory, refusal without a sandbox); and every part is
 healthy at its pinned version.
 
-`axr` lists its commands when run without one: `up`, `down`, `status`, `migrate`, `user-add`,
-`demo`, `backup`, `restore`, `audit-export`, `audit-verify`, `pnpm` (a script of the application,
-run in its container with its environment), `compose` (Docker compose with the deployment's files)
-and `selftest`.
+`axr` lists its commands when run without one: `up`, `down`, `status`, `migrate`, `setup-link`,
+`user-add`, `demo`, `backup`, `restore`, `audit-export`, `audit-verify`, `pnpm` (a script of the
+application, run in its container with its environment), `compose` (Docker compose with the
+deployment's files) and `selftest`.
 
 ### The status page
 
@@ -919,7 +939,8 @@ a derived index, rebuilt with `sudo axr pnpm search:reindex`.
 Restore, on a fresh server (or a fresh install):
 
 1. Install from this guide, at the commit recorded in the backup's `version`
-   (`sudo git -C /opt/axiomrivet/app checkout <commit>` before `install.sh`).
+   (`sudo git -C /opt/axiomrivet/app checkout <commit>` before `install.sh`). Do not open the link
+   it prints: the backup brings the accounts back, and is refused once one exists.
 2. Copy the backup directory to the server, then `sudo axr restore /path/to/backup`. It checks
    the checksums and the commit, refuses a database that already holds accounts or audit events
    written by an account (a fresh install holds only the catalog events its migrations wrote,
