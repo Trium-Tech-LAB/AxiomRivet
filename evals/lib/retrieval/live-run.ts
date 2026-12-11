@@ -236,6 +236,8 @@ export async function runLive(input: LiveInput): Promise<LiveReport> {
   // Right or wrong per question and run, from the scorer (F1) or the status (F2).
   const r43Outcomes = (label: string) => {
     const answers = files.get(label) ?? [];
+    // A block nobody was asked (no changed question): nothing to score, no outcome.
+    if (answers.length === 0) return { outcomes: new Map<string, boolean>(), gates: 0 };
     const asked = new Set(answers.map((a) => a.question_id));
     const questions = QUESTIONS.filter((q) => asked.has(q.id));
     const observed: ObservedFile = {

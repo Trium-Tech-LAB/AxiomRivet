@@ -18,7 +18,11 @@ export const GENERATED = join(REPO_ROOT, "evals/retrieval/generated");
 export const sha = (text: string) => createHash("sha256").update(text).digest("hex");
 
 export type Header = {
+  /** Provenance: the commit that held the freeze when the file was written (a squash merge
+   * leaves it outside main's history, so it is never checked). */
   freeze_commit: string;
+  /** SHA-256 of FROZEN.sha256 as it stood: what search and live check against the freeze. */
+  freeze_digest: string;
   prompt_version: number;
   model: string;
   date: string;
@@ -77,7 +81,9 @@ export function readFrozen(
   ) as VariantsFile;
   if (questions.header.model !== variants.header.model)
     throw new EvalInputError("the frozen questions and variants come from two models");
-  if (questions.header.freeze_commit !== variants.header.freeze_commit)
+  if (!questions.header.freeze_digest || !variants.header.freeze_digest)
+    throw new EvalInputError("a frozen file names no freeze digest");
+  if (questions.header.freeze_digest !== variants.header.freeze_digest)
     throw new EvalInputError("the frozen questions and variants come from two freezes");
   if (
     questions.header.prompt_version !== QUESTIONS_PROMPT_VERSION ||

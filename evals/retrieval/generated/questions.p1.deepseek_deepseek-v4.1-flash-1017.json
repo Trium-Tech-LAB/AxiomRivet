@@ -1,6 +1,7 @@
 {
   "header": {
     "freeze_commit": "a9bc7fff08dd13ed13042d39cbbf100505cd19e9",
+    "freeze_digest": "bb49b06cbc7515c5ca07bdf0a7d2822a096567b2e3800b9b4549e80ef94fd5c3",
     "prompt_version": 1,
     "model": "deepseek/deepseek-v4.1-flash-1017",
     "date": "2026-12-11",

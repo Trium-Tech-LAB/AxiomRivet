@@ -69,7 +69,14 @@ describe("the retrieval bench (R118)", () => {
       project,
       async () =>
         replayVariants({
-          header: { freeze_commit: "", prompt_version: 1, model: "stub", date: "", counts: {} },
+          header: {
+            freeze_commit: "",
+            freeze_digest: "",
+            prompt_version: 1,
+            model: "stub",
+            date: "",
+            counts: {},
+          },
           // Every text has its key (no variant): a missing key would stop the run.
           variants: Object.fromEntries(variantTexts().map((t) => [sha(t), []])),
         }),
@@ -85,7 +92,14 @@ describe("the retrieval bench (R118)", () => {
     const written = await exportQuestions(project.projectId);
     expect(written.counts.failed).toBe(0);
     const file: QuestionsFile = {
-      header: { freeze_commit: "x", prompt_version: 1, model: "stub-bench", date: "", counts: {} },
+      header: {
+        freeze_commit: "x",
+        freeze_digest: "x",
+        prompt_version: 1,
+        model: "stub-bench",
+        date: "",
+        counts: {},
+      },
       passages: written.passages,
     };
     const again = await setupRetrievalProject();

@@ -165,9 +165,13 @@ Each item has a `question` (assistant, candidates) and a `keywords` form of 2 to
   (`src/lib/search/questions-prompt.ts`, `src/lib/search/reformulation.ts`) and the seeded
   glossary pairs (ordered `language|term|equivalent` lines), plus the two prompt versions, line by
   line in order. It is committed before any generation; `generate` refuses when a digest differs
-  or a frozen file is modified, and writes the freeze commit into every generated file; `search`
-  refuses generated files whose freeze commit is not the commit of the freeze in force, or whose
-  two files name two freezes, two models or another prompt version.
+  or a frozen file is modified, and writes into every generated file the freeze commit (provenance)
+  and the SHA-256 of `FROZEN.sha256` (`freeze_digest`); `search` and `live` refuse generated files
+  whose digest is not that of the freeze in force, or whose two files name two freezes, two models
+  or another prompt version. The digest, not the commit, is checked: a squash merge leaves the
+  commit outside the history of `main`. The first generated pair was written before the digest
+  existed; it was added to their headers by hand (the digest of the freeze at that commit, content
+  unchanged).
 - **Metrics.** Gap items: found k/60 per config and per search, Wilson 95 %, counts per stratum of
   15 without a rate. Baseline is 0/60 by construction, so no test against `none` is run. Live
   right-answer rate (3 repeats) is descriptive.
@@ -257,7 +261,7 @@ The unit of pairing is the remark (real sample) or the item (fictional).
   every R43 and gap question. It stores
   `evals/retrieval/generated/questions.p<version>.<model>.json` and
   `variants.p<version>.<model>.json`, keyed by the SHA-256 of the passage or question text. Each
-  header holds the freeze commit, prompt version, model id, date and counts (passages, calls,
+  header holds the freeze commit and digest, prompt version, model id, date and counts (passages, calls,
   questions, empty, failed, dropped; questions asked, variants, none, failed). An existing file is
   never overwritten. Every later run replays them through the injectable resolvers; a missing key
   is exit 2, never a live call (`search` checks every key before the first search). The switch

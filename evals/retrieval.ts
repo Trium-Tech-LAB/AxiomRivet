@@ -24,7 +24,7 @@
 // Exit codes: 0 measured, 1 an item fails its check or an arm falls, 2 cannot measure. Prints ids,
 // counts and ratios only.
 import { execFileSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AssistantModel, QuestionModel, ReformulationModel } from "../src/lib/llm.ts";
@@ -98,6 +98,9 @@ function freezeCommit(): string {
   return out;
 }
 
+/** The freeze's own digest: it survives a squash merge, the commit that held it does not. */
+const freezeDigest = () => sha(readFileSync(FROZEN, "utf8"));
+
 /** Eligible passages per document of a project, for the plan (service role, counts only). */
 async function plannedCalls(projectId: string): Promise<{ passages: number; calls: number }> {
   const rows = await serviceClient()
@@ -169,6 +172,7 @@ async function generate(maxCalls: number): Promise<number> {
   const questionsFile: QuestionsFile = {
     header: {
       freeze_commit: commit,
+      freeze_digest: freezeDigest(),
       prompt_version: QUESTIONS_PROMPT_VERSION,
       model,
       date,
@@ -202,6 +206,7 @@ async function generate(maxCalls: number): Promise<number> {
   const variantsFile: VariantsFile = {
     header: {
       freeze_commit: commit,
+      freeze_digest: freezeDigest(),
       prompt_version: REFORMULATION_PROMPT_VERSION,
       model,
       date,
@@ -227,7 +232,7 @@ function frozenInForce(model: string | undefined) {
   assertFrozen();
   const frozen = readFrozen(GENERATED, model);
   // The files were generated under the freeze in force: a later freeze needs a new generation.
-  if (frozen.questions.header.freeze_commit !== freezeCommit())
+  if (frozen.questions.header.freeze_digest !== freezeDigest())
     throw new EvalInputError(
       "the frozen files were generated under another freeze: generate again",
     );
