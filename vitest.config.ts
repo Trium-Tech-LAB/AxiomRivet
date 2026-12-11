@@ -15,6 +15,7 @@ const SETTING = [
   // R115: the search switches of 1.11 are one row per change for the whole database too.
   "tests/db/search-arms.test.ts",
   "tests/db/reverse-questions.test.ts",
+  "tests/db/arms-compare.test.ts",
 ];
 
 export default defineConfig({

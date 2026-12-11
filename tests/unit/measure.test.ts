@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { holm } from "../../evals/lib/arms-compare.ts";
 import {
   type CommentFacts,
   type FragmentFacts,
@@ -187,6 +188,11 @@ describe("arguments and refusals", () => {
       [id, "--contract-counts", "--ocr-gate"],
       [id, "--contract-counts", "--rows", "current"],
       [id, "--contract-counts", "--repeat", "2"],
+      [id, "--arms-compare", "--search-compare"],
+      [id, "--arms-compare", "--repeat", "2"],
+      [id, "--arms-compare", "--arms-variants", "--max-calls", "5"],
+      [id, "--arms-variants"],
+      [id, "--arms-variants", "--max-calls", "5", "--seed", "1"],
       [id, "--unknown"],
     ]) {
       const { code, err } = await run(argv);
@@ -244,5 +250,37 @@ describe("formatCompare", () => {
       true,
     );
     expect(lines).toContain("decision: undefined (no in-scope comment)");
+  });
+});
+
+describe("holm (R118)", () => {
+  it("tests the smallest p at alpha / 3, the next at alpha / 2, the last at alpha", () => {
+    const r = holm([
+      { name: "glossary", p: 0.012 },
+      { name: "reverse_questions", p: 0.008 },
+      { name: "reformulation", p: 0.02 },
+    ]);
+    expect(r.get("reverse_questions")).toEqual({ passes: true, threshold: 0.025 / 3 });
+    expect(r.get("glossary")).toEqual({ passes: true, threshold: 0.0125 });
+    expect(r.get("reformulation")).toEqual({ passes: true, threshold: 0.025 });
+  });
+
+  it("stops at the first test that fails, and counts an undefined test in the family", () => {
+    const r = holm([
+      { name: "glossary", p: 0.02 },
+      { name: "reverse_questions", p: 0.001 },
+      { name: "reformulation", p: null },
+    ]);
+    expect(r.get("reverse_questions")?.passes).toBe(true);
+    expect(r.get("glossary")?.passes).toBe(false);
+    expect(r.get("reformulation")).toEqual({ passes: false, threshold: 0.025 });
+    // A p of 0.02 alone would pass at 0.025, never as the smallest of three.
+    expect(
+      holm([
+        { name: "a", p: 0.02 },
+        { name: "b", p: 0.5 },
+        { name: "c", p: 0.6 },
+      ]).get("a")?.passes,
+    ).toBe(false);
   });
 });
