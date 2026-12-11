@@ -300,6 +300,10 @@ function do1Expected(): Record<string, string[]> {
     "setup_link",
     // R27: smoke zones, read by our accounts only (smoke-control.test.ts).
     "smoke_zone",
+    // The update button's requests and outcomes: read through no policy at all, only by
+    // upgrade_status() for a deployment administrator (upgrade-request.test.ts).
+    "upgrade_outcome",
+    "upgrade_request",
     // R54: emergency lighting zones, read by our accounts only (emergency-lighting.test.ts).
     "lighting_zone",
     // R61: rows of the correspondence table, read by our accounts only (fire-detection.test.ts).
