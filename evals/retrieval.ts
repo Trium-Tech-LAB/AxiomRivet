@@ -41,6 +41,7 @@ import { dbRejects, type Reject, type Search, shapeRejects } from "./lib/retriev
 import { runLive } from "./lib/retrieval/live-run.ts";
 import {
   assertFrozen,
+  assertSeededGlossary,
   CONFIGS,
   configName,
   FROZEN,
@@ -230,6 +231,7 @@ const pct = (k: number, n: number) => {
 /** The frozen files, checked against the freeze in force and against every text searched. */
 function frozenInForce(model: string | undefined) {
   assertFrozen();
+  assertSeededGlossary();
   const frozen = readFrozen(GENERATED, model);
   // The files were generated under the freeze in force: a later freeze needs a new generation.
   if (frozen.questions.header.freeze_digest !== freezeDigest())

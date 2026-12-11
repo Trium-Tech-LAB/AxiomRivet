@@ -46,6 +46,27 @@ export function seededGlossary(): string {
     where created_by is null`);
 }
 
+/**
+ * The glossary in force must be the seeded pairs alone, as the freeze hashed them: a pair added
+ * by a person, or a seeded pair retired, would change what the glossary arm searches while the
+ * freeze still passes (as `--arms-compare` refuses on the real sample).
+ */
+export function assertSeededGlossary(): void {
+  const [added, retired] = ownerSql(`select
+      (select count(*) from public.search_glossary_term t where t.created_by is not null
+        and not exists (select 1 from public.search_glossary_retirement r where r.term_id = t.id))
+      || ' ' ||
+      (select count(*) from public.search_glossary_term t where t.created_by is null
+        and exists (select 1 from public.search_glossary_retirement r where r.term_id = t.id))`)
+    .trim()
+    .split(" ")
+    .map(Number);
+  if (added !== 0 || retired !== 0)
+    throw new EvalInputError(
+      `the glossary in force is not the seeded pairs (${added} added, ${retired} seeded retired): measure on a database without them`,
+    );
+}
+
 /** The lines of the freeze: the digests of the inputs and the two prompt versions. */
 export function freezeLines(): string[] {
   return [

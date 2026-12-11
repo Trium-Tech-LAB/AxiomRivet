@@ -49,7 +49,7 @@ export type LiveInput = {
 
 type Exchange = {
   status: string;
-  sentences: { text: string; citations: { fragment_id: string }[] }[];
+  sentences: { text: string; citations: { fragment_id: string; passage: string }[] }[];
 };
 
 const withReformulate = (config: Config, reformulate: LiveInput["reformulate"]) =>
@@ -318,12 +318,41 @@ export async function runLive(input: LiveInput): Promise<LiveReport> {
     push(m, id, v);
     gapOutcomes.set(label, m);
   };
-  const expected = new Map(findable.map((i) => [i.id, new Set(expectedIds(input.honest, i).ids)]));
+  // Right means citing the expected passage itself: a citation of the expected fragment whose
+  // quoted text overlaps the expected passage in it, not another statement of the same fragment.
+  const textOf = new Map(input.honest.fragments.map((f) => [f.id, f.text]));
+  const spans = (text: string, part: string) => {
+    const out: [number, number][] = [];
+    for (let at = text.indexOf(part); at >= 0; at = text.indexOf(part, at + 1))
+      out.push([at, at + part.length]);
+    return out;
+  };
+  const expected = new Map(
+    findable.map((i) => {
+      const ids = new Set(expectedIds(input.honest, i).ids);
+      const wanted = new Map<string, [number, number][]>();
+      for (const id of ids) {
+        const text = textOf.get(id) ?? "";
+        wanted.set(
+          id,
+          i.expected.flatMap((e) => spans(text, e.passage)),
+        );
+      }
+      return [i.id, wanted];
+    }),
+  );
+  const citesExpected = (item: GapItem, c: { fragment_id: string; passage: string }) => {
+    const want = expected.get(item.id)?.get(c.fragment_id);
+    if (!want?.length) return false;
+    return spans(textOf.get(c.fragment_id) ?? "", c.passage).some(([a, b]) =>
+      want.some(([x, y]) => a < y && x < b),
+    );
+  };
   const rightOf = (item: GapItem, e: Exchange) =>
     NO_ANSWER.includes(item.stratum)
       ? e.status === "not_found"
       : e.status === "answered" &&
-        e.sentences.some((s) => s.citations.some((c) => expected.get(item.id)?.has(c.fragment_id)));
+        e.sentences.some((s) => s.citations.some((c) => citesExpected(item, c)));
   await pool(
     GAP_SET.map((item) => async () => {
       const changed = gapChanged.get(item.id) ?? [];
