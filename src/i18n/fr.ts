@@ -851,6 +851,8 @@ export const fr: Messages = {
       invalidBcf: "Cette archive BCF est illisible.",
       unsafeArchive: "Archive refusée : l'un de ses éléments pointe hors de l'archive.",
       archiveTooLarge: "Archive refusée : sa taille décompressée dépasse la limite autorisée.",
+      officeFileTooLarge:
+        "Ce fichier Excel ou Word est trop volumineux pour ce serveur une fois décompressé. Retirez les onglets ou les lignes inutiles, ou découpez-le en plusieurs fichiers. L'administrateur du serveur peut relever cette limite en donnant plus de mémoire à l'application.",
       archiveTooDeep: "Archive refusée : ses dossiers sont imbriqués trop profondément.",
       dropTooLarge: "Refusé : 300 fichiers et 250 Mo au plus par dépôt.",
       missingFile: "Choisissez un fichier à importer.",
@@ -4239,6 +4241,8 @@ export const fr: Messages = {
       fileChanged: "La feuille conservée n'est pas celle qui a été importée.",
       missingFile: "Choisissez un fichier.",
       fileTooLarge: "Ce fichier est trop volumineux.",
+      officeFileTooLarge:
+        "Ce classeur est trop volumineux pour ce serveur une fois décompressé : retirez les onglets ou les lignes inutiles, ou découpez-le. L'administrateur du serveur peut relever cette limite en donnant plus de mémoire à l'application.",
       unsupportedFormat: "Ce fichier ne se lit pas comme un classeur.",
     },
   },

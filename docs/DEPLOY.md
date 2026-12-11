@@ -622,6 +622,22 @@ several more; each upgrade builds a new image beside the earlier ones, which
 `docker image rm axiomrivet-app:<old commit>` removes once the new one passes `sudo axr selftest`
 (never `docker system prune` on a shared server: it removes other services' images too).
 
+**Size of an Excel or Word file.** The upload itself is capped at 50 MB (the application, Storage
+and the HTTPS proxy's 64 MB). What decides whether a workbook or a document can be read is the size
+its parts expand to once unzipped, since it is read whole into memory: measured with exceljs, a
+workbook takes 8 to 15 bytes of memory per byte of its expanded sheets, as long as it is read.
+The cap on that expanded size therefore follows the memory the application has: the lower of
+Node's heap limit and half the container's memory, divided by 16. Node 26 sets its heap limit at
+about 2 GB in a container of 4 GB or 8 GB, so the cap is 128 MB by default, about 20 MB of .xlsx
+in our measurements (a sheet compresses 5 to 7 times). A larger file is refused with a message
+that names the cause; files read at the same time share the cap, so a second large file waits for
+the first instead of exhausting the memory. To read larger files, give the application both more
+memory and a larger heap: `AXR_APP_MEMORY=8g` in `/etc/axiomrivet/axiomrivet.conf` and
+`NODE_OPTIONS=--max-old-space-size=4096` in `/etc/axiomrivet/app.env` raise the cap to 200 MB,
+the default ceiling. `AXR_OFFICE_MAX_EXPANDED_MB` in `app.env` lowers the cap, or raises it above
+200 MB when the memory allows; a value the memory does not allow is capped, and the application's
+log says so. BCF archives keep their own caps (20 MB per part, 200 MB in all).
+
 ### Accounts with deployment rights
 
 Two rights concern the whole deployment rather than a project: a **validator** records that a

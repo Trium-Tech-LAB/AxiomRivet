@@ -6,7 +6,7 @@
 
 import ExcelJS from "exceljs";
 import { unzipSync } from "fflate";
-import { cellText, loadWorkbook } from "../comments/xlsx";
+import { cellText, withWorkbook } from "../comments/xlsx";
 import { ImportError, requireZip, requireZipWithinLimits, startsWith } from "../import-error";
 import {
   type DocxParagraph,
@@ -353,7 +353,10 @@ function readCell(
 }
 
 async function readXlsx(bytes: Uint8Array, language: NoteLanguage): Promise<NoteReading> {
-  const workbook = await loadWorkbook(bytes);
+  return withWorkbook(bytes, (workbook) => readWorkbook(workbook, language));
+}
+
+function readWorkbook(workbook: ExcelJS.Workbook, language: NoteLanguage): NoteReading {
   const fragments: FragmentDraft[] = [];
   const out = empty();
   const unreadable: UnreadableItem[] = [];

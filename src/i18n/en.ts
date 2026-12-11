@@ -844,6 +844,8 @@ export const en = {
       invalidBcf: "This BCF archive is not readable.",
       unsafeArchive: "This archive was refused: one of its entries points outside the archive.",
       archiveTooLarge: "This archive was refused: it expands beyond the allowed size.",
+      officeFileTooLarge:
+        "This Excel or Word file is too large for this server once unzipped. Remove the sheets or rows you do not need, or split it into several files. The server's administrator can raise this limit by giving the application more memory.",
       archiveTooDeep: "This archive was refused: its folders are nested too deep.",
       dropTooLarge: "Refused: at most 300 files and 250 MB in one drop.",
       missingFile: "Choose a file to import.",
@@ -4178,6 +4180,8 @@ export const en = {
       fileChanged: "The stored sheet is not the one imported.",
       missingFile: "Choose a file.",
       fileTooLarge: "This file is too large.",
+      officeFileTooLarge:
+        "This workbook is too large for this server once unzipped: remove the sheets or rows you do not need, or split it. The server's administrator can raise this limit by giving the application more memory.",
       unsupportedFormat: "This file cannot be read as a workbook.",
     },
   },

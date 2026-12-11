@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { type Locale, translate } from "../../i18n";
 import { verdictWordsOf } from "../assessment/verdict-words";
 import type { Anchor } from "../comments/types";
-import { loadWorkbook } from "../comments/xlsx";
+import { withWorkbook } from "../comments/xlsx";
 import type { Database } from "../database.types";
 import { ImportError } from "../import-error";
 import { REPLY_FIELDS, type TemplateColumns, templateColumnsSchema } from "./fields";
@@ -118,8 +118,10 @@ async function fill(supabase: Client, documentId: string, locale: Locale): Promi
 
   let template = latest;
   if (sheetName) {
-    const sheet = (await loadWorkbook(bytes)).getWorksheet(sheetName);
-    const headers = sheet ? columnHeaders(sheet) : new Map<string, string>();
+    const headers = await withWorkbook(bytes, (workbook) => {
+      const sheet = workbook.getWorksheet(sheetName);
+      return sheet ? columnHeaders(sheet) : new Map<string, string>();
+    });
     const matches = (t: ReplySheetTemplate) =>
       fieldsOf(t).every((f) => headers.get(f.column) === f.header);
     const found = templates.find(matches);
