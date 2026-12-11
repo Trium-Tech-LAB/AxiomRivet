@@ -87,7 +87,8 @@ export function officeExpandedLimit(): number {
  */
 export class MemoryGate {
   private held = 0;
-  private waiting: (() => void)[] = [];
+  /** Files waiting, first come first admitted: small files never pass a large one waiting. */
+  private queue: { weight: number; admit: () => void }[] = [];
 
   constructor(private readonly budget: () => number) {}
 
@@ -96,15 +97,27 @@ export class MemoryGate {
   }
 
   async run<T>(weight: number, use: () => Promise<T>): Promise<T> {
-    // A file alone is always admitted: one over the cap was refused before it got here.
-    while (this.held > 0 && this.held + weight > this.budget())
-      await new Promise<void>((resolve) => this.waiting.push(resolve));
-    this.held += weight;
+    if (this.queue.length > 0 || !this.fits(weight))
+      await new Promise<void>((admit) => this.queue.push({ weight, admit }));
+    else this.held += weight;
     try {
       return await use();
     } finally {
       this.held -= weight;
-      for (const wake of this.waiting.splice(0)) wake();
+      this.admitWaiting();
+    }
+  }
+
+  /** A file alone is always admitted: one over the cap was refused before it got here. */
+  private fits(weight: number) {
+    return this.held === 0 || this.held + weight <= this.budget();
+  }
+
+  private admitWaiting() {
+    for (let next = this.queue[0]; next && this.fits(next.weight); next = this.queue[0]) {
+      this.queue.shift();
+      this.held += next.weight;
+      next.admit();
     }
   }
 }

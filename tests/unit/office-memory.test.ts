@@ -114,6 +114,29 @@ describe("memory gate", () => {
     await a;
   });
 
+  it("admits waiting files in their order: a small file never passes a large one", async () => {
+    const gate = new MemoryGate(() => 100);
+    const first = deferred();
+    const order: string[] = [];
+    const a = gate.run(60, async () => {
+      await first.promise;
+      order.push("a");
+    });
+    const large = gate.run(90, async () => {
+      order.push("large");
+    });
+    // Would fit beside a, but waits behind the large file.
+    const small = gate.run(10, async () => {
+      order.push("small");
+    });
+    await Promise.resolve();
+    expect(order).toEqual([]);
+    first.resolve();
+    await Promise.all([a, large, small]);
+    expect(order).toEqual(["a", "large", "small"]);
+    expect(gate.inUse).toBe(0);
+  });
+
   it("admits a file alone even over the budget, and frees its share when it fails", async () => {
     const gate = new MemoryGate(() => 100);
     await expect(

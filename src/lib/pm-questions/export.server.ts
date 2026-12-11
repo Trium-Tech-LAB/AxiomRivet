@@ -106,23 +106,35 @@ export async function fillPmSheet(
   questions: PmQuestion[],
   locale: Locale,
 ): Promise<PmFillResult> {
+  let planned: PlannedWrites | null;
   try {
-    return await withWorkbook(bytes, (workbook) =>
-      fillSheet(workbook, bytes, columns, questions, locale),
+    planned = await withWorkbook(bytes, (workbook) =>
+      plannedWrites(workbook, columns, questions, locale),
     );
   } catch (error) {
     if (error instanceof ImportError) return { ok: false, error: "unreadable" };
     throw error;
   }
+  if (!planned) return { ok: false, error: "layoutChanged" };
+  const filled = fillCells(bytes, planned.sheet, planned.writes, { createRows: true });
+  return {
+    ok: true,
+    bytes: filled.bytes,
+    updated: planned.updated,
+    added: planned.added,
+    notWritten: filled.blocked,
+  };
 }
 
-function fillSheet(
+type PlannedWrites = { sheet: string; writes: CellWrite[]; updated: number; added: number };
+
+/** The cells to write, read while the workbook is open; null when no sheet has the headers. */
+function plannedWrites(
   workbook: ExcelJS.Workbook,
-  bytes: Uint8Array,
   columns: PmSheetColumns,
   questions: PmQuestion[],
   locale: Locale,
-): PmFillResult {
+): PlannedWrites | null {
   const t = translator(locale);
   const fields = PM_SHEET_FIELDS.flatMap((field) => {
     const m = columns[field];
@@ -132,7 +144,7 @@ function fillSheet(
     const headers = columnHeaders(ws);
     return fields.every((f) => headers.get(f.column) === f.header);
   });
-  if (!sheet) return { ok: false, error: "layoutChanged" };
+  if (!sheet) return null;
 
   const { last: headerLast } = headerRows(sheet);
   const rowOf = new Map<string, number>();
@@ -173,6 +185,5 @@ function fillSheet(
       if (v[f.field] && empty) writes.push({ cell: `${f.column}${row}`, text: v[f.field] });
     }
   }
-  const filled = fillCells(bytes, sheet.name, writes, { createRows: true });
-  return { ok: true, bytes: filled.bytes, updated, added, notWritten: filled.blocked };
+  return { sheet: sheet.name, writes, updated, added };
 }
