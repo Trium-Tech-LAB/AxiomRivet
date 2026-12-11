@@ -16,6 +16,7 @@ const SETTING = [
   "tests/db/search-arms.test.ts",
   "tests/db/reverse-questions.test.ts",
   "tests/db/arms-compare.test.ts",
+  "tests/db/retrieval-bench.test.ts",
 ];
 
 export default defineConfig({

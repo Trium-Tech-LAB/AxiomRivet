@@ -129,9 +129,19 @@ Each item has a `question` (assistant, candidates) and a `keywords` form of 2 to
 - **Control rule**: under `none`, the three searches find the expected fragment.
 - **No-answer rule**: each item declares `absent_terms`; none of their lexemes is in any fragment
   of the corpus.
-- All of it is checked mechanically in `tests/db/retrieval-bench.test.ts` (Postgres stems, so the
-  check is a database test). An item that fails is rewritten by its author before the freeze,
-  never after.
+- **Source rule** (added while checking the first draft, before the freeze): every expected
+  passage is a source in force (a refused, withdrawn or pending change order is not), and each of
+  the three searches reads at least one of an item's expected passages (the remark candidates read
+  the contract pieces only, not the minutes nor a calculation note).
+- All of it is checked mechanically by `pnpm eval:retrieval check` (`evals/lib/retrieval/check.ts`,
+  Postgres stems) and `tests/db/retrieval-bench.test.ts`. An item that fails is rewritten by its
+  author before the freeze, never after. The lexeme `le` is ignored by the gap rule: Postgres'
+  French configuration keeps "les" as `le`, held by most passages; the second check (found with no
+  arm) still rejects an item that a common word bridges.
+- **As written (2026-12-11).** The maintainer chose a model author. Claude Sonnet wrote the 120
+  items in an isolated session from `evals/retrieval/set.ts`'s header conditions; three rounds of
+  rejects went back to it (27, then 15 after the source rule, then 1), none was edited by the
+  session that wrote the prompts of R116 and R117. Its figures are labelled indicative.
 - **Author.** A practitioner or the maintainer: a human gate, recorded only from that person's
   file. If none is available, a model may write it under these conditions, and the header says
   `author: model:<id>`:
