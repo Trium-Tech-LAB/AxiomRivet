@@ -3,10 +3,10 @@
 //
 // The person may point at the price column for one use: each row records what the cell holds
 // (`PriceState`), never its value. Nothing here returns, logs or throws a value of that column.
-import type { Cell } from "exceljs";
+import type { Cell, Workbook } from "exceljs";
 import { leadingArticle } from "../baseline-review/articles";
 import type { SkippedEntry } from "../comments/types";
-import { cellText, headerRowOf, loadWorkbook } from "../comments/xlsx";
+import { cellText, headerRowOf, withWorkbook } from "../comments/xlsx";
 import { ImportError } from "../import-error";
 import type { FragmentDraft } from "../specification/split";
 import { cleanText } from "../text";
@@ -99,7 +99,15 @@ export async function parseTenderRows(
   mapping: RowMapping,
   headerRow?: number | null,
 ): Promise<TenderRowsReading> {
-  const workbook = await loadWorkbook(bytes);
+  return withWorkbook(bytes, (workbook) => tenderRows(workbook, sheetName, mapping, headerRow));
+}
+
+function tenderRows(
+  workbook: Workbook,
+  sheetName: string,
+  mapping: RowMapping,
+  headerRow?: number | null,
+): TenderRowsReading {
   const sheet = workbook.getWorksheet(sheetName);
   if (!sheet) throw new ImportError("unknownSheet");
   // A merged cell shows the value of the cell it is merged into, which may sit in the price

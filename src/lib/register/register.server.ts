@@ -12,7 +12,7 @@ import {
   ReviewerNotOfferedError,
 } from "../comments/import.server";
 import { readCodeCell } from "../comments/mapping.server";
-import { cellText, headerRowOf, loadWorkbook } from "../comments/xlsx";
+import { cellText, headerRowOf, withWorkbook } from "../comments/xlsx";
 import type { Database } from "../database.types";
 import { ImportError } from "../import-error";
 import { noExchange, readExchanges } from "../office/office.server";
@@ -855,8 +855,34 @@ export async function importRegisterList(
   bytes: Uint8Array,
   mapping: ListMapping,
 ) {
-  const sheet = (await loadWorkbook(bytes)).getWorksheet(mapping.sheet);
-  if (!sheet) throw new ImportError("unknownSheet");
+  // The mapped cells of every row with a value, read while the workbook is open (office-memory.ts).
+  const mapped = [
+    mapping.code,
+    mapping.title,
+    mapping.workPackage,
+    mapping.plannedOn,
+    mapping.kindColumn,
+    mapping.neededOn,
+    mapping.prerequisites,
+  ].filter((column): column is string => Boolean(column));
+  const rows = await withWorkbook(bytes, (workbook) => {
+    const sheet = workbook.getWorksheet(mapping.sheet);
+    if (!sheet) throw new ImportError("unknownSheet");
+    const read = new Map<number, Map<string, string>>();
+    for (let row = headerRowOf(sheet) + 1; row <= sheet.rowCount; row++) {
+      if (!sheet.getRow(row).hasValues) continue;
+      read.set(
+        row,
+        new Map(
+          mapped.map((column) => [
+            column,
+            cleanText(cellText(sheet.getCell(`${column}${row}`)) ?? "").trim(),
+          ]),
+        ),
+      );
+    }
+    return read;
+  });
   const [existing, packages] = await Promise.all([
     all((from, to) =>
       supabase
@@ -872,13 +898,12 @@ export async function importRegisterList(
   const seen = new Set(existing.map((e) => e.code));
   const packageOf = new Map(packages.data.map((p) => [p.code, p.id]));
   const text = (column: string | null | undefined, row: number) =>
-    column ? cleanText(cellText(sheet.getCell(`${column}${row}`)) ?? "").trim() : "";
+    column ? (rows.get(row)?.get(column) ?? "") : "";
 
   const entries = [];
   const skipped: ListSkip[] = [];
   let sourceRows = 0;
-  for (let row = headerRowOf(sheet) + 1; row <= sheet.rowCount; row++) {
-    if (!sheet.getRow(row).hasValues) continue;
+  for (const row of rows.keys()) {
     sourceRows++;
     const code = text(mapping.code, row).normalize("NFC").slice(0, 200);
     const title = text(mapping.title, row).slice(0, 500);

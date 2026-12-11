@@ -18,6 +18,7 @@ import {
   Palette,
   Scale,
   Search,
+  Send,
   Settings,
   SlidersHorizontal,
   Stethoscope,
@@ -225,6 +226,7 @@ export function ProjectNav({
 type GlobalPath =
   | "/settings/validations"
   | "/settings/model"
+  | "/settings/mail"
   | "/settings/references"
   | "/settings/search"
   | "/settings/accounts"
@@ -263,6 +265,7 @@ export function SettingsGroup({
     >
       {link("/settings/validations", "validations.open", BadgeCheck, !external)}
       {link("/settings/model", "nav.modelSettings", Settings, deploymentAdmin)}
+      {link("/settings/mail", "nav.mailSettings", Send, deploymentAdmin)}
       {link("/settings/references", "nav.referenceSettings", Scale, deploymentAdmin)}
       {link("/settings/search", "nav.searchSettings", TextSearch, deploymentAdmin)}
       {link("/settings/accounts", "nav.accounts", UserCog, deploymentAdmin)}

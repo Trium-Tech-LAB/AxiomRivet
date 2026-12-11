@@ -605,6 +605,7 @@ export const fr: Messages = {
     },
     projects: "Projets",
     modelSettings: "Réglages du modèle",
+    mailSettings: "Serveur d’e-mails",
     accounts: "Comptes",
     referenceSettings: "Réglages des normes",
     searchSettings: "Réglages de la recherche",
@@ -851,6 +852,8 @@ export const fr: Messages = {
       invalidBcf: "Cette archive BCF est illisible.",
       unsafeArchive: "Archive refusée : l'un de ses éléments pointe hors de l'archive.",
       archiveTooLarge: "Archive refusée : sa taille décompressée dépasse la limite autorisée.",
+      officeFileTooLarge:
+        "Ce fichier Excel ou Word est trop volumineux pour ce serveur une fois décompressé. Retirez les onglets ou les lignes inutiles, ou découpez-le en plusieurs fichiers. L'administrateur du serveur peut relever cette limite en donnant plus de mémoire à l'application.",
       archiveTooDeep: "Archive refusée : ses dossiers sont imbriqués trop profondément.",
       dropTooLarge: "Refusé : 300 fichiers et 250 Mo au plus par dépôt.",
       missingFile: "Choisissez un fichier à importer.",
@@ -3062,6 +3065,104 @@ export const fr: Messages = {
       saved: "Déclaration enregistrée dans la piste d'audit.",
     },
   },
+  mailSettings: {
+    title: "Serveur d’e-mails",
+    intro:
+      "Les e-mails de ce serveur passent par le serveur SMTP défini ici : invitations, codes de connexion, réinitialisations de mot de passe, résumé quotidien et e-mails d’événements. Les réglages enregistrés ici l’emportent sur AXR_SMTP_URL et AXR_MAIL_FROM du fichier app.env du serveur.",
+    providers:
+      "Tout fournisseur qui propose le SMTP convient : Cloudflare Email Service, Brevo, Mailgun, Amazon SES, Microsoft 365, Google Workspace ou votre propre serveur. L’envoi par l’API HTTP propre à un fournisseur n’est pas proposé : ces fournisseurs acceptent tous le SMTP, qui ne demande pas de code propre à chacun.",
+    cloudflare:
+      "Cloudflare Email Service : hôte smtp.mx.cloudflare.net, port 465, TLS, identifiant api_token, et comme mot de passe un jeton d’API avec la permission Email Sending: Edit. L’adresse d’expéditeur doit être sur un domaine configuré pour l’envoi chez Cloudflare.",
+    forbidden: "Seul un administrateur du déploiement lit et modifie ces réglages.",
+    source: {
+      screen: "En usage : le serveur enregistré ici ({host}).",
+      environment: "En usage : le fichier du serveur (AXR_SMTP_URL dans app.env, {host}).",
+      none: "Aucun e-mail n’est envoyé : aucun serveur n’est défini ici ni dans le fichier du serveur.",
+    },
+    passwordUnreadable:
+      "Le mot de passe enregistré ne peut pas être lu sur ce serveur (LLM_SETTINGS_KEY a changé ou manque) : aucun e-mail n’est envoyé. Saisissez de nouveau le mot de passe et enregistrez.",
+    noPublicUrl:
+      "AXR_PUBLIC_URL n’est pas défini sur le serveur : aucun e-mail n’est envoyé quels que soient les réglages, car les e-mails renvoient vers cette adresse.",
+    noSettingsKey:
+      "LLM_SETTINGS_KEY n’est pas défini sur le serveur : un mot de passe ne peut donc pas être enregistré, car il est chiffré avec cette clé. Définissez-la à 32 octets aléatoires en base64, puis redémarrez le serveur.",
+    mode: "Par où passent les e-mails",
+    modeScreen: "Le serveur SMTP ci-dessous",
+    modeEnvironment: "Le fichier du serveur (AXR_SMTP_URL et AXR_MAIL_FROM dans app.env)",
+    environmentLine: "Le fichier définit {host}, expéditeur {from}.",
+    environmentNone:
+      "Le fichier ne définit aucun serveur : avec ce choix, aucun e-mail n’est envoyé.",
+    host: "Serveur SMTP (nom d’hôte)",
+    hostHint: "Par exemple smtp.example.org.",
+    port: "Port",
+    security: "Chiffrement",
+    securities: {
+      tls: "TLS (en général port 465)",
+      starttls: "STARTTLS (en général port 587)",
+      none: "Aucun (cette machine seulement)",
+    },
+    username: "Identifiant (facultatif)",
+    password: "Mot de passe ou jeton",
+    passwordHint:
+      "Laissez vide pour garder le mot de passe enregistré. Il est conservé chiffré et n’est plus jamais affiché. Changer de serveur, de port ou d’identifiant le redemande.",
+    passwordSet: "Un mot de passe est enregistré.",
+    passwordNotSet: "Aucun mot de passe n’est enregistré.",
+    removePassword: "Retirer le mot de passe enregistré",
+    fromAddress: "Adresse d’expéditeur",
+    fromAddressHint:
+      "Une adresse d’un domaine depuis lequel votre fournisseur vous laisse envoyer, par exemple noreply@example.org.",
+    fromName: "Nom d’expéditeur (facultatif)",
+    save: "Vérifier et enregistrer",
+    saving: "Vérification du serveur\u2026",
+    saveHint:
+      "Le serveur est vérifié avant d’être enregistré. S’il ne répond pas ou refuse l’identifiant ou le mot de passe, rien ne change, pour que la connexion par code reçu par e-mail continue de fonctionner.",
+    saved: "Réglages enregistrés. Le prochain e-mail les utilise.",
+    test: "Envoyer un e-mail de test",
+    testing: "Envoi\u2026",
+    testHint:
+      "Envoyé avec les réglages du formulaire, enregistrés ou non, à votre propre adresse seulement.",
+    testOk:
+      "E-mail de test envoyé à {to}. Vérifiez qu’il est bien arrivé, y compris dans les indésirables.",
+    replyCode: "Code de réponse du serveur : {code}.",
+    errors: {
+      forbidden: "Seul un administrateur du déploiement modifie ou teste ces réglages.",
+      invalid:
+        "Refusé : vérifiez le nom d’hôte, le port et l’adresse d’expéditeur. Le chiffrement « Aucun » ne vaut que pour un serveur sur cette machine.",
+      noSettingsKey:
+        "Le mot de passe ne peut pas être enregistré : LLM_SETTINGS_KEY n’est pas défini sur le serveur.",
+      reenterPassword:
+        "Saisissez de nouveau le mot de passe : celui enregistré n’est jamais envoyé à un autre serveur, port ou identifiant.",
+      tooManyTests:
+        "Cinq e-mails de test ont été envoyés ces dix dernières minutes : patientez quelques minutes.",
+      environmentOff:
+        "Le fichier du serveur ne définit aucun serveur SMTP : il n’y a rien à tester.",
+      passwordNeedsUsername:
+        "Un mot de passe s’utilise avec un identifiant : saisissez aussi l’identifiant.",
+    },
+    failures: {
+      connection: "Le serveur est injoignable : vérifiez le nom d’hôte et le port.",
+      timeout: "Le serveur n’a pas répondu à temps.",
+      tls: "La connexion chiffrée a échoué : vérifiez le chiffrement et le port.",
+      auth: "Le serveur a refusé l’identifiant ou le mot de passe.",
+      refused:
+        "Le serveur a refusé l’e-mail : l’adresse d’expéditeur est-elle autorisée par votre fournisseur ?",
+      failed: "L’envoi a échoué.",
+    },
+    history: {
+      title: "Modifications",
+      intro: "Chaque enregistrement est conservé, jamais écrasé, et inscrit dans la piste d’audit.",
+      none: "Aucune modification enregistrée : le fichier du serveur s’applique.",
+      when: "Date",
+      who: "Par",
+      server: "Serveur",
+      sender: "Expéditeur",
+      password: "Mot de passe",
+      environment: "Le fichier du serveur",
+      operator: "L’exploitant (axr)",
+      passwordChanged: "Modifié",
+    },
+    recovery:
+      "Si des réglages enregistrés cessent de fonctionner et que personne ne peut se connecter, l’exploitant du serveur revient au fichier du serveur avec : sudo axr mail-settings environment",
+  },
   searchSettings: {
     title: "Recherche",
     intro:
@@ -4253,6 +4354,8 @@ export const fr: Messages = {
       fileChanged: "La feuille conservée n'est pas celle qui a été importée.",
       missingFile: "Choisissez un fichier.",
       fileTooLarge: "Ce fichier est trop volumineux.",
+      officeFileTooLarge:
+        "Ce classeur est trop volumineux pour ce serveur une fois décompressé : retirez les onglets ou les lignes inutiles, ou découpez-le. L'administrateur du serveur peut relever cette limite en donnant plus de mémoire à l'application.",
       unsupportedFormat: "Ce fichier ne se lit pas comme un classeur.",
     },
   },
@@ -7265,6 +7368,10 @@ export const fr: Messages = {
     },
   },
   mail: {
+    test: {
+      subject: "E-mail de test d’AxiomRivet",
+      body: "Bonjour,\n\nCet e-mail a été envoyé depuis les réglages du serveur d’e-mails d’AxiomRivet, pour les vérifier. Rien d’autre n’est à faire.\n",
+    },
     invitation: {
       subject: "Invitation à un projet sur AxiomRivet",
       body: "Bonjour,\n\n{inviter} vous invite à rejoindre un projet sur AxiomRivet.\n\nOuvrez ce lien pour accepter l'invitation :\n{link}\n\nLe lien sert une fois et expire le {expires}. Si vous n'attendiez pas cette invitation, ignorez cet e-mail.\n",

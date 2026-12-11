@@ -81,7 +81,7 @@ export async function inviteAs(
     .single();
   if (issued.error) throw new Error(issued.error.message);
   const path = `/join?token=${token}`;
-  if (!mailEnabled()) return { ok: true, link: path, mail: "off" };
+  if (!(await mailEnabled(service))) return { ok: true, link: path, mail: "off" };
   const { data: inviter } = await supabase.auth.getUser();
   try {
     await sendInvitation(input.locale, issued.data.email, {

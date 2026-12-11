@@ -3,7 +3,7 @@
 // unread row with its reason. The database checks that the two add up to the source rows.
 import type ExcelJS from "exceljs";
 import { parseSheetDate } from "../comments/due";
-import { cellText, loadWorkbook } from "../comments/xlsx";
+import { cellText, withWorkbook } from "../comments/xlsx";
 import { ImportError } from "../import-error";
 import type { SnagColumns, SnagMapping } from "./sheet";
 
@@ -34,7 +34,10 @@ export type SnagUnread = { row: number; reason: SnagUnreadReason };
 
 export type SnagSheetReading =
   | { ok: true; sourceRows: number; lines: SnagLineDraft[]; unread: SnagUnread[] }
-  | { ok: false; error: "unreadable" | "unknownSheet" | "layoutChanged" | "tooManyRows" };
+  | {
+      ok: false;
+      error: "unreadable" | "officeFileTooLarge" | "unknownSheet" | "layoutChanged" | "tooManyRows";
+    };
 
 /** The most lines one list holds (the database refuses more). */
 export const MAX_SNAG_LINES = 5000;
@@ -65,13 +68,19 @@ export async function readSnagSheet(
   bytes: Uint8Array,
   mapping: SnagMapping,
 ): Promise<SnagSheetReading> {
-  let workbook: ExcelJS.Workbook;
   try {
-    workbook = await loadWorkbook(bytes);
+    return await withWorkbook(bytes, (workbook) => snagSheet(workbook, mapping));
   } catch (error) {
-    if (error instanceof ImportError) return { ok: false, error: "unreadable" };
+    if (error instanceof ImportError)
+      return {
+        ok: false,
+        error: error.code === "officeFileTooLarge" ? "officeFileTooLarge" : "unreadable",
+      };
     throw error;
   }
+}
+
+function snagSheet(workbook: ExcelJS.Workbook, mapping: SnagMapping): SnagSheetReading {
   const sheet = workbook.getWorksheet(mapping.sheetName);
   if (!sheet) return { ok: false, error: "unknownSheet" };
   if (!headersMatch(sheet, mapping.headerRow, mapping.columns))

@@ -805,6 +805,8 @@ describe("the catalog (design test 2)", () => {
         "decide_validation",
         "displayed_check_state",
         "is_deployment_admin",
+        // The mail server screen: a deployment administrator's (docs/DEPLOY.md).
+        "mail_settings_status",
         "model_settings_status",
         "no_gap_hidden",
         "record_account_action",
@@ -812,6 +814,7 @@ describe("the catalog (design test 2)", () => {
         "reference_settings",
         // Whether a later version of a rule is the one in service: the catalog only.
         "rule_superseded",
+        "save_mail_settings",
         "save_model_settings",
         // The operator's second-factor setting: a boolean, the same for everyone.
         "second_factor_required",

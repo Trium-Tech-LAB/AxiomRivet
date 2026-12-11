@@ -3,15 +3,26 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createTransport } from "nodemailer";
 import { type Locale, translate } from "@/i18n";
 import type { Database } from "./database.types";
+import { type MailConfig, resolveMail, transportUrl } from "./mail-settings/transport.server";
+import { serviceClient } from "./service.server";
 import { CODE_DIGITS, CODE_MINUTES, codeAddress, codeRequested } from "./sign-in-code.server";
 
 /**
- * E-mail through the SMTP server the operator configures (docs/DEPLOY.md), never Supabase Auth.
- * Off unless AXR_SMTP_URL, AXR_MAIL_FROM and AXR_PUBLIC_URL are all set: invitations then give a
- * link to copy and a password reset is the operator's. Read on every call, never cached.
+ * E-mail through the SMTP server the deployment sets (docs/DEPLOY.md, "E-mail"), never Supabase
+ * Auth: the one a deployment administrator saved on the e-mail settings screen, or else the
+ * environment's (AXR_SMTP_URL, AXR_MAIL_FROM). Off unless one of them is set and AXR_PUBLIC_URL
+ * is set: invitations then give a link to copy and a password reset is the operator's. Read on
+ * every call, never cached.
  */
-export function mailEnabled() {
-  return Boolean(process.env.AXR_SMTP_URL && process.env.AXR_MAIL_FROM && publicUrl());
+export async function mailEnabled(service?: SupabaseClient<Database>): Promise<boolean> {
+  if (!publicUrl()) return false;
+  try {
+    return (await resolveMail(service ?? serviceClient())).config !== null;
+  } catch (error) {
+    // The settings could not be read: nothing is offered that would need an e-mail.
+    console.error("e-mail settings not read:", sendFailure(error));
+    return false;
+  }
 }
 
 /** Links in an e-mail start from the configured public URL, never from the request's host. */
@@ -19,35 +30,28 @@ const publicUrl = () => process.env.AXR_PUBLIC_URL?.replace(/\/+$/, "");
 
 export const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
-const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
-
-/**
- * The SMTP URL, with STARTTLS required for `smtp://` to any host but the loopback (review note):
- * nodemailer would otherwise send in clear text to a server that does not offer it.
- */
-export function transportUrl(raw: string): string {
-  const url = new URL(raw);
-  if (
-    url.protocol === "smtp:" &&
-    !LOOPBACK.has(url.hostname) &&
-    !url.searchParams.has("requireTLS")
-  )
-    url.searchParams.set("requireTLS", "true");
-  return url.toString();
-}
+export { transportUrl };
 
 /** What a failed send logs: the error's code only, never its text, which names the recipient. */
 export const sendFailure = (error: unknown) =>
   (error as { code?: string } | null)?.code ?? "unknown";
 
+/** E-mail is off, or its saved settings cannot be used: nothing is sent. */
+export class MailOffError extends Error {
+  code = "MAIL_OFF";
+}
+
+/** The settings in force now, read once by a command that sends many e-mails. */
+export async function currentMail(service?: SupabaseClient<Database>): Promise<MailConfig> {
+  const { config } = await resolveMail(service ?? serviceClient());
+  if (!config) throw new MailOffError("e-mail is off");
+  return config;
+}
+
 /** Plain text only: no HTML to escape, and never any document content (PLAN-v3 step 51). */
-export async function send(to: string, subject: string, text: string) {
-  await createTransport(transportUrl(process.env.AXR_SMTP_URL ?? "")).sendMail({
-    from: process.env.AXR_MAIL_FROM,
-    to,
-    subject,
-    text,
-  });
+export async function send(to: string, subject: string, text: string, config?: MailConfig) {
+  const mail = config ?? (await currentMail());
+  await createTransport(mail.transport).sendMail({ from: mail.from, to, subject, text });
 }
 
 /**
@@ -55,8 +59,8 @@ export async function send(to: string, subject: string, text: string) {
  * per person (review S1 of R42): an outage at the hour of the digest then sends and claims
  * nothing, and the next run sends that day's digest.
  */
-export async function verifyMail() {
-  await createTransport(transportUrl(process.env.AXR_SMTP_URL ?? "")).verify();
+export async function verifyMail(config?: MailConfig) {
+  await createTransport((config ?? (await currentMail())).transport).verify();
 }
 
 const expiry = (locale: Locale, at: string) =>

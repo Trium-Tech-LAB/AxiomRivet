@@ -14,7 +14,8 @@ import {
   type SheetPreview,
   withHeaderRow,
 } from "@/lib/comments/xlsx";
-import { ImportError, ZIP_LIMITS } from "@/lib/import-error";
+import { ImportError } from "@/lib/import-error";
+import { MAX_OFFICE_ENTRIES, officeExpandedLimit } from "@/lib/office-memory";
 import {
   ANNOTATED_PDF,
   BCF_21,
@@ -183,34 +184,50 @@ describe("review sheet (.xlsx) expansion limits", () => {
   const entriesOf = (bytes: Uint8Array) => ({ ...unzipSync(bytes) });
 
   const archives: [string, () => Uint8Array][] = [
+    ["an entry declared over the memory cap", () => declareSizes(visa, officeExpandedLimit() + 1)],
     [
-      "an entry declared over the per-entry cap",
-      () => declareSizes(visa, ZIP_LIMITS.maxEntryBytes + 1),
-    ],
-    [
-      "declared sizes over the total cap",
+      "entries each under the cap, declared over it together",
       () =>
         declareSizes(
-          zipSync({
-            ...entriesOf(visa),
-            ...extra(Math.ceil(ZIP_LIMITS.maxTotalBytes / ZIP_LIMITS.maxEntryBytes) + 1),
-          }),
-          ZIP_LIMITS.maxEntryBytes,
+          zipSync({ ...entriesOf(visa), ...extra(2) }),
+          Math.ceil(officeExpandedLimit() / 2),
         ),
     ],
     [
       "more entries than the cap",
-      () => zipSync({ ...entriesOf(visa), ...extra(ZIP_LIMITS.maxEntries) }),
+      () => zipSync({ ...entriesOf(visa), ...extra(MAX_OFFICE_ENTRIES) }),
     ],
   ];
 
   it.each(archives)("refuses a workbook with %s, before reading it", async (_label, build) => {
     const bytes = build();
-    await expect(previewSheets(bytes)).rejects.toMatchObject({ code: "archiveTooLarge" });
+    await expect(previewSheets(bytes)).rejects.toMatchObject({ code: "officeFileTooLarge" });
     await expect(parseReviewSheet(bytes, "Visa", MAPPING)).rejects.toMatchObject({
-      code: "archiveTooLarge",
+      code: "officeFileTooLarge",
     });
   });
+
+  it("reads a sheet that expands beyond 20 MB, the former cap on one part", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet("Visa");
+    sheet.addRow(["N°", "Remarque"]);
+    // Distinct texts, so that neither the shared strings nor the zip shrink them away.
+    for (let i = 1; i <= 12_000; i++)
+      sheet.addRow([i, `Remarque ${i} : ${"débit de soufflage à vérifier ".repeat(60)}${i}`]);
+    const bytes = new Uint8Array(await workbook.xlsx.writeBuffer());
+    let largest = 0;
+    unzipSync(bytes, {
+      filter: (file) => {
+        largest = Math.max(largest, file.originalSize);
+        return false;
+      },
+    });
+    expect(largest).toBeGreaterThan(20 * 1024 * 1024);
+    expect(largest).toBeLessThan(officeExpandedLimit());
+    const reading = await parseReviewSheet(bytes, "Visa", { comment: "B" });
+    expect(reading.sourceEntries).toBe(12_000);
+    expect(reading.comments).toHaveLength(12_000);
+  }, 60_000);
 
   it("still reads a workbook within the caps", async () => {
     await expect(previewSheets(visa)).resolves.toHaveLength(2);

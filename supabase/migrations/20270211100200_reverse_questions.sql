@@ -596,11 +596,16 @@ language sql stable set search_path = '' as $$
   join public.fragment f on f.id = h.fragment_id
   join public.document d on d.id = f.document_id
   where f.project_id = p_project_id and h.language = d.language
-    -- Only the latest version of the fragment's questions in that language.
+    -- Only the latest version of the fragment's questions in that language: a later version's
+    -- questions, or its empty answer, supersede them.
     and not exists (
       select 1 from public.reverse_question x
       where x.fragment_id = h.fragment_id and x.language = h.language
         and x.prompt_version > h.prompt_version)
+    and not exists (
+      select 1 from public.reverse_question_none n
+      where n.fragment_id = h.fragment_id and n.language = h.language
+        and n.prompt_version > h.prompt_version)
   group by h.fragment_id;
 $$;
 
