@@ -2268,11 +2268,15 @@ export const en = {
       comment: "What went wrong",
       submit: "Send to the project",
       cancel: "Cancel",
-      sent: "Sent to the project on {time}:",
+      state: {
+        received: "Sent to the project on {time}:",
+        refused: "The project's address refused the copy sent on {time}:",
+        unknown: "No answer was read to the copy sent on {time}: the project may have received it.",
+      },
       errors: {
         off: "Sending is off on this server.",
         forbidden: "Only the project's administrators send its bug reports.",
-        already_sent: "This report was already sent.",
+        already_sent: "The project already received this report, or it is being sent.",
         invalid: {
           action:
             "The action is too long, or holds an e-mail address, an identifier or a hidden character.",
@@ -2282,7 +2286,8 @@ export const en = {
           version: "This report's version cannot be sent.",
         },
         refused: "The project's address refused the report. Try again later.",
-        unreachable: "The project's address did not answer. Try again later.",
+        unknown:
+          "No answer was read from the project's address: it may have received the report. You may send it again.",
       },
     },
     open: "Feedback",

@@ -276,86 +276,91 @@ function BugCard({ bug, canSend }: { bug: BugReport; canSend: boolean }) {
       </p>
       {bug.action && <p>{bug.action}</p>}
       <p>{bug.comment}</p>
-      {bug.sent ? (
+      {bug.sent && (
         <div className="rounded-md bg-muted p-2 text-xs" data-testid="bug-sent">
           <p className="font-medium">
-            {t("feedbackAdmin.send.sent", { time: time(bug.sent.sentAt) })}
+            {t(
+              `feedbackAdmin.send.state.${bug.sent.state === "pending" ? "unknown" : bug.sent.state}`,
+              {
+                time: time(bug.sent.sentAt),
+              },
+            )}
           </p>
           {bug.sent.action && <p>{bug.sent.action}</p>}
           <p className="whitespace-pre-wrap">{bug.sent.comment}</p>
         </div>
-      ) : (
-        canSend &&
-        (open ? (
-          <form
-            className="flex flex-col gap-2"
-            onSubmit={async (event) => {
-              event.preventDefault();
-              const form = new FormData(event.currentTarget);
-              setPending(true);
-              setFailure(null);
-              try {
-                const result = await send({
-                  data: {
-                    bugReportId: bug.id,
-                    action: String(form.get("action") ?? ""),
-                    comment: String(form.get("comment") ?? ""),
-                    locale,
-                  },
-                });
-                if (result.ok) {
-                  setOpen(false);
+      )}
+      {bug.sent?.state === "received"
+        ? null
+        : canSend &&
+          (open ? (
+            <form
+              className="flex flex-col gap-2"
+              onSubmit={async (event) => {
+                event.preventDefault();
+                const form = new FormData(event.currentTarget);
+                setPending(true);
+                setFailure(null);
+                try {
+                  const result = await send({
+                    data: {
+                      bugReportId: bug.id,
+                      action: String(form.get("action") ?? ""),
+                      comment: String(form.get("comment") ?? ""),
+                      locale,
+                    },
+                  });
+                  if (result.ok) setOpen(false);
+                  else setFailure(result);
                   await router.invalidate();
-                } else setFailure(result);
-              } finally {
-                setPending(false);
-              }
-            }}
-          >
-            <p className="text-xs text-muted-foreground">{t("feedbackAdmin.send.intro")}</p>
-            <Label htmlFor={`${id}-action`}>{t("feedbackAdmin.send.action")}</Label>
-            <Input
-              id={`${id}-action`}
-              name="action"
-              maxLength={200}
-              defaultValue={(bug.action ?? "").slice(0, 200)}
-            />
-            <Label htmlFor={`${id}-comment`}>{t("feedbackAdmin.send.comment")}</Label>
-            <Textarea
-              id={`${id}-comment`}
-              name="comment"
-              required
-              maxLength={2000}
-              rows={4}
-              defaultValue={bug.comment.slice(0, 2000)}
-            />
-            <div className="flex gap-2">
-              <Button type="submit" disabled={pending}>
-                {t("feedbackAdmin.send.submit")}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={pending}
-                onClick={() => setOpen(false)}
-              >
-                {t("feedbackAdmin.send.cancel")}
+                } finally {
+                  setPending(false);
+                }
+              }}
+            >
+              <p className="text-xs text-muted-foreground">{t("feedbackAdmin.send.intro")}</p>
+              <Label htmlFor={`${id}-action`}>{t("feedbackAdmin.send.action")}</Label>
+              <Input
+                id={`${id}-action`}
+                name="action"
+                maxLength={200}
+                defaultValue={(bug.action ?? "").slice(0, 200)}
+              />
+              <Label htmlFor={`${id}-comment`}>{t("feedbackAdmin.send.comment")}</Label>
+              <Textarea
+                id={`${id}-comment`}
+                name="comment"
+                required
+                maxLength={2000}
+                rows={4}
+                defaultValue={bug.comment}
+              />
+              <div className="flex gap-2">
+                <Button type="submit" disabled={pending}>
+                  {t("feedbackAdmin.send.submit")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={pending}
+                  onClick={() => setOpen(false)}
+                >
+                  {t("feedbackAdmin.send.cancel")}
+                </Button>
+              </div>
+              {failure && (
+                <p className="text-destructive" role="alert">
+                  {failureText(failure)}
+                </p>
+              )}
+            </form>
+          ) : (
+            <div>
+              <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+                {t("feedbackAdmin.send.button")}
               </Button>
             </div>
-            {failure && (
-              <p className="text-destructive" role="alert">
-                {failureText(failure)}
-              </p>
-            )}
-          </form>
-        ) : (
-          <div>
-            <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
-              {t("feedbackAdmin.send.button")}
-            </Button>
-          </div>
-        ))
-      )}
+          ))}
     </li>
   );
 }

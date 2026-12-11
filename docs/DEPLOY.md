@@ -131,7 +131,7 @@ Other traffic, none of it carrying content:
   release tag from the checkout's `origin` with `git`.
 - Bug reports, only if you set `AXR_BUG_REPORT_URL` and a project administrator sends one (see
   [Bug reports sent to the project](#bug-reports-sent-to-the-project)): five fields that
-  administrator reviewed, nothing else.
+  administrator reviewed, nothing else, recorded before they leave.
 - Backups leave only if you copy them off, which you should (see [Backups](#backups-and-restore)).
 
 **The tender file is apart.** The file an offer was priced from (version 1.8) holds prices. Its
@@ -1072,20 +1072,29 @@ The bug button records a report in this server's database, read by the administr
 project, and nothing more. Where the operator sets `AXR_BUG_REPORT_URL` in
 `/etc/axiomrivet/app.env` (the project's address is
 `https://axiomrivet.trium-tech.com/api/v1/reports`), then `sudo axr up`, a project administrator
-sees on the *Feedback* screen a button to send a report to the project, once:
+sees on the *Feedback* screen a button to send a report to the project, until the project has
+received it:
 
 1. the administrator reads the report and rewrites its action and comment, removing any name,
    address, number or passage of a document;
-2. the server refuses before sending an e-mail address, an identifier, an invisible or
-   bidirectional character, an empty comment, more than 200 characters of action or 2000 of
-   comment: the receiving site's own rules (`site/src/reports.ts`);
-3. five fields leave, in one `POST` with no other header than its content type: the version and
-   the screen's route pattern (`/_app/projects/$projectId_/...`, never an id) as the report
-   recorded them, the reviewed action and comment, and the administrator's interface language. No
-   project, no account, no address, no document;
-4. once the address accepts it, the server records exactly what was sent, by whom and when, with
-   the receipt the address gave (`bug_report_sent`, insert-only, in the audit trail); a refusal or
-   a failure records nothing, and the report can be sent again later.
+2. the server refuses before sending an e-mail address, an identifier, a control, invisible,
+   bidirectional, private-use or tag character (read by code point, so none hides beyond U+FFFF),
+   an empty comment, more than 200 characters of action or 2000 of comment: the receiving site's
+   own rules (`site/src/reports.ts`). The database refuses the same, as a backstop;
+3. the screen leaves only if it is one of the application's own route patterns
+   (`/_app/projects/$projectId_/...`, never an id), and the version only if it is a release
+   number, as the report recorded them;
+4. the server records exactly what is about to leave, by whom and when (`bug_report_sent`), then
+   sends it: five fields, the version, the screen, the reviewed action and comment, and the
+   administrator's interface language. No project, no account, no document. The request carries
+   the content type and the default headers of the server's HTTP client (no cookie, no key, no
+   name of the deployment); the site sees the server's public address, which it uses for its rate
+   limit and does not store with the report;
+5. the server then records what the address answered (`bug_report_send_outcome`): received, with
+   its receipt; refused; or unknown, when no answer was read and the project may hold the report.
+   After a refusal or an unknown answer the report may be sent again, and each attempt stays
+   recorded. Both tables are insert-only and in the audit trail; only the project's
+   administrators read them.
 
 The site keeps a report for 365 days, without the sender's IP address (`site/README.md`).
 Unset, the button does not show and nothing leaves.

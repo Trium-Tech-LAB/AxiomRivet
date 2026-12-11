@@ -2302,21 +2302,26 @@ export const fr: Messages = {
       comment: "Ce qui n'a pas marché",
       submit: "Envoyer au projet",
       cancel: "Annuler",
-      sent: "Envoyé au projet le {time} :",
+      state: {
+        received: "Envoyé au projet le {time} :",
+        refused: "L'adresse du projet a refusé la copie envoyée le {time} :",
+        unknown: "Aucune réponse lue à la copie envoyée le {time} : le projet l'a peut-être reçue.",
+      },
       errors: {
         off: "L'envoi est coupé sur ce serveur.",
-        forbidden: "Seuls les administrateurs du projet envoient ses rapports de bug.",
-        already_sent: "Ce rapport a déjà été envoyé.",
+        forbidden: "Seuls les administrateurs du projet envoient ses signalements de bogues.",
+        already_sent: "Ce signalement a déjà été reçu par le projet, ou il est en cours d'envoi.",
         invalid: {
           action:
             "L'action est trop longue, ou contient une adresse de courriel, un identifiant ou un caractère caché.",
           comment:
             "Le commentaire est vide, trop long, ou contient une adresse de courriel, un identifiant ou un caractère caché.",
-          screen: "L'écran de ce rapport ne peut pas être envoyé.",
-          version: "La version de ce rapport ne peut pas être envoyée.",
+          screen: "L'écran de ce signalement ne peut pas être envoyé.",
+          version: "La version de ce signalement ne peut pas être envoyée.",
         },
-        refused: "L'adresse du projet a refusé le rapport. Réessayez plus tard.",
-        unreachable: "L'adresse du projet n'a pas répondu. Réessayez plus tard.",
+        refused: "L'adresse du projet a refusé le signalement. Réessayez plus tard.",
+        unknown:
+          "Aucune réponse lue de l'adresse du projet : il a peut-être reçu le signalement. Vous pouvez le renvoyer.",
       },
     },
     open: "Retours",

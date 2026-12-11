@@ -32,26 +32,17 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 
 /**
- * Control characters other than tab, line feed and carriage return, and the invisible ones that
- * could disguise what the maintainer reads: C1 controls, line and paragraph separators,
- * zero-width and bidirectional marks.
+ * Characters that could hide text from the person who reviews it: controls other than tab, line
+ * feed and carriage return; format characters (zero-width, bidirectional, soft hyphen, tags);
+ * private-use, surrogate and unassigned code points; line and paragraph separators; variation
+ * selectors; and the fillers that render as blank. Read by code point, so a character beyond
+ * U+FFFF is seen whole.
  */
+const HIDDEN =
+  /[\p{Cf}\p{Co}\p{Cs}\p{Cn}\p{Zl}\p{Zp}\u{115F}\u{1160}\u{3164}\u{FFA0}\u{180E}]|\p{Variation_Selector}|(?![\t\n\r])\p{Cc}/u;
+
 function hasControl(value: string): boolean {
-  for (const char of value) {
-    const code = char.charCodeAt(0);
-    if ((code < 32 && code !== 9 && code !== 10 && code !== 13) || (code >= 127 && code <= 159)) {
-      return true;
-    }
-    if (
-      (code >= 0x200b && code <= 0x200f) ||
-      (code >= 0x2028 && code <= 0x202e) ||
-      (code >= 0x2066 && code <= 0x2069) ||
-      code === 0xfeff
-    ) {
-      return true;
-    }
-  }
-  return false;
+  return HIDDEN.test(value);
 }
 
 /** A route pattern: literal segments and `$param` placeholders, never a segment of digits only. */

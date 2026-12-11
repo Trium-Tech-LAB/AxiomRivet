@@ -597,22 +597,48 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
-                },"bug_report_sent": {
+                },"bug_report_send_outcome": {
                   Row: {
-                    "action": string,"app_version": string,"bug_report_id": string,"comment": string,"id": number,"locale": string,"project_id": string,"receipt": string,"screen": string,"sent_at": string,"sent_by": string
+                    "id": number,"project_id": string,"receipt": string | null,"recorded_at": string,"sent_id": number,"state": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "action": string,"app_version": string,"bug_report_id": string,"comment": string,"id"?: never,"locale": string,"project_id": string,"receipt": string,"screen": string,"sent_at"?: string,"sent_by": string
+                    "id"?: never,"project_id": string,"receipt"?: string | null,"recorded_at"?: string,"sent_id": number,"state": string
                   }
                   Update: {
-                    "action"?: string,"app_version"?: string,"bug_report_id"?: string,"comment"?: string,"id"?: never,"locale"?: string,"project_id"?: string,"receipt"?: string,"screen"?: string,"sent_at"?: string,"sent_by"?: string
+                    "id"?: never,"project_id"?: string,"receipt"?: string | null,"recorded_at"?: string,"sent_id"?: number,"state"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "bug_report_send_outcome_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bug_report_send_outcome_sent_id_fkey"
+      columns: ["sent_id"]
+isOneToOne: true
+      referencedRelation: "bug_report_sent"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"bug_report_sent": {
+                  Row: {
+                    "action": string,"app_version": string,"bug_report_id": string,"comment": string,"id": number,"locale": string,"project_id": string,"screen": string,"sent_at": string,"sent_by": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"app_version": string,"bug_report_id": string,"comment": string,"id"?: never,"locale": string,"project_id": string,"screen": string,"sent_at"?: string,"sent_by": string
+                  }
+                  Update: {
+                    "action"?: string,"app_version"?: string,"bug_report_id"?: string,"comment"?: string,"id"?: never,"locale"?: string,"project_id"?: string,"screen"?: string,"sent_at"?: string,"sent_by"?: string
                   }
                   Relationships: [
                     {
       foreignKeyName: "bug_report_sent_bug_report_id_fkey"
       columns: ["bug_report_id"]
-isOneToOne: true
+isOneToOne: false
       referencedRelation: "bug_report"
       referencedColumns: ["id"]
     },{
@@ -8112,11 +8138,17 @@ isOneToOne: false
               "document_id": string,"effective_on": string,"entry_id": string,"imported_at": string,"piece_kind": Database["public"]['Enums']["piece_kind"]
             }[]
                            },
+"begin_bug_report_send":
+{ Args: { "p_action": string,"p_app_version": string,"p_bug_report_id": string,"p_comment": string,"p_locale": string,"p_screen": string }; Returns: number
+                           },
 "bind_note_item_input":
 { Args: { "p_check_id": string,"p_input_name": string,"p_item_id": string }; Returns: string
                            },
 "blocking_results":
 { Args: { "p_revision_id": string }; Returns: string[]
+                           },
+"bug_report_text_ok":
+{ Args: { "p": string }; Returns: boolean
                            },
 "calibrate_scopes":
 { Args: { "p_k": number,"p_m": number,"p_obs": (Database["public"]['CompositeTypes']["duration_observation"])[] }; Returns: {
@@ -8429,6 +8461,9 @@ isOneToOne: false
                            },
 "emergency_illuminance_takes":
 { Args: { "p_requirement_id": string,"p_version_id": string }; Returns: boolean
+                           },
+"end_bug_report_send":
+{ Args: { "p_receipt"?: string,"p_sent_id": number,"p_state": string }; Returns: undefined
                            },
 "end_tender_item_run":
 { Args: { "p_reason": Database["public"]['Enums']["tender_run_end_reason"],"p_run_id": string }; Returns: undefined
@@ -9059,9 +9094,6 @@ isOneToOne: false
                            },
 "record_baseline_finding":
 { Args: { "p_actor_id": string,"p_counterparts"?: (string)[],"p_detail": Json,"p_kind": Database["public"]['Enums']["review_finding_kind"],"p_object_key": string,"p_packages"?: (string)[],"p_review_id": string,"p_sources": Json,"p_token": string,"p_work_package_id": string }; Returns: string
-                           },
-"record_bug_report_sent":
-{ Args: { "p_action": string,"p_app_version": string,"p_bug_report_id": string,"p_comment": string,"p_locale": string,"p_receipt": string,"p_screen": string }; Returns: number
                            },
 "record_change_order_status":
 { Args: { "p_document_id": string,"p_effective_on"?: string,"p_reason": string,"p_status": Database["public"]['Enums']["change_order_status"] }; Returns: string

@@ -10,6 +10,9 @@ import { type Db, newUser, ownerSql } from "./helpers";
  * five reviewed fields and nothing else. The project's address is a stub: nothing leaves.
  */
 const PERMISSION_DENIED = "42501";
+const UNIQUE = "23505";
+const CHECK = "23514";
+const TAG_HIDDEN = [..."ACME TOWER"].map((c) => String.fromCodePoint(0xe0000 + c.charCodeAt(0)));
 const ENV = {
   AXR_BUG_REPORT_URL: "https://reports.example.test/api/v1/reports",
 } as NodeJS.ProcessEnv;
@@ -17,6 +20,7 @@ const ENV = {
 type Account = Awaited<ReturnType<typeof newUser>>;
 let owner: Account;
 let checker: Account;
+let stranger: Account;
 let projectId: string;
 
 const ok = <T>(r: { data: T; error: unknown }) => {
@@ -34,11 +38,15 @@ function stub(status = 201, body: unknown = { id: randomUUID() }) {
   return { seen, fetcher };
 }
 
-async function report(db: Db, comment = "The export button stayed disabled") {
+async function report(
+  db: Db,
+  comment = "The export button stayed disabled",
+  screen = "/_app/projects/$projectId_/feedback",
+) {
   return ok(
     await db.rpc("report_bug", {
       p_project_id: projectId,
-      p_screen: "/_app/projects/$projectId_/feedback",
+      p_screen: screen,
       p_action: "Exporting the counts",
       p_comment: comment,
       p_app_version: "1.9.0",
@@ -47,7 +55,9 @@ async function report(db: Db, comment = "The export button stayed disabled") {
 }
 
 beforeAll(async () => {
-  [owner, checker] = await Promise.all([newUser(), newUser()]);
+  [owner, checker, stranger] = await Promise.all([newUser(), newUser(), newUser()]);
+  // The stranger administers a project of its own, never this one.
+  ok(await stranger.db.from("project").insert({ name: "Other" }).select().single());
   const project = ok(await owner.db.from("project").insert({ name: "Bugs" }).select().single());
   if (!project) throw new Error("no project");
   projectId = project.id;
@@ -61,6 +71,15 @@ beforeAll(async () => {
 }, 60_000);
 
 describe("sending a bug report to the project", () => {
+  const send = (db: Db, id: string, comment: string, fetcher: typeof fetch, action = "") =>
+    sendBugReport(db, { bugReportId: id, action, comment, locale: "en" }, ENV, fetcher);
+  const attempts = (id: string) =>
+    ownerSql(
+      `select coalesce(string_agg(coalesce(o.state, 'pending'), ',' order by s.id), '')
+         from public.bug_report_sent s left join public.bug_report_send_outcome o on o.sent_id = s.id
+        where s.bug_report_id = '${id}'`,
+    );
+
   it("is off unless the operator set the address", async () => {
     const id = await report(checker.db);
     const { seen, fetcher } = stub();
@@ -75,9 +94,10 @@ describe("sending a bug report to the project", () => {
     expect((await readFeedback(owner.db, projectId)).allowed).toBe(true);
   });
 
-  it("sends the five reviewed fields once, and records exactly what was sent", async () => {
+  it("records the five reviewed fields before they leave, then the receipt, once", async () => {
     const id = await report(checker.db, "Raw text with a name that the administrator removes");
-    const { seen, fetcher } = stub();
+    const receipt = randomUUID();
+    const { seen, fetcher } = stub(201, { id: receipt });
     const sent = await sendBugReport(
       owner.db,
       {
@@ -94,52 +114,58 @@ describe("sending a bug report to the project", () => {
     expect(seen[0]?.url).toBe(ENV.AXR_BUG_REPORT_URL);
     expect(seen[0]?.init.redirect).toBe("error");
     expect(seen[0]?.init.headers).toEqual({ "content-type": "application/json" });
-    expect(JSON.parse(String(seen[0]?.init.body))).toEqual({
+    const body = {
       app_version: "1.9.0",
       screen: "/_app/projects/$projectId_/feedback",
       action: "Exporting",
       comment: "The export stayed disabled",
       locale: "fr",
-    });
+    };
+    expect(JSON.parse(String(seen[0]?.init.body))).toEqual(body);
+    const recorded = ownerSql(
+      `select json_build_object('app_version', s.app_version, 'screen', s.screen,
+         'action', s.action, 'comment', s.comment, 'locale', s.locale, 'receipt', o.receipt)
+         from public.bug_report_sent s join public.bug_report_send_outcome o on o.sent_id = s.id
+        where s.bug_report_id = '${id}'`,
+    );
+    expect(JSON.parse(recorded)).toEqual({ ...body, receipt });
     const feedback = await readFeedback(owner.db, projectId);
     if (!feedback.allowed) throw new Error("not allowed");
     expect(feedback.bugs.find((b) => b.id === id)?.sent).toMatchObject({
       action: "Exporting",
       comment: "The export stayed disabled",
+      state: "received",
     });
 
-    const again = await sendBugReport(
-      owner.db,
-      { bugReportId: id, action: "", comment: "Again", locale: "fr" },
-      ENV,
-      fetcher,
-    );
-    expect(again).toEqual({ ok: false, error: "already_sent" });
+    expect(await send(owner.db, id, "Again", fetcher)).toEqual({
+      ok: false,
+      error: "already_sent",
+    });
     expect(seen).toHaveLength(1);
   });
 
-  it("is refused to a member who is not an administrator, before anything is sent", async () => {
+  it("is refused to anyone but an administrator of the report's project, before anything leaves", async () => {
     const id = await report(checker.db);
     const { seen, fetcher } = stub();
-    const result = await sendBugReport(
-      checker.db,
-      { bugReportId: id, action: "", comment: "Mine", locale: "en" },
-      ENV,
-      fetcher,
-    );
-    expect(result).toEqual({ ok: false, error: "forbidden" });
+    for (const account of [checker, stranger]) {
+      expect(await send(account.db, id, "Mine", fetcher)).toEqual({
+        ok: false,
+        error: "forbidden",
+      });
+      const direct = await account.db.rpc("begin_bug_report_send", {
+        p_bug_report_id: id,
+        p_app_version: "1.9.0",
+        p_screen: "/_app",
+        p_action: "",
+        p_comment: "Forged",
+        p_locale: "en",
+      });
+      expect(direct.error?.code).toBe(PERMISSION_DENIED);
+      expect(ok(await account.db.from("bug_report_sent").select("id"))).toHaveLength(0);
+      expect(ok(await account.db.from("bug_report_send_outcome").select("id"))).toHaveLength(0);
+    }
     expect(seen).toHaveLength(0);
-    const direct = await checker.db.rpc("record_bug_report_sent", {
-      p_bug_report_id: id,
-      p_app_version: "1.9.0",
-      p_screen: "/_app",
-      p_action: "",
-      p_comment: "Forged",
-      p_locale: "en",
-      p_receipt: randomUUID(),
-    });
-    expect(direct.error?.code).toBe(PERMISSION_DENIED);
-    expect(ok(await checker.db.from("bug_report_sent").select("id"))).toHaveLength(0);
+    expect(attempts(id)).toBe("");
   });
 
   it("keeps an address, an id or a hidden character from leaving", async () => {
@@ -148,49 +174,120 @@ describe("sending a bug report to the project", () => {
     for (const [comment, action, field] of [
       ["Write to someone@example.test", "", "comment"],
       [`Row ${randomUUID()} failed`, "", "comment"],
-      ["Hidden‮mark", "", "comment"],
+      ["Hidden\u202emark", "", "comment"],
+      [`Export failed${TAG_HIDDEN.join("")}`, "", "comment"],
+      ["Joined\u2060word", "", "comment"],
+      ["Soft\u00adhyphen", "", "comment"],
       ["", "", "comment"],
       ["Fine", "x".repeat(201), "action"],
+      ["Fine", "Arabic\u061cmark", "action"],
     ] as const) {
-      const result = await sendBugReport(
-        owner.db,
-        { bugReportId: id, action, comment, locale: "en" },
-        ENV,
-        fetcher,
-      );
-      expect(result, comment).toEqual({ ok: false, error: "invalid", field });
+      expect(await send(owner.db, id, comment, fetcher, action), comment).toEqual({
+        ok: false,
+        error: "invalid",
+        field,
+      });
     }
+    expect(seen).toHaveLength(0);
+    expect(attempts(id)).toBe("");
+  });
+
+  it("sends only a screen that is one of the application's routes", async () => {
+    const id = await report(checker.db, "Broken", "/_app/projects/Some-Tower-Site/Some-Code");
+    const { seen, fetcher } = stub();
+    expect(await send(owner.db, id, "Broken", fetcher)).toEqual({
+      ok: false,
+      error: "invalid",
+      field: "screen",
+    });
     expect(seen).toHaveLength(0);
   });
 
-  it("records nothing when the project's address refuses or does not answer", async () => {
+  it("records a refusal or a missing answer, and lets the report be sent again", async () => {
     const id = await report(checker.db);
     const refused = stub(400, { error: "invalid", field: "comment" });
-    expect(
-      await sendBugReport(
-        owner.db,
-        { bugReportId: id, action: "", comment: "Refused", locale: "en" },
-        ENV,
-        refused.fetcher,
-      ),
-    ).toEqual({ ok: false, error: "refused" });
+    expect(await send(owner.db, id, "Refused", refused.fetcher)).toEqual({
+      ok: false,
+      error: "refused",
+    });
     const failing: typeof fetch = async () => {
       throw new TypeError("network");
     };
+    expect(await send(owner.db, id, "Down", failing)).toEqual({ ok: false, error: "unknown" });
+    const busy = stub(503, {});
+    expect(await send(owner.db, id, "Busy", busy.fetcher)).toEqual({
+      ok: false,
+      error: "unknown",
+    });
+    const feedback = await readFeedback(owner.db, projectId);
+    if (!feedback.allowed) throw new Error("not allowed");
+    expect(feedback.bugs.find((b) => b.id === id)?.sent).toMatchObject({
+      comment: "Busy",
+      state: "unknown",
+    });
+    expect(await send(owner.db, id, "Received", stub().fetcher)).toEqual({ ok: true });
+    expect(attempts(id)).toBe("refused,unknown,unknown,received");
+  });
+
+  it("refuses a second send while one is in flight", async () => {
+    const id = await report(checker.db);
+    const begun = await owner.db.rpc("begin_bug_report_send", {
+      p_bug_report_id: id,
+      p_app_version: "1.9.0",
+      p_screen: "/_app",
+      p_action: "",
+      p_comment: "First",
+      p_locale: "en",
+    });
+    expect(begun.error).toBeNull();
+    const { seen, fetcher } = stub();
+    expect(await send(owner.db, id, "Second", fetcher)).toEqual({
+      ok: false,
+      error: "already_sent",
+    });
+    expect(seen).toHaveLength(0);
+
+    // Only the account that made the attempt records its answer, once.
+    const other = await stranger.db.rpc("end_bug_report_send", {
+      p_sent_id: begun.data as number,
+      p_state: "refused",
+    });
+    expect(other.error?.code).toBe(PERMISSION_DENIED);
     expect(
-      await sendBugReport(
-        owner.db,
-        { bugReportId: id, action: "", comment: "Down", locale: "en" },
-        ENV,
-        failing,
-      ),
-    ).toEqual({ ok: false, error: "unreachable" });
-    expect(
-      ownerSql(`select count(*) from public.bug_report_sent where bug_report_id = '${id}'`),
-    ).toBe("0");
+      (
+        await owner.db.rpc("end_bug_report_send", {
+          p_sent_id: begun.data as number,
+          p_state: "refused",
+        })
+      ).error,
+    ).toBeNull();
+    const twice = await owner.db.rpc("end_bug_report_send", {
+      p_sent_id: begun.data as number,
+      p_state: "refused",
+    });
+    expect(twice.error?.code).toBe(UNIQUE);
+  });
+
+  it("keeps, in the database too, a hidden character or an address out of what is recorded", async () => {
+    const id = await report(checker.db);
+    for (const comment of [`Fine${TAG_HIDDEN.join("")}`, "Write to someone@example.test"]) {
+      const direct = await owner.db.rpc("begin_bug_report_send", {
+        p_bug_report_id: id,
+        p_app_version: "1.9.0",
+        p_screen: "/_app",
+        p_action: "",
+        p_comment: comment,
+        p_locale: "en",
+      });
+      expect(direct.error?.code, comment).toBe(CHECK);
+    }
   });
 
   it("is insert-only", () => {
+    for (const table of ["bug_report_sent", "bug_report_send_outcome"]) {
+      const row = ownerSql(`select max(id) from public.${table}`);
+      expect(() => ownerSql(`delete from public.${table} where id = ${row}`)).toThrow();
+    }
     const row = ownerSql("select max(id) from public.bug_report_sent");
     expect(() =>
       ownerSql(`update public.bug_report_sent set comment = 'changed' where id = ${row}`),

@@ -14,7 +14,8 @@ type Db = SupabaseClient<Database>;
 
 export const SEND_LIMITS = { action: 200, comment: 2_000 } as const;
 const TIMEOUT_MS = 10_000;
-const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+/** A release number, or a development or pre-release build of one: never free text. */
+const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-(?:dev|alpha|beta|rc)(?:\.\d{1,4})?)?$/;
 const SCREEN = /^\/[A-Za-z0-9_\-/.$()]*$/;
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/;
@@ -26,29 +27,40 @@ export type SendError =
   | { error: "already_sent" }
   | { error: "invalid"; field: SendField }
   | { error: "refused" }
-  | { error: "unreachable" };
+  | { error: "unknown" };
 
-/** Control characters other than tab and line breaks, and invisible or bidirectional marks. */
+/**
+ * Characters that could hide text from the person who reviews it: controls other than tab, line
+ * feed and carriage return; format characters (zero-width, bidirectional, soft hyphen, tags);
+ * private-use, surrogate and unassigned code points; line and paragraph separators; variation
+ * selectors; and the fillers that render as blank. Read by code point, so a character beyond
+ * U+FFFF is seen whole.
+ */
+const HIDDEN =
+  /[\p{Cf}\p{Co}\p{Cs}\p{Cn}\p{Zl}\p{Zp}\u{115F}\u{1160}\u{3164}\u{FFA0}\u{180E}]|\p{Variation_Selector}|(?![\t\n\r])\p{Cc}/u;
+
 export function hasControl(value: string): boolean {
-  for (const char of value) {
-    const code = char.charCodeAt(0);
-    if ((code < 32 && code !== 9 && code !== 10 && code !== 13) || (code >= 127 && code <= 159))
-      return true;
-    if (
-      (code >= 0x200b && code <= 0x200f) ||
-      (code >= 0x2028 && code <= 0x202e) ||
-      (code >= 0x2066 && code <= 0x2069) ||
-      code === 0xfeff
-    )
-      return true;
-  }
-  return false;
+  return HIDDEN.test(value);
 }
 
 /** A route pattern: literal segments and `$param` placeholders, never an id. */
 export function isRoutePattern(screen: string): boolean {
   if (screen.length > 200 || !SCREEN.test(screen) || UUID.test(screen)) return false;
   return screen.split("/").every((segment) => !/^\d+$/.test(segment));
+}
+
+let routeIds: Promise<ReadonlySet<string>> | undefined;
+
+/**
+ * The application's own route identifiers. The screen of a report was set by the reporter's
+ * browser, so it leaves only if it is one of them: a name typed in its place never does. Loaded
+ * once, on the first send, from the route tree the server already holds.
+ */
+export function knownScreens(): Promise<ReadonlySet<string>> {
+  routeIds ??= import("@/router").then(
+    ({ getRouter }) => new Set(Object.keys(getRouter().routesById)),
+  );
+  return routeIds;
 }
 
 /** Free text the project accepts: bounded, no address, no id, no hidden character. */
@@ -66,17 +78,21 @@ export type Outgoing = {
 };
 
 /** The body to send, or the first field the project would refuse. */
-export function outgoingReport(input: {
-  appVersion: string;
-  screen: string;
-  action: string;
-  comment: string;
-  locale: "fr" | "en";
-}): Outgoing | { error: "invalid"; field: SendField } {
+export function outgoingReport(
+  input: {
+    appVersion: string;
+    screen: string;
+    action: string;
+    comment: string;
+    locale: "fr" | "en";
+  },
+  screens: ReadonlySet<string>,
+): Outgoing | { error: "invalid"; field: SendField } {
   const action = input.action.trim();
   const comment = input.comment.trim();
   if (!VERSION.test(input.appVersion)) return { error: "invalid", field: "version" };
-  if (!isRoutePattern(input.screen)) return { error: "invalid", field: "screen" };
+  if (!isRoutePattern(input.screen) || !screens.has(input.screen))
+    return { error: "invalid", field: "screen" };
   if (!acceptedText(action, SEND_LIMITS.action, false))
     return { error: "invalid", field: "action" };
   if (!acceptedText(comment, SEND_LIMITS.comment, true))
@@ -105,15 +121,18 @@ export function reportUrl(env: NodeJS.ProcessEnv = process.env): URL | null {
 const RECEIPT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /**
- * Sends one reviewed report and records what was sent. The version and the screen come from the
- * stored report, never from the browser; the caller reads the report under its own policies, so
- * only an administrator of its project reaches it.
+ * Sends one reviewed report and records it. The version and the screen are the stored report's;
+ * the caller reads the report under its own policies, so only an administrator of its project
+ * reaches it. What is about to leave is recorded first (`begin_bug_report_send`), so nothing leaves
+ * unrecorded, then the address's answer (`end_bug_report_send`): received, refused, or unknown when
+ * no answer came and the project may hold it.
  */
 export async function sendBugReport(
   db: Db,
   input: { bugReportId: string; action: string; comment: string; locale: "fr" | "en" },
   env: NodeJS.ProcessEnv = process.env,
   fetcher: typeof fetch = fetch,
+  screens?: ReadonlySet<string>,
 ): Promise<{ ok: true } | ({ ok: false } & SendError)> {
   const url = reportUrl(env);
   if (!url) return { ok: false, error: "off" };
@@ -124,23 +143,33 @@ export async function sendBugReport(
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!report?.project_id) return { ok: false, error: "forbidden" };
-  const sent = await db
-    .from("bug_report_sent")
-    .select("id", { head: true, count: "exact" })
-    .eq("bug_report_id", report.id);
-  if (sent.error) throw new Error(sent.error.message);
-  if ((sent.count ?? 0) > 0) return { ok: false, error: "already_sent" };
 
-  const body = outgoingReport({
-    appVersion: report.app_version,
-    screen: report.screen,
-    action: input.action,
-    comment: input.comment,
-    locale: input.locale,
-  });
+  const body = outgoingReport(
+    {
+      appVersion: report.app_version,
+      screen: report.screen,
+      action: input.action,
+      comment: input.comment,
+      locale: input.locale,
+    },
+    screens ?? (await knownScreens()),
+  );
   if ("error" in body) return { ok: false, ...body };
 
-  let receipt: string;
+  const begun = await db.rpc("begin_bug_report_send", {
+    p_bug_report_id: report.id,
+    p_app_version: body.app_version,
+    p_screen: body.screen,
+    p_action: body.action,
+    p_comment: body.comment,
+    p_locale: body.locale,
+  });
+  if (begun.error?.code === "42501") return { ok: false, error: "forbidden" };
+  if (begun.error?.code === "23505") return { ok: false, error: "already_sent" };
+  if (begun.error) throw new Error(begun.error.message);
+  const sentId = begun.data;
+
+  let outcome: { state: "received"; receipt: string } | { state: "refused" | "unknown" };
   try {
     const response = await fetcher(url, {
       method: "POST",
@@ -149,26 +178,25 @@ export async function sendBugReport(
       redirect: "error",
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (response.status !== 201) return { ok: false, error: "refused" };
-    const answer = (await response.json().catch(() => null)) as { id?: unknown } | null;
-    if (typeof answer?.id !== "string" || !RECEIPT.test(answer.id))
-      return { ok: false, error: "refused" };
-    receipt = answer.id;
+    if (response.status === 201) {
+      const answer = (await response.json().catch(() => null)) as { id?: unknown } | null;
+      // Accepted without a readable receipt: the project holds it, the server cannot say under
+      // which id.
+      outcome =
+        typeof answer?.id === "string" && RECEIPT.test(answer.id)
+          ? { state: "received", receipt: answer.id }
+          : { state: "unknown" };
+    } else outcome = { state: response.status >= 500 ? "unknown" : "refused" };
   } catch {
-    return { ok: false, error: "unreachable" };
+    outcome = { state: "unknown" };
   }
 
-  const recorded = await db.rpc("record_bug_report_sent", {
-    p_bug_report_id: report.id,
-    p_app_version: body.app_version,
-    p_screen: body.screen,
-    p_action: body.action,
-    p_comment: body.comment,
-    p_locale: body.locale,
-    p_receipt: receipt,
+  const ended = await db.rpc("end_bug_report_send", {
+    p_sent_id: sentId,
+    p_state: outcome.state,
+    ...(outcome.state === "received" && { p_receipt: outcome.receipt }),
   });
-  if (recorded.error?.code === "42501") return { ok: false, error: "forbidden" };
-  if (recorded.error?.code === "23505") return { ok: false, error: "already_sent" };
-  if (recorded.error) throw new Error(recorded.error.message);
-  return { ok: true };
+  if (ended.error) throw new Error(ended.error.message);
+  if (outcome.state === "received") return { ok: true };
+  return { ok: false, error: outcome.state };
 }
