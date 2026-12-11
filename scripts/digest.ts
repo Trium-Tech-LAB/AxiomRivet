@@ -8,7 +8,7 @@
 // never an address, a user id, a project or an error's text.
 import { parseArgs } from "node:util";
 import { runDigest } from "../src/lib/digest/run.server.ts";
-import { mailEnabled, send, sendFailure, verifyMail } from "../src/lib/mail.server.ts";
+import { currentMail, mailEnabled, send, sendFailure, verifyMail } from "../src/lib/mail.server.ts";
 import { parisToday } from "../src/lib/register/rank.ts";
 import { serviceClient } from "../src/lib/service.server.ts";
 
@@ -19,7 +19,7 @@ const secret = process.env.AXR_DIGEST_JWT_SECRET ?? "";
 delete process.env.AXR_DIGEST_JWT_SECRET;
 const publicUrl = process.env.AXR_PUBLIC_URL?.replace(/\/+$/, "") ?? "";
 
-if (!dryRun && !mailEnabled()) {
+if (!dryRun && !(await mailEnabled())) {
   console.log("digest: off (e-mail is not configured)");
   process.exit(0);
 }
@@ -28,9 +28,12 @@ if (secret.length < 32) {
   process.exit(0);
 }
 
+// The settings in force when the run starts: one server for every digest of the run.
+let mail: Awaited<ReturnType<typeof currentMail>> | undefined;
 if (!dryRun) {
   try {
-    await verifyMail();
+    mail = await currentMail();
+    await verifyMail(mail);
   } catch (error) {
     // Nothing claimed: the next run (the timer's catch-up, or the operator's) sends today's.
     console.log(`digest: SMTP server not reachable (${sendFailure(error)}), nothing sent`);
@@ -46,7 +49,7 @@ const report = await runDigest({
   dryRun,
   // A dry run counts under "sent" the digests a real run would send, and sends none.
   send: async (to, subject, text) => {
-    if (!dryRun) await send(to, subject, text);
+    if (!dryRun) await send(to, subject, text, mail);
   },
 });
 console.log(JSON.stringify({ dryRun, ...report }));

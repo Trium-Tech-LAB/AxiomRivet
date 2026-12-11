@@ -164,8 +164,8 @@ export const joinProject = createServerFn({ method: "POST" })
  */
 export const requestPasswordReset = createServerFn({ method: "POST" })
   .validator(z.object({ email: z.email().max(320) }))
-  .handler(({ data }) => {
-    if (!mailEnabled()) return { mail: false };
+  .handler(async ({ data }) => {
+    if (!(await mailEnabled())) return { mail: false };
     const locale = negotiateLocale(getCookie(LOCALE_COOKIE), getRequestHeader("accept-language"));
     sendReset(serviceClient(), data.email, locale).catch((error: unknown) =>
       console.error("reset e-mail not sent:", sendFailure(error)),
@@ -174,8 +174,8 @@ export const requestPasswordReset = createServerFn({ method: "POST" })
   });
 
 /** Which ways to sign in this server offers besides the password. */
-export const getSignInOptions = createServerFn({ method: "GET" }).handler(() => ({
-  emailCode: mailEnabled(),
+export const getSignInOptions = createServerFn({ method: "GET" }).handler(async () => ({
+  emailCode: await mailEnabled(),
 }));
 
 /**
@@ -184,8 +184,8 @@ export const getSignInOptions = createServerFn({ method: "GET" }).handler(() => 
  */
 export const requestSignInCode = createServerFn({ method: "POST" })
   .validator(z.object({ email: z.email().max(320) }))
-  .handler(({ data }) => {
-    if (!mailEnabled()) return { mail: false };
+  .handler(async ({ data }) => {
+    if (!(await mailEnabled())) return { mail: false };
     const locale = negotiateLocale(getCookie(LOCALE_COOKIE), getRequestHeader("accept-language"));
     sendSignInCode(serviceClient(), data.email, locale).catch((error: unknown) =>
       console.error("sign-in code not sent:", sendFailure(error)),

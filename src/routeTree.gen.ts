@@ -24,6 +24,7 @@ import { Route as AppProjectsIndexRouteImport } from './routes/_app/projects.ind
 import { Route as AppProjectsProjectIdRouteImport } from './routes/_app/projects.$projectId'
 import { Route as AppSettingsAccountsRouteImport } from './routes/_app/settings.accounts'
 import { Route as AppSettingsAppearanceRouteImport } from './routes/_app/settings.appearance'
+import { Route as AppSettingsMailRouteImport } from './routes/_app/settings.mail'
 import { Route as AppSettingsModelRouteImport } from './routes/_app/settings.model'
 import { Route as AppSettingsNotificationsRouteImport } from './routes/_app/settings.notifications'
 import { Route as AppSettingsReferencesRouteImport } from './routes/_app/settings.references'
@@ -152,6 +153,11 @@ const AppSettingsAccountsRoute = AppSettingsAccountsRouteImport.update({
 const AppSettingsAppearanceRoute = AppSettingsAppearanceRouteImport.update({
   id: '/settings/appearance',
   path: '/settings/appearance',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSettingsMailRoute = AppSettingsMailRouteImport.update({
+  id: '/settings/mail',
+  path: '/settings/mail',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSettingsModelRoute = AppSettingsModelRouteImport.update({
@@ -494,6 +500,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId': typeof AppProjectsProjectIdRoute
   '/settings/accounts': typeof AppSettingsAccountsRoute
   '/settings/appearance': typeof AppSettingsAppearanceRoute
+  '/settings/mail': typeof AppSettingsMailRoute
   '/settings/model': typeof AppSettingsModelRoute
   '/settings/notifications': typeof AppSettingsNotificationsRoute
   '/settings/references': typeof AppSettingsReferencesRoute
@@ -565,6 +572,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId': typeof AppProjectsProjectIdRoute
   '/settings/accounts': typeof AppSettingsAccountsRoute
   '/settings/appearance': typeof AppSettingsAppearanceRoute
+  '/settings/mail': typeof AppSettingsMailRoute
   '/settings/model': typeof AppSettingsModelRoute
   '/settings/notifications': typeof AppSettingsNotificationsRoute
   '/settings/references': typeof AppSettingsReferencesRoute
@@ -638,6 +646,7 @@ export interface FileRoutesById {
   '/_app/projects/$projectId': typeof AppProjectsProjectIdRoute
   '/_app/settings/accounts': typeof AppSettingsAccountsRoute
   '/_app/settings/appearance': typeof AppSettingsAppearanceRoute
+  '/_app/settings/mail': typeof AppSettingsMailRoute
   '/_app/settings/model': typeof AppSettingsModelRoute
   '/_app/settings/notifications': typeof AppSettingsNotificationsRoute
   '/_app/settings/references': typeof AppSettingsReferencesRoute
@@ -711,6 +720,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId'
     | '/settings/accounts'
     | '/settings/appearance'
+    | '/settings/mail'
     | '/settings/model'
     | '/settings/notifications'
     | '/settings/references'
@@ -782,6 +792,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId'
     | '/settings/accounts'
     | '/settings/appearance'
+    | '/settings/mail'
     | '/settings/model'
     | '/settings/notifications'
     | '/settings/references'
@@ -854,6 +865,7 @@ export interface FileRouteTypes {
     | '/_app/projects/$projectId'
     | '/_app/settings/accounts'
     | '/_app/settings/appearance'
+    | '/_app/settings/mail'
     | '/_app/settings/model'
     | '/_app/settings/notifications'
     | '/_app/settings/references'
@@ -1029,6 +1041,13 @@ declare module '@tanstack/react-router' {
       path: '/settings/appearance'
       fullPath: '/settings/appearance'
       preLoaderRoute: typeof AppSettingsAppearanceRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/settings/mail': {
+      id: '/_app/settings/mail'
+      path: '/settings/mail'
+      fullPath: '/settings/mail'
+      preLoaderRoute: typeof AppSettingsMailRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/settings/model': {
@@ -1425,6 +1444,7 @@ interface AppRouteChildren {
   AppProjectsProjectIdRoute: typeof AppProjectsProjectIdRoute
   AppSettingsAccountsRoute: typeof AppSettingsAccountsRoute
   AppSettingsAppearanceRoute: typeof AppSettingsAppearanceRoute
+  AppSettingsMailRoute: typeof AppSettingsMailRoute
   AppSettingsModelRoute: typeof AppSettingsModelRoute
   AppSettingsNotificationsRoute: typeof AppSettingsNotificationsRoute
   AppSettingsReferencesRoute: typeof AppSettingsReferencesRoute
@@ -1489,6 +1509,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProjectsProjectIdRoute: AppProjectsProjectIdRoute,
   AppSettingsAccountsRoute: AppSettingsAccountsRoute,
   AppSettingsAppearanceRoute: AppSettingsAppearanceRoute,
+  AppSettingsMailRoute: AppSettingsMailRoute,
   AppSettingsModelRoute: AppSettingsModelRoute,
   AppSettingsNotificationsRoute: AppSettingsNotificationsRoute,
   AppSettingsReferencesRoute: AppSettingsReferencesRoute,
