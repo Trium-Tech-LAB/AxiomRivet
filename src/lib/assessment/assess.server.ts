@@ -10,6 +10,8 @@ import {
   type TokenUsage,
 } from "../llm";
 import { drawingContext } from "../ocr/context.server";
+import { databaseArms, type SearchArm } from "../search/arms";
+import { searchArmsInForce } from "../search/arms.server";
 import { type SearchMode, searchMode } from "../search/config";
 import {
   type FallbackReason,
@@ -157,16 +159,20 @@ export async function searchCandidates(
   projectId: string,
   comment: string,
   pinnedText?: string | null,
-  options: { mode?: SearchMode; deps?: IndexDeps } = {},
+  options: { mode?: SearchMode; deps?: IndexDeps; arms?: readonly SearchArm[] } = {},
 ): Promise<{ candidates: CandidateFragment[]; search: SearchInfo }> {
   const mode = options.mode ?? searchMode();
   const articles = quotedArticles(comment);
   const query = pinnedText ? `${comment}\n${pinnedText}` : comment;
+  // R115-R117: the arms switched on for the deployment, unless the caller names them. The
+  // reformulation is not used for a remark's candidates until R118 shows a gain there.
+  const arms = databaseArms(options.arms ?? (await searchArmsInForce(supabase)));
   const { data, error } = await supabase.rpc("search_fragments", {
     p_project_id: projectId,
     p_query: query,
     p_articles: articles,
     p_limit: MAX_CANDIDATES,
+    p_arms: arms,
   });
   if (error) throw new Error(error.message);
   const exact = (article: string | null) => Number(articles.includes(article ?? ""));

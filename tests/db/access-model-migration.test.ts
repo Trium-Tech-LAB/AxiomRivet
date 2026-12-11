@@ -315,7 +315,8 @@ describe("the catalog (design test 2)", () => {
         'snag_reader', 'snag_actor', 'snag_importer', 'snag_package', 'snag_readable',
         'save_snag_sheet_mapping', 'snag_may_import', 'record_snag_list', 'assign_snag',
         'record_snag_state', 'snag_rows', 'snag_sheet_writeback', 'settings_source_projects',
-        'copy_project_settings', 'administers_project'])
+        'copy_project_settings', 'administers_project', 'search_arms', 'set_search_arm',
+        'add_search_glossary_term', 'retire_search_glossary_term'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -824,6 +825,12 @@ describe("the catalog (design test 2)", () => {
         // outcome for a deployment administrator only (docs/DEPLOY.md).
         "request_upgrade",
         "upgrade_status",
+        // R115: the search switches, booleans the same for everyone, set by a deployment
+        // administrator, and the glossary of generic trade terms the same administrator edits.
+        "add_search_glossary_term",
+        "retire_search_glossary_term",
+        "search_arms",
+        "set_search_arm",
       ],
     };
     const exposed = sql(`select p.proname from pg_proc p join pg_namespace n

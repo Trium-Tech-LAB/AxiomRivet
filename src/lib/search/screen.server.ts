@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
+import { databaseArms, type SearchArm } from "./arms";
+import { searchArmsInForce } from "./arms.server";
 import { type SearchMode, searchMode } from "./config";
 import { fuse, VectorSearchUnavailable, vectorCandidates } from "./hybrid.server";
 import type { IndexDeps } from "./index.server";
@@ -23,7 +25,7 @@ export async function searchProjectWith(
   supabase: Client,
   projectId: string,
   filters: SearchFilters,
-  options: { mode?: SearchMode; deps?: IndexDeps } = {},
+  options: { mode?: SearchMode; deps?: IndexDeps; arms?: readonly SearchArm[] } = {},
 ): Promise<{ hits: SearchHit[]; search: ScreenSearch }> {
   const mode = options.mode ?? searchMode();
   const search: ScreenSearch = { mode, fallback: null };
@@ -35,9 +37,12 @@ export async function searchProjectWith(
     p_piece_kind: filters.kind,
     p_effective_on: filters.on,
   };
+  // R115-R117: the arms switched on for the deployment, unless the caller names them.
+  const arms = databaseArms(options.arms ?? (await searchArmsInForce(supabase)));
   const { data, error } = await supabase.rpc("search_project_fragments", {
     ...where,
     p_query: filters.q,
+    p_arms: arms,
   });
   if (error) throw new Error(error.message);
   if (mode !== "hybrid" || (filters.phase && !VECTOR_PHASES.includes(filters.phase)))
@@ -73,7 +78,7 @@ export async function searchProject(
   supabase: Client,
   projectId: string,
   filters: SearchFilters,
-  options: { mode?: SearchMode; deps?: IndexDeps } = {},
+  options: { mode?: SearchMode; deps?: IndexDeps; arms?: readonly SearchArm[] } = {},
 ) {
   return (await searchProjectWith(supabase, projectId, filters, options)).hits;
 }

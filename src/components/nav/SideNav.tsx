@@ -22,6 +22,7 @@ import {
   SlidersHorizontal,
   Stethoscope,
   Sun,
+  TextSearch,
   UserCog,
   Users,
 } from "lucide-react";
@@ -225,6 +226,7 @@ type GlobalPath =
   | "/settings/validations"
   | "/settings/model"
   | "/settings/references"
+  | "/settings/search"
   | "/settings/accounts"
   | "/settings/status"
   | "/settings/appearance"
@@ -262,6 +264,7 @@ export function SettingsGroup({
       {link("/settings/validations", "validations.open", BadgeCheck, !external)}
       {link("/settings/model", "nav.modelSettings", Settings, deploymentAdmin)}
       {link("/settings/references", "nav.referenceSettings", Scale, deploymentAdmin)}
+      {link("/settings/search", "nav.searchSettings", TextSearch, deploymentAdmin)}
       {link("/settings/accounts", "nav.accounts", UserCog, deploymentAdmin)}
       {link("/settings/status", "nav.status", Stethoscope, deploymentAdmin)}
       {link("/settings/appearance", "nav.appearance", Palette)}
