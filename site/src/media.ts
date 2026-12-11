@@ -6,12 +6,15 @@ const TYPES: Record<string, string> = {
   mp4: "video/mp4",
   jpg: "image/jpeg",
   webm: "video/webm",
+  png: "image/png",
+  webp: "image/webp",
+  woff2: "font/woff2",
   vtt: "text/vtt; charset=utf-8",
 };
 
 /** The object key of a /media/ path, or null for anything that is not a plain file name. */
 export function mediaKey(pathname: string): string | null {
-  const match = /^\/media\/([a-z0-9][a-z0-9-]*\.(mp4|jpg|webm|vtt))$/.exec(pathname);
+  const match = /^\/media\/([a-z0-9][a-z0-9-]*\.(mp4|jpg|png|webp|woff2|webm|vtt))$/.exec(pathname);
   return match?.[1] ?? null;
 }
 
@@ -26,7 +29,11 @@ export async function serveMedia(
   object.writeHttpMetadata(headers);
   headers.set("etag", object.httpEtag);
   headers.set("accept-ranges", "bytes");
-  headers.set("cache-control", "public, max-age=86400");
+  // Fonts never change under one name; the rest may be replaced by the maintainer.
+  headers.set(
+    "cache-control",
+    key.endsWith(".woff2") ? "public, max-age=31536000, immutable" : "public, max-age=86400",
+  );
   const extension = key.split(".").pop() ?? "";
   headers.set("content-type", TYPES[extension] ?? "application/octet-stream");
   // A conditional request that matched: the object has no body.

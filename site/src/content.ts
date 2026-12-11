@@ -39,6 +39,24 @@ const en = {
     source: "See the source code",
     licence: "Open source, Apache-2.0 licence. Runs on your own server.",
   },
+  proof: [
+    "Open source, Apache-2.0",
+    "Installed on your own server",
+    "Every passage quoted word for word",
+    "Calculations redone by a program",
+  ],
+  product: {
+    title: "The tool, on a demonstration project",
+    intro: "Screens of the application with the invented project it ships with.",
+    today: {
+      alt: "The Today screen: what is with you, with the design office, with the project manager, and what is late.",
+      caption: "Today: what is waiting, and for whom.",
+    },
+    comments: {
+      alt: "The comments screen: a client comment, the contract passage it relies on, and the proposed reply to approve or reject.",
+      caption: "A client comment, the passage it relies on, the reply to approve.",
+    },
+  },
   video: {
     title: "The tool in three minutes",
     label: "Video presentation of AxiomRivet",
@@ -162,7 +180,7 @@ const en = {
     steps: [
       "Your server asks this site which version is the latest. The question carries no name, no account and nothing of your documents.",
       "The administrator presses “Update”. The press is recorded in the audit trail.",
-      "The server checks the version's signature against the key it was installed with, makes a backup, updates, then checks itself. If a check fails, it goes back to the previous version.",
+      "The server checks the version's signature against the key it was installed with, makes a backup, then updates and checks itself. If the build fails, nothing has changed; if a later check fails, the backup brings the previous state back.",
     ],
     trust:
       "This site never sends code to your server: your server fetches it, and refuses a version that is not signed by the project.",
@@ -215,13 +233,13 @@ const fr: Content = {
   lang: "fr",
   path: "/",
   meta: {
-    title: "AxiomRivet : les documents du chantier, relus et vérifiés avec leurs sources",
+    title: "AxiomRivet : les documents du chantier, relus et vérifiés avec leurs sources",
     description:
-      "Outil libre pour les entreprises du génie climatique et de l'électricité : il relit notes de calcul, fiches techniques et remarques du client, les compare au marché signé et montre les écarts possibles, chacun avec sa source. Vous décidez.",
+      "Outil libre pour les entreprises du génie climatique et de l'électricité : il relit notes de calcul, fiches techniques et remarques du client, les compare au marché signé et montre les écarts possibles, chacun avec sa source. Vous décidez.",
   },
   skip: "Aller au contenu",
   preview:
-    "Préversion de recherche : résultats indicatifs, chaque ligne est décidée par une personne.",
+    "Préversion de recherche : résultats indicatifs, chaque ligne est décidée par une personne.",
   nav: {
     label: "Sections",
     how: "Comment ça marche",
@@ -242,6 +260,24 @@ const fr: Content = {
     source: "Voir le code source",
     licence: "Logiciel libre, licence Apache-2.0. Tourne sur votre propre serveur.",
   },
+  proof: [
+    "Logiciel libre, Apache-2.0",
+    "Installé sur votre serveur",
+    "Chaque passage cité mot pour mot",
+    "Calculs refaits par un programme",
+  ],
+  product: {
+    title: "L'outil, sur un projet de démonstration",
+    intro: "Des écrans de l'application, avec le projet inventé qu'elle fournit.",
+    today: {
+      alt: "L'écran Aujourd'hui : ce qui est chez vous, chez le bureau d'études, chez la maîtrise d'œuvre, et ce qui est en retard.",
+      caption: "Aujourd'hui : ce qui attend, et chez qui.",
+    },
+    comments: {
+      alt: "L'écran des commentaires : une remarque du client, le passage du marché sur lequel s'appuyer, et la réponse proposée à valider ou rejeter.",
+      caption: "Une remarque, le passage sur lequel s'appuyer, la réponse à valider.",
+    },
+  },
   video: {
     title: "L'outil en trois minutes",
     label: "Vidéo de présentation d'AxiomRivet",
@@ -249,7 +285,7 @@ const fr: Content = {
     unsupported: "Votre navigateur ne peut pas lire cette vidéo.",
   },
   problem: {
-    title: "Le problème : des piles de documents, tout à vérifier à la main",
+    title: "Le problème : des piles de documents, tout à vérifier à la main",
     items: [
       {
         title: "Les documents s'empilent",
@@ -299,7 +335,7 @@ const fr: Content = {
       text: "Valider, corriger ou rejeter. Rien ne part sans vous.",
     },
     safeguard:
-      "L'intelligence artificielle peut se tromper : chaque passage qu'elle cite est recherché mot pour mot dans le document, et vous relisez chaque ligne.",
+      "L'intelligence artificielle peut se tromper : chaque passage qu'elle cite est recherché mot pour mot dans le document, et vous relisez chaque ligne.",
   },
   examples: {
     title: "Trois exemples",
@@ -307,25 +343,25 @@ const fr: Content = {
     note: {
       title: "Une note de calcul du bureau d'études",
       requirement: "Les pièces du marché",
-      requirementText: "Vitesse de l'air dans les gaines principales : 3 m/s au plus",
+      requirementText: "Vitesse de l'air dans les gaines principales : 3 m/s au plus",
       values: "La note, gaine G3",
       valuesText: "2 000 m³/h · section 0,18 m²",
       result: "Calcul refait",
       resultText: "3,09 m/s",
-      gap: "Au-dessus de la limite : écart possible",
+      gap: "Au-dessus de la limite : écart possible",
       decide:
-        "À vous de décider : interroger le bureau d'études, ou accepter avec une justification.",
+        "À vous de décider : interroger le bureau d'études, ou accepter avec une justification.",
     },
     comment: {
       title: "Une remarque du client",
       propose:
         "L'outil propose une réponse, et montre le passage des pièces du marché sur lequel elle s'appuie.",
       remark: "La remarque",
-      remarkText: "« Préciser la classe d'étanchéité des gaines. »",
+      remarkText: "« Préciser la classe d'étanchéité des gaines. »",
       reply: "Réponse proposée",
       replyText: "La classe d'étanchéité est fixée à l'article 3.2 des clauses techniques.",
       passage: "Passage cité, article 3.2",
-      passageText: "« Les réseaux de gaines sont de classe d'étanchéité C. »",
+      passageText: "« Les réseaux de gaines sont de classe d'étanchéité C. »",
       decide: "Vous la validez, la corrigez ou la rejetez.",
     },
     daily: {
@@ -351,7 +387,7 @@ const fr: Content = {
   install: {
     title: "L'installer sur votre serveur",
     intro:
-      "AxiomRivet n'est pas un service en ligne. Chaque entreprise l'installe sur un serveur qu'elle contrôle : vos documents y restent, et ne partent que vers le fournisseur de modèle de langage que vous choisissez.",
+      "AxiomRivet n'est pas un service en ligne. Chaque entreprise l'installe sur un serveur qu'elle contrôle : vos documents y restent, et ne partent que vers le fournisseur de modèle de langage que vous choisissez.",
     steps: [
       "Un serveur Linux avec Docker, 4 Go de mémoire et 30 Go de disque.",
       "Une commande récupère le code et installe tout, à partir de versions figées.",
@@ -360,21 +396,21 @@ const fr: Content = {
     guide: "Lire le guide d'installation",
   },
   updates: {
-    title: "Les mises à jour : un bouton, pour l'administrateur seul",
+    title: "Les mises à jour : un bouton, pour l'administrateur seul",
     intro:
       "Quand une nouvelle version paraît, l'outil l'annonce à l'administrateur du serveur, et à lui seul. Rien ne s'installe tant qu'il n'a pas appuyé sur le bouton.",
     steps: [
       "Votre serveur demande à ce site quelle est la dernière version. La question ne porte ni nom, ni compte, ni rien de vos documents.",
-      "L'administrateur appuie sur « Mettre à jour ». L'appui est inscrit au journal d'audit.",
-      "Le serveur vérifie la signature de la version avec la clé reçue à l'installation, fait une sauvegarde, se met à jour, puis se contrôle. Si un contrôle échoue, il revient à la version précédente.",
+      "L'administrateur appuie sur « Mettre à jour ». L'appui est inscrit au journal d'audit.",
+      "Le serveur vérifie la signature de la version avec la clé reçue à l'installation, fait une sauvegarde, puis se met à jour et se contrôle. Si la construction échoue, rien n'a changé ; si un contrôle échoue ensuite, la sauvegarde permet de revenir à l'état d'avant.",
     ],
     trust:
-      "Ce site n'envoie jamais de code à votre serveur : c'est votre serveur qui va le chercher, et il refuse une version que le projet n'a pas signée.",
+      "Ce site n'envoie jamais de code à votre serveur : c'est votre serveur qui va le chercher, et il refuse une version que le projet n'a pas signée.",
   },
   bugs: {
     title: "Signaler un bug",
     intro:
-      "Chaque écran de l'outil a un bouton « bug ». Le rapport reste d'abord sur votre serveur.",
+      "Chaque écran de l'outil a un bouton « bug ». Le rapport reste d'abord sur votre serveur.",
     steps: [
       "Un membre signale le bug depuis l'écran où il s'est produit.",
       "L'administrateur du serveur le relit, et choisit de l'envoyer au projet ou non.",
@@ -385,7 +421,7 @@ const fr: Content = {
     githubLink: "Ouvrir un ticket",
   },
   limits: {
-    title: "En toute transparence : une préversion, pas une certification",
+    title: "En toute transparence : une préversion, pas une certification",
     items: [
       {
         title: "Il ne certifie rien",

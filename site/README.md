@@ -9,8 +9,8 @@ The site does three things:
 
 | Path | What |
 | --- | --- |
-| `/`, `/en/` | The landing page, French and English (`src/content.ts`, `src/page.ts`). No script, no cookie, no analytics, no font or image from another site. |
-| `/media/*.mp4`, `/media/*.jpg` | The presentation video and its poster, from the R2 bucket `axiomrivet-site-media` (binaries stay out of git). Byte ranges are served. |
+| `/`, `/en/` | The landing page, French and English (`src/content.ts`, `src/page.ts`, `public/styles.css`): white, CSS-only motion that stops under `prefers-reduced-motion`. No script, no cookie, no analytics, nothing loaded from another site. |
+| `/media/*` | From the R2 bucket `axiomrivet-site-media` (binaries stay out of git): the presentation video and its poster, two screenshots of the application on its demonstration project (`app-today-fr.webp`, `app-comments-fr.webp`, taken from `pnpm demo:load` with the simulated model) and the Geist font (`geist.woff2`, SIL Open Font License, from `@fontsource-variable/geist`). Byte ranges are served. |
 | `GET /api/v1/releases/latest` | The update channel: the latest published release of the public repository, read from GitHub and cached 15 minutes. |
 | `POST /api/v1/reports` | Bug reports a server sends after its administrator reviewed them; stored in the D1 database `axiomrivet-reports`. |
 
