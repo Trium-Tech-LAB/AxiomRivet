@@ -79,6 +79,10 @@ function do1Expected(): Record<string, string[]> {
     // Trades per account: an external account takes no domain, so reads no row of its own.
     "account_domain",
     "account_domain_change",
+    // R119: the API's switch and tokens, read through no policy, only by their functions.
+    "api_setting",
+    "api_token",
+    "api_token_revocation",
     "assessment",
     // R43: an external account asks no free question; its preset answers are its own (none here).
     "assistant_exchange",

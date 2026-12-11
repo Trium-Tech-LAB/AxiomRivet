@@ -152,6 +152,9 @@ if [ ! -f "$ETC/stack.env" ]; then
 	} >"$ETC/stack.env"
 	unset JWT_SECRET
 fi
+# R119: the key the application presents to the API's signer (deploy/compose.yml, api-signer).
+grep -q '^AXR_API_SIGNER_KEY=' "$ETC/stack.env" ||
+	echo "AXR_API_SIGNER_KEY=$(openssl rand -hex 32)" >>"$ETC/stack.env"
 chmod 600 "$ETC/stack.env"
 if [ ! -f "$ETC/app.env" ]; then
 	anon=$(sed -n 's/^ANON_KEY=//p' "$ETC/stack.env")

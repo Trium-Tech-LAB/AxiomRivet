@@ -184,10 +184,13 @@ cmd_up() {
 		fi
 		compose build app
 	fi
+	# R119: the key the application presents to the API's signer, added once to an older server.
+	grep -q '^AXR_API_SIGNER_KEY=' "$ETC/stack.env" ||
+		echo "AXR_API_SIGNER_KEY=$(openssl rand -hex 32)" >>"$ETC/stack.env"
 	# Recreates only the containers whose settings or image changed.
 	compose up -d --remove-orphans --no-build db auth rest storage gateway proxy
 	cmd_migrate
-	compose up -d --no-build app qdrant
+	compose up -d --no-build app qdrant api-signer
 	wait_healthy app
 	echo "up: open $AXR_PUBLIC_URL"
 }
