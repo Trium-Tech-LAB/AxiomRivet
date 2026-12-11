@@ -5,7 +5,7 @@
 
 import ExcelJS from "exceljs";
 import { CELL_SEPARATOR, XLSX_LIMITS } from "../calc-note/read";
-import { cellText, loadWorkbook } from "../comments/xlsx";
+import { cellText, withWorkbook } from "../comments/xlsx";
 import type { FragmentDraft } from "../specification/split";
 
 /** A cell as the row's fragment shows it; null when it cannot be read (an error value). */
@@ -78,7 +78,7 @@ export const rowText = (row: SheetRow) =>
 
 /** The fragments of a points list, one per row, and the rows past the reader's limit. */
 export async function readPointsList(bytes: Uint8Array) {
-  const { rows, notRead } = sheetRows(await loadWorkbook(bytes));
+  const { rows, notRead } = await withWorkbook(bytes, sheetRows);
   const fragments: FragmentDraft[] = rows.map((row, ordinal) => ({
     ordinal,
     sectionPath: [row.sheet],

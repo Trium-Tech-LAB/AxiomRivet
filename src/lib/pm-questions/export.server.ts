@@ -4,7 +4,7 @@
 
 import ExcelJS from "exceljs";
 import { type Locale, type MessageKey, translate } from "@/i18n";
-import { cellText, loadWorkbook } from "../comments/xlsx";
+import { cellText, withWorkbook } from "../comments/xlsx";
 import { ImportError } from "../import-error";
 import { type CellWrite, fillCells } from "../reply-sheet/patch";
 import { columnHeaders, headerRows } from "../reply-sheet/template";
@@ -106,14 +106,24 @@ export async function fillPmSheet(
   questions: PmQuestion[],
   locale: Locale,
 ): Promise<PmFillResult> {
-  const t = translator(locale);
-  let workbook: ExcelJS.Workbook;
   try {
-    workbook = await loadWorkbook(bytes);
+    return await withWorkbook(bytes, (workbook) =>
+      fillSheet(workbook, bytes, columns, questions, locale),
+    );
   } catch (error) {
     if (error instanceof ImportError) return { ok: false, error: "unreadable" };
     throw error;
   }
+}
+
+function fillSheet(
+  workbook: ExcelJS.Workbook,
+  bytes: Uint8Array,
+  columns: PmSheetColumns,
+  questions: PmQuestion[],
+  locale: Locale,
+): PmFillResult {
+  const t = translator(locale);
   const fields = PM_SHEET_FIELDS.flatMap((field) => {
     const m = columns[field];
     return m ? [{ field, ...m }] : [];

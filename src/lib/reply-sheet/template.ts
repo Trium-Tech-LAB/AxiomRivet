@@ -1,5 +1,5 @@
 import type ExcelJS from "exceljs";
-import { cellText, headerRowOf, loadWorkbook } from "../comments/xlsx";
+import { cellText, headerRowOf, withWorkbook } from "../comments/xlsx";
 
 export type TemplateSheet = { name: string; columns: { letter: string; header: string }[] };
 
@@ -42,9 +42,10 @@ export function headerRows(sheet: ExcelJS.Worksheet): { first: number; last: num
 }
 
 export async function previewTemplate(bytes: Uint8Array): Promise<TemplateSheet[]> {
-  const workbook = await loadWorkbook(bytes);
-  return workbook.worksheets.map((sheet) => ({
-    name: sheet.name,
-    columns: [...columnHeaders(sheet)].map(([letter, header]) => ({ letter, header })),
-  }));
+  return withWorkbook(bytes, (workbook) =>
+    workbook.worksheets.map((sheet) => ({
+      name: sheet.name,
+      columns: [...columnHeaders(sheet)].map(([letter, header]) => ({ letter, header })),
+    })),
+  );
 }

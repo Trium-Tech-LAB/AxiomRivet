@@ -1,7 +1,8 @@
 // R101: the approval request form of a datasheet, read and filled on the server.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type ExcelJS from "exceljs";
 import { findBannedWords } from "@/i18n/banned-words";
-import { cellText, loadWorkbook } from "../comments/xlsx";
+import { cellText, withWorkbook } from "../comments/xlsx";
 import type { Database } from "../database.types";
 import { readDatasheets } from "../datasheet/view.server";
 import { ImportError } from "../import-error";
@@ -140,7 +141,10 @@ export type ApprovalFormRead = Awaited<ReturnType<typeof readApprovalForm>>;
  * missing.
  */
 export async function headersOf(bytes: Uint8Array, mapping: ApprovalMapping) {
-  const workbook = await loadWorkbook(bytes);
+  return withWorkbook(bytes, (workbook) => headersIn(workbook, mapping));
+}
+
+function headersIn(workbook: ExcelJS.Workbook, mapping: ApprovalMapping) {
   const sheet = workbook.getWorksheet(mapping.sheet);
   if (!sheet) return null;
   const headers: Partial<Record<(typeof APPROVAL_LINE_FIELDS)[number], string>> = {};
@@ -237,23 +241,25 @@ export async function fillApprovalForm(
   const capacity = template.last_row - template.first_row + 1;
   if (inForce.length > capacity) return { ok: false, error: "formTooShort", count: capacity };
 
-  let workbook: Awaited<ReturnType<typeof loadWorkbook>>;
+  let layoutHolds: boolean;
   try {
-    workbook = await loadWorkbook(bytes);
+    layoutHolds = await withWorkbook(bytes, (workbook) => {
+      const sheet = workbook.getWorksheet(template.sheet);
+      if (!sheet) return false;
+      return APPROVAL_LINE_FIELDS.every((field) => {
+        const mapped = template.columns[field];
+        return (
+          !mapped ||
+          (cellText(sheet.getCell(`${mapped.column}${template.first_row - 1}`)) ?? "") ===
+            mapped.header
+        );
+      });
+    });
   } catch (error) {
     if (error instanceof ImportError) return { ok: false, error: "unreadable" };
     throw error;
   }
-  const sheet = workbook.getWorksheet(template.sheet);
-  if (!sheet) return { ok: false, error: "layoutChanged" };
-  for (const field of APPROVAL_LINE_FIELDS) {
-    const mapped = template.columns[field];
-    if (
-      mapped &&
-      (cellText(sheet.getCell(`${mapped.column}${template.first_row - 1}`)) ?? "") !== mapped.header
-    )
-      return { ok: false, error: "layoutChanged" };
-  }
+  if (!layoutHolds) return { ok: false, error: "layoutChanged" };
 
   const writes: CellWrite[] = [];
   const header: Record<string, string | null> = {

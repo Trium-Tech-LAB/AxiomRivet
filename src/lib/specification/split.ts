@@ -1,6 +1,6 @@
 import mammoth from "mammoth";
 import { getDocumentProxy } from "unpdf";
-import { ImportError, requireZip, requireZipWithinLimits, startsWith } from "../import-error";
+import { ImportError, requireZip, startsWith, withOfficeFile } from "../import-error";
 import { cleanText } from "../text";
 
 /**
@@ -186,7 +186,10 @@ type MammothNode = {
 };
 
 export async function readDocxParagraphs(bytes: Uint8Array): Promise<DocxParagraph[]> {
-  requireZipWithinLimits(bytes);
+  return withOfficeFile(bytes, () => docxParagraphs(bytes));
+}
+
+async function docxParagraphs(bytes: Uint8Array): Promise<DocxParagraph[]> {
   const paragraphs: { node: MammothNode; cell: TableCellRef | null }[] = [];
   try {
     await mammoth.convertToHtml(
