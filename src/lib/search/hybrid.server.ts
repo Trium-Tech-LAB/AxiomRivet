@@ -136,8 +136,9 @@ export async function vectorCandidates(
 
 /**
  * Reciprocal rank fusion of ranked id lists: each id scores the sum of 1 / (k + rank), rank from
- * 1. Ties go to the better single rank, then to the earlier list, then to the id, so the order is
- * a function of the lists alone.
+ * 1. Ties go to the better single rank, then to the earlier list, then to the id seen first (the
+ * sort is stable over the order of first appearance), so the order is a function of the lists
+ * alone and not of the ids, random uuids that differ between two builds of the same project.
  */
 export function fuse(lists: readonly (readonly string[])[], k = RRF_K): string[] {
   const seen = new Map<string, { score: number; best: number; list: number }>();
@@ -150,9 +151,6 @@ export function fuse(lists: readonly (readonly string[])[], k = RRF_K): string[]
     });
   });
   return [...seen]
-    .sort(
-      ([a, x], [b, y]) =>
-        y.score - x.score || x.best - y.best || x.list - y.list || (a < b ? -1 : a > b ? 1 : 0),
-    )
+    .sort(([, x], [, y]) => y.score - x.score || x.best - y.best || x.list - y.list)
     .map(([id]) => id);
 }
