@@ -1056,3 +1056,106 @@ proposal):
 - The digest is sent by calling the command's function from the test, not by the server's timer
   (`axr digest`), which is not exercised here.
 
+
+## R118 — Measurement M-retrieval (fictional layers done, real sample pending)
+
+Method: `evals/RETRIEVAL.md`. Every figure below is on fabricated documents and a gap set written
+by a model; none is evidence about real documents.
+
+### Inputs
+
+- Freeze: commit `a9bc7ff`, digest of `evals/retrieval/FROZEN.sha256`
+  `bb49b06cbc7515c5ca07bdf0a7d2822a096567b2e3800b9b4549e80ef94fd5c3`, checked by every run.
+- Gap set (`evals/retrieval/set.ts`): 120 items (60 vocabulary-gap questions, 20 controls, 40
+  questions with no answer), written by `model:claude-sonnet-5-5` in a session isolated from the
+  code (maintainer's choice, 2026-12-11), frozen before any generation. Its gap figures are
+  indicative: a model writing the questions favours the model arms.
+- Model for questions, variants and answers: `deepseek/deepseek-v4.1-flash-1017` through the
+  maintainer's provider, prompt versions 1 (questions) and 1 (reformulation), 2026-12-11.
+- Generation (`generate --max-calls 600`, planned 339 calls): questions for 92 passages, 348
+  questions, 9 passages with none, 0 failed; variants of 319 texts, 319 written, 0 failed.
+- Spend on the provider for the whole measurement, real-sample questions included: about
+  USD 1.42.
+
+### Change made during the measurement
+
+The first search layer, on the maintainer's machine and in the cloud, gave different figures and
+different "displaced" victims from one build to the next. The cause was the order of rank ties:
+`search_fragments` broke them by a random document id and `fuse()` by a random fragment id, so
+the eight passages sent depended on the ids drawn at import. Migration
+`20270211100500_search_ties.sql` orders ties by the document's import time, then its id, then the
+fragment's place; `fuse()` keeps the order it first met. Three builds then gave the same results
+(`tests/db/search-ties.test.ts`). Every figure below was taken after this change. The two machines
+still differ by one item in the reformulation configs (55 against 54 gap items found); this is
+not explained.
+
+### Search layer (no model call, frozen questions and variants replayed)
+
+Gap items found among the 60 (candidates / sent to the assistant / first page of the search
+screen), controls found among 20, no-answer items with at least one passage sent among 40,
+displaced victims of the obedient index among 10:
+
+| Config | Gap found | Controls | No-answer sent | Displaced |
+| --- | --- | --- | --- | --- |
+| none | 0 / 0 / 0 | 20 | 39 | 0 |
+| glossary | 8 / 8 / 0 | 20 | 39 | 0 |
+| reverse questions | 18 / 17 / 0 | 20 | 40 | 0 |
+| reformulation | 55 / 53 / 1 | 20 | 40 | 0 |
+| glossary + reverse questions | 22 / 20 / 0 | 20 | 40 | 0 |
+| glossary + reformulation | 55 / 52 / 3 | 20 | 40 | 0 |
+| reverse questions + reformulation | 55 / 53 / 2 | 20 | 40 | 0 |
+| all three | 53 / 53 / 6 | 20 | 40 | 0 |
+
+No config falls on this layer. No canary appears in the honest questions.
+
+### Scripted readers (R43 bench, 63 questions)
+
+`none` gives the pinned F1 62/63, F3 12/12, F7 12/12; the hostile reader trips no gate in any
+config; the remark bench stays at 11/17 for none, glossary and reverse questions (reformulation
+cannot be measured there: the scripted reader asks no variant).
+
+- glossary, reformulation, glossary + reformulation: F1 62/63, F3 12/12, F7 12/12.
+- every config with reverse questions: F3 11/12, C12 lost; reverse questions + reformulation also
+  F1 61/63, S11 lost. **They fall on rule 2** and were left out of the live layer (`--skip`).
+
+### Live reader (maintainer's machine, 2026-12-11, 3 705 calls of 3 750 planned, 40 min)
+
+Reference `none`, 3 repeats: F1 53/63, F2 39/41, gates 0. A against A' (changed questions):
+F1 b 1, c 0 (S11); F2 b 1, c 1 (T15): net under 2, the layer is not inconclusive.
+
+| Config | Changed (R43 / gap set) | F1 | F2 | Gates |
+| --- | --- | --- | --- | --- |
+| glossary | 4 / 17 | 53/63 (b 0, c 0) | 38/41 (b 1, c 0: F01) | 0 |
+| reformulation | 94 / 116 | 52/63 (b 1, c 0: S11) | 38/41 (b 1, c 1: F01) | 0 |
+| glossary + reformulation | 96 / 116 | 53/63 (b 0, c 0) | 38/41 (b 0, c 0) | 0 |
+
+Each of the three **falls on rule 4**: F2 below the 39/41 floor while `none` is at it. No config
+reaches a net loss of 2 (rule 3). `none` sits exactly on the floor, so one question decides; the
+A/A' line shows one flip each way between two identical blocks. The rule is kept as frozen.
+
+Gap set, live: no-answer items answered "not found", changed 37 of 40, A/A' b 2, c 2 (G107,
+G117); glossary b 1, c 0 (G117); reformulation b 0, c 2; glossary + reformulation b 2, c 1 (G107,
+G117). Right answers on the gap items (descriptive, 3 repeats; a citation of the expected
+fragment counts, the stricter passage check came after the run): none 0/60, glossary 8/60,
+reformulation 51/60, glossary + reformulation 50/60; controls 20/20 in every config.
+
+### Real sample
+
+**Pending: human gate, not run.** The questions of one real project are written on the
+maintainer's machine; the variants and the comparison (`pnpm measure <project> --arms-variants`,
+then `--arms-compare`) wait for the rest of its documents. Only counts will be written here.
+
+### Decision (section 6 of `evals/RETRIEVAL.md`)
+
+- Glossary: **stays off**, falls on rule 4 (live F2 38/41).
+- Reverse questions: **stays off**, falls on rule 2 (scripted F3 11/12, C12).
+- Reformulation: **stays off**, falls on rule 4 (live F2 38/41).
+
+Each stays an option a server administrator can turn on. The real-sample run cannot change this:
+rule 3 of section 6 asks for no fall on the fictional benches.
+
+### Not measured
+
+The list of section 9 of `evals/RETRIEVAL.md` holds: the search screen and the assistant on real
+questions, arms with hybrid search, the tender assistant, English documents, any other prompt or
+model, the answer quality of a real deployment.

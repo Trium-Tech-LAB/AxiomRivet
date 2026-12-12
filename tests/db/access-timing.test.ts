@@ -92,35 +92,40 @@ afterAll(async () => {
 }, 300_000);
 
 describe("search on 50,000 fragments", () => {
-  it("answers within the bound for a full, a limited and an external account", async () => {
-    const figures: Record<string, { ms: number; hits: number }> = {};
-    for (const [who, account] of Object.entries(accounts)) {
-      // Warm once, then take the best of three.
-      const run = () =>
-        must(
-          account.db.rpc("search_project_fragments", {
-            p_project_id: projectId,
-            p_query: "galvanisees",
-            p_limit: 100,
-          }),
-        );
-      await run();
-      let best = Number.POSITIVE_INFINITY;
-      let hits = 0;
-      for (let i = 0; i < 3; i++) {
-        const start = performance.now();
-        hits = (await run()).length;
-        best = Math.min(best, performance.now() - start);
+  it(
+    "answers within the bound for a full, a limited and an external account",
+    async () => {
+      const figures: Record<string, { ms: number; hits: number }> = {};
+      for (const [who, account] of Object.entries(accounts)) {
+        // Warm once, then take the best of three.
+        const run = () =>
+          must(
+            account.db.rpc("search_project_fragments", {
+              p_project_id: projectId,
+              p_query: "galvanisees",
+              p_limit: 100,
+            }),
+          );
+        await run();
+        let best = Number.POSITIVE_INFINITY;
+        let hits = 0;
+        for (let i = 0; i < 3; i++) {
+          const start = performance.now();
+          hits = (await run()).length;
+          best = Math.min(best, performance.now() - start);
+        }
+        figures[who] = { ms: Math.round(best), hits };
       }
-      figures[who] = { ms: Math.round(best), hits };
-    }
-    console.info(`R11 search timing on ${2 * PER_PIECE} fragments:`, JSON.stringify(figures));
-    expect(figures.owner?.hits).toBe(100);
-    expect(figures.limited?.hits).toBe(100);
-    // DO reads the CCTP only: 500 matching articles plus the first fragment, capped at 100.
-    expect(figures.office?.hits).toBe(100);
-    for (const { ms } of Object.values(figures)) expect(ms).toBeLessThan(BOUND_MS);
-  });
+      console.info(`R11 search timing on ${2 * PER_PIECE} fragments:`, JSON.stringify(figures));
+      expect(figures.owner?.hits).toBe(100);
+      expect(figures.limited?.hits).toBe(100);
+      // DO reads the CCTP only: 500 matching articles plus the first fragment, capped at 100.
+      expect(figures.office?.hits).toBe(100);
+      for (const { ms } of Object.values(figures)) expect(ms).toBeLessThan(BOUND_MS);
+      // BOUND_MS is what is measured; a slow runner may take up to 4 runs x 3 accounts of it.
+    },
+    12 * BOUND_MS + 30_000,
+  );
 
   it("counts what each account reads of the project's fragments", async () => {
     const count = async (who: string) => {
