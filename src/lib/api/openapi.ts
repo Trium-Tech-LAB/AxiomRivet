@@ -99,7 +99,10 @@ export function openApiDocument(endpoints: Endpoint[], version: string) {
             requestBody: {
               required: true,
               content: {
-                "application/json": { schema: jsonSchema(e.body ?? z.object({}), "input") },
+                // Strict, as the router reads it: an unknown field answers 400.
+                "application/json": {
+                  schema: jsonSchema((e.body ?? z.object({})).strict(), "input"),
+                },
               },
             },
           }
