@@ -650,6 +650,17 @@ function Confirmation({
                           {t(`intake.status.${state.problem}`)}
                         </Badge>
                       )}
+                      {row.pattern && draft.kind === row.kind && (
+                        <span
+                          className="text-xs text-muted-foreground"
+                          data-testid="intake-pattern"
+                        >
+                          {t("intake.patternOrigin", {
+                            token: row.pattern.token,
+                            position: row.pattern.position + 1,
+                          })}
+                        </span>
+                      )}
                       {row.indicative && draft.kind === row.kind && (
                         <>
                           <span className="text-xs text-muted-foreground">

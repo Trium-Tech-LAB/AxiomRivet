@@ -1,7 +1,19 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { type MessageKey, useT } from "@/i18n";
+import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useState } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { type MessageKey, useDateFormat, useT } from "@/i18n";
 import { agreementLines, agreementTotals } from "@/lib/intake/agreement";
-import { getClassificationSettings } from "@/lib/intake/classification";
+import {
+  getClassificationSettings,
+  PATTERN_KINDS,
+  refusePattern,
+  validatePattern,
+  withdrawPattern,
+} from "@/lib/intake/classification";
 
 export const Route = createFileRoute("/_app/settings/classification")({
   loader: () => getClassificationSettings(),
@@ -23,7 +35,10 @@ function ClassificationPage() {
         <p className="text-sm text-muted-foreground">{t("classificationSettings.intro")}</p>
       </div>
       {loaded.ok ? (
-        <Agreement loaded={loaded} />
+        <>
+          <Agreement loaded={loaded} />
+          <Patterns loaded={loaded} />
+        </>
       ) : (
         <p className="text-sm">{t("classificationSettings.forbidden")}</p>
       )}
@@ -95,6 +110,169 @@ function Agreement({ loaded }: { loaded: Loaded }) {
             ))}
           </tbody>
         </table>
+      )}
+    </section>
+  );
+}
+
+type Outcome = { ok: boolean; text: string } | null;
+type PatternKind = (typeof PATTERN_KINDS)[number];
+
+/** R133: the patterns the corrections suggest, and those in force, decided under a name. */
+function Patterns({ loaded }: { loaded: Loaded }) {
+  const t = useT();
+  const router = useRouter();
+  const hydrated = useHydrated();
+  const date = useDateFormat();
+  const validate = useServerFn(validatePattern);
+  const refuse = useServerFn(refusePattern);
+  const withdraw = useServerFn(withdrawPattern);
+  const [operator, setOperator] = useState("");
+  const [kinds, setKinds] = useState<Record<string, PatternKind>>({});
+  const [pending, setPending] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome>(null);
+
+  async function run(action: () => Promise<{ ok: boolean; error?: "exists" | "forbidden" }>) {
+    if (!operator.trim()) {
+      setOutcome({ ok: false, text: t("classificationSettings.patterns.nameFirst") });
+      return;
+    }
+    setPending(true);
+    setOutcome(null);
+    try {
+      const result = await action();
+      setOutcome(
+        result.ok
+          ? { ok: true, text: t("classificationSettings.patterns.saved") }
+          : {
+              ok: false,
+              text: t(`classificationSettings.patterns.errors.${result.error ?? "forbidden"}`),
+            },
+      );
+      if (result.ok) await router.invalidate();
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const kindLabel = (k: string) => t(`pieceKinds.${k}` as MessageKey);
+  const inForce = loaded.patterns.filter((p) => p.inForce);
+  return (
+    <section className="flex flex-col gap-4 rounded-md border p-4" aria-labelledby="patterns-title">
+      <h2 id="patterns-title" className="text-lg font-semibold">
+        {t("classificationSettings.patterns.title")}
+      </h2>
+      <p className="text-sm text-muted-foreground">{t("classificationSettings.patterns.intro")}</p>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="pattern-operator">
+          {t("classificationSettings.patterns.operatorName")}
+        </Label>
+        <Input
+          id="pattern-operator"
+          value={operator}
+          maxLength={200}
+          onChange={(e) => setOperator(e.target.value)}
+          className="max-w-sm"
+        />
+      </div>
+      {outcome && (
+        <Alert variant={outcome.ok ? "default" : "destructive"} role="status">
+          <AlertDescription>{outcome.text}</AlertDescription>
+        </Alert>
+      )}
+      <h3 className="font-medium">{t("classificationSettings.patterns.proposedTitle")}</h3>
+      {loaded.proposals.length === 0 ? (
+        <p className="text-sm">{t("classificationSettings.patterns.noneProposed")}</p>
+      ) : (
+        <ul
+          className="flex flex-col gap-3"
+          aria-label={t("classificationSettings.patterns.proposedTitle")}
+        >
+          {loaded.proposals.map((p) => {
+            const key = `${p.position}/${p.token}/${p.kind}`;
+            const kind = kinds[key] ?? (p.kind as PatternKind);
+            const body = { position: p.position, token: p.token, kind, operatorName: operator };
+            return (
+              <li key={key} className="flex flex-col gap-2 border-t pt-3 text-sm">
+                <p>
+                  {t("classificationSettings.patterns.proposal", {
+                    token: p.token,
+                    position: p.position + 1,
+                    kind: kindLabel(p.kind),
+                    corrections: p.corrections,
+                    agreeing: p.agreeing,
+                    disagreeing: p.disagreeing,
+                  })}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Label htmlFor={`kind-${key}`}>{t("classificationSettings.patterns.kind")}</Label>
+                  <select
+                    id={`kind-${key}`}
+                    className="h-9 rounded-md border bg-background px-2"
+                    value={kind}
+                    onChange={(e) => setKinds({ ...kinds, [key]: e.target.value as PatternKind })}
+                  >
+                    {PATTERN_KINDS.map((k) => (
+                      <option key={k} value={k}>
+                        {kindLabel(k)}
+                      </option>
+                    ))}
+                  </select>
+                  <Button
+                    size="sm"
+                    disabled={pending || !hydrated}
+                    onClick={() => run(() => validate({ data: body }))}
+                  >
+                    {t("classificationSettings.patterns.validate")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={pending || !hydrated}
+                    onClick={() =>
+                      run(() => refuse({ data: { ...body, kind: p.kind as PatternKind } }))
+                    }
+                  >
+                    {t("classificationSettings.patterns.refuse")}
+                  </Button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <h3 className="font-medium">{t("classificationSettings.patterns.inForceTitle")}</h3>
+      {inForce.length === 0 ? (
+        <p className="text-sm">{t("classificationSettings.patterns.noneInForce")}</p>
+      ) : (
+        <ul
+          className="flex flex-col gap-2"
+          aria-label={t("classificationSettings.patterns.inForceTitle")}
+        >
+          {inForce.map((p) => (
+            <li key={p.id} className="flex flex-wrap items-center gap-2 border-t pt-2 text-sm">
+              <span>
+                {t("classificationSettings.patterns.inForce", {
+                  token: p.token,
+                  position: p.position + 1,
+                  kind: kindLabel(p.kind),
+                  name: p.operatorName,
+                  date: date.format(new Date(p.createdAt)),
+                })}
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={pending || !hydrated}
+                onClick={() =>
+                  run(() => withdraw({ data: { patternId: p.id, operatorName: operator } }))
+                }
+              >
+                {t("classificationSettings.patterns.withdraw")}
+              </Button>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );

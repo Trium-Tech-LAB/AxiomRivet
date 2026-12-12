@@ -13,6 +13,7 @@ import {
   validDate,
   type WorkPackageRef,
 } from "./classify";
+import { matchPattern, type NamingPattern } from "./patterns";
 import { buildClassifyPrompt, CLASSIFY_PROMPT_VERSION, type ClassifyExample } from "./prompt";
 import { type Reading, readSample } from "./sample.server";
 
@@ -39,9 +40,23 @@ type Staged = {
   byteSize: number;
   reading: Reading;
   proposal: Proposal;
-  origin: "rule" | "model" | null;
+  origin: "rule" | "pattern" | "model" | null;
   model: string | null;
+  patternId: string | null;
 };
+
+/** The deployment's naming patterns (R133), in force or withdrawn, in the order they apply. */
+export async function patternsOf(supabase: Client): Promise<NamingPattern[]> {
+  const { data, error } = await supabase.rpc("classification_patterns");
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((p) => ({
+    id: p.id,
+    position: p.position,
+    token: p.token,
+    kind: p.kind,
+    inForce: p.in_force,
+  }));
+}
 
 /** Confirmed pieces closest to a file, among those the person reads (R132). */
 export type ExampleSource = (name: string, text: string) => Promise<ClassifyExample[]>;
@@ -153,6 +168,7 @@ export async function classifyForStaging(
   workPackages: WorkPackageRef[],
   files: StageItem[],
   examples: ExampleSource | null = null,
+  patterns: NamingPattern[] = [],
 ) {
   const staged: Staged[] = [];
   for (const file of files) {
@@ -163,6 +179,12 @@ export async function classifyForStaging(
     // A standard goes to the references screen; its words never reach the model (R17).
     if (proposal.kind === null && !reading.error && looksLikeStandard(file.path, reading.text))
       reading = { error: "referenceText", text: "", sheets: null };
+    // R133: after the built-in rules, a pattern the administrator validated, on the name alone.
+    const pattern =
+      proposal.kind === null && reading.error !== "referenceText"
+        ? matchPattern(file.path, patterns)
+        : null;
+    if (pattern) proposal.kind = pattern.kind as Proposal["kind"];
     staged.push({
       path: file.path,
       bytes: file.bytes,
@@ -170,8 +192,9 @@ export async function classifyForStaging(
       byteSize: file.byteSize ?? file.bytes.length,
       reading,
       proposal,
-      origin: proposal.kind ? "rule" : null,
+      origin: pattern ? "pattern" : proposal.kind ? "rule" : null,
       model: null,
+      patternId: pattern?.id ?? null,
     });
   }
   if (model) await proposeWithModel(model, staged, workPackages, examples);
@@ -192,6 +215,7 @@ export async function classifyForStaging(
     model: s.model,
     prompt_version: s.origin === "model" ? CLASSIFY_PROMPT_VERSION : null,
     sheets: s.reading.sheets,
+    pattern_id: s.patternId,
   }));
   // The bytes wait under the import's own path; an object already there has the same content.
   // A file that came without its bytes (refused, too large, not received) keeps none.
@@ -232,6 +256,7 @@ export async function stageIntakeFiles(
     await workPackagesOf(supabase, projectId),
     files,
     examplesOf(supabase),
+    await patternsOf(supabase),
   );
   const batchId = randomUUID();
   const { error } = await supabase.rpc("stage_intake", {

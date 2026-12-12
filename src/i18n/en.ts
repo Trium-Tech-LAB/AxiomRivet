@@ -2734,6 +2734,7 @@ export const en = {
     },
   },
   intake: {
+    patternOrigin: "Proposed by the naming pattern {token} (word {position} of the name)",
     files: "Files or .zip",
     folder: "Folder",
     reading: "Reading\u2026",
@@ -3290,7 +3291,32 @@ export const en = {
     forbidden: "Only a deployment administrator reads the classification counts.",
     origins: {
       rule: "Built-in rule",
+      pattern: "Naming pattern",
       model: "Model",
+    },
+    patterns: {
+      title: "Naming patterns",
+      intro:
+        "When people correct the kind proposed for files whose names share a word at the same place, a pattern is proposed here. A pattern you validate applies to the next files staged, after the built-in rules and before the model, and the import screen names it as the origin of its proposal; a person still confirms every file. A pattern classifies pieces only: it is never a check. Each decision is recorded with your name in the audit trail.",
+      operatorName: "Your name, for the audit trail",
+      nameFirst: "Write your name first.",
+      saved: "Saved.",
+      errors: {
+        exists: "A pattern is already in force for this word at this place: withdraw it first.",
+        forbidden: "Only a deployment administrator decides on patterns.",
+      },
+      proposedTitle: "Proposed",
+      noneProposed:
+        "No pattern is proposed: three corrections of the same word at the same place to the same kind are needed.",
+      proposal:
+        "Word {token} in position {position} of the name: {kind}. Corrected {corrections} times to this kind; of the files with this word there that people confirmed, {agreeing} are this kind and {disagreeing} another.",
+      kind: "Kind",
+      validate: "Validate",
+      refuse: "Refuse",
+      inForceTitle: "In force",
+      noneInForce: "No pattern is in force.",
+      inForce: "Word {token} in position {position}: {kind}. Validated by {name} on {date}.",
+      withdraw: "Withdraw",
     },
     agreement: {
       title: "Proposals and confirmations",

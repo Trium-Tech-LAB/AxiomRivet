@@ -6,7 +6,8 @@ import { openDropOf } from "../upload/batch.server";
 import type { BatchReport } from "../upload/limits";
 import { featureIndicative, validatedFeatures } from "../validation/features";
 import { type ConfirmInput, confirmIntake } from "./confirm.server";
-import { INTAKE_TTL_HOURS, type SheetRows } from "./stage.server";
+import type { NamingPattern } from "./patterns";
+import { INTAKE_TTL_HOURS, patternsOf, type SheetRows } from "./stage.server";
 
 /** The latest drop of the project still open to confirmation, with each file's proposal. */
 export const getIntake = createServerFn({ method: "GET" })
@@ -72,7 +73,7 @@ export const getIntake = createServerFn({ method: "GET" })
       const rows = await supabase
         .from("intake_file")
         .select(
-          "id, path, file_name, sha256, read_error, kind, kind_label, work_package_ids, piece_index, dated_on, origin, prompt_version, sheets, created_at",
+          "id, path, file_name, sha256, read_error, kind, kind_label, work_package_ids, piece_index, dated_on, origin, prompt_version, sheets, created_at, pattern_id",
         )
         .eq("batch_id", latest.data.batch_id)
         .order("ordinal")
@@ -93,6 +94,10 @@ export const getIntake = createServerFn({ method: "GET" })
       for (const d of documents.data ?? []) importedAt.set(d.sha256, d.imported_at);
     }
     const validated = await validatedFeatures(supabase);
+    // R133: the naming pattern a proposal came from, named on its row.
+    const patterns = list.some((r) => r.pattern_id)
+      ? new Map((await patternsOf(supabase)).map((p) => [p.id, p]))
+      : new Map<string, NamingPattern>();
     return {
       openDrop,
       upload,
@@ -112,6 +117,10 @@ export const getIntake = createServerFn({ method: "GET" })
             index: r.piece_index,
             datedOn: r.dated_on,
             origin: r.origin,
+            pattern: (() => {
+              const p = r.pattern_id ? patterns.get(r.pattern_id) : undefined;
+              return p ? { token: p.token, position: p.position } : null;
+            })(),
             indicative:
               r.origin === "model" &&
               featureIndicative(validated, "piece_classification", r.prompt_version),
@@ -144,6 +153,7 @@ type IntakeRow = Pick<
   | "prompt_version"
   | "sheets"
   | "created_at"
+  | "pattern_id"
 >;
 
 export const confirmIntakeFn = createServerFn({ method: "POST" })

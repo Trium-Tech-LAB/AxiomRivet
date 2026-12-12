@@ -681,6 +681,8 @@ export const ARCHIVED: Record<string, readonly string[]> = {
     "prompt_version",
     "created_by",
     "created_at",
+    // R133: the naming pattern a proposal came from (the patterns are the deployment's).
+    "pattern_id",
   ],
   interface_citation: [
     "id",
@@ -1884,6 +1886,10 @@ export const LEFT_OUT: Record<string, LeftOutReason> = {
   upgrade_outcome: "deployment",
   // R125-R129: how files travelled before they were staged (the staged rows are archived as
   // `intake_file`), and the deployment's limits and switch of uploads.
+  // R133: the deployment's naming patterns and the decisions on them.
+  classification_pattern: "deployment",
+  classification_pattern_refusal: "deployment",
+  classification_pattern_withdrawal: "deployment",
   upload_batch: "stagedPreview",
   upload_batch_end: "stagedPreview",
   upload_batch_purge: "stagedPreview",

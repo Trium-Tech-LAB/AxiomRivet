@@ -47,6 +47,10 @@ const UPLOAD: Allowlist = {
     "may_import",
     "upload_batch_open",
     "upload_person_limits",
+    // The classification of a slice: confirmed examples among what the person reads (R132) and
+    // the deployment's naming patterns (R133).
+    "classification_examples",
+    "classification_patterns",
   ]),
 };
 

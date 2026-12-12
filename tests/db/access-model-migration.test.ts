@@ -322,7 +322,8 @@ describe("the catalog (design test 2)", () => {
         'upload_batch_of_caller', 'open_upload_batch', 'upload_part_expected',
         'record_upload_part', 'close_upload_file', 'stage_upload_slice',
         'set_upload_api_enabled', 'upload_batch_summary', 'upload_batch_open',
-        'set_upload_person_limits', 'intake_agreement'])
+        'set_upload_person_limits', 'intake_agreement', 'classification_patterns',
+        'classification_pattern_proposals', 'require_pattern_admin'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -891,6 +892,13 @@ describe("the catalog (design test 2)", () => {
         // R131: counts of the kinds proposed at intake against those confirmed, for a project's
         // member with full access, or over the deployment for its administrators.
         "intake_agreement",
+        // R133: naming patterns, read by every signed-in member (the deployment's naming, not a
+        // project's), proposed to and decided by a deployment administrator.
+        "classification_pattern_proposals",
+        "classification_patterns",
+        "refuse_classification_pattern",
+        "validate_classification_pattern",
+        "withdraw_classification_pattern",
       ],
     };
     const exposed = sql(`select p.proname from pg_proc p join pg_namespace n

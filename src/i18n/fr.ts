@@ -2775,6 +2775,7 @@ export const fr: Messages = {
     },
   },
   intake: {
+    patternOrigin: "Proposé par le motif de nommage {token} (mot {position} du nom)",
     files: "Fichiers ou .zip",
     folder: "Dossier",
     reading: "Lecture…",
@@ -3347,7 +3348,32 @@ export const fr: Messages = {
     forbidden: "Seul un administrateur du déploiement lit les nombres du classement.",
     origins: {
       rule: "Règle intégrée",
+      pattern: "Motif de nommage",
       model: "Modèle",
+    },
+    patterns: {
+      title: "Motifs de nommage",
+      intro:
+        "Quand des personnes corrigent le type proposé pour des fichiers dont les noms partagent un mot au même endroit, un motif est proposé ici. Un motif que vous validez s'applique aux prochains fichiers déposés, après les règles intégrées et avant le modèle, et l'écran d'import le nomme comme origine de sa proposition ; une personne confirme toujours chaque fichier. Un motif ne fait que classer des pièces : ce n'est jamais une vérification. Chaque décision est enregistrée à votre nom dans la piste d'audit.",
+      operatorName: "Votre nom, pour la piste d'audit",
+      nameFirst: "Écrivez d'abord votre nom.",
+      saved: "Enregistré.",
+      errors: {
+        exists: "Un motif est déjà en vigueur pour ce mot à cet endroit : retirez-le d'abord.",
+        forbidden: "Seul un administrateur du déploiement décide des motifs.",
+      },
+      proposedTitle: "Proposés",
+      noneProposed:
+        "Aucun motif n'est proposé : il faut trois corrections du même mot au même endroit vers le même type.",
+      proposal:
+        "Mot {token} en position {position} du nom : {kind}. Corrigé {corrections} fois vers ce type ; parmi les fichiers ayant ce mot à cet endroit et confirmés, {agreeing} sont de ce type et {disagreeing} d'un autre.",
+      kind: "Type",
+      validate: "Valider",
+      refuse: "Refuser",
+      inForceTitle: "En vigueur",
+      noneInForce: "Aucun motif n'est en vigueur.",
+      inForce: "Mot {token} en position {position} : {kind}. Validé par {name} le {date}.",
+      withdraw: "Retirer",
     },
     agreement: {
       title: "Propositions et confirmations",

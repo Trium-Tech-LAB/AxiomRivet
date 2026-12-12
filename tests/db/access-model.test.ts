@@ -412,6 +412,10 @@ function do1Expected(): Record<string, string[]> {
     "totp_code_use",
     // R125-R126: upload batches, read only by the person who opened them; an external account
     // stages no contract piece (upload.test.ts).
+    // R133: naming patterns of the deployment, read and decided through functions only.
+    "classification_pattern",
+    "classification_pattern_refusal",
+    "classification_pattern_withdrawal",
     "upload_batch",
     "upload_batch_end",
     "upload_batch_purge",
