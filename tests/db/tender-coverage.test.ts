@@ -249,8 +249,11 @@ describe("the planted gaps", () => {
     const planted = COVERAGE.amounts.map((a) => a.replace(" ", "[[:space:]]?")).join("|");
     for (const table of ["tender_finding", "tender_finding_source", "tender_reading"])
       expect(
+        // Ids, digests and timestamps hold random digits: a planted run may appear in them by
+        // chance, so they are taken out before the search.
         count(`public.${table} x where x.project_id = '${t.projectId}'
-          and to_jsonb(x)::text ~ '(${planted})'`),
+          and regexp_replace(regexp_replace(to_jsonb(x)::text, '[0-9a-f-]{32,}', '', 'gi'),
+            '[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9:.+-]+', '', 'g') ~ '(${planted})'`),
       ).toBe(0);
     const out = JSON.stringify(again) + lines.join("\n");
     for (const amount of COVERAGE.amounts) expect(withoutIds(out)).not.toContain(amount);
