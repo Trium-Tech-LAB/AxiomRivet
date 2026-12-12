@@ -65,6 +65,8 @@ async function check(): Promise<number> {
   const rejects = contradictionRejects();
   console.log(`AxiomRivet retrieval bench: check of the contradiction set, author ${AUTHOR}`);
   if (rejects.length === 0) {
+    // An import with the deployment's questions on would start writing them with its model.
+    assertQuestionsSwitchOff();
     // Each passage in exactly one fragment once imported; the setup throws otherwise.
     try {
       await setupContradictionProject();

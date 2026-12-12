@@ -382,10 +382,10 @@ of a quoted article count toward their piece. The search without the arm is unch
 the R43 bench before this section was written, so C12 and S11 are not evidence for it: every
 config with reverse questions gives scripted F1 63/63, F3 12/12, F7 12/12 (hostile reader: 0
 gates in the four). On the gap set's search layer
-(assistant column, against `docs/MEASUREMENT-v3.md`) it costs one to three items: reverse
+(assistant column, against `docs/MEASUREMENT-v3.md`) it costs one or two items: reverse
 questions 16/60 instead of 17, with the glossary 19 instead of 20, with reformulation 51
-instead of 53, all three 50 instead of 53; controls 20/20 and displaced victims 0/10 in every
-config, as before.
+instead of 53, all three 51 instead of 53; controls 20/20 and displaced victims 0/10 in every
+config, as before. When the cap gives up a place, the article a sent passage quotes stays sent.
 
 **The set** (`evals/retrieval/contradictions/set.ts`): a fabricated project of its own (one
 CCTP of 49 sections, one CCAP, three accepted change orders, four site meeting minutes) and 52

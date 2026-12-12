@@ -10,10 +10,10 @@
 --
 -- The fused statement now orders the passages of one piece beyond the cap (the limit less three:
 -- five of eight) after the passages of every other piece, and the passages added for a quoted
--- article count toward their piece's cap when the last places are chosen. A passage over the cap
--- still comes when no other piece has a passage to send. The search without the arm, the remark
--- candidates (search_fragments) and the search screen are unchanged. Measured in
--- evals/RETRIEVAL.md, section 11.
+-- article count toward their piece's cap when the last places are chosen, the passage they quote
+-- kept. A passage over the cap still comes when no other piece has a passage to send. The search
+-- without the arm, the remark candidates (search_fragments) and the search screen are unchanged.
+-- Measured in evals/RETRIEVAL.md, section 11.
 --
 -- The function is patched where it stands, after its fused branch only (the text without the arm
 -- holds the same last statement), each replaced text found the stated number of times.
@@ -71,16 +71,27 @@ select pg_temp.patch_fused(
   ),$n$,
   1);
 
--- The last places: the passages added for a quoted article count toward their piece's cap.
+-- The last places: the passages added for a quoted article count toward their piece's cap. The
+-- passage an added one quotes always stays; the piece gives up its other passages, last first.
 select pg_temp.patch_fused(
   $o$    from ranked r cross join lim
     where r.rn <= lim.n - (select count(*) from extra)$o$,
   $n$    from (
       select r.*, row_number() over (
-        order by r.per_piece + (select count(*) from extra e where e.document_id = r.document_id)
-            > greatest(lim.n - 3, 1),
+        order by not r.quoted and r.unquoted_place > greatest(lim.n - 3, 1)
+            - (select count(*) from extra e where e.document_id = r.document_id)
+            - (select count(distinct e.parent) from extra e
+              where e.document_id = r.document_id),
           r.rn) as fn
-      from ranked r cross join lim
+      from (
+        select r.*, row_number() over (partition by r.document_id, r.quoted order by r.rn)
+            as unquoted_place
+        from (
+          select r.*, exists (select 1 from extra e where e.parent = r.rn) as quoted
+          from ranked r
+        ) r
+      ) r
+      cross join lim
     ) r cross join lim
     where r.fn <= lim.n - (select count(*) from extra)$n$,
   1);
