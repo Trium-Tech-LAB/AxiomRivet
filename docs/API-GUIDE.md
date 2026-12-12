@@ -150,6 +150,26 @@ for await (const remark of pages((at) => axr.listRemarks({ projectId: project.id
 Each method takes one object: the path parameters and the query at the top level, and a POST's
 JSON under `body`. An answer other than 200 throws an `ApiError` holding the status and the code.
 
+## Pushing a folder
+
+The push client [`api-client/push.ts`](../api-client/push.ts), run as `pnpm -s axiomrivet-push`
+(R128; not `axr`, the operator's command on the server), sends a folder or the files of a
+manifest through the upload endpoints. It lists the folder and leaves out the system's and
+editors' leftovers only (`.DS_Store`, `~$` lock files, `Thumbs.db`, partial downloads); it
+computes each SHA-256 itself; it shows the count and the volume and sends nothing before the
+person agrees (`--yes` for a script); it sends only the parts the server lacks, retries on a
+network error, `429` and `503`, closes each file, advances the classification and prints the
+report, received against declared, with every file that will not reach the import screen. Run
+it again after an interruption: nothing already received is sent twice.
+
+**The split with a model.** A model may write the manifest, `{"files": [{"path", "hint"}]}`: the
+files to send and, if it wishes, hints. It never writes sizes, hashes or the token; the client
+refuses a manifest that holds anything else, and any path outside the folder. The server treats
+a hint as an untrusted proposal, and the person confirms every file on the import screen. The
+token comes from `AXR_TOKEN` or the system keychain (macOS Keychain, or the Secret Service on
+Linux), never from the manifest or the command line. See
+[`examples/api/push-agent.md`](../examples/api/push-agent.md) for what to tell an agent.
+
 ## Examples
 
 Each example below has a runnable file in [`examples/api/`](../examples/api/). In the tests

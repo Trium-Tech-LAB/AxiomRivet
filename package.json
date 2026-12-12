@@ -41,7 +41,8 @@
     "digest": "tsx scripts/digest.ts",
     "api:signer": "tsx scripts/api-signer.ts",
     "mail:events": "tsx scripts/mail-events.ts",
-    "api:client": "tsx scripts/api-client.ts"
+    "api:client": "tsx scripts/api-client.ts",
+    "axiomrivet-push": "tsx api-client/push.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
