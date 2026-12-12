@@ -583,7 +583,8 @@ token): a person whose access was withdrawn, or who does not read that entry, re
 
 An HTTP API under `/api/v1` (R119 to R124) lets a person's own program read what that person
 reads on the screens and ask for the same analyses, for example code that an outside model
-writes in "code mode". **It is off until a deployment administrator turns it on**, on the screen
+writes in "code mode". Its description, typed client and examples are in
+[API-GUIDE.md](API-GUIDE.md). **It is off until a deployment administrator turns it on**, on the screen
 *API tokens* (`/settings/api`), under a name; while it is off every path under `/api/v1`
 answers 404.
 

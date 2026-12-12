@@ -1,0 +1,120 @@
+// R122: a typed client of the AxiomRivet API, for code a person or a model writes on the caller's
+// side. One dependency-free file over `fetch`, typed by schema.d.ts (generated from
+// openapi.json): each method is an operation of the document, named by its `operationId`.
+//
+//   const axr = axiomrivet({ baseUrl: "https://axr.example/api/v1", token: process.env.AXR_TOKEN });
+//   const hits = await axr.searchProject({ projectId, q: "débit d'air neuf" });
+//
+// The token is the person's own: what it reads goes to whatever model the calling code hands it
+// to. Keep it out of prompts and logs.
+import type { operations } from "./schema";
+
+type Op = keyof operations;
+type Params<O extends Op> = operations[O] extends { parameters: infer P } ? P : never;
+type PathOf<O extends Op> =
+  Params<O> extends { path: infer A } ? (A extends object ? A : never) : never;
+type QueryOf<O extends Op> =
+  Params<O> extends { query?: infer Q } ? (Q extends object ? Q : never) : never;
+type BodyOf<O extends Op> = operations[O] extends {
+  requestBody: { content: { "application/json": infer B } };
+}
+  ? B
+  : never;
+
+/** What one method takes: the path parameters and the query at the top level, a POST's `body`. */
+export type Input<O extends Op> = ([PathOf<O>] extends [never] ? unknown : PathOf<O>) &
+  ([QueryOf<O>] extends [never] ? unknown : Partial<QueryOf<O>>) &
+  ([BodyOf<O>] extends [never] ? unknown : { body: BodyOf<O> });
+
+/** What one method answers with 200. */
+export type Output<O extends Op> = operations[O] extends {
+  responses: { 200: { content: { "application/json": infer R } } };
+}
+  ? R
+  : never;
+
+/** An answer other than 200: the status and the API's error code, never data. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    readonly operation: string,
+  ) {
+    super(`${operation}: ${status} ${code}`);
+  }
+}
+
+/** Each operation of the document: its method and its path. */
+export const OPERATIONS = {
+  getMe: ["GET", "/me"],
+  listProjects: ["GET", "/projects"],
+  getProject: ["GET", "/projects/{projectId}"],
+  searchProject: ["GET", "/projects/{projectId}/search"],
+  getFragment: ["GET", "/projects/{projectId}/fragments/{fragmentId}"],
+  listChecks: ["GET", "/projects/{projectId}/checks"],
+  listRequirements: ["GET", "/projects/{projectId}/requirements"],
+  listRemarks: ["GET", "/projects/{projectId}/remarks"],
+  listRegister: ["GET", "/projects/{projectId}/register"],
+  getSteering: ["GET", "/projects/{projectId}/steering"],
+  askAssistant: ["POST", "/projects/{projectId}/assistant/questions"],
+  assessRemark: ["POST", "/projects/{projectId}/remarks/{remarkId}/assessment"],
+  runCheck: ["POST", "/projects/{projectId}/checks/{checkId}/run"],
+} as const satisfies Record<Op, readonly ["GET" | "POST", string]>;
+
+export type Client = { [O in Op]: (input: Input<O>) => Promise<Output<O>> };
+
+export function axiomrivet(options: {
+  /** The API's root, ending in `/api/v1`. */
+  baseUrl: string;
+  token: string;
+  fetch?: typeof fetch;
+}): Client {
+  const send = options.fetch ?? fetch;
+  const call = async (operation: Op, input: Record<string, unknown>) => {
+    const [method, pattern] = OPERATIONS[operation];
+    const rest = { ...input };
+    const path = pattern.replace(/\{(\w+)\}/g, (_, name: string) => {
+      const value = rest[name];
+      delete rest[name];
+      if (typeof value !== "string") throw new TypeError(`${operation}: ${name} is required`);
+      return encodeURIComponent(value);
+    });
+    const { body, ...query } = rest;
+    const search = new URLSearchParams();
+    for (const [key, value] of Object.entries(query))
+      if (value !== undefined && value !== null) search.set(key, String(value));
+    const url = `${options.baseUrl.replace(/\/$/, "")}${path}${search.size ? `?${search}` : ""}`;
+    const response = await send(url, {
+      method,
+      headers: {
+        authorization: `Bearer ${options.token}`,
+        ...(method === "POST" ? { "content-type": "application/json" } : {}),
+      },
+      ...(method === "POST" ? { body: JSON.stringify(body ?? {}) } : {}),
+    });
+    const answer = (await response.json().catch(() => ({}))) as { error?: string };
+    if (!response.ok) throw new ApiError(response.status, answer.error ?? "unknown", operation);
+    return answer;
+  };
+  return Object.fromEntries(
+    Object.keys(OPERATIONS).map((operation) => [
+      operation,
+      (input: Record<string, unknown> = {}) => call(operation as Op, input),
+    ]),
+  ) as unknown as Client;
+}
+
+/** Every page of a listing, `limit` items at a time (at most 100). */
+export async function* pages<T>(
+  list: (input: {
+    offset: number;
+    limit: number;
+  }) => Promise<{ items: T[]; next_offset: number | null }>,
+  limit = 100,
+): AsyncGenerator<T> {
+  for (let offset: number | null = 0; offset !== null; ) {
+    const page: { items: T[]; next_offset: number | null } = await list({ offset, limit });
+    yield* page.items;
+    offset = page.next_offset;
+  }
+}

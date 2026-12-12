@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { failureKind } from "@/lib/api/guard";
 import { ENDPOINTS, handleApi, pathProject } from "@/lib/api/router.server";
 import type { ApiSession } from "@/lib/api/signer";
@@ -25,8 +26,15 @@ const call = async (path: string, projectIds: string[] | null, handle = async ()
       db: () => projectRows as never,
     },
     [
-      { method: "GET", path: "/projects/{anyName}/things", scope: "read", allow: NONE, handle },
-      { method: "GET", path: "/things/{id}", scope: "read", allow: NONE, handle },
+      {
+        method: "GET",
+        path: "/projects/{anyName}/things",
+        scope: "read",
+        allow: NONE,
+        ...DOC,
+        handle,
+      },
+      { method: "GET", path: "/things/{id}", scope: "read", allow: NONE, ...DOC, handle },
     ],
   );
 // The router reads the project row before an endpoint runs: the stub sees every project.
@@ -37,6 +45,7 @@ const projectRows = {
     }),
   }),
 };
+const DOC = { operationId: "t", summary: "t", description: "t", response: z.unknown() };
 const NONE = { tables: new Set<string>(), rpcs: new Set<string>() };
 
 describe("the API's router", () => {
@@ -66,6 +75,7 @@ describe("the API's router", () => {
           path: "/projects/{anyName}/things",
           scope: "read",
           allow: NONE,
+          ...DOC,
           handle: async () => {
             ran = true;
             return {};
@@ -133,7 +143,16 @@ describe("the API's router", () => {
         signer: async () => session(null),
         db: () => projectRows as never,
       },
-      [{ method: "POST", path: "/things", scope: "read", allow: NONE, handle: async () => ({}) }],
+      [
+        {
+          method: "POST",
+          path: "/things",
+          scope: "read",
+          allow: NONE,
+          ...DOC,
+          handle: async () => ({}),
+        },
+      ],
     );
     expect(r.status).toBe(413);
     expect(cancelled).toBe(true);

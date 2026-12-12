@@ -22,6 +22,8 @@ const SETTING = [
   "tests/db/retrieval-bench.test.ts",
   // R119: the API's switch, the same way.
   "tests/db/api-tokens.test.ts",
+  // R122: the examples of the API guide, on the demonstration project.
+  "tests/db/api-examples.test.ts",
   "tests/db/api-read.test.ts",
   "tests/db/api-analyse.test.ts",
 ];

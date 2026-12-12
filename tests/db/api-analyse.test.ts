@@ -127,7 +127,7 @@ describe("an assessment of a remark", () => {
       token,
       {},
     );
-    expect(((await decided.json()) as { outcome: string }).outcome).toBe("skippedHuman");
+    expect(((await decided.json()) as { outcome: string }).outcome).toBe("skipped_human");
     // A design office reads remarks but never spends a call on them.
     const office = await createToken(t.do1.db, { scopes: ["read", "analyse"] });
     const refused = await post(`/projects/${t.projectId}/remarks/${remark}/assessment`, office, {});
