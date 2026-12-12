@@ -3231,6 +3231,42 @@ export const fr: Messages = {
       revokedByAdmin: "Révoqué par un administrateur",
       ended: "Terminé : l'API a été coupée, ou une action a visé le compte, après sa création",
     },
+    limits: {
+      title: "Limites",
+      intro:
+        "Au-delà d'une limite, l'API répond 429 avec le nombre de secondes à attendre. Chaque changement est enregistré à votre nom dans la piste d'audit.",
+      perMinute: "Appels par minute, par jeton",
+      perDay: "Analyses par jour, par personne",
+      perDayHelp:
+        "Questions à l'assistant, évaluations et vérifications, plus les recherches qui ont appelé le modèle, sur tous les jetons de la personne, comptées depuis minuit UTC. 0 n'en autorise aucune.",
+      save: "Enregistrer les limites",
+      saved: "Limites enregistrées.",
+    },
+    calls: {
+      intro:
+        "Les 100 derniers appels : quand, quel jeton, quelle opération, comment il s'est terminé et ce qu'il a compté. Jamais ce qui a été demandé ni répondu.",
+      mine: { title: "Mes appels", none: "Aucun appel avec vos jetons." },
+      all: { title: "Tous les appels de ce serveur", none: "Aucun appel sur ce serveur." },
+      columns: {
+        when: "Quand",
+        token: "Jeton",
+        operation: "Opération",
+        project: "Projet",
+        outcome: "Issue",
+        items: "Éléments",
+        modelCalls: "Appels au modèle",
+        duration: "Durée",
+      },
+      refused: {
+        rate: "Refusé : appels par minute",
+        daily: "Refusé : analyses du jour",
+      },
+      noEnd: "Non enregistrée",
+      unavailable:
+        "Le journal des appels n'a pas pu être lu pour l'instant. Les jetons ci-dessus sont à jour.",
+      projectId: "{id}…",
+      durationMs: "{ms} ms",
+    },
     revoke: "Révoquer",
     revokeLabel: "Révoquer le jeton {name}",
     revokeConfirm: "Révoquer le jeton {name} ? Les programmes qui l’utilisent s’arrêtent aussitôt.",
@@ -3242,6 +3278,7 @@ export const fr: Messages = {
       project: "L’un des projets n’en est pas un que vous lisez.",
       tooMany: "Vous avez trop de jetons actifs : révoquez-en un d’abord.",
       alreadyRevoked: "Ce jeton est déjà révoqué.",
+      limits: "Une limite est hors de sa plage.",
       forbidden: "Cette action n’est pas permise pour votre compte.",
       invalidCode:
         "Le code n’est pas valide. Vérifiez votre application d’authentification et réessayez.",

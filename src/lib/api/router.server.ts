@@ -6,6 +6,14 @@ import type { ModelTask } from "../model-settings/tasks";
 import { ANALYSIS_ENDPOINTS } from "./analyse.server";
 import { type Endpoint, endpoint, MAX_BODY } from "./endpoint";
 import { type Allowlist, failureKind } from "./guard";
+import {
+  type CallLog,
+  CallStartFailed,
+  CallStartRefused,
+  counted,
+  DailyModelCapReached,
+  databaseLog,
+} from "./log.server";
 import { openApiDocument } from "./openapi";
 import { badRequest, paging, parse } from "./query";
 import { READ_ENDPOINTS } from "./read.server";
@@ -31,6 +39,8 @@ export type ApiDeps = {
   db?: (session: ApiSession, token: string, sign: Signer, allow: Allowlist) => Db;
   /** The deployment's model for a task, metered against its cap (tests inject their own). */
   model?: (task: ModelTask) => Promise<ModelClient>;
+  /** R123: where calls are logged and limited (unit tests inject their own). */
+  log?: CallLog;
 };
 
 export type { ApiCall, Endpoint, TypedCall } from "./endpoint";
@@ -192,6 +202,11 @@ async function readBody(request: Request): Promise<string | null> {
   return new TextDecoder().decode(bytes);
 }
 
+/** What a call targets: an endpoint, or the API's own description (R122). */
+type Target = { endpoint: Endpoint; params: Record<string, string> } | { openapi: true };
+
+const OPENAPI = { operationId: "getOpenApi", scope: "read" as const };
+
 export async function handleApi(
   request: Request,
   deps: ApiDeps,
@@ -207,31 +222,25 @@ export async function handleApi(
   }
   if (!on) return error(404, "not_found");
   if (!deps.signer) return error(503, "unavailable");
-  // R122: the API's own description, to any live token (it holds no data).
+  let target: Target;
   if (path === "/openapi.json") {
     if (request.method !== "GET")
       return json(405, { error: "method_not_allowed" }, { allow: "GET" });
-    const token = request.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1] ?? "";
-    try {
-      if (!(await deps.signer(token))) return error(401, "unauthorized");
-    } catch {
-      return error(503, "unavailable");
-    }
-    return json(200, openApiDocument(endpoints, pkg.version));
+    target = { openapi: true };
+  } else {
+    const candidates = endpoints
+      .map((e) => ({ endpoint: e, params: match(path, e.path) }))
+      .filter((c) => c.params !== null);
+    if (candidates.length === 0) return error(404, "not_found");
+    const found = candidates.find((c) => c.endpoint.method === request.method);
+    if (!found?.params)
+      return json(
+        405,
+        { error: "method_not_allowed" },
+        { allow: [...new Set(candidates.map((c) => c.endpoint.method))].join(", ") },
+      );
+    target = { endpoint: found.endpoint, params: found.params };
   }
-  const candidates = endpoints
-    .map((e) => ({ endpoint: e, params: match(path, e.path) }))
-    .filter((c) => c.params !== null);
-  if (candidates.length === 0) return error(404, "not_found");
-  const found = candidates.find((c) => c.endpoint.method === request.method);
-  if (!found?.params)
-    return json(
-      405,
-      { error: "method_not_allowed" },
-      {
-        allow: [...new Set(candidates.map((c) => c.endpoint.method))].join(", "),
-      },
-    );
 
   const token = request.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1] ?? "";
   const sign = deps.signer;
@@ -241,8 +250,108 @@ export async function handleApi(
   } catch {
     return error(503, "unavailable");
   }
+  // No row for a call without a live token: there is no token to log it under.
   if (!session) return error(401, "unauthorized");
-  const { endpoint, params } = found;
+
+  // R123: the call starts in the log, under the token's own session, and within its limits.
+  const started = Date.now();
+  const log = deps.log ?? databaseLog;
+  const what = "openapi" in target ? OPENAPI : target.endpoint;
+  const project = pathProject(path);
+  let start: Awaited<ReturnType<CallLog["begin"]>>;
+  try {
+    start = await log.begin(session, token, sign, {
+      operation: what.operationId,
+      scope: what.scope,
+      projectId: project !== null && UUID.test(project) ? project : null,
+    });
+  } catch (failure) {
+    if (failure instanceof CallStartRefused) return error(401, "unauthorized");
+    // Fail closed: a call the log cannot record is not served.
+    if (failure instanceof CallStartFailed && failure.busy)
+      return json(503, { error: "unavailable" }, { "retry-after": "5" });
+    return error(503, "unavailable");
+  }
+  if (start.kind === "refused") {
+    const response = json(
+      429,
+      { error: start.refused === "rate" ? "rate_limited" : "daily_cap_reached" },
+      { "retry-after": String(start.retryAfter) },
+    );
+    if (start.id)
+      await log
+        .end(start.id, {
+          status: 429,
+          items: 0,
+          modelCalls: 0,
+          responseBytes: 0,
+          durationMs: Date.now() - started,
+        })
+        .catch(() => console.error("api call log: the end was not written (client)"));
+    return response;
+  }
+
+  let modelCalls = 0;
+  const resolve = deps.model ?? ((task: ModelTask) => resolveModel(task));
+  const model = async (task: ModelTask) => {
+    // Past the person's daily cap a read makes no model call (a search runs without variants);
+    // an analysis past it was refused above.
+    if (!start.modelAllowed && what.scope === "read") throw new DailyModelCapReached();
+    const id = start.id;
+    return counted(await resolve(task), async () => {
+      // A read's model call is recorded within the person's day before it is made; an analysis
+      // was counted at its start.
+      if (what.scope === "read" && !(await log.spend(id))) throw new DailyModelCapReached();
+      modelCalls++;
+    });
+  };
+  let response: Response;
+  try {
+    response =
+      "openapi" in target
+        ? json(200, openApiDocument(endpoints, pkg.version))
+        : await serve(request, url, path, deps, session, token, target, model);
+  } catch {
+    // A body the caller stopped sending, or a defect: the call still ends in the log.
+    response = error(500, "internal");
+  }
+  const text = await response.clone().text();
+  let items = 0;
+  if (response.status === 200) {
+    try {
+      const answer = JSON.parse(text) as { items?: unknown };
+      items = Array.isArray(answer.items) ? answer.items.length : 1;
+    } catch {
+      items = 1;
+    }
+  }
+  try {
+    await log.end(start.id, {
+      status: response.status,
+      items,
+      modelCalls,
+      responseBytes: new TextEncoder().encode(text).length,
+      durationMs: Date.now() - started,
+    });
+  } catch {
+    // The work is done: the answer stands even when its end cannot be written.
+    console.error("api call log: the end was not written (client)");
+  }
+  return response;
+}
+
+async function serve(
+  request: Request,
+  url: URL,
+  path: string,
+  deps: ApiDeps,
+  session: ApiSession,
+  token: string,
+  target: { endpoint: Endpoint; params: Record<string, string> },
+  model: (task: ModelTask) => Promise<ModelClient>,
+): Promise<Response> {
+  const sign = deps.signer as Signer;
+  const { endpoint, params } = target;
   if (!session.scopes.includes(endpoint.scope)) return error(403, "forbidden");
   const project = pathProject(path);
   if (project !== null && !reachesProject(session, project)) return error(403, "forbidden");
@@ -277,22 +386,15 @@ export async function handleApi(
     const { q, b } = inputs(endpoint, url.searchParams, body);
     return json(
       200,
-      await endpoint.handle({
-        session,
-        db,
-        params,
-        query: url.searchParams,
-        body,
-        q,
-        b,
-        model: deps.model ?? ((task) => resolveModel(task)),
-      }),
+      await endpoint.handle({ session, db, params, query: url.searchParams, body, q, b, model }),
     );
   } catch (failure) {
     // A database refusal (a token revoked within its minute, a policy) reads as forbidden; nothing
     // of the request, the token or the data is echoed.
     // R121: the deployment's model cap (shared by the screens and the API) or no model configured.
     if (failure instanceof CallCapError) return error(429, "model_cap_reached");
+    // R123: an endpoint that needs the model past the person's day.
+    if (failure instanceof DailyModelCapReached) return error(429, "daily_cap_reached");
     if (failure instanceof NoProviderError) return error(503, "no_model");
     const kind = failureKind(failure);
     // A token revoked or expired while the call ran: the same answer as a dead token.

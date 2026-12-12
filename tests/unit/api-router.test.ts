@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { failureKind } from "@/lib/api/guard";
+import { type CallLog, CallStartFailed, CallStartRefused } from "@/lib/api/log.server";
 import { ENDPOINTS, handleApi, pathProject } from "@/lib/api/router.server";
 import type { ApiSession } from "@/lib/api/signer";
 
 const P1 = "11111111-1111-4111-8111-111111111111";
 const P2 = "22222222-2222-4222-8222-222222222222";
+
+/** No database behind these tests: every call is admitted and its end goes nowhere. */
+const log: CallLog = {
+  begin: async () => ({ kind: "admitted", id: "call", modelAllowed: true }),
+  spend: async () => true,
+  end: async () => {},
+};
 
 const session = (projectIds: string[] | null): ApiSession => ({
   jwt: "eyJ.never-shown",
@@ -22,6 +30,7 @@ const call = async (path: string, projectIds: string[] | null, handle = async ()
     new Request(`http://app/api/v1${path}`, { headers: { authorization: "Bearer x" } }),
     {
       enabled: async () => true,
+      log,
       signer: async () => session(projectIds),
       db: () => projectRows as never,
     },
@@ -68,7 +77,12 @@ describe("the API's router", () => {
       new Request(`http://app/api/v1/projects/${P1}/things`, {
         headers: { authorization: "Bearer x" },
       }),
-      { enabled: async () => true, signer: async () => session(null), db: () => none as never },
+      {
+        enabled: async () => true,
+        log,
+        signer: async () => session(null),
+        db: () => none as never,
+      },
       [
         {
           method: "GET",
@@ -140,6 +154,7 @@ describe("the API's router", () => {
       } as RequestInit),
       {
         enabled: async () => true,
+        log,
         signer: async () => session(null),
         db: () => projectRows as never,
       },
@@ -162,5 +177,117 @@ describe("the API's router", () => {
   it("never returns the session's JWT", async () => {
     const r = await call(`/things/${P1}`, null, async () => ({ ok: true }));
     expect(await r.text()).not.toContain("eyJ");
+  });
+});
+
+describe("the call log (R123)", () => {
+  const through = async (begin: CallLog["begin"]) => {
+    let ran = false;
+    const ends: number[] = [];
+    const r = await handleApi(
+      new Request("http://app/api/v1/things", { headers: { authorization: "Bearer x" } }),
+      {
+        enabled: async () => true,
+        log: {
+          begin,
+          spend: async () => true,
+          end: async (_id, outcome) => void ends.push(outcome.status),
+        },
+        signer: async () => session(null),
+        db: () => projectRows as never,
+      },
+      [
+        {
+          method: "GET",
+          path: "/things",
+          scope: "read",
+          allow: NONE,
+          ...DOC,
+          handle: async () => {
+            ran = true;
+            return { items: [1, 2] };
+          },
+        },
+      ],
+    );
+    return { r, ran, ends };
+  };
+
+  it("serves no call the log cannot record", async () => {
+    const failed = await through(async () => {
+      throw new Error("down");
+    });
+    expect([failed.r.status, failed.ran]).toEqual([503, false]);
+    const busy = await through(async () => {
+      throw new CallStartFailed(true);
+    });
+    expect([busy.r.status, busy.r.headers.get("retry-after"), busy.ran]).toEqual([503, "5", false]);
+    const dead = await through(async () => {
+      throw new CallStartRefused();
+    });
+    expect([dead.r.status, dead.ran]).toEqual([401, false]);
+  });
+
+  it("answers a refusal 429 with Retry-After, and writes its end", async () => {
+    const refused = await through(async () => ({
+      kind: "refused",
+      id: "call",
+      refused: "rate",
+      retryAfter: 17,
+    }));
+    expect([refused.r.status, refused.r.headers.get("retry-after"), refused.ran]).toEqual([
+      429,
+      "17",
+      false,
+    ]);
+    expect(await refused.r.json()).toEqual({ error: "rate_limited" });
+    expect(refused.ends).toEqual([429]);
+    const served = await through(async () => ({ kind: "admitted", id: "c", modelAllowed: true }));
+    expect([served.r.status, served.ran, served.ends]).toEqual([200, true, [200]]);
+  });
+
+  it("stops a read's model call the log cannot record, and keeps an answer whose end fails", async () => {
+    const begin: CallLog["begin"] = async () => ({ kind: "admitted", id: "c", modelAllowed: true });
+    let called = 0;
+    const model = { model: "m", ping: async () => void called++ };
+    const answers: unknown[] = [];
+    for (const spend of [false, true]) {
+      const r = await handleApi(
+        new Request("http://app/api/v1/things", { headers: { authorization: "Bearer x" } }),
+        {
+          enabled: async () => true,
+          log: {
+            begin,
+            spend: async () => spend,
+            end: async () => {
+              throw new Error("down");
+            },
+          },
+          signer: async () => session(null),
+          db: () => projectRows as never,
+          model: async () => model as never,
+        },
+        [
+          {
+            method: "GET",
+            path: "/things",
+            scope: "read",
+            allow: NONE,
+            ...DOC,
+            handle: async (c) => {
+              const m = (await c.model("reformulation")) as unknown as typeof model;
+              await m.ping();
+              return { ok: true };
+            },
+          },
+        ],
+      );
+      answers.push([r.status, await r.json()]);
+    }
+    expect(answers).toEqual([
+      [429, { error: "daily_cap_reached" }],
+      [200, { ok: true }],
+    ]);
+    expect(called).toBe(1);
   });
 });
