@@ -24,8 +24,9 @@ specification and a flag on requests that fall outside the contract. A human val
   update button for the server's administrator alone, and the bug reports an administrator
   reviewed and chose to send. Version 1.11, reverse questions in AxiomRivet's own search and then
   an API for an outside model in code mode (steps R115 to R124, section "Reverse questions and
-  the code-mode API" of ROADMAP.md), is approved too (2026-12-11). Nothing else beyond 1.9 is
-  approved.
+  the code-mode API" of ROADMAP.md), is approved too (2026-12-11), and so is version 1.12, bulk
+  upload through the screen and then the API, with learning to classify better (steps R125 to
+  R136, section "Bulk upload through the screen and the API" of ROADMAP.md, 2026-12-12). Nothing else beyond 1.9 is approved.
 - Earlier plans: [docs/PLAN.md](docs/PLAN.md) (v0) and [docs/PLAN-v1.md](docs/PLAN-v1.md) (v1) are delivered and
   measured in [docs/MEASUREMENT-v0.md](docs/MEASUREMENT-v0.md) and
   [docs/MEASUREMENT-v1.md](docs/MEASUREMENT-v1.md); steps 20 to 27 of v2 are delivered on fabricated
@@ -181,6 +182,27 @@ person's client: invariant 3 holds for AxiomRivet's own model, and the outside m
 a validated status, a decision or a sending. AxiomRivet runs no code an outside model writes, and
 the API exposes no tender file.
 
+Version 1.12 adds exactly steps R125 to R136 of `docs/ROADMAP.md` (maintainer, 2026-12-12), the
+screen first: the import screen uploads file by file, in parts, under the proxy's request limits
+(R125); upload batches on the server, with a manifest, a hash checked on every file, 72 hours of
+staging and every gap between declared and received files listed (R126); an `upload` token
+scope behind its own switch, off by default, that only stages files a person then confirms on
+the screen, never into the contract baseline directly, a design office token staging only its
+own deliverables (R127); a push client for the user's computer, named apart from `axr`, that
+moves the bytes while a model on that computer may only write the list of files and hints the
+server treats as untrusted proposals (R128); upload limits and a log without file names (R129);
+and the M-upload measurement (R130). The server keeps classifying; the API takes no archive and
+no tender piece; nothing watches or syncs a folder. It then learns to classify better without
+retraining any model (maintainer, 2026-12-12): the agreement between proposals and confirmations
+measured as counts (R131), confirmed examples of the same deployment, from projects the person
+reads, in the classification prompt (R132), naming patterns proposed from corrections that apply
+only once an administrator validated them and never act as check rules (R133), the labels of
+`other` grouped and unclassified files proposed again for a person to confirm (R134), the
+M-classification measurement (R135), and an anonymised report, off by default, that an
+administrator reviews and chooses to send to the project's site, holding only counts and words of
+a public trade vocabulary (R136). A pattern reaches other deployments only through an ordinary
+pull request and a release.
+
 Rules for building them:
 
 - **Never fake a gate.** A practitioner's validation, a user test, a real-data measurement or a
@@ -288,7 +310,8 @@ Reference stack of the maintainer's `stack-greenfield` skill, with three deliber
   `corpus/` it is ignored by git: no text of a standard, no excerpt and no paraphrase ever
   enters the repository, its fixtures, its documentation, a commit message or an issue. Fixtures
   are invented texts under invented references (`FAB-STD-...`).
-- No telemetry or analytics in v0.
+- No telemetry or analytics in v0. Bug reports and the classification report of R136 are not
+  telemetry: each leaves only after an administrator reviewed it and chose to send it.
 
 ## Model split
 
