@@ -597,8 +597,10 @@ answers 404.
   second factor (or signing in, where the second factor is off): a name, scope `read` or also
   `analyse`, every project they read or a list of projects, at most 90 days. The token is shown
   once; the server keeps only its SHA-256. Its owner or a deployment administrator revokes it;
-  a disabled account or a reset second factor ends every token created before. A token never
-  creates, lists or revokes tokens.
+  a disabled account or a reset second factor ends every token created before, and so does
+  turning the API off: turning it on again revives none, so the switch is also the way to end
+  every token at once after a leak. A person changing their own password does not end their
+  tokens: they revoke them on the same screen. A token never creates, lists or revokes tokens.
 - **What a token reaches.** Exactly what its person reads, decided row by row by the same
   row-level security as the screens, further limited to its projects and to the endpoints of
   its scope. It never reads the tender file, even for the owner. The outside program never
@@ -607,8 +609,8 @@ answers 404.
   container, `api-signer`, does. The application sends it a caller's token on the internal
   network with a key the two share (`AXR_API_SIGNER_KEY` in `/etc/axiomrivet/stack.env`, added
   by `axr up` on an older server); the signer asks the database whether the token is live and
-  signs a session of one minute for its person. Revoking a token or turning the API off stops a
-  session within that minute. Without the signer (key missing), calls answer 503.
+  signs a session of one minute for its person. Revoking a token or turning the API off stops
+  a session already signed at its next request to the database. Without the signer (key missing), calls answer 503.
 
 ### Presentation video
 

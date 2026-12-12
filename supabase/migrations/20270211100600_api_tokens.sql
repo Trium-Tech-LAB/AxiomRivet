@@ -13,7 +13,8 @@
 -- the screens. Such a session:
 --   - never reads the tender file (`account_reads_tender` is false for it): the API exposes none;
 --   - stops at once when the token is revoked, expires or the API is turned off
---     (`require_aal2`, which every policy and every definer function already calls);
+--     (`require_aal2`, which every policy and every definer function already calls); turning the
+--     API off ends every token for good, so the switch is also a kill switch after a leak;
 --   - cannot create, list or revoke tokens, nor switch the API.
 --
 -- Error codes: 42501 refusal; AR245 the API is off; AR246 no recent sign-in; AR247 a project the
@@ -88,6 +89,8 @@ language sql immutable set search_path = '' as $$
     and array_position(p_scopes, null) is null
     and cardinality(p_scopes) = (select count(distinct s) from unnest(p_scopes) s);
 $$;
+revoke execute on function public.api_scopes_valid(public.api_scope[])
+  from public, anon, authenticated, service_role;
 
 -- Insert-only (invariant 6): a token is revoked by a row of its own. `hash` is the SHA-256 of the
 -- whole token text; `prefix` its first characters after `axr_`, shown in lists so a person can
@@ -143,7 +146,8 @@ end;
 $$;
 
 /**
- * Whether one token opens a session now: the API on, the token neither revoked nor expired, its
+ * Whether one token opens a session now: the API on and not turned off since the token was
+ * created, the token neither revoked nor expired, its
  * person neither removed nor banned, no action on their account since the token was created
  * (a disabled account or a reset second factor kills it), and, while the deployment requires a
  * second factor, a token created at that level by a person who still holds a verified factor.
@@ -158,6 +162,9 @@ begin
     join auth.users u on u.id = t.user_id
     where t.id = p_token_id
       and now() < t.expires_at
+      -- Turning the API off ends every token for good: turning it on again revives none.
+      and not exists (
+        select 1 from public.api_setting s where not s.enabled and s.created_at >= t.created_at)
       and not exists (select 1 from public.api_token_revocation r where r.token_id = t.id)
       and u.deleted_at is null
       and (u.banned_until is null or u.banned_until <= now())

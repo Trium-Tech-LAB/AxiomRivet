@@ -239,7 +239,8 @@ services:
   api-signer:
     image: axiomrivet-app:${AXR_REVISION:?}
     command: ["pnpm", "-s", "api:signer"]
-    restart: unless-stopped
+    # Exits 0 while it is off: not restarted then, restarted if it fails.
+    restart: on-failure
     networks: [api]
     depends_on:
       gateway:

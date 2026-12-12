@@ -12,7 +12,28 @@ export type Allowlist = {
   rpcs: ReadonlySet<string>;
 };
 
-export class ApiRefused extends Error {}
+export class ApiRefused extends Error {
+  override name = "ApiRefused";
+}
+
+/** A call that outlived its session's minute when the token was no longer live. */
+export class ApiSessionEnded extends Error {
+  override name = "ApiSessionEnded";
+}
+
+/**
+ * The kind of a failure raised inside the session's fetch. postgrest-js turns a thrown fetch into
+ * an `{ error }` whose message starts with the thrown error's name, so the name is what survives.
+ */
+export function failureKind(failure: unknown): "refused" | "ended" | null {
+  if (failure instanceof ApiRefused) return "refused";
+  if (failure instanceof ApiSessionEnded) return "ended";
+  const message = (failure as { message?: unknown } | null)?.message;
+  if (typeof message !== "string") return null;
+  if (message.startsWith("ApiRefused:")) return "refused";
+  if (message.startsWith("ApiSessionEnded:")) return "ended";
+  return null;
+}
 
 /** A fetch for the session's Supabase client that refuses anything off the list before it leaves. */
 export function guardedFetch(restBase: string, allow: Allowlist, base: typeof fetch = fetch) {

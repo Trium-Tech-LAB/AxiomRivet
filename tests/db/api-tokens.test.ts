@@ -185,7 +185,10 @@ describe("the API", () => {
     const made = await createToken(owner.db);
     const me = await call("/me", made.token);
     expect(me.status).toBe(200);
-    expect(await me.json()).toMatchObject({ token: { id: made.id, scopes: ["read"] } });
+    const body = await me.text();
+    // The session's JWT never leaves the server (no response carries one).
+    expect(body).not.toContain("eyJ");
+    expect(JSON.parse(body)).toMatchObject({ token: { id: made.id, scopes: ["read"] } });
     for (const token of [null, "axr_nothing", `axr_${"A".repeat(43)}`, made.token.slice(0, -1)]) {
       const r = await call("/me", token);
       expect(r.status).toBe(401);
@@ -259,7 +262,7 @@ describe("the API", () => {
     expect((await analyse).status).toBe(403);
   });
 
-  it("answers 404 on every path while the switch is off, and stops live sessions", async () => {
+  it("answers 404 on every path while the switch is off, and ends every token for good", async () => {
     const made = await createToken(owner.db);
     const session = await signer(made.token);
     if (!session) throw new Error("no session");
@@ -280,6 +283,9 @@ describe("the API", () => {
     } finally {
       await setApi(true);
     }
+    // Turning the API on again revives no token created before it was turned off.
+    expect((await call("/me", made.token)).status).toBe(401);
+    expect((await call("/me", (await createToken(owner.db)).token)).status).toBe(200);
   });
 });
 

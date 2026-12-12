@@ -1,4 +1,4 @@
-import { type Allowlist, ApiRefused } from "./guard";
+import { type Allowlist, failureKind } from "./guard";
 import { type Db, type Signer, sessionDb } from "./session.server";
 import type { ApiScope, ApiSession } from "./signer";
 
@@ -7,7 +7,8 @@ import type { ApiScope, ApiSession } from "./signer";
  * path, `OPTIONS` included, answers 404 as if it did not exist. A call carries a person's token
  * (`Authorization: Bearer axr_...`); a token that opens no session gets one generic 401, a live
  * token outside its scope or its projects a 403. Every project-scoped endpoint stands under
- * `/api/v1/projects/{projectId}/`, checked once here against the token's projects.
+ * `/api/v1/projects/{id}/`: the segment after `projects` is checked here against the token's
+ * projects, whatever the endpoint names its parameter, so no endpoint can forget it.
  */
 
 export type ApiDeps = {
@@ -103,6 +104,14 @@ export const ENDPOINTS: Endpoint[] = [
   },
 ];
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** The project a path stands under (`/projects/{id}/...`), or null. */
+export function pathProject(path: string): string | null {
+  const [first, second] = path.split("/").filter(Boolean);
+  return first === "projects" && second !== undefined ? second : null;
+}
+
 function match(path: string, pattern: string): Record<string, string> | null {
   const got = path.split("/").filter(Boolean);
   const want = pattern.split("/").filter(Boolean);
@@ -111,7 +120,7 @@ function match(path: string, pattern: string): Record<string, string> | null {
   for (const [i, part] of want.entries()) {
     const value = got[i] ?? "";
     if (part.startsWith("{")) {
-      if (!/^[0-9a-f-]{36}$/.test(value)) return null;
+      if (!UUID.test(value)) return null;
       params[part.slice(1, -1)] = value;
     } else if (part !== value) return null;
   }
@@ -158,15 +167,19 @@ export async function handleApi(
   if (!session) return error(401, "unauthorized");
   const { endpoint, params } = found;
   if (!session.scopes.includes(endpoint.scope)) return error(403, "forbidden");
-  if (params.projectId !== undefined && !reachesProject(session, params.projectId))
-    return error(403, "forbidden");
+  const project = pathProject(path);
+  if (project !== null && !reachesProject(session, project)) return error(403, "forbidden");
   const db = (deps.db ?? sessionDb)(session, token, sign, endpoint.allow);
   try {
     return json(200, await endpoint.handle({ session, db, params, query: url.searchParams }));
   } catch (failure) {
     // A database refusal (a token revoked within its minute, a policy) reads as forbidden; nothing
     // of the request, the token or the data is echoed.
-    if (failure instanceof ApiRefused) return error(500, "internal");
+    const kind = failureKind(failure);
+    // A token revoked or expired while the call ran: the same answer as a dead token.
+    if (kind === "ended") return error(401, "unauthorized");
+    // The guard refused a request the endpoint itself built: a defect, never the caller's input.
+    if (kind === "refused") return error(500, "internal");
     const code = (failure as { code?: string }).code;
     // A project the person does not read answers as one that does not exist.
     if (code === "not_found") return error(404, "not_found");

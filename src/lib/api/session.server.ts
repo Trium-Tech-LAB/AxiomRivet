@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
 import { supabasePublishableKey, supabaseUrl } from "../supabase-config";
-import { type Allowlist, guardedFetch } from "./guard";
+import { type Allowlist, ApiSessionEnded, guardedFetch } from "./guard";
 import { API_TOKEN_PATTERN, type ApiSession } from "./signer";
 
 export type Db = SupabaseClient<Database>;
@@ -48,7 +48,7 @@ export function sessionDb(session: ApiSession, token: string, sign: Signer, allo
     accessToken: async () => {
       if (current.sessionExpiresAt - Date.now() < 5_000) {
         const next = await sign(token);
-        if (!next) throw new Error("the API token is no longer live");
+        if (!next) throw new ApiSessionEnded("the API token is no longer live");
         current = next;
       }
       return current.jwt;
