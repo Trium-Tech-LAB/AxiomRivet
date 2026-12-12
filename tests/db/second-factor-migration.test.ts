@@ -242,6 +242,9 @@ describe("deny by default", () => {
       // and the liveness of an API session's token, which require_aal2 itself calls.
       "api_enabled",
       "api_session_live",
+      // R120: whether an API session's token reaches a project, a boolean every policy of a
+      // project's table asks beside the second factor's own policy.
+      "api_reaches",
     ];
     const guards = [
       "require_aal2",

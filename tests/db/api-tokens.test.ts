@@ -7,7 +7,7 @@ import { type Signer, sessionDb } from "@/lib/api/session.server";
 import { API_TOKEN_PATTERN, type ApiSession, resolveToken, signerHandler } from "@/lib/api/signer";
 import type { Database } from "@/lib/database.types";
 import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase-config";
-import { type AccessProject, accessProject } from "./access-setup";
+import { type AccessProject, accessProject, piece } from "./access-setup";
 import { anonClient, type Db, newUser, ownerSql } from "./helpers";
 
 // R119: the API switch, a person's tokens and the sessions they open. The API's switch is one row
@@ -368,6 +368,68 @@ describe("an API session reads as its person's screens, never the tender file", 
     );
     expect(search.data ?? []).toEqual([]);
   }, 120_000);
+
+  it("a token limited to some projects reads nothing of the others, whatever the relation", async () => {
+    const person = t.owner;
+    const tenderLine = (relation: string, r: string) =>
+      relation === "audit_event" && String(JSON.parse(r).table_name).startsWith("tender_");
+    // Rows of no project (deployment-wide lines of a table of projects) stay out of a limited token.
+    const ofNoProject = (r: string) => {
+      const row = JSON.parse(r) as Record<string, unknown>;
+      return "project_id" in row && row.project_id === null;
+    };
+    const names = relations().filter((r) => !r.startsWith("api_"));
+    const before = new Map<string, string[]>();
+    for (const relation of names) before.set(relation, await rows(person.db, relation));
+    // The person's second project, with a piece of its own.
+    const { data: other, error } = await person.db
+      .from("project")
+      .insert({ name: "Second project" })
+      .select("id")
+      .single();
+    if (error) throw error;
+    const { data: wp, error: wpError } = await person.db.rpc("create_work_package", {
+      p_project_id: other.id,
+      p_code: "Z",
+      p_name: "Lot Z",
+      p_trade: "hvac",
+    });
+    if (wpError) throw wpError;
+    await piece(person.db, other.id, "cctp", [wp as string], "Second project only.");
+
+    const limited = await createToken(person.db, { projects: [t.projectId] });
+    const session = await signer(limited.token);
+    if (!session) throw new Error("no session");
+    const api = raw(session.jwt);
+    for (const relation of names) {
+      const expected = relation.startsWith("tender_")
+        ? []
+        : (before.get(relation) ?? []).filter((r) => !tenderLine(relation, r) && !ofNoProject(r));
+      expect({ relation, rows: await rows(api, relation) }).toEqual({ relation, rows: expected });
+    }
+    // And the other way round: nothing of the first project.
+    const second = await signer((await createToken(person.db, { projects: [other.id] })).token);
+    if (!second) throw new Error("no session");
+    for (const relation of names)
+      for (const r of await rows(raw(second.jwt), relation))
+        expect({ relation, row: r.includes(t.projectId) }).toEqual({ relation, row: false });
+    // The roots answer as the screens do for a project in the list, nothing for another.
+    const level = await raw(second.jwt).rpc("access_level", { p_project_id: t.projectId });
+    expect(level.data).toBeNull();
+  }, 300_000);
+
+  it("every table of a project keeps an API session to its token's projects", () => {
+    const missing = ownerSql(`select c.relname from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relkind = 'r' and c.relrowsecurity
+        and (c.relname = 'project' or exists (select 1 from pg_attribute a
+          where a.attrelid = c.oid and a.attname = 'project_id' and not a.attisdropped))
+        and not exists (select 1 from pg_policies p where p.schemaname = 'public'
+          and p.tablename = c.relname and p.policyname = 'api_projects'
+          and p.permissive = 'RESTRICTIVE' and p.cmd = 'ALL')
+      order by 1`);
+    expect(missing).toBe("");
+  });
 
   it("its client reaches only what the endpoint lists, never Storage or Auth", async () => {
     const made = await createToken(t.owner.db);
