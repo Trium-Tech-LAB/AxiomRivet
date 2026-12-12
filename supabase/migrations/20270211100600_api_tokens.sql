@@ -411,7 +411,7 @@ grant execute on function public.api_token_resolve(text) to anon;
 
 -- 4. The tender file stays out of the API -------------------------------------------------------
 
-create function pg_temp.patch(p_signature text, p_old text, p_new text)
+create or replace function pg_temp.patch(p_signature text, p_old text, p_new text)
 returns void language plpgsql as $$
 declare
   v_def text := pg_get_functiondef(p_signature::regprocedure);
@@ -436,3 +436,5 @@ select pg_temp.patch(
   $o$  select p.id from public.project p where p.owner_id = (select auth.uid())$o$,
   $n$  select p.id from public.project p where p.owner_id = (select auth.uid())
     and not public.is_api_session()$n$);
+
+drop function pg_temp.patch(text, text, text);
