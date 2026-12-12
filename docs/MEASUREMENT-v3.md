@@ -1170,3 +1170,34 @@ of `evals/RETRIEVAL.md` to these defaults as to any arm.
 The list of section 9 of `evals/RETRIEVAL.md` holds: the search screen and the assistant on real
 questions, arms with hybrid search, the tender assistant, English documents, any other prompt or
 model, the answer quality of a real deployment.
+
+## Per-piece cap on the default search (section 12 of `evals/RETRIEVAL.md`, partial)
+
+The search option `piece_cap`, off by default, measured under the rule of section 12 written and
+frozen before any run (`evals/retrieval/contradictions-v2/FROZEN.sha256`). Cloud machine,
+2026-12-12, no model call: the parts below need no generated file for the second set, or replay
+the frozen files of R118. The decisive pair on the second set (`glossary+reformulation` against
+`glossary+reformulation+piece_cap`) needs the variants of its 52 questions and is not run.
+
+**Second contradiction set, `none` against `piece_cap`** (`pnpm eval:contradictions search
+--no-model --set v2`). Both sides sent: minute 10/14 → 11/14, change order 9/14 → 11/14, CCAP
+4/4 → 4/4; one piece 8/10 → 6/10; control 10/10 → 10/10. Contradictions b 0, c 3, one-sided
+sign test p = 0.125: no gain shown (rule: c − b ≥ 3 and p ≤ 0.05). One piece and control b 2, c
+0 (K036, K040): **the pair falls on rule 1.** The two lost items need three passages of the same
+CCTP; the cap sent at most five of that piece and a passage of another piece took the place.
+
+**Gap set, search layer, assistant column** (`pnpm eval:retrieval search --piece-cap`, honest
+index). `none` → `piece_cap`: 0/60 → 0/60, controls 20 → 20, b 0, c 0. `glossary+reformulation`
+→ with the option: 52/60 → 51/60, controls 20 → 20, b 2 (G033, G044), c 1. Both pairs hold on
+rule 2.
+
+**R43 bench, scripted, frozen files of R118.** F1 62/63 in all four configs; F3 12/12, F7
+12/12; hostile reader 0 on every hard gate. With the option the miss moves: S09 is found and X01
+is lost (its exception passage is no longer sent). Rule 3 holds: F1 is not below the same config
+without the option.
+
+**Reading.** The option holds on the gap set and on R43 but falls on the second set's one-piece
+items, as it lost one-piece items on the development set (5/10 → 4/10, 3/10 with the glossary):
+capping one piece at five places trades answers that need several passages of the long piece
+for the other side of a contradiction. Under section 12 a pair that falls leaves the option
+off. Whether the decisive pair falls too is not measured.
