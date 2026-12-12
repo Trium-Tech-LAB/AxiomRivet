@@ -33,6 +33,80 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"api_call": {
+                  Row: {
+                    "id": string,"operation": string,"project_id": string | null,"refused": string | null,"scope": Database["public"]['Enums']["api_scope"],"seq": number,"started_at": string,"token_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: string,"operation": string,"project_id"?: string | null,"refused"?: string | null,"scope": Database["public"]['Enums']["api_scope"],"seq"?: never,"started_at"?: string,"token_id": string,"user_id": string
+                  }
+                  Update: {
+                    "id"?: string,"operation"?: string,"project_id"?: string | null,"refused"?: string | null,"scope"?: Database["public"]['Enums']["api_scope"],"seq"?: never,"started_at"?: string,"token_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "api_call_token_id_fkey"
+      columns: ["token_id"]
+isOneToOne: false
+      referencedRelation: "api_token"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"api_call_end": {
+                  Row: {
+                    "call_id": string,"duration_ms": number,"ended_at": string,"id": string,"items": number,"model_calls": number,"response_bytes": number,"seq": number,"status": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "call_id": string,"duration_ms": number,"ended_at"?: string,"id"?: string,"items": number,"model_calls": number,"response_bytes": number,"seq"?: never,"status": number
+                  }
+                  Update: {
+                    "call_id"?: string,"duration_ms"?: number,"ended_at"?: string,"id"?: string,"items"?: number,"model_calls"?: number,"response_bytes"?: number,"seq"?: never,"status"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "api_call_end_call_id_fkey"
+      columns: ["call_id"]
+isOneToOne: true
+      referencedRelation: "api_call"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"api_call_model": {
+                  Row: {
+                    "call_id": string,"seq": number,"spent_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "call_id": string,"seq"?: never,"spent_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "call_id"?: string,"seq"?: never,"spent_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "api_call_model_call_id_fkey"
+      columns: ["call_id"]
+isOneToOne: false
+      referencedRelation: "api_call"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"api_limit": {
+                  Row: {
+                    "analyses_per_day": number,"calls_per_minute": number,"created_at": string,"created_by": string,"id": string,"operator_name": string,"seq": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "analyses_per_day": number,"calls_per_minute": number,"created_at"?: string,"created_by": string,"id"?: string,"operator_name": string,"seq"?: never
+                  }
+                  Update: {
+                    "analyses_per_day"?: number,"calls_per_minute"?: number,"created_at"?: string,"created_by"?: string,"id"?: string,"operator_name"?: string,"seq"?: never
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"api_setting": {
                   Row: {
                     "created_at": string,"created_by": string,"enabled": boolean,"id": string,"operator_name": string,"seq": number
@@ -8345,11 +8419,42 @@ isOneToOne: false
 "answer_question":
 { Args: { "p_body": string,"p_question_id": string }; Returns: string
                            },
+"api_call_begin":
+{ Args: { "p_operation": string,"p_project_id": string,"p_scope": Database["public"]['Enums']["api_scope"] }; Returns: {
+              "id": string,"model_allowed": boolean,"refused": string,"retry_after": number
+            }[]
+                           },
+"api_call_end":
+{ Args: { "p_call_id": string,"p_duration_ms": number,"p_items": number,"p_model_calls": number,"p_response_bytes": number,"p_status": number }; Returns: undefined
+                           },
+"api_call_spend":
+{ Args: { "p_call_id": string }; Returns: boolean
+                           },
+"api_calls":
+{ Args: { "p_all"?: boolean,"p_before"?: number,"p_limit"?: number }; Returns: {
+              "duration_ms": number,"id": string,"items": number,"model_calls": number,"operation": string,"owner_name": string,"project_id": string,"refused": string,"response_bytes": number,"scope": Database["public"]['Enums']["api_scope"],"seq": number,"started_at": string,"status": number,"token_id": string,"token_name": string,"token_prefix": string,"user_id": string
+            }[]
+                           },
+"api_day_used":
+{ Args: { "p_daily": number,"p_day": string,"p_user": string }; Returns: number
+                           },
 "api_enabled":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"api_limits":
+{ Args: Record<PropertyKey, never>; Returns: Record<string, unknown>
+                           },
+"api_reaches":
+{ Args: { "p_project_id": string }; Returns: boolean
+                           },
+"api_request_writes_allowed":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "api_scopes_valid":
 { Args: { "p_scopes": (Database["public"]['Enums']["api_scope"])[] }; Returns: boolean
+                           },
+"api_session_analyses":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "api_session_live":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -10031,6 +10136,9 @@ isOneToOne: false
                            },
 "set_api_enabled":
 { Args: { "p_enabled": boolean,"p_operator_name": string }; Returns: string
+                           },
+"set_api_limits":
+{ Args: { "p_analyses_per_day": number,"p_calls_per_minute": number,"p_operator_name": string }; Returns: string
                            },
 "set_calibration_setting":
 { Args: { "p_minimum_m": number,"p_project_id": string,"p_window_k": number }; Returns: string

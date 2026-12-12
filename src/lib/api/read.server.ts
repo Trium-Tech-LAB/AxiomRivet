@@ -2,7 +2,6 @@ import { z } from "zod";
 import { en } from "../../i18n/en";
 import { readChecks } from "../checks/list.server";
 import { readFollowUp } from "../follow-up/follow-up.server";
-import { resolveModel } from "../model-settings/settings.server";
 import { statusOf } from "../register/rank";
 import { readCalibration, readRegister } from "../register/register.server";
 import { readRequirements } from "../requirements/list.server";
@@ -209,7 +208,7 @@ export const READ_ENDPOINTS: Endpoint[] = [
     response: R.search,
     handle: async (call) => {
       const { hits, search } = await searchProjectWith(call.db, project(call), call.q, {
-        reformulate: () => resolveModel("reformulation"),
+        reformulate: () => call.model("reformulation"),
       });
       return {
         items: hits.map((h) => ({

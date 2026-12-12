@@ -317,7 +317,8 @@ describe("the catalog (design test 2)", () => {
         'record_snag_state', 'snag_rows', 'snag_sheet_writeback', 'settings_source_projects',
         'copy_project_settings', 'administers_project', 'search_arms', 'set_search_arm',
         'add_search_glossary_term', 'retire_search_glossary_term', 'reverse_question_coverage',
-        'set_api_enabled', 'create_api_token', 'revoke_api_token', 'api_tokens'])
+        'set_api_enabled', 'create_api_token', 'revoke_api_token', 'api_tokens',
+        'set_api_limits', 'api_call_begin', 'api_calls'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -850,6 +851,13 @@ describe("the catalog (design test 2)", () => {
         "create_api_token",
         "revoke_api_token",
         "set_api_enabled",
+        // R123: the API's limits (two integers, the same for everyone), set by a deployment
+        // administrator; a call's start, written under an API session's own token; and the
+        // calls a person reads (every call for that administrator).
+        "api_call_begin",
+        "api_calls",
+        "api_limits",
+        "set_api_limits",
       ],
     };
     const exposed = sql(`select p.proname from pg_proc p join pg_namespace n

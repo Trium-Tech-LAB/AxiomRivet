@@ -3177,6 +3177,41 @@ export const en = {
       revokedByAdmin: "Revoked by an administrator",
       ended: "Ended: the API was turned off, or the account was acted on, after it was created",
     },
+    limits: {
+      title: "Limits",
+      intro:
+        "Past a limit the API answers 429 with the seconds to wait. Each change is recorded with your name in the audit trail.",
+      perMinute: "Calls per minute, per token",
+      perDay: "Analyses per day, per person",
+      perDayHelp:
+        "Questions to the assistant, assessments and checks, plus the searches that called the model, over every token of the person, counted from midnight UTC. 0 allows none.",
+      save: "Save the limits",
+      saved: "Limits saved.",
+    },
+    calls: {
+      intro:
+        "The latest 100 calls: when, which token, which operation, how it ended and what it counted. Never what was asked or answered.",
+      mine: { title: "My calls", none: "No call with your tokens." },
+      all: { title: "Every call on this server", none: "No call on this server." },
+      columns: {
+        when: "When",
+        token: "Token",
+        operation: "Operation",
+        project: "Project",
+        outcome: "Outcome",
+        items: "Items",
+        modelCalls: "Model calls",
+        duration: "Duration",
+      },
+      refused: {
+        rate: "Refused: calls per minute",
+        daily: "Refused: analyses of the day",
+      },
+      noEnd: "Not recorded",
+      unavailable: "The call log could not be read just now. The tokens above are up to date.",
+      projectId: "{id}…",
+      durationMs: "{ms} ms",
+    },
     revoke: "Revoke",
     revokeLabel: "Revoke the token {name}",
     revokeConfirm: "Revoke the token {name}? The programs that use it stop working at once.",
@@ -3188,6 +3223,7 @@ export const en = {
       project: "One of the projects is not one you read.",
       tooMany: "You have too many active tokens: revoke one first.",
       alreadyRevoked: "This token is already revoked.",
+      limits: "A limit is out of its range.",
       forbidden: "This action is not allowed for your account.",
       invalidCode: "The code is not valid. Check your authenticator app and retry.",
       pickProjects: "Pick at least one project, or choose every project.",
@@ -3196,7 +3232,7 @@ export const en = {
   searchSettings: {
     title: "Search",
     intro:
-      "How the searches find passages: a remark's candidates, the search screen and the project assistant. Each option below is off until the measurement of version 1.11 shows that it finds more without answering where nothing exists. A passage found through an option is still cited as itself; nothing here adds a source.",
+      "How the searches find passages: a remark's candidates, the search screen and the project assistant. The trade glossary and the reformulated questions are on by default, the questions per passage off (maintainer's decision after the measurement of version 1.11). A passage found through an option is still cited as itself; nothing here adds a source.",
     forbidden: "Only a deployment administrator sets the search options.",
     arms: {
       title: "Options",
@@ -3230,6 +3266,7 @@ export const en = {
     save: "Save the options",
     saved: "Options recorded in the audit trail.",
     lastChange: "Last change by {name} on {date}.",
+    byDefault: "Default setting: nobody has changed it.",
     glossary: {
       title: "Glossary",
       intro:

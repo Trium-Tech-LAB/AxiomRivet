@@ -83,6 +83,11 @@ function do1Expected(): Record<string, string[]> {
     "api_setting",
     "api_token",
     "api_token_revocation",
+    // R123: the API's call log and limits, read only through their functions.
+    "api_call",
+    "api_call_end",
+    "api_call_model",
+    "api_limit",
     "assessment",
     // R43: an external account asks no free question; its preset answers are its own (none here).
     "assistant_exchange",

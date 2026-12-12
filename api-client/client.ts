@@ -39,6 +39,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     readonly operation: string,
+    /** Seconds to wait before calling again, when the answer says (429, 503). */
+    readonly retryAfter: number | null = null,
   ) {
     super(`${operation}: ${status} ${code}`);
   }
@@ -93,7 +95,15 @@ export function axiomrivet(options: {
       ...(method === "POST" ? { body: JSON.stringify(body ?? {}) } : {}),
     });
     const answer = (await response.json().catch(() => ({}))) as { error?: string };
-    if (!response.ok) throw new ApiError(response.status, answer.error ?? "unknown", operation);
+    if (!response.ok) {
+      const wait = Number(response.headers.get("retry-after"));
+      throw new ApiError(
+        response.status,
+        answer.error ?? "unknown",
+        operation,
+        Number.isInteger(wait) && wait > 0 ? wait : null,
+      );
+    }
     return answer;
   };
   return Object.fromEntries(

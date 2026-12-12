@@ -103,14 +103,14 @@ function ArmsForm({ loaded }: { loaded: Loaded }) {
               {t(`searchSettings.arms.${arm}.label`)}
             </label>
             <p className="text-sm text-muted-foreground">{t(`searchSettings.arms.${arm}.help`)}</p>
-            {latest && (
-              <p className="text-xs text-muted-foreground">
-                {t("searchSettings.lastChange", {
-                  name: latest.operator_name,
-                  date: latest.created_at.slice(0, 10),
-                })}
-              </p>
-            )}
+            <p className="text-xs text-muted-foreground">
+              {latest
+                ? t("searchSettings.lastChange", {
+                    name: latest.operator_name,
+                    date: latest.created_at.slice(0, 10),
+                  })
+                : t("searchSettings.byDefault")}
+            </p>
           </li>
         ))}
       </ul>

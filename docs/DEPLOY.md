@@ -148,10 +148,15 @@ estimate. Nothing of the tender file is sent by any other task. Turning the sett
 the runs at their next call; a call already sent is not recalled. Read the provider's terms
 (next section) with those prices in mind before turning it on.
 
-**The search options of version 1.11 are off.** The search settings screen (deployment
-administrators) lists the options that help a search find a passage worded differently from the
-question; each is off after an install or an upgrade, each change is a row of the audit trail,
-and none is turned on by default until the measurement of 1.11 (R118) shows a gain. The trade
+**Two search options of version 1.11 are on by default.** The search settings screen
+(deployment administrators) lists the options that help a search find a passage worded differently
+from the question. After an install or an upgrade the trade glossary and the reformulated
+questions are on and the questions per passage are off: the measurement of 1.11 (R118) had left
+all three off, and the maintainer chose to turn the first two on for the questions they find
+(2026-12-12, `docs/MEASUREMENT-v3.md`). Each change on the screen is a row of the audit trail and
+stays in force over the default, either way. With the reformulated questions on, what a person
+types on the search screen reaches the model provider too, which it did not before 1.11: turn
+them off before the first search if it must not. The trade
 glossary (R115) makes no model call and sends nothing: it adds to a query the equivalents of its
 terms (an abbreviation and its words), from a list of generic trade terms the administrator edits.
 The questions per passage (R116) do send text to the model: once switched on, the server sends
@@ -612,6 +617,21 @@ answers 404.
   by `axr up` on an older server); the signer asks the database whether the token is live and
   signs a session of one minute for its person. Revoking a token or turning the API off stops
   a session already signed at its next request to the database. Without the signer (key missing), calls answer 503.
+- **Limits.** A deployment administrator sets two on the same screen, under a name, recorded in
+  the audit trail: calls per minute for each token (120 by default, every call counts) and
+  analyses per day for each person (100 by default, over all of that person's tokens, counted
+  from midnight UTC: questions to the assistant, assessments, checks, and the searches that
+  called the model for their reformulations). Past them the API answers 429 with `Retry-After`;
+  a search past the day's cap still answers, without reformulations. The model cap of the
+  deployment (*Model settings*) applies on top, for the screens and the API together.
+- **The call log.** Each call is one row: the token, its person, the operation's name, the
+  project id of the path, when it started, its status, the number of items answered, of model
+  calls, the size of the answer and its duration. Never a search's words, a question, a passage
+  or an answer. A person reads their own calls on the screen, a deployment administrator every
+  call. The log is not part of the audit chain (a call changes nothing; the tokens and the limits
+  are in the chain), so `pnpm audit:verify` does not cover it, and nothing removes old rows: the
+  table grows by one row per call, refusals past ten a minute for a token left out. Its rows refuse
+  every change and deletion, like the audit trail's; this version has no way to clear them.
 
 ### Presentation video
 

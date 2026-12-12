@@ -1806,6 +1806,11 @@ export const LEFT_OUT: Record<string, LeftOutReason> = {
   api_setting: "deployment",
   api_token: "deployment",
   api_token_revocation: "deployment",
+  // R123: the API's call log (counts and times, no content) and its limits: the deployment's.
+  api_call: "deployment",
+  api_call_end: "deployment",
+  api_call_model: "deployment",
+  api_limit: "deployment",
   audit_event: "auditChain",
   baseline_review_lease: "secret",
   bug_report: "deployment",

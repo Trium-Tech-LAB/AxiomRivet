@@ -9,7 +9,7 @@ import type { Endpoint } from "./endpoint";
  */
 
 /** The answers every endpoint may give besides 200, with the one error code each carries. */
-const ERRORS: Record<string, { description: string; codes: string[] }> = {
+const ERRORS: Record<string, { description: string; codes: string[]; retryAfter?: string }> = {
   "400": {
     description: "A query parameter or a body the endpoint does not take.",
     codes: ["bad_request"],
@@ -31,12 +31,15 @@ const ERRORS: Record<string, { description: string; codes: string[] }> = {
   },
   "429": {
     description:
-      "The deployment's model cap is reached: an analysis endpoint, or a search while the reformulation is on.",
-    codes: ["model_cap_reached"],
+      "A limit is reached: the token's calls per minute (`rate_limited`), the person's analyses of the day (`daily_cap_reached`, an analysis endpoint), or the deployment's model cap (`model_cap_reached`, an analysis endpoint, or a search while the reformulation is on).",
+    codes: ["rate_limited", "daily_cap_reached", "model_cap_reached"],
+    retryAfter:
+      "Seconds to wait before calling again, with `rate_limited` (at most 60) and `daily_cap_reached` (until midnight UTC).",
   },
   "503": {
     description: "The API is not reachable now, or no model is configured.",
     codes: ["unavailable", "no_model"],
+    retryAfter: "Seconds to wait, when the call log was busy.",
   },
 };
 
@@ -154,6 +157,15 @@ export function openApiDocument(endpoints: Endpoint[], version: string) {
           `E${status}`,
           {
             description: `${error.description} Codes: ${error.codes.join(", ")}.`,
+            ...(error.retryAfter && {
+              headers: {
+                "Retry-After": {
+                  description: error.retryAfter,
+                  required: false,
+                  schema: { type: "integer", minimum: 1 },
+                },
+              },
+            }),
             content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } },
           },
         ]),
