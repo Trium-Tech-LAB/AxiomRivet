@@ -3,7 +3,8 @@ import { en } from "../../i18n/en";
 import { assessComment } from "../assessment/assess.server";
 import { askQuestion } from "../assistant/assistant.server";
 import { readExchanges } from "../assistant/exchanges.server";
-import { askSchema } from "../assistant/screen";
+import { ASSISTANT_PIECE_KINDS, askSchema } from "../assistant/screen";
+import { ASSISTANT_PHASES, MAX_QUESTION_CHARS } from "../assistant/values";
 import { checkRefusal } from "../checks/checks";
 import { runCheck } from "../checks/run.server";
 import { searchArmsInForce } from "../search/arms.server";
@@ -11,7 +12,8 @@ import { serviceClient } from "../service.server";
 import type { Allowlist } from "./guard";
 import { badRequest, notFound } from "./query";
 import { snakeKeys } from "./read.server";
-import type { ApiCall, Endpoint } from "./router.server";
+import * as R from "./responses";
+import { type ApiCall, type Endpoint, endpoint } from "./router.server";
 
 /**
  * R121: the API's analysis endpoints. Each runs the screen's own server code with the token's
@@ -23,13 +25,6 @@ import type { ApiCall, Endpoint } from "./router.server";
 
 const project = (call: ApiCall) => call.params.projectId ?? "";
 
-/** The JSON body through a schema; a refusal answers 400, naming no value. */
-function body<T extends z.ZodType>(schema: T, call: ApiCall): z.infer<T> {
-  const parsed = schema.safeParse(call.body);
-  if (!parsed.success) throw badRequest();
-  return parsed.data;
-}
-
 const forbidden = () => Object.assign(new Error("forbidden"), { code: "42501" });
 
 const allow = (tables: string[], rpcs: string[], inserts: string[] = []): Allowlist => ({
@@ -38,17 +33,14 @@ const allow = (tables: string[], rpcs: string[], inserts: string[] = []): Allowl
   inserts: new Set(inserts),
 });
 
-const questionSchema = z
-  .object({
-    question: z.string(),
-    as_of: z.string(),
-    phase: z.string().nullable().optional(),
-    piece_kind: z.string().nullable().optional(),
-    work_package_id: z.string().nullable().optional(),
-  })
-  .strict();
-
-const empty = z.object({}).strict();
+const questionSchema = z.object({
+  question: z.string().trim().min(1).max(MAX_QUESTION_CHARS),
+  /** The date the contract baseline is read at. */
+  as_of: z.iso.date(),
+  phase: z.enum(ASSISTANT_PHASES).nullable().optional(),
+  piece_kind: z.enum(ASSISTANT_PIECE_KINDS).nullable().optional(),
+  work_package_id: z.uuid().nullable().optional(),
+});
 
 // The relations each endpoint's code reads and writes, found by running it and by reading it.
 const ASK_TABLES = [
@@ -93,15 +85,22 @@ const RUN_TABLES = ["rule_check", "displayed_check_result"];
 const RUN_RPCS = ["prepare_check_run"];
 
 export const ANALYSIS_ENDPOINTS: Endpoint[] = [
-  {
+  endpoint({
     // The assistant screen's question (R43): the same search, arms included where on, the same
     // model call and the same checks of its citations; the exchange is stored as the screen's.
     method: "POST",
     path: "/projects/{projectId}/assistant/questions",
     scope: "analyse",
     allow: allow(ASK_TABLES, ASK_RPCS, ["assistant_exchange"]),
+    operationId: "askAssistant",
+    summary:
+      "Asks the project assistant, as its screen does; the exchange is stored for the person.",
+    description:
+      "One model call of the deployment's model, counted against its cap (429 `model_cap_reached` beyond it, 503 `no_model` with none configured). Each answer sentence is a `lead` in the model's words and its citations, each a `fragment_id` and a `passage` the server checked to be an exact substring of that fragment; a sentence whose citation failed is removed and counted in `removed`. The answer is a proposal (`label`), never a decision.",
+    body: questionSchema,
+    response: R.ask,
     handle: async (call) => {
-      const b = body(questionSchema, call);
+      const b = call.b;
       const parsed = askSchema.safeParse({
         projectId: project(call),
         question: b.question,
@@ -135,16 +134,21 @@ export const ANALYSIS_ENDPOINTS: Endpoint[] = [
         fileOfDocument: read.fileOfDocument,
       });
     },
-  },
-  {
+  }),
+  endpoint({
     // The review screen's assessment of one remark (step 6): a model proposal with its citations,
     // stored as an `llm` row with the status `proposed`. A remark a person decided is left as is.
     method: "POST",
     path: "/projects/{projectId}/remarks/{remarkId}/assessment",
     scope: "analyse",
     allow: allow(ASSESS_TABLES, ASSESS_RPCS),
+    operationId: "assessRemark",
+    summary:
+      "Asks the deployment's model for a proposal on one remark, as the review screen's run.",
+    description:
+      "Stores a model proposal (`origin: llm`, `status: proposed`) with its citations; a person decides it on the screen. A remark a person already decided is left as it is (`outcome: skippedHuman`). Only an account that may record proposals on the project calls the model (403 otherwise). A remark anchored on a PDF drawing is assessed with the drawing words the screen stored, or without them if nobody opened it on the screen. Body: `{}`.",
+    response: R.assess,
     handle: async (call) => {
-      body(empty, call);
       const remarkId = call.params.remarkId ?? "";
       const { data: remark, error } = await call.db
         .from("comment")
@@ -189,8 +193,8 @@ export const ANALYSIS_ENDPOINTS: Endpoint[] = [
         },
       });
     },
-  },
-  {
+  }),
+  endpoint({
     // The checks screen's run (R5a): the engine and Lean on validated values only; the result is
     // stored as the screen stores it, with its assurance level, the rule's validation status and
     // the label of R5a.
@@ -198,8 +202,12 @@ export const ANALYSIS_ENDPOINTS: Endpoint[] = [
     path: "/projects/{projectId}/checks/{checkId}/run",
     scope: "analyse",
     allow: allow(RUN_TABLES, RUN_RPCS),
+    operationId: "runCheck",
+    summary: "Runs one check with the rule engine and Lean, on validated values only.",
+    description:
+      "No model call. `ok: false` with a `reason` when a requirement or an input is not validated, or the run is refused. A result holds for one requirement on one object, with its `assurance`, `validation_status` and `label`; never aggregate results. Body: `{}`.",
+    response: R.run,
     handle: async (call) => {
-      body(empty, call);
       const checkId = call.params.checkId ?? "";
       const { data: check, error } = await call.db
         .from("rule_check")
@@ -228,5 +236,5 @@ export const ANALYSIS_ENDPOINTS: Endpoint[] = [
         },
       };
     },
-  },
+  }),
 ];

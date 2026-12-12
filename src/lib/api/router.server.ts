@@ -1,10 +1,14 @@
+import { z } from "zod";
+import pkg from "../../../package.json" with { type: "json" };
 import { CallCapError, type ModelClient, NoProviderError } from "../llm";
 import { resolveModel } from "../model-settings/settings.server";
 import type { ModelTask } from "../model-settings/tasks";
 import { ANALYSIS_ENDPOINTS } from "./analyse.server";
 import { type Allowlist, failureKind } from "./guard";
-import { paging, parse } from "./query";
+import { openApiDocument } from "./openapi";
+import { badRequest, paging, parse } from "./query";
 import { READ_ENDPOINTS } from "./read.server";
+import * as R from "./responses";
 import { type Db, type Signer, sessionDb } from "./session.server";
 import type { ApiScope, ApiSession } from "./signer";
 
@@ -39,6 +43,9 @@ export type ApiCall = {
   model: (task: ModelTask) => Promise<ModelClient>;
 };
 
+/** A call as its endpoint's code receives it: the query and the body read through its schemas. */
+export type TypedCall<Q, B> = ApiCall & { q: Q; b: B };
+
 /** A POST's body: a question and its filters fit well within it. */
 export const MAX_BODY = 16_384;
 
@@ -48,8 +55,44 @@ export type Endpoint = {
   path: string;
   scope: ApiScope;
   allow: Allowlist;
-  handle: (call: ApiCall) => Promise<unknown>;
+  /** R122: the OpenAPI document's name of the operation, the typed client's method. */
+  operationId: string;
+  /** One line, then what the endpoint does and never does, for a person and for a model. */
+  summary: string;
+  description: string;
+  /** The query string, read strictly by the router: an unknown parameter answers 400. */
+  query?: z.ZodObject;
+  /** A POST's JSON body, read strictly by the router. */
+  body?: z.ZodObject;
+  /** What a 200 answers; every endpoint's answers are tested against it. */
+  response: z.ZodType;
+  handle: (call: TypedCall<unknown, unknown>) => Promise<unknown>;
 };
+
+/** An endpoint whose code receives its query and body typed by their schemas. */
+export function endpoint<
+  Q extends z.ZodObject = z.ZodObject<Record<string, never>>,
+  B extends z.ZodObject = z.ZodObject<Record<string, never>>,
+>(
+  e: Omit<Endpoint, "query" | "body" | "handle"> & {
+    query?: Q;
+    body?: B;
+    handle: (call: TypedCall<z.output<Q>, z.output<B>>) => Promise<unknown>;
+  },
+): Endpoint {
+  return e as unknown as Endpoint;
+}
+
+const NOTHING = z.object({});
+
+/** The query and the body of a call through its endpoint's schemas; a refusal answers 400. */
+function inputs(endpoint: Endpoint, query: URLSearchParams, body: unknown) {
+  const q = parse((endpoint.query ?? NOTHING).strict(), query);
+  if (endpoint.method === "GET") return { q, b: null };
+  const parsed = (endpoint.body ?? NOTHING).strict().safeParse(body);
+  if (!parsed.success) throw badRequest();
+  return { q, b: parsed.data };
+}
 
 const NONE: Allowlist = { tables: new Set(), rpcs: new Set() };
 const PROJECT_ONLY: Allowlist = { tables: new Set(["project"]), rpcs: new Set() };
@@ -68,11 +111,16 @@ export const reachesProject = (session: ApiSession, projectId: string) =>
 
 /** The size of a page: at most 100 items (R120). */
 export const ENDPOINTS: Endpoint[] = [
-  {
+  endpoint({
     method: "GET",
     path: "/me",
     scope: "read",
     allow: NONE,
+    operationId: "getMe",
+    summary: "The token this call carries: its scopes, its projects and its expiry.",
+    description:
+      "Reads nothing of a project. A token limited to some projects lists them; `project_ids` null means every project its person reads.",
+    response: R.me,
     handle: async ({ session }) => ({
       token: {
         id: session.tokenId,
@@ -81,14 +129,20 @@ export const ENDPOINTS: Endpoint[] = [
         expires_at: session.expiresAt,
       },
     }),
-  },
-  {
+  }),
+  endpoint({
     method: "GET",
     path: "/projects",
     scope: "read",
     allow: { tables: new Set(["project"]), rpcs: new Set() },
-    handle: async ({ session, db, query }) => {
-      const { limit, offset } = parse(paging.strict(), query);
+    operationId: "listProjects",
+    summary: "The projects the token's person reads, by name, in pages of at most 100.",
+    description:
+      "A token limited to some projects lists those its person still reads. A project the person does not read is never listed and answers 404 everywhere under it.",
+    query: paging,
+    response: R.projects,
+    handle: async ({ session, db, q }) => {
+      const { limit, offset } = q;
       let read = db
         .from("project")
         .select("id, name, created_at", { count: "exact" })
@@ -100,12 +154,17 @@ export const ENDPOINTS: Endpoint[] = [
       const total = count ?? data.length;
       return { items: data, total, next_offset: offset + limit < total ? offset + limit : null };
     },
-  },
-  {
+  }),
+  endpoint({
     method: "GET",
     path: "/projects/{projectId}",
     scope: "read",
     allow: { tables: new Set(["project"]), rpcs: new Set() },
+    operationId: "getProject",
+    summary: "One project the token's person reads.",
+    description:
+      "Answers 404 for a project the person does not read, as for one that does not exist.",
+    response: R.project,
     handle: async ({ db, params }) => {
       const { data, error: failed } = await db
         .from("project")
@@ -116,7 +175,7 @@ export const ENDPOINTS: Endpoint[] = [
       if (!data) throw Object.assign(new Error("not found"), { code: "not_found" });
       return { project: data };
     },
-  },
+  }),
   ...READ_ENDPOINTS,
   ...ANALYSIS_ENDPOINTS,
 ];
@@ -144,6 +203,15 @@ function match(path: string, pattern: string): Record<string, string> | null {
   return params;
 }
 
+/** The endpoint a method and a path below `/api/v1` reach, with its parameters (tests, R122). */
+export function findEndpoint(method: string, path: string, endpoints: Endpoint[] = ENDPOINTS) {
+  for (const endpoint of endpoints) {
+    const params = endpoint.method === method ? match(path, endpoint.path) : null;
+    if (params) return { endpoint, params };
+  }
+  return null;
+}
+
 export async function handleApi(
   request: Request,
   deps: ApiDeps,
@@ -159,6 +227,18 @@ export async function handleApi(
   }
   if (!on) return error(404, "not_found");
   if (!deps.signer) return error(503, "unavailable");
+  // R122: the API's own description, to any live token (it holds no data).
+  if (path === "/openapi.json") {
+    if (request.method !== "GET")
+      return json(405, { error: "method_not_allowed" }, { allow: "GET" });
+    const token = request.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1] ?? "";
+    try {
+      if (!(await deps.signer(token))) return error(401, "unauthorized");
+    } catch {
+      return error(503, "unavailable");
+    }
+    return json(200, openApiDocument(endpoints, pkg.version));
+  }
   const candidates = endpoints
     .map((e) => ({ endpoint: e, params: match(path, e.path) }))
     .filter((c) => c.params !== null);
@@ -214,6 +294,7 @@ export async function handleApi(
       if (failed) throw failed;
       if (!data) return error(404, "not_found");
     }
+    const { q, b } = inputs(endpoint, url.searchParams, body);
     return json(
       200,
       await endpoint.handle({
@@ -222,6 +303,8 @@ export async function handleApi(
         params,
         query: url.searchParams,
         body,
+        q,
+        b,
         model: deps.model ?? ((task) => resolveModel(task)),
       }),
     );

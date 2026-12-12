@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { type ApiDeps, handleApi } from "@/lib/api/router.server";
+import { type ApiDeps, findEndpoint, handleApi } from "@/lib/api/router.server";
 import type { Signer } from "@/lib/api/session.server";
 import { type ApiSession, resolveToken, signerHandler } from "@/lib/api/signer";
 import { type ModelClient, SimulatedModel } from "@/lib/llm";
@@ -40,14 +40,36 @@ const enabled = async () => {
 };
 export const deps: ApiDeps = { enabled, signer };
 
+/**
+ * R122: every answer 200 of a test is read through its endpoint's response schema, so the OpenAPI
+ * document and the typed client state what the endpoints really answer.
+ */
+async function checked(path: string, method: string, response: Response): Promise<Response> {
+  if (response.status !== 200) return response;
+  const url = new URL(`http://app/api/v1${path}`);
+  if (url.pathname === "/api/v1/openapi.json") return response;
+  const found = findEndpoint(method, url.pathname.replace(/^\/api\/v1/, ""));
+  if (!found) throw new Error(`no endpoint for ${method} ${path}`);
+  const parsed = found.endpoint.response.safeParse(await response.clone().json());
+  if (!parsed.success)
+    throw new Error(
+      `${found.endpoint.operationId} answered outside its schema: ${JSON.stringify(parsed.error.issues.slice(0, 5))}`,
+    );
+  return response;
+}
+
 /** One call to the API, as a program holding the token makes it. */
-export const call = (path: string, token: string | null, method = "GET") =>
-  handleApi(
-    new Request(`http://app/api/v1${path}`, {
-      method,
-      headers: token ? { authorization: `Bearer ${token}` } : {},
-    }),
-    deps,
+export const call = async (path: string, token: string | null, method = "GET") =>
+  checked(
+    path,
+    method,
+    await handleApi(
+      new Request(`http://app/api/v1${path}`, {
+        method,
+        headers: token ? { authorization: `Bearer ${token}` } : {},
+      }),
+      deps,
+    ),
   );
 
 /** A POST with a JSON body, the deployment's model replaced by `model` (R121). */
@@ -64,7 +86,7 @@ export const post = (
       body: JSON.stringify(body),
     }),
     { ...deps, model },
-  );
+  ).then((response) => checked(path, "POST", response));
 
 /** The body of a call that must answer 200. */
 export async function read<T>(path: string, token: string): Promise<T> {

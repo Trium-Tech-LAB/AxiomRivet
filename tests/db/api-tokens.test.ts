@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 import type { Allowlist } from "@/lib/api/guard";
 import { type ApiDeps, ENDPOINTS, handleApi } from "@/lib/api/router.server";
 import { type Signer, sessionDb } from "@/lib/api/session.server";
@@ -273,6 +274,10 @@ describe("the API", () => {
           path: "/try",
           scope: "analyse",
           allow: { tables: new Set(), rpcs: new Set() },
+          operationId: "tryIt",
+          summary: "t",
+          description: "t",
+          response: z.unknown(),
           handle: async () => ({}),
         },
       ],
