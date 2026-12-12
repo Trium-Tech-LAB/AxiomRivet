@@ -51,21 +51,44 @@ export async function variantsOf(
   }
 }
 
+/** At most `cap` of the rows kept come from one group (a piece), while another group has rows. */
+export type GroupCap<T> = { group: (row: T) => string; cap: number };
+
 /**
  * The question's list (first) and each variant's, merged by reciprocal rank fusion (k = 60, as the
  * hybrid search), read by an id, `limit` kept. The question's own first half-limit hits always
  * keep their place: variants that agree on a loose passage never push out the question's best.
+ * With `perGroup`, the free places go first to rows whose group holds fewer than `cap` rows kept,
+ * then, only when none is left, to the others in the fused order (the assistant with reverse
+ * questions: both sides of a contradiction stay sent, migration 20270211101100).
  */
 export function fuseById<T>(
   lists: readonly (readonly T[])[],
   id: (row: T) => string,
   limit: number,
+  perGroup?: GroupCap<T>,
 ): T[] {
   const rows = new Map<string, T>();
   for (const list of lists) for (const row of list) if (!rows.has(id(row))) rows.set(id(row), row);
   const order = fuse(lists.map((list) => list.map(id)));
   const kept = new Set((lists[0] ?? []).slice(0, Math.ceil(limit / 2)).map(id));
-  const free = limit - kept.size;
-  for (const key of order.filter((key) => !kept.has(key)).slice(0, free)) kept.add(key);
+  const rest = order.filter((key) => !kept.has(key));
+  if (perGroup) {
+    const groupOf = (key: string) => perGroup.group(rows.get(key) as T);
+    const count = new Map<string, number>();
+    for (const key of kept) count.set(groupOf(key), (count.get(groupOf(key)) ?? 0) + 1);
+    const over: string[] = [];
+    for (const key of rest) {
+      if (kept.size >= limit) break;
+      const n = count.get(groupOf(key)) ?? 0;
+      if (n >= perGroup.cap) {
+        over.push(key);
+        continue;
+      }
+      kept.add(key);
+      count.set(groupOf(key), n + 1);
+    }
+    for (const key of over) if (kept.size < limit) kept.add(key);
+  } else for (const key of rest.slice(0, limit - kept.size)) kept.add(key);
   return order.filter((key) => kept.has(key)).flatMap((key) => rows.get(key) ?? []);
 }
