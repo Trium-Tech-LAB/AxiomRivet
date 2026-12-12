@@ -903,6 +903,11 @@ describe("the catalog (design test 2)", () => {
         // recorded by a project's importer (require_importer), for files of that project.
         "other_label_groups",
         "record_reproposals",
+        // R136: the anonymised report, prepared, sent and listed by a deployment administrator
+        // (require_report_admin), never from an API session.
+        "begin_classification_report_send",
+        "classification_reports_sent",
+        "end_classification_report_send",
       ],
     };
     const exposed = sql(`select p.proname from pg_proc p join pg_namespace n

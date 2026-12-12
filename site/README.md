@@ -13,6 +13,7 @@ The site does three things:
 | `/media/*` | From the R2 bucket `axiomrivet-site-media` (binaries stay out of git): the presentation video and its poster, two screenshots of the application on its demonstration project (`app-today-fr.webp`, `app-comments-fr.webp`, taken from `pnpm demo:load` with the simulated model) and the Geist font (`geist.woff2`, SIL Open Font License, from `@fontsource-variable/geist`). Byte ranges are served. |
 | `GET /api/v1/releases/latest` | The update channel: the latest published release of the public repository, read from GitHub and cached 15 minutes. |
 | `POST /api/v1/reports` | Bug reports a server sends after its administrator reviewed them; stored in the D1 database `axiomrivet-reports`. |
+| `POST /api/v1/classification-reports` | Anonymised classification reports (R136) a server sends after its administrator read them; same database, table `learning_report`. |
 
 ## The update channel is a hint, never a trust anchor
 
@@ -47,6 +48,18 @@ Answers: `201 {"id": "…"}`, `400 {"error": "invalid", "field": "…"}`, `413` 
 without `content-type: application/json`, `429` past five reports a minute from one address or
 500 a day in all (a sender rotating addresses can use up the day's cap and delay genuine reports until the next UTC day: the accepted price of storing no address). The sender's IP address is used by the rate limit only and is never stored.
 Reports older than twelve months are deleted each night (`triggers.crons`).
+
+## Classification reports
+
+What a server learned to classify (R136), sent only by its administrator's action. The body is
+checked by `src/learning.ts`, a byte-for-byte copy of the application's
+`src/lib/intake/learning-report.ts` (a test of the application holds them together): `schema` 1,
+`app_version`, the counts of proposals and confirmations by kind, origin, prompt version and model
+name, the naming patterns in force and the labels of `other`, every pattern and label made only
+of words of the public trade vocabulary, `<word>` and `<n>`. Any other word, any extra field or
+any free model name is refused (`400`). Answers and limits are those of bug reports, with 64 KiB
+per body and 100 reports a day in all; reports older than twelve months are deleted each night.
+Deploying this endpoint needs the migration `0002_learning_report.sql` (`pnpm db:migrate`).
 
 The maintainer reads them with:
 

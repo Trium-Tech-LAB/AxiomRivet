@@ -97,6 +97,11 @@ test("a file proposed again changes only once a person confirms it", async ({ pa
   await expect(
     page.getByRole("heading", { name: t("classificationSettings.otherLabels.title") }),
   ).toBeVisible();
+  // R136: without the operator's address, the report is off and nothing can be prepared.
+  await expect(page.getByTestId("report-off")).toHaveText(t("classificationSettings.report.off"));
+  await expect(
+    page.getByRole("button", { name: t("classificationSettings.report.prepare") }),
+  ).toHaveCount(0);
   sql(`insert into public.deployment_admin_grant (user_id, action, display_name, granted_by_name)
     select id, 'revoke', 'E2E Admin', 'E2E operator' from auth.users where email = '${email}'`);
   sql(`insert into public.classification_pattern_withdrawal (pattern_id, operator_name, created_by)

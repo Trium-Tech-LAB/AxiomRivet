@@ -3328,6 +3328,30 @@ export const en = {
       inForce: "Word {token} in position {position}: {kind}. Validated by {name} on {date}.",
       withdraw: "Withdraw",
     },
+    report: {
+      title: "Report to the project",
+      intro:
+        "An anonymised report of what this server learned to classify, sent to the project's site only when you choose: the counts above by kind, origin, prompt version and model, the patterns in force and the labels of \u201cother\u201d, each reduced to a public trade vocabulary (any other word becomes <word>, any number <n>). Never a file name, a path, a passage, a person or a project. The site keeps it twelve months at most. What you send is recorded here before it leaves.",
+      off: "Off: the operator has not set the report's address (AXR_CLASSIFICATION_REPORT_URL, docs/DEPLOY.md).",
+      prepare: "Prepare the report",
+      send: "Send this report to the project",
+      received: "Received by the project (receipt {receipt}).",
+      sentLine: "{date}: {state}",
+      states: {
+        received: "received",
+        refused: "refused by the site",
+        unknown: "no answer, the site may hold it",
+        pending: "being sent",
+      },
+      errors: {
+        off: "The report's address is not set.",
+        forbidden: "Only a deployment administrator sends the report.",
+        invalid: "The report holds something the site refuses: prepare it again.",
+        in_flight: "A report is being sent: wait a few minutes.",
+        refused: "The site refused the report.",
+        unknown: "The site did not answer: it may hold the report.",
+      },
+    },
     otherLabels: {
       title: "Labels of the kind \u201cother\u201d",
       intro:

@@ -3386,6 +3386,30 @@ export const fr: Messages = {
       inForce: "Mot {token} en position {position} : {kind}. Validé par {name} le {date}.",
       withdraw: "Retirer",
     },
+    report: {
+      title: "Rapport au projet",
+      intro:
+        "Un rapport anonymisé de ce que ce serveur a appris à classer, envoyé au site du projet seulement si vous le choisissez : les nombres ci-dessus par type, origine, version de consigne et modèle, les motifs en vigueur et les libellés « autre », chacun réduit à un vocabulaire public des métiers (tout autre mot devient <word>, tout nombre <n>). Jamais un nom de fichier, un chemin, un passage, une personne ni un projet. Le site le garde douze mois au plus. Ce que vous envoyez est enregistré ici avant de partir.",
+      off: "Désactivé : l'exploitant n'a pas fixé l'adresse du rapport (AXR_CLASSIFICATION_REPORT_URL, docs/DEPLOY.md).",
+      prepare: "Préparer le rapport",
+      send: "Envoyer ce rapport au projet",
+      received: "Reçu par le projet (accusé {receipt}).",
+      sentLine: "{date} : {state}",
+      states: {
+        received: "reçu",
+        refused: "refusé par le site",
+        unknown: "sans réponse, le site l'a peut-être",
+        pending: "en cours d'envoi",
+      },
+      errors: {
+        off: "L'adresse du rapport n'est pas fixée.",
+        forbidden: "Seul un administrateur du déploiement envoie le rapport.",
+        invalid: "Le rapport contient ce que le site refuse : préparez-le de nouveau.",
+        in_flight: "Un rapport est en cours d'envoi : attendez quelques minutes.",
+        refused: "Le site a refusé le rapport.",
+        unknown: "Le site n'a pas répondu : il a peut-être le rapport.",
+      },
+    },
     otherLabels: {
       title: "Libellés du type « autre »",
       intro:

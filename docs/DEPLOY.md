@@ -136,6 +136,11 @@ Other traffic, none of it carrying content:
 - Bug reports, only if you set `AXR_BUG_REPORT_URL` and a project administrator sends one (see
   [Bug reports sent to the project](#bug-reports-sent-to-the-project)): five fields that
   administrator reviewed, nothing else, recorded before they leave.
+- The classification report, only if you set `AXR_CLASSIFICATION_REPORT_URL` and a deployment
+  administrator sends one (see
+  [Classification report sent to the project](#classification-report-sent-to-the-project)): counts
+  and words of a public trade vocabulary, read whole by that administrator, recorded before it
+  leaves.
 - Backups leave only if you copy them off, which you should (see [Backups](#backups-and-restore)).
 
 **The tender file is apart.** The file an offer was priced from (version 1.8) holds prices. Its
@@ -1280,6 +1285,32 @@ received it:
 
 The site keeps a report for 365 days, without the sender's IP address (`site/README.md`).
 Unset, the button does not show and nothing leaves.
+
+## Classification report sent to the project
+
+What this server learned to classify (R131 to R134) stays in its database. Where the operator sets
+`AXR_CLASSIFICATION_REPORT_URL` in `/etc/axiomrivet/app.env` (the project's address is
+`https://axiomrivet.trium-tech.com/api/v1/classification-reports`), apart from the bug reports'
+address, then `sudo axr up`, a deployment administrator can prepare a report on *Settings >
+Classification*, read exactly what it holds, and choose to send it:
+
+1. the report holds the counts of proposals and confirmations by kind, origin, prompt version and
+   model name; the naming patterns in force; and the labels people gave to pieces confirmed as
+   `other`, with their number of pieces. Every pattern and label is reduced to a public trade
+   vocabulary shipped in the repository (`src/lib/intake/learning-report.ts`): any other word
+   becomes `<word>`, any number `<n>`, and a pattern or label that keeps no word of the vocabulary
+   is left out. A model name of an unexpected shape becomes `<model>`;
+2. never a file name, a path, a passage, a confirmed example, a person, a project or anything of
+   the tender file. The server checks the report again with the site's own rules before sending
+   it (`site/src/learning.ts`, the same file);
+3. the server records exactly what is about to leave, by whom and when
+   (`classification_report_sent`), sends it, then records the answer
+   (`classification_report_send_outcome`): received with its receipt, refused, or unknown. Both
+   tables are insert-only and in the audit trail; only deployment administrators read them.
+
+The site keeps a report for 365 days, without the sender's IP address. Unset, nothing is
+prepared and nothing leaves. A pattern reaches other deployments only through an ordinary pull
+request and a release, never from a report directly.
 
 ## Hardening checklist
 

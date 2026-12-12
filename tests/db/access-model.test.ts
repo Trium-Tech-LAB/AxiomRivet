@@ -419,6 +419,10 @@ function do1Expected(): Record<string, string[]> {
     // R134: proposals made again, read with their file; the seed has none
     // (classification-reproposals.test.ts).
     "classification_reproposal",
+    // R136: the reports sent to the project, read through a function by a deployment
+    // administrator only (classification-report.test.ts).
+    "classification_report_send_outcome",
+    "classification_report_sent",
     "upload_batch",
     "upload_batch_end",
     "upload_batch_purge",

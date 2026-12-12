@@ -10,10 +10,13 @@ import { agreementLines, agreementTotals } from "@/lib/intake/agreement";
 import {
   getClassificationSettings,
   PATTERN_KINDS,
+  prepareReport,
   refusePattern,
+  sendReport,
   validatePattern,
   withdrawPattern,
 } from "@/lib/intake/classification";
+import type { LearningReport } from "@/lib/intake/learning-report";
 
 export const Route = createFileRoute("/_app/settings/classification")({
   loader: () => getClassificationSettings(),
@@ -39,9 +42,115 @@ function ClassificationPage() {
           <Agreement loaded={loaded} />
           <Patterns loaded={loaded} />
           <OtherLabels loaded={loaded} />
+          <Report loaded={loaded} />
         </>
       ) : (
         <p className="text-sm">{t("classificationSettings.forbidden")}</p>
+      )}
+    </section>
+  );
+}
+
+/**
+ * R136: the anonymised report of what this server learned, read whole by the administrator before
+ * they choose to send it. Off unless the operator set its address.
+ */
+function Report({ loaded }: { loaded: Loaded }) {
+  const t = useT();
+  const date = useDateFormat();
+  const router = useRouter();
+  const hydrated = useHydrated();
+  const prepare = useServerFn(prepareReport);
+  const send = useServerFn(sendReport);
+  const [report, setReport] = useState<LearningReport | null>(null);
+  const [pending, setPending] = useState(false);
+  const [outcome, setOutcome] = useState<string | null>(null);
+  const run = async (action: () => Promise<void>) => {
+    setPending(true);
+    try {
+      await action();
+    } finally {
+      setPending(false);
+    }
+  };
+  return (
+    <section className="flex flex-col gap-4 rounded-md border p-4" aria-labelledby="report-title">
+      <h2 id="report-title" className="text-lg font-semibold">
+        {t("classificationSettings.report.title")}
+      </h2>
+      <p className="text-sm text-muted-foreground">{t("classificationSettings.report.intro")}</p>
+      {!loaded.reportOn ? (
+        <p className="text-sm" data-testid="report-off">
+          {t("classificationSettings.report.off")}
+        </p>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={!hydrated || pending}
+              onClick={() =>
+                run(async () => {
+                  setOutcome(null);
+                  const prepared = await prepare();
+                  setReport(prepared.ok ? prepared.report : null);
+                  if (!prepared.ok)
+                    setOutcome(t(`classificationSettings.report.errors.${prepared.error}`));
+                })
+              }
+            >
+              {t("classificationSettings.report.prepare")}
+            </Button>
+            {report && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={pending}
+                onClick={() =>
+                  run(async () => {
+                    const sent = await send({ data: { report } });
+                    setOutcome(
+                      sent.ok
+                        ? t("classificationSettings.report.received", { receipt: sent.receipt })
+                        : t(`classificationSettings.report.errors.${sent.error}`),
+                    );
+                    setReport(null);
+                    await router.invalidate();
+                  })
+                }
+              >
+                {t("classificationSettings.report.send")}
+              </Button>
+            )}
+          </div>
+          {report && (
+            <pre
+              className="max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs"
+              data-testid="report-body"
+            >
+              {JSON.stringify(report, null, 2)}
+            </pre>
+          )}
+          {outcome && (
+            <p role="status" className="text-sm">
+              {outcome}
+            </p>
+          )}
+        </>
+      )}
+      {loaded.reportsSent.length > 0 && (
+        <ul className="text-sm" data-testid="reports-sent">
+          {loaded.reportsSent.map((r) => (
+            <li key={r.id}>
+              {t("classificationSettings.report.sentLine", {
+                date: date.format(new Date(r.sentAt)),
+                state: t(`classificationSettings.report.states.${r.state ?? "pending"}`),
+              })}
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );

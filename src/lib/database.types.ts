@@ -1189,6 +1189,40 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"classification_report_send_outcome": {
+                  Row: {
+                    "id": number,"receipt": string | null,"recorded_at": string,"sent_id": number,"state": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: never,"receipt"?: string | null,"recorded_at"?: string,"sent_id": number,"state": string
+                  }
+                  Update: {
+                    "id"?: never,"receipt"?: string | null,"recorded_at"?: string,"sent_id"?: number,"state"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "classification_report_send_outcome_sent_id_fkey"
+      columns: ["sent_id"]
+isOneToOne: true
+      referencedRelation: "classification_report_sent"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"classification_report_sent": {
+                  Row: {
+                    "body": NonNullable<Json>,"id": number,"sent_at": string,"sent_by": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": NonNullable<Json>,"id"?: never,"sent_at"?: string,"sent_by": string
+                  }
+                  Update: {
+                    "body"?: NonNullable<Json>,"id"?: never,"sent_at"?: string,"sent_by"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"classification_reproposal": {
                   Row: {
                     "created_at": string,"created_by": string,"document_id": string | null,"id": string,"intake_file_id": string | null,"kind": Database["public"]['Enums']["piece_kind"] | null,"kind_label": string | null,"model": string | null,"origin": Database["public"]['Enums']["intake_origin"] | null,"pattern_id": string | null,"project_id": string,"prompt_version": string | null,"seq": number
@@ -8865,6 +8899,9 @@ isOneToOne: false
 "begin_bug_report_send":
 { Args: { "p_action": string,"p_app_version": string,"p_bug_report_id": string,"p_comment": string,"p_locale": string,"p_screen": string }; Returns: number
                            },
+"begin_classification_report_send":
+{ Args: { "p_body": Json }; Returns: number
+                           },
 "bind_note_item_input":
 { Args: { "p_check_id": string,"p_input_name": string,"p_item_id": string }; Returns: string
                            },
@@ -8992,6 +9029,11 @@ isOneToOne: false
 "classification_patterns":
 { Args: Record<PropertyKey, never>; Returns: {
               "created_at": string,"id": string,"in_force": boolean,"kind": Database["public"]['Enums']["piece_kind"],"operator_name": string,"position": number,"token": string
+            }[]
+                           },
+"classification_reports_sent":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "body": Json,"id": number,"receipt": string,"sent_at": string,"state": string
             }[]
                            },
 "clean_label":
@@ -9220,6 +9262,9 @@ isOneToOne: false
 { Args: { "p_requirement_id": string,"p_version_id": string }; Returns: boolean
                            },
 "end_bug_report_send":
+{ Args: { "p_receipt"?: string,"p_sent_id": number,"p_state": string }; Returns: undefined
+                           },
+"end_classification_report_send":
 { Args: { "p_receipt"?: string,"p_sent_id": number,"p_state": string }; Returns: undefined
                            },
 "end_tender_item_run":
@@ -10230,6 +10275,9 @@ isOneToOne: false
                            },
 "require_remark_follower":
 { Args: { "p_comment_id": string }; Returns: string
+                           },
+"require_report_admin":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "require_role":
 { Args: { "p_project_id": string,"p_roles": (Database["public"]['Enums']["project_role"])[] }; Returns: undefined

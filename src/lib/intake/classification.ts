@@ -3,6 +3,11 @@ import { z } from "zod";
 import { isDeploymentAdmin } from "../model-settings/settings.server";
 import { requireUser } from "../supabase.server";
 import { agreementRow } from "./agreement";
+import {
+  learningReportUrl,
+  prepareLearningReport,
+  sendLearningReport,
+} from "./learning-report.server";
 
 /** The kinds a naming pattern may give: those the model answers too. */
 export const PATTERN_KINDS = [
@@ -25,13 +30,14 @@ export const PATTERN_KINDS = [
 export const getClassificationSettings = createServerFn({ method: "GET" }).handler(async () => {
   const { supabase } = await requireUser();
   if (!(await isDeploymentAdmin(supabase))) return { ok: false as const };
-  const [agreement, proposals, patterns, labels] = await Promise.all([
+  const [agreement, proposals, patterns, labels, sent] = await Promise.all([
     supabase.rpc("intake_agreement", {}),
     supabase.rpc("classification_pattern_proposals"),
     supabase.rpc("classification_patterns"),
     supabase.rpc("other_label_groups"),
+    supabase.rpc("classification_reports_sent"),
   ]);
-  for (const r of [agreement, proposals, patterns, labels])
+  for (const r of [agreement, proposals, patterns, labels, sent])
     if (r.error) throw new Error(r.error.message);
   return {
     ok: true as const,
@@ -49,6 +55,13 @@ export const getClassificationSettings = createServerFn({ method: "GET" }).handl
       label: g.label,
       pieces: g.pieces,
       projects: g.projects,
+    })),
+    // R136: whether the operator set the report's address, and the reports sent from here.
+    reportOn: learningReportUrl() !== null,
+    reportsSent: (sent.data ?? []).map((r) => ({
+      id: r.id,
+      sentAt: r.sent_at,
+      state: r.state as "received" | "refused" | "unknown" | null,
     })),
     patterns: (patterns.data ?? []).map((p) => ({
       id: p.id,
@@ -117,4 +130,18 @@ export const withdrawPattern = createServerFn({ method: "POST" })
       p_operator_name: data.operatorName,
     });
     return error ? failure(error.code) : { ok: true as const };
+  });
+
+/** R136: the report as it would leave now, for the administrator to read before sending it. */
+export const prepareReport = createServerFn({ method: "POST" }).handler(async () => {
+  const { supabase } = await requireUser();
+  return prepareLearningReport(supabase);
+});
+
+/** R136: sends the report the administrator read; recorded before it leaves. */
+export const sendReport = createServerFn({ method: "POST" })
+  .validator((data: { report: unknown }) => data)
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return sendLearningReport(supabase, data.report);
   });

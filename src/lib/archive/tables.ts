@@ -1906,6 +1906,9 @@ export const LEFT_OUT: Record<string, LeftOutReason> = {
   classification_pattern: "deployment",
   classification_pattern_refusal: "deployment",
   classification_pattern_withdrawal: "deployment",
+  // R136: the reports this server sent to the project, of the whole deployment.
+  classification_report_send_outcome: "deployment",
+  classification_report_sent: "deployment",
   upload_batch: "stagedPreview",
   upload_batch_end: "stagedPreview",
   upload_batch_purge: "stagedPreview",
