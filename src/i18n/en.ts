@@ -3175,6 +3175,7 @@ export const en = {
       expired: "Expired",
       revoked: "Revoked",
       revokedByAdmin: "Revoked by an administrator",
+      ended: "Ended: the API was turned off, or the account was acted on, after it was created",
     },
     revoke: "Revoke",
     revokeLabel: "Revoke the token {name}",

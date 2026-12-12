@@ -238,6 +238,11 @@ describe("the API", () => {
       values ('${person.userId}', 'reset_factor', '${admin.userId}')`);
     const made = await createToken(person.db);
     expect((await call("/me", made.token)).status).toBe(200);
+    // The list says which tokens still open a session.
+    const { data, error } = await person.db.rpc("api_tokens", { p_all: false });
+    if (error) throw error;
+    expect(data.filter((t) => t.live).map((t) => t.id)).toEqual([made.id]);
+    expect(data.filter((t) => !t.live)).toHaveLength(20);
   });
 
   it("keeps a token to its projects and its scopes", async () => {

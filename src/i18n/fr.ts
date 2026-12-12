@@ -3229,6 +3229,7 @@ export const fr: Messages = {
       expired: "Expiré",
       revoked: "Révoqué",
       revokedByAdmin: "Révoqué par un administrateur",
+      ended: "Terminé : l'API a été coupée, ou une action a visé le compte, après sa création",
     },
     revoke: "Révoquer",
     revokeLabel: "Révoquer le jeton {name}",

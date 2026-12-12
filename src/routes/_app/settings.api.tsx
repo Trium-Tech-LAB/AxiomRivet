@@ -329,7 +329,8 @@ function TokenTable({
 
   const statusOf = (token: ApiTokenRow) => {
     if (token.revokedAt) return token.revokedByAdmin ? "revokedByAdmin" : "revoked";
-    return new Date(token.expiresAt).getTime() <= now ? "expired" : "active";
+    if (new Date(token.expiresAt).getTime() <= now) return "expired";
+    return token.live ? "active" : "ended";
   };
 
   async function onRevoke(token: ApiTokenRow) {

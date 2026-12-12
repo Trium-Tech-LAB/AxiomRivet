@@ -8364,7 +8364,7 @@ isOneToOne: false
                            },
 "api_tokens":
 { Args: { "p_all"?: boolean }; Returns: {
-              "created_at": string,"expires_at": string,"id": string,"name": string,"owner_name": string,"prefix": string,"project_ids": (string)[],"revoked_at": string,"revoked_by_admin": boolean,"scopes": (Database["public"]['Enums']["api_scope"])[],"user_id": string
+              "created_at": string,"expires_at": string,"id": string,"live": boolean,"name": string,"owner_name": string,"prefix": string,"project_ids": (string)[],"revoked_at": string,"revoked_by_admin": boolean,"scopes": (Database["public"]['Enums']["api_scope"])[],"user_id": string
             }[]
                            },
 "api_tokens_by_person":

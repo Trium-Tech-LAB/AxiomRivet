@@ -360,7 +360,7 @@ grant execute on function public.revoke_api_token(uuid) to authenticated;
 create function public.api_tokens(p_all boolean default false)
 returns table (id uuid, user_id uuid, owner_name text, name text, prefix text,
   scopes public.api_scope[], project_ids uuid[], created_at timestamptz, expires_at timestamptz,
-  revoked_at timestamptz, revoked_by_admin boolean)
+  revoked_at timestamptz, revoked_by_admin boolean, live boolean)
 language plpgsql stable security definer set search_path = '' as $$
 declare
   v_user uuid;
@@ -376,7 +376,9 @@ begin
     case when p_all then coalesce(nullif(u.raw_user_meta_data ->> 'display_name', ''), u.email)
       else null end::text,
     t.name, t.prefix, t.scopes, t.project_ids, t.created_at, t.expires_at,
-    r.revoked_at, r.by_admin
+    r.revoked_at, r.by_admin,
+    -- Whether it opens a session now: false too for a token the switch or an account action ended.
+    public.api_token_live(t.id)
   from public.api_token t
   join auth.users u on u.id = t.user_id
   left join public.api_token_revocation r on r.token_id = t.id

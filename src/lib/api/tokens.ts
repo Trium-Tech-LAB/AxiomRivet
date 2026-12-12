@@ -23,6 +23,8 @@ export type ApiTokenRow = {
   expiresAt: string;
   revokedAt: string | null;
   revokedByAdmin: boolean | null;
+  /** Whether it opens a session now (false once the switch or an account action ended it). */
+  live: boolean;
 };
 
 type Row = {
@@ -36,6 +38,7 @@ type Row = {
   expires_at: string;
   revoked_at: string | null;
   revoked_by_admin: boolean | null;
+  live: boolean;
 };
 
 const toRow = (r: Row): ApiTokenRow => ({
@@ -49,6 +52,7 @@ const toRow = (r: Row): ApiTokenRow => ({
   expiresAt: r.expires_at,
   revokedAt: r.revoked_at,
   revokedByAdmin: r.revoked_by_admin,
+  live: r.live,
 });
 
 export const getApiSettings = createServerFn({ method: "GET" }).handler(async () => {
