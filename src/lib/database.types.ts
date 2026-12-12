@@ -10742,6 +10742,14 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: false
       } },
+"upload_batch_open":
+{ Args: { "p_batch_id": string }; Returns: boolean
+                           },
+"upload_batch_summary":
+{ Args: { "p_batch_id": string }; Returns: {
+              "complete": boolean,"declared_files": number,"gaps": Json,"kind": Database["public"]['Enums']["upload_kind"],"purged": boolean,"staged": number,"token_name": string
+            }[]
+                           },
 "upload_expired_objects":
 { Args: Record<PropertyKey, never>; Returns: {
               "batch_id": string,"name": string

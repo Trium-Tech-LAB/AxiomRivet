@@ -2780,7 +2780,9 @@ export const en = {
         "An import is not finished: {received} of {files} files received, {staged} classified. It stays open 72 hours.",
       resumeHint: "Drop the same files again: only what the server does not hold is sent.",
       fromProgram:
-        "Files sent by a program are still arriving: {staged} of {files} classified. They are shown here to confirm once all have arrived (the batch stays open 72 hours).",
+        "Files sent by a program are still arriving: {staged} of {files} classified so far. Those below may be confirmed now; the others appear here as they arrive (the batch stays open 72 hours).",
+      throughApi:
+        "Sent through the API with the token \u201c{token}\u201d: the paths and any hints are as the program declared them.",
       resume: "Continue classifying",
       stopped:
         "Sending stopped. Drop the same files again to resume: what the server already holds is not sent again.",

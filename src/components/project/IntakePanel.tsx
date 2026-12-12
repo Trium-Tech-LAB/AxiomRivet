@@ -205,7 +205,8 @@ export function IntakePanel({
   };
 
   const openDrop = intake.openDrop;
-  const gaps = report?.gaps ?? [];
+  // The gaps of the drop just sent, else those the server holds for the batch shown.
+  const gaps = report?.gaps ?? intake.upload?.gaps ?? [];
   return (
     <div className="flex flex-col gap-3">
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the inputs inside are the accessible path; dropping is a shortcut. */}
@@ -281,15 +282,20 @@ export function IntakePanel({
           </AlertDescription>
         </Alert>
       )}
-      {intake.sending && (
+      {intake.upload && !intake.upload.complete && !intake.upload.purged && (
         <Alert role="status" data-testid="intake-sending">
           <AlertDescription>
             {t("intake.upload.fromProgram", {
-              staged: intake.sending.staged,
-              files: intake.sending.files,
+              staged: intake.upload.staged,
+              files: intake.upload.declaredFiles,
             })}
           </AlertDescription>
         </Alert>
+      )}
+      {intake.upload?.tokenName && (
+        <p className="text-sm text-muted-foreground" data-testid="intake-api-origin">
+          {t("intake.upload.throughApi", { token: intake.upload.tokenName })}
+        </p>
       )}
       {gaps.length > 0 && (
         <Alert variant="destructive" role="status" data-testid="intake-gaps">

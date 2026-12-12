@@ -2822,7 +2822,9 @@ export const fr: Messages = {
       resumeHint:
         "Déposez de nouveau les mêmes fichiers : seul ce que le serveur n’a pas encore est envoyé.",
       fromProgram:
-        "Des fichiers envoyés par un programme arrivent encore : {staged} classés sur {files}. Ils s’affichent ici pour confirmation une fois tous arrivés (le lot reste ouvert 72 heures).",
+        "Des fichiers envoyés par un programme arrivent encore : {staged} classés sur {files} pour l’instant. Ceux ci-dessous peuvent déjà être confirmés ; les autres s’ajoutent ici à leur arrivée (le lot reste ouvert 72 heures).",
+      throughApi:
+        "Envoyé par l’API avec le jeton « {token} » : les chemins et les éventuelles indications sont ceux que le programme a déclarés.",
       resume: "Poursuivre le classement",
       stopped:
         "L’envoi s’est interrompu. Déposez de nouveau les mêmes fichiers pour le reprendre : ce que le serveur a déjà n’est pas renvoyé.",

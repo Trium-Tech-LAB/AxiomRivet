@@ -45,6 +45,7 @@ const UPLOAD: Allowlist = {
     "close_upload_file",
     "stage_upload_slice",
     "may_import",
+    "upload_batch_open",
   ]),
 };
 
@@ -54,6 +55,8 @@ const MANIFEST_BYTES = 4 * 1024 * 1024;
 const hint = z
   .record(z.string().regex(/^[a-z][a-z0-9_]{0,39}$/), z.string().max(200))
   .refine((h) => Object.keys(h).length <= 8, "eight keys at most")
+  // The database keeps a hint to 1,000 bytes of JSON.
+  .refine((h) => Buffer.byteLength(JSON.stringify(h)) <= 1000, "1,000 bytes at most")
   .describe(
     "What the caller suggests about the file (for example a piece kind or a work package). Untrusted: the server classifies by its own rules and model, and a person confirms.",
   );
@@ -67,7 +70,8 @@ const manifest = z.object({
           .min(1)
           .max(1000)
           .describe("The file's path in the folder sent, `/` between folders."),
-        size: z.int().min(0).max(Number.MAX_SAFE_INTEGER),
+        // Fifteen digits at most, as the database reads a size.
+        size: z.int().min(0).max(999_999_999_999_999),
         sha256: z.string().regex(/^[0-9a-f]{64}$/),
         hint: hint.optional(),
       }),

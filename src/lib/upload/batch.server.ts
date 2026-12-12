@@ -72,6 +72,30 @@ function check<T>(result: { data: T; error: { code?: string; message: string } |
 
 const hex = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
+/**
+ * Refused (closed, forbidden) before the server stores a byte or calls the model for the batch:
+ * the same checks as the writes that follow.
+ */
+async function requireOpen(supabase: Client, batchId: string) {
+  check(await supabase.rpc("upload_batch_open", { p_batch_id: batchId }));
+}
+
+/**
+ * One close or slice of a batch at a time in this process: a file of 50 MiB is assembled in
+ * memory, and the same call made many times at once would hold as many copies.
+ */
+const running = new Map<string, Promise<unknown>>();
+async function oneAtATime<T>(batchId: string, run: () => Promise<T>): Promise<T> {
+  const before = running.get(batchId) ?? Promise.resolve();
+  const next = before.catch(() => undefined).then(run);
+  running.set(batchId, next);
+  try {
+    return await next;
+  } finally {
+    if (running.get(batchId) === next) running.delete(batchId);
+  }
+}
+
 /** Where each declared file stands, in order. */
 export async function batchFiles(supabase: Client, batchId: string): Promise<BatchFile[]> {
   batchId = batchId.toLowerCase();
@@ -198,6 +222,11 @@ export async function putPart(
  */
 export async function closeFile(supabase: Client, batchId: string, ordinal: number) {
   batchId = batchId.toLowerCase();
+  return oneAtATime(batchId, () => closeOne(supabase, batchId, ordinal));
+}
+
+async function closeOne(supabase: Client, batchId: string, ordinal: number) {
+  await requireOpen(supabase, batchId);
   const file = check(
     await supabase
       .from("upload_file")
@@ -318,6 +347,10 @@ export async function advanceBatch(
   batchId: string,
 ) {
   batchId = batchId.toLowerCase();
+  return oneAtATime(batchId, () => advanceOne(supabase, model, batchId));
+}
+
+async function advanceOne(supabase: Client, model: ClassificationModel | null, batchId: string) {
   const batch = check(
     await supabase
       .from("upload_batch")
@@ -336,6 +369,7 @@ export async function advanceBatch(
     bytes += f.skip === "too_large" ? 0 : f.size;
   }
   if (slice.length > 0) {
+    await requireOpen(supabase, batchId);
     const importer = await importerOf(supabase, batch.project_id, "contract_piece");
     if (!importer) throw new UploadRefused("forbidden");
     // What a drop's archives may unpack to: R8's budget less the rows already staged, the items

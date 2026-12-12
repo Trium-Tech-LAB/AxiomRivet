@@ -168,3 +168,76 @@ select pg_temp.patch(
     nullif((select auth.jwt()) ->> 'axr_api_token', '')::uuid)$n$);
 
 drop function pg_temp.patch(text, text, text);
+
+-- 4. What the import screen shows of a batch -------------------------------------------------------
+
+/**
+ * A batch's counts and gaps for the import screen (invariant 5): the files declared, those staged,
+ * whether every file is staged or refused, whether its bytes were purged, the name of the token
+ * that sent it (null on the screen), and every declared file that will not reach the screen, with
+ * why. Read by any member of the project with full access, as the batch's staged rows are, not
+ * only by the person who sent it.
+ */
+create function public.upload_batch_summary(p_batch_id uuid)
+returns table (kind public.upload_kind, declared_files integer, staged integer, complete boolean,
+  purged boolean, token_name text, gaps jsonb)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.require_aal2();
+  return query
+  select b.kind, b.declared_files,
+    (select count(*) from public.upload_file_staged s where s.batch_id = b.id)::integer,
+    not exists (
+      select 1 from public.upload_file f
+      where f.batch_id = b.id
+        and not exists (select 1 from public.upload_file_staged s
+          where s.batch_id = f.batch_id and s.ordinal = f.ordinal)
+        and not exists (select 1 from public.upload_file_end e
+          where e.batch_id = f.batch_id and e.ordinal = f.ordinal and e.refusal is not null)),
+    exists (select 1 from public.upload_batch_purge p where p.batch_id = b.id),
+    (select t.name from public.api_token t where t.id = b.api_token_id),
+    coalesce((
+      select jsonb_agg(jsonb_build_object('ordinal', g.ordinal, 'path', g.path, 'reason', g.reason)
+        order by g.ordinal)
+      from (
+        select f.ordinal, f.path,
+          case
+            when f.skip = 'too_large' then 'tooLarge'
+            when e.refusal = 'hash_mismatch' then 'hashMismatch'
+            when e.refusal = 'parts_missing' then 'partsMissing'
+            when f.skip is null and e.batch_id is null then 'notReceived'
+            when s.batch_id is not null and s.intake_rows = 0 then 'nothingInside'
+          end as reason
+        from public.upload_file f
+        left join public.upload_file_end e on e.batch_id = f.batch_id and e.ordinal = f.ordinal
+        left join public.upload_file_staged s
+          on s.batch_id = f.batch_id and s.ordinal = f.ordinal
+        where f.batch_id = b.id
+      ) g
+      where g.reason is not null), '[]'::jsonb)
+  from public.upload_batch b
+  where b.id = p_batch_id
+    and (b.created_by = auth.uid() or public.access_level(b.project_id) = 'full')
+    and public.api_reaches(b.project_id);
+end;
+$$;
+revoke execute on function public.upload_batch_summary(uuid)
+  from public, anon, authenticated, service_role;
+grant execute on function public.upload_batch_summary(uuid) to authenticated;
+
+/**
+ * Whether the caller may still act on the batch (its own, open, of a project they may stage
+ * into, through the API only a `batch` of its token's projects with uploads on): else the same
+ * refusal as the writes. Called before the server stores any byte for the batch.
+ */
+create function public.upload_batch_open(p_batch_id uuid) returns boolean
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.require_aal2();
+  perform public.upload_batch_of_caller(p_batch_id);
+  return true;
+end;
+$$;
+revoke execute on function public.upload_batch_open(uuid)
+  from public, anon, authenticated, service_role;
+grant execute on function public.upload_batch_open(uuid) to authenticated;

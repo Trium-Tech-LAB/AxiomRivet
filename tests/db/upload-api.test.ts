@@ -194,14 +194,36 @@ describe("the upload switch", () => {
     // The OpenAPI document lists none of them.
     const doc = await json<{ paths: Record<string, unknown> }>(api("GET", "/openapi.json", token));
     expect(Object.keys(doc.paths).filter((p) => p.includes("/uploads"))).toEqual([]);
-    // The database refuses the token's session on its own.
+    // The database refuses the token's session on its own, every write and the part's name.
     const db = await sessionOf(token);
-    const direct = await db.rpc("open_upload_batch", {
-      p_project_id: t.projectId,
-      p_kind: "batch",
-      p_files: [{ path: "b.pdf", size: 1, sha256: "0".repeat(64) }],
-    });
-    expect(direct.error?.code).toBe("42501");
+    const id = opened.batch_id;
+    const direct = [
+      await db.rpc("open_upload_batch", {
+        p_project_id: t.projectId,
+        p_kind: "batch",
+        p_files: [{ path: "b.pdf", size: 1, sha256: "0".repeat(64) }],
+      }),
+      await db.rpc("upload_part_expected", {
+        p_batch_id: id,
+        p_ordinal: 0,
+        p_part_no: 0,
+        p_byte_size: 3,
+      }),
+      await db.rpc("record_upload_part", {
+        p_batch_id: id,
+        p_ordinal: 0,
+        p_part_no: 0,
+        p_byte_size: 3,
+      }),
+      await db.rpc("close_upload_file", {
+        p_batch_id: id,
+        p_ordinal: 0,
+        p_received_sha256: "0".repeat(64),
+      }),
+      await db.rpc("stage_upload_slice", { p_batch_id: id, p_ordinals: [0], p_files: [] }),
+      await db.rpc("upload_batch_open", { p_batch_id: id }),
+    ];
+    expect(direct.map((r) => r.error?.code)).toEqual(Array(direct.length).fill("42501"));
     await setUploads(true);
   });
 });
@@ -290,7 +312,9 @@ describe("a push through the API", () => {
       projectId: t.projectId,
       items: rows.slice(0, 2).map((r) => ({ id: r.id, kind: "drawing" as const })),
     }).catch((failure: Error) => failure);
+    // Refused by the database before anything is read: the API session may write no document.
     if (Array.isArray(confirmed)) expect(confirmed.filter((o) => o.ok)).toEqual([]);
+    else expect(confirmed.message).toMatch(/API session|42501|permission/i);
     expect(documents()).toBe(held);
     // Nor may it write anything else its person may write on the screens.
     const write = await db.rpc("create_work_package", {
@@ -360,6 +384,67 @@ describe("a push through the API", () => {
   });
 });
 
+describe("the gaps of a batch", () => {
+  it("are shown to whoever confirms it, with the token that sent it", async () => {
+    const token = await createToken(t.owner.db, {
+      scopes: ["read", "upload"],
+      projects: [t.projectId],
+    });
+    const good = await pdf(["Note fabriquee recue."]);
+    const declared = await pdf(["Note fabriquee declaree."]);
+    const base = `/projects/${t.projectId}/uploads`;
+    const opened = await json<Opened>(
+      api("POST", base, token, {
+        files: [
+          { path: "Lot/Recue.pdf", size: good.length, sha256: sha(good) },
+          // Declared with the hash of other bytes of the same size: refused at closing.
+          {
+            path: "Lot/Alteree.pdf",
+            size: declared.length,
+            sha256: sha(declared),
+          },
+        ],
+      }),
+    );
+    const altered = new Uint8Array(declared);
+    altered[altered.length - 1] = (altered[altered.length - 1] ?? 0) ^ 1;
+    for (const [ordinal, bytes] of [
+      [0, good],
+      [1, altered],
+    ] as const) {
+      await json(api("PUT", `${base}/${opened.batch_id}/files/${ordinal}/parts/0`, token, bytes));
+      await json(api("POST", `${base}/${opened.batch_id}/files/${ordinal}/close`, token, {}));
+    }
+    const report = await json<{ complete: boolean; gaps: unknown[] }>(
+      api("POST", `${base}/${opened.batch_id}/advance`, token, {}),
+    );
+    expect(report).toMatchObject({
+      complete: true,
+      gaps: [{ ordinal: 1, path: "Lot/Alteree.pdf", reason: "hash_mismatch" }],
+    });
+    // Another member with full access, who confirms on the screen, reads the same gap.
+    for (const who of [t.owner.db, t.checker.db]) {
+      const { data, error } = await who
+        .rpc("upload_batch_summary", { p_batch_id: opened.batch_id })
+        .maybeSingle();
+      if (error) throw error;
+      expect(data).toMatchObject({
+        kind: "batch",
+        declared_files: 2,
+        staged: 1,
+        complete: true,
+        token_name: "Test token",
+        gaps: [{ ordinal: 1, path: "Lot/Alteree.pdf", reason: "hashMismatch" }],
+      });
+    }
+    // A design office scoped to a work package reads no summary.
+    const hidden = await t.do1.db
+      .rpc("upload_batch_summary", { p_batch_id: opened.batch_id })
+      .maybeSingle();
+    expect(hidden.data).toBeNull();
+  });
+});
+
 describe("a design office's token", () => {
   it("cannot stage into the contract baseline intake", async () => {
     const token = await createToken(t.do1.db, {
@@ -370,6 +455,13 @@ describe("a design office's token", () => {
       files: [{ path: "Note de calcul.pdf", size: 1, sha256: "3".repeat(64) }],
     });
     expect(r.status).toBe(403);
+    // Its session, straight to the database, opens nothing either.
+    const direct = await (await sessionOf(token)).rpc("open_upload_batch", {
+      p_project_id: t.projectId,
+      p_kind: "batch",
+      p_files: [{ path: "Note.pdf", size: 1, sha256: "3".repeat(64) }],
+    });
+    expect(direct.error?.code).toBe("42501");
     expect(
       ownerSql(`select count(*) from public.upload_batch b join public.api_token k
         on k.id = b.api_token_id where k.user_id = '${t.do1.userId}'`),
@@ -391,5 +483,12 @@ describe("the tender file", () => {
     expect(read.error?.code === "42501" || read.data?.length === 0).toBe(true);
     expect((await t.owner.db.from("tender_piece").select("id")).data?.length).toBeGreaterThan(0);
     expect((await api("GET", `/projects/${t.projectId}/tender`, token)).status).toBe(404);
+    // A file with the tender piece's SHA-256 is not answered as one the project holds.
+    const opened = await json<Opened>(
+      api("POST", `/projects/${t.projectId}/uploads`, token, {
+        files: [{ path: "Offre.pdf", size: 10, sha256: "b".repeat(64) }],
+      }),
+    );
+    expect(opened.files[0]?.skip).toBeNull();
   });
 });

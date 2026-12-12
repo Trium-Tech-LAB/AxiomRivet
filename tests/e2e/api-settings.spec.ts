@@ -71,3 +71,49 @@ test("API screen: limits set by an administrator, the call log shown without con
     admin(email, "revoke");
   }
 });
+
+// R127: uploads through the API have their own switch; a token that uploads names its projects.
+test("API screen: the uploads switch, and the upload right on a new token", async ({ page }) => {
+  test.setTimeout(120_000);
+  const email = `e2e-${randomUUID()}@example.test`;
+  await page.context().clearCookies();
+  await page.goto("/login");
+  await expect(page.getByLabel(t("language.label"))).toBeEnabled();
+  await page.getByLabel(t("auth.email")).fill(email);
+  await page.getByLabel(t("auth.password")).fill(`pw-${randomUUID()}`);
+  await page.getByRole("button", { name: t("auth.signUp") }).click();
+  await passSecondFactor(page, "en");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("projects.title"));
+  admin(email, "grant");
+  const restore = () =>
+    sql(`insert into public.upload_setting (enabled, operator_name, created_by)
+      select false, 'E2E operator', id from auth.users where email = '${email}';
+      insert into public.api_setting (enabled, operator_name, created_by)
+      select false, 'E2E operator', id from auth.users where email = '${email}'`);
+  try {
+    await page.goto("/settings/api");
+    await expect(page.getByLabel(t("language.label"))).toBeEnabled();
+    for (const [title, enabled] of [
+      ["apiSettings.switch.title", "apiSettings.switch.enabled"],
+      ["apiSettings.uploadSwitch.title", "apiSettings.uploadSwitch.enabled"],
+    ] as const) {
+      const form = page.getByRole("form", { name: t(title) });
+      await form.getByLabel(t(enabled)).check();
+      await form.getByLabel(t("apiSettings.switch.operatorName")).fill("E2E Admin");
+      await form.getByRole("button", { name: t("apiSettings.switch.save") }).click();
+      await expect(form.getByText(t("apiSettings.switch.saved"))).toBeVisible();
+    }
+    await page.reload();
+    await expect(page.getByLabel(t("language.label"))).toBeEnabled();
+    const upload = page.getByLabel(t("apiSettings.create.upload"));
+    await expect(upload).toBeVisible();
+    await upload.check();
+    // Every project is no longer a choice, and the days stop at 30.
+    await expect(page.getByLabel(t("apiSettings.create.allProjects"))).toBeDisabled();
+    await expect(page.getByLabel(t("apiSettings.create.onlyThese"))).toBeChecked();
+    await expect(page.getByLabel(t("apiSettings.create.days"))).toHaveAttribute("max", "30");
+  } finally {
+    restore();
+    admin(email, "revoke");
+  }
+});

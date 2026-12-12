@@ -659,6 +659,11 @@ path answers 404, even for a token that holds the right.
   they are not a way to push files.
 - **Size.** The proxy's limit on a request (64 MB by default, 100 MB behind Cloudflare's free
   and pro plans) does not apply to a whole file: each request carries one part of 8 MiB at most.
+- **No byte limit per person yet.** In this version a batch holds up to the deployment's limits
+  of a batch (3,000 files and 10 GB by default, *Upload limits*), but nothing yet limits how many
+  batches a person opens or how many bytes they send in a day: the parts of a batch stay on the
+  server up to 72 hours. Limits per person and per day come with step R129. Until then, turn
+  uploads on only for people you trust with the server's disk, and watch its free space.
 
 ### Presentation video
 
