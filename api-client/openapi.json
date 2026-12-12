@@ -4858,7 +4858,8 @@
                 "required": [
                   "question",
                   "as_of"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -5482,7 +5483,8 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": {}
+                "properties": {},
+                "additionalProperties": false
               }
             }
           }
@@ -5696,7 +5698,8 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": {}
+                "properties": {},
+                "additionalProperties": false
               }
             }
           }

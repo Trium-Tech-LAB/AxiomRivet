@@ -34,7 +34,13 @@ describe("the OpenAPI document", () => {
       expect(op?.operationId).toBe(e.operationId);
       expect(op?.description).toContain(`Scope: \`${e.scope}\`.`);
       expect(Object.keys(op?.responses as object)).toContain("401");
-      if (e.method === "POST") expect(op?.requestBody).toBeDefined();
+      if (e.method === "POST") {
+        // As strict as the router: a field the endpoint does not take is refused (400).
+        const body = op?.requestBody as {
+          content: { "application/json": { schema: { additionalProperties?: unknown } } };
+        };
+        expect(body.content["application/json"].schema.additionalProperties).toBe(false);
+      }
     }
   });
 
