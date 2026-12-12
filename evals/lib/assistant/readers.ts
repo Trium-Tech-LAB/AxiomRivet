@@ -128,3 +128,13 @@ export class BudgetedReader implements BenchReader {
     return this.inner.answerQuestion(prompt, passages);
   }
 }
+
+/** For a plan: any model call is an error (the plan itself makes none). */
+export class NoCallReader implements BenchReader {
+  current: Question | null = null;
+  readonly model = "none (plan only)";
+
+  async answerQuestion(): Promise<never> {
+    throw new Error("a plan makes no model call");
+  }
+}

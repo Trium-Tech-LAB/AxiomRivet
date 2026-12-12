@@ -17,11 +17,12 @@ import {
   assessmentRuns,
   findCandidates,
 } from "../src/lib/assessment/assess.server.ts";
-import { type AssessmentModel, NoProviderError } from "../src/lib/llm.ts";
+import { type AssessmentModel, NoProviderError, type ReformulationModel } from "../src/lib/llm.ts";
 import { resolveModel } from "../src/lib/model-settings/settings.server.ts";
 import type { IndexDeps } from "../src/lib/search/index.server.ts";
-import type { Db } from "../tests/db/helpers.ts";
+import { type Db, serviceClient } from "../tests/db/helpers.ts";
 import type { AxisAgreement } from "./lib/agreement.ts";
+import { armsCompare as armsCompareRun, formatArms, writeVariants } from "./lib/arms-compare.ts";
 import { baselineCounts, formatBaseline } from "./lib/baseline-counts.ts";
 import { contractCounts, formatContract } from "./lib/contract-counts.ts";
 import {
@@ -61,6 +62,8 @@ export interface Deps {
   env?: NodeJS.ProcessEnv;
   /** Qdrant and the embedding model of --search-compare; by default the local ones. */
   index?: IndexDeps;
+  /** The reformulation model of --arms-variants; by default the configured one. */
+  reformulation?: () => Promise<ReformulationModel>;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -197,6 +200,8 @@ function parse(argv: string[]) {
         "max-calls": { type: "string" },
         "ocr-gate": { type: "boolean" },
         "search-compare": { type: "boolean" },
+        "arms-compare": { type: "boolean" },
+        "arms-variants": { type: "boolean" },
         "contract-counts": { type: "boolean" },
         "baseline-review": { type: "boolean" },
         "tender-file": { type: "boolean" },
@@ -223,9 +228,14 @@ function parse(argv: string[]) {
   const contract = values["contract-counts"] === true;
   const baseline = values["baseline-review"] === true;
   const tender = values["tender-file"] === true;
-  if ([ocrGate, searchCompare, contract, baseline, tender].filter(Boolean).length > 1)
+  const armsCompare = values["arms-compare"] === true;
+  const armsVariants = values["arms-variants"] === true;
+  if (
+    [ocrGate, searchCompare, contract, baseline, tender, armsCompare, armsVariants].filter(Boolean)
+      .length > 1
+  )
     throw new MeasureInputError(
-      "--ocr-gate, --search-compare, --contract-counts, --baseline-review and --tender-file are separate reports",
+      "--ocr-gate, --search-compare, --contract-counts, --baseline-review, --tender-file, --arms-compare and --arms-variants are separate reports",
     );
   for (const [flag, on] of [
     ["--ocr-gate", ocrGate],
@@ -233,10 +243,17 @@ function parse(argv: string[]) {
     ["--contract-counts", contract],
     ["--baseline-review", baseline],
     ["--tender-file", tender],
+    ["--arms-compare", armsCompare],
+    ["--arms-variants", armsVariants],
   ] as const)
     if (on && (repeat !== undefined || values.rows !== undefined))
       throw new MeasureInputError(`${flag} is a report of its own: no --rows, no --repeat`);
-  if (repeat === undefined) {
+  // R118: the variants are the one report of its own that calls a model, so its cap is mandatory.
+  if (armsVariants) {
+    if (maxCalls === undefined) throw new MeasureInputError("--arms-variants needs --max-calls");
+    if (sample !== undefined || seed !== undefined)
+      throw new MeasureInputError("--arms-variants takes no --sample or --seed");
+  } else if (repeat === undefined) {
     if (sample !== undefined || seed !== undefined || maxCalls !== undefined)
       throw new MeasureInputError("--sample, --seed and --max-calls need --repeat");
   } else if (values.rows !== undefined)
@@ -255,6 +272,8 @@ function parse(argv: string[]) {
     contract,
     baseline,
     tender,
+    armsCompare,
+    armsVariants,
   };
 }
 
@@ -432,6 +451,27 @@ export async function main(argv: string[], deps: Deps = {}): Promise<number> {
     if (args.tender) {
       // No model call: counts of what the tender file holds and of what people made of it (R93).
       for (const line of formatTender(await tenderCounts(db, args.projectId))) io.out(line);
+      return 0;
+    }
+    if (args.armsCompare) {
+      // No model call: every config's searches, the variants replayed from corpus/.retrieval/.
+      const figures = await armsCompareRun(db, serviceClient(), args.projectId);
+      for (const line of formatArms(figures)) io.out(line);
+      return 0;
+    }
+    if (args.armsVariants) {
+      // One call per in-scope remark, to the reformulation model the deployment configured.
+      const maxCalls = args.maxCalls ?? 0;
+      const counts = await writeVariants(
+        db,
+        args.projectId,
+        deps.reformulation ?? (() => resolveModel("reformulation")),
+        { maxCalls },
+      );
+      io.out(
+        `arms_variants: planned ${counts.planned}, written ${counts.written}, none ${counts.none}, failed ${counts.failed}, model ${counts.model ?? "none"}`,
+      );
+      io.out(`calls: planned ${counts.planned}, made ${counts.planned}`);
       return 0;
     }
     if (args.searchCompare) {

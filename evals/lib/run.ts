@@ -1,5 +1,6 @@
 // Database pipeline: import the sources into a throwaway project of the local Supabase, replay
 // the proposals through record_assessment, read everything back under RLS (no service role).
+
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, relative, resolve } from "node:path";
@@ -11,6 +12,7 @@ import type { CommentSource } from "../../src/lib/comments/import.server.ts";
 import { importCommentFile } from "../../src/lib/comments/import.server.ts";
 import { type AssessmentModel, NoProviderError, SimulatedModel } from "../../src/lib/llm.ts";
 import { resolveModel } from "../../src/lib/model-settings/settings.server.ts";
+import type { SearchArm } from "../../src/lib/search/arms.ts";
 import { importSpecificationFile } from "../../src/lib/specification/import.server.ts";
 import { newUser } from "../../tests/db/helpers.ts";
 import { EvalInputError } from "./norm.ts";
@@ -50,6 +52,10 @@ export interface RunInput {
   judgementsPath: string;
   /** A model to assess with instead of the configured one (the scripted pipeline pass). */
   model?: (reference: Reference) => AssessmentModel;
+  /** The search arms of the assessment; none when not given (evals/RETRIEVAL.md, section 2.1). */
+  arms?: readonly SearchArm[];
+  /** Runs once the sources are imported, before any assessment (R118: the frozen questions). */
+  prepare?: (projectId: string) => Promise<void>;
 }
 
 export interface RunResult {
@@ -170,6 +176,7 @@ export async function run(input: RunInput): Promise<RunResult> {
     }
   }
 
+  if (input.prepare) await input.prepare(projectId);
   const observed: Observed = await readBack(db, projectId, refusedSources);
   const matches = matchComments(reference, observed);
 
@@ -223,7 +230,7 @@ export async function run(input: RunInput): Promise<RunResult> {
     }
     // A comment that keeps failing on the model is retried by the next run: bound the runs.
     for (let runs = 0, maxRuns = 1; ; ) {
-      const result = await assessProject(db, model, projectId);
+      const result = await assessProject(db, model, projectId, { arms: input.arms ?? [] });
       const done = result.assessed + result.undetermined + result.skippedHuman;
       if (++runs === 1) maxRuns = Math.ceil((done + result.remaining) / Math.max(done, 1));
       if (result.remaining === 0 || runs >= maxRuns) break;

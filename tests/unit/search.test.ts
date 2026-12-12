@@ -24,7 +24,7 @@ describe("fuse", () => {
     ).toEqual(["b", "a", "c"]);
   });
 
-  it("breaks ties by best rank, then earlier list, then id", () => {
+  it("breaks ties by best rank, then earlier list, then the id seen first", () => {
     expect(fuse([["x"], ["y"]], 60)).toEqual(["x", "y"]);
     expect(fuse([["y"], ["x"]], 60)).toEqual(["y", "x"]);
     expect(
@@ -36,6 +36,16 @@ describe("fuse", () => {
         60,
       ),
     ).toEqual(["p", "q"]);
+    // Not by the id itself: ids are random uuids, different in two builds of one project.
+    expect(
+      fuse(
+        [
+          ["q", "p"],
+          ["p", "q"],
+        ],
+        60,
+      ),
+    ).toEqual(["q", "p"]);
   });
 
   it("is a function of its lists", () => {

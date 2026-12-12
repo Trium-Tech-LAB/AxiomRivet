@@ -21,6 +21,7 @@ import {
   vectorCandidates,
 } from "../search/hybrid.server";
 import type { IndexDeps } from "../search/index.server";
+import { fuseById } from "../search/reformulation.server";
 import { buildPrompt, type CommentContext, contextText, PROMPT_VERSION } from "./prompt";
 import {
   type AssessmentDecision,
@@ -159,7 +160,17 @@ export async function searchCandidates(
   projectId: string,
   comment: string,
   pinnedText?: string | null,
-  options: { mode?: SearchMode; deps?: IndexDeps; arms?: readonly SearchArm[] } = {},
+  options: {
+    mode?: SearchMode;
+    deps?: IndexDeps;
+    arms?: readonly SearchArm[];
+    /**
+     * R118 only (evals/RETRIEVAL.md, section 2.5): variants of the remark, each searched in its
+     * place with the same pinned text, the lists merged as the assistant merges them. The
+     * assessment never passes them.
+     */
+    variants?: readonly string[];
+  } = {},
 ): Promise<{ candidates: CandidateFragment[]; search: SearchInfo }> {
   const mode = options.mode ?? searchMode();
   const articles = quotedArticles(comment);
@@ -167,14 +178,18 @@ export async function searchCandidates(
   // R115-R117: the arms switched on for the deployment, unless the caller names them. The
   // reformulation is not used for a remark's candidates until R118 shows a gain there.
   const arms = databaseArms(options.arms ?? (await searchArmsInForce(supabase)));
-  const { data, error } = await supabase.rpc("search_fragments", {
-    p_project_id: projectId,
-    p_query: query,
-    p_articles: articles,
-    p_limit: MAX_CANDIDATES,
-    p_arms: arms,
-  });
-  if (error) throw new Error(error.message);
+  const search = async (text: string) => {
+    const { data, error } = await supabase.rpc("search_fragments", {
+      p_project_id: projectId,
+      p_query: text,
+      p_articles: articles,
+      p_limit: MAX_CANDIDATES,
+      p_arms: arms,
+    });
+    if (error) throw new Error(error.message);
+    return data;
+  };
+  const data = await search(query);
   const exact = (article: string | null) => Number(articles.includes(article ?? ""));
   const quoted = data
     .filter((row) => row.quoted)
@@ -183,7 +198,15 @@ export async function searchCandidates(
         exact(b.article) - exact(a.article) ||
         (a.article ?? "").localeCompare(b.article ?? "", "en", { numeric: true }),
     );
-  let found: VectorRow[] = data.filter((row) => !row.quoted).sort((a, b) => b.rank - a.rank);
+  const ranked = (rows: typeof data) =>
+    rows.filter((row) => !row.quoted).sort((a, b) => b.rank - a.rank);
+  let found: VectorRow[] = ranked(data);
+  if (options.variants && options.variants.length > 0) {
+    const lists: VectorRow[][] = [found];
+    for (const variant of options.variants)
+      lists.push(ranked(await search(pinnedText ? `${variant}\n${pinnedText}` : variant)));
+    found = fuseById(lists, (r) => r.id, MAX_CANDIDATES);
+  }
   let fallback: FallbackReason | null = null;
   if (mode === "hybrid") {
     try {
@@ -476,7 +499,7 @@ export async function assessProject(
   supabase: Client,
   model: AssessmentModel,
   projectId: string,
-  options: { reassess?: boolean } = {},
+  options: { reassess?: boolean; arms?: readonly SearchArm[] } = {},
 ): Promise<ProjectAssessment> {
   // The deployment's model is called only for whoever may record its proposals
   // (record_assessment: an account that reads every work package and follows the remarks); a
@@ -515,8 +538,9 @@ export async function assessProject(
     remaining: 0,
     searchFallback: 0,
   };
-  // The search arms are the deployment's at the start of the run, the same for every remark.
-  const arms = await searchArmsInForce(supabase);
+  // The search arms are the deployment's at the start of the run, the same for every remark,
+  // unless the caller names them (a bench, evals/RETRIEVAL.md).
+  const arms = options.arms ?? (await searchArmsInForce(supabase));
   // After a first fallback, the rest of the run searches full text alone rather than wait on a
   // Qdrant that is down for each comment; every one of them still counts as a fallback.
   let degraded = false;

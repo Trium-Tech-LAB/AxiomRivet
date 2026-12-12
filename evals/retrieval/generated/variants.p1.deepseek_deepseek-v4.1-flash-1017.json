@@ -1,0 +1,1931 @@
+{
+  "header": {
+    "freeze_commit": "a9bc7fff08dd13ed13042d39cbbf100505cd19e9",
+    "freeze_digest": "bb49b06cbc7515c5ca07bdf0a7d2822a096567b2e3800b9b4549e80ef94fd5c3",
+    "prompt_version": 1,
+    "model": "deepseek/deepseek-v4.1-flash-1017",
+    "date": "2026-12-11",
+    "counts": {
+      "asked": 319,
+      "written": 319,
+      "none": 0,
+      "failed": 0
+    }
+  },
+  "variants": {
+    "f8e593896ba696eb02d14d167eb4cfff7eefca012e1b201fb241459baacf13a9": [
+      "Quelle température extérieure de calcul est retenue en hiver ?",
+      "Quelle température extérieure de projet hivernale est utilisée ?",
+      "Quelle température extérieure de référence pour l'hiver est prise en compte ?",
+      "What winter outdoor design temperature is used?"
+    ],
+    "3a1c07500952e77e69b5302a6667e4763e00e97a5e49a5a2ff577cf38fe7a47e": [
+      "Quelle est la température de consigne du dortoir de l'école maternelle la nuit ?",
+      "Quelle température ambiante est maintenue dans la salle de sieste de l'école maternelle pendant la période nocturne ?",
+      "Quelle T° de consigne est prévue pour le dortoir de l'école maternelle en période nocturne ?",
+      "What temperature is the kindergarten sleeping room maintained at during the night?"
+    ],
+    "f7dc052f0ffe00e1f5d538a70608633e69eb6a3c87a0ac219dfb3266a37cdefe": [
+      "Quelle centrale de traitement d'air dessert le restaurant scolaire ?",
+      "Quelle CTA alimente la cantine scolaire ?",
+      "Quel équipement de ventilation dessert le réfectoire de l'école ?",
+      "Which air handling unit serves the school canteen?"
+    ],
+    "42ac52dbf4d0d0d43c120ea2737db042575de721dc86d433b033b6e50f7e583d": [
+      "Quel débit de ventilation d'air neuf par personne est exigé dans les salles de classe ?",
+      "Quel débit d'air neuf (DAN) par occupant est requis dans les classes ?",
+      "Quel taux de renouvellement d'air neuf par personne faut-il prévoir dans les salles d'enseignement ?",
+      "What outdoor air ventilation rate per person is required in classrooms?"
+    ],
+    "d733ac99a3d2faf61bd0b72e25f00129bca82e5643774c7e247dbd3ded0246c3": [
+      "Quel niveau de filtration est exigé pour l'air de reprise ?",
+      "Quelle classe de filtre est prescrite pour l'air de retour ?",
+      "Quelle classification de filtration est requise pour l'air recyclé ?",
+      "What filtration class is required for return air?"
+    ],
+    "4d1dd413e404985fcf565b4dc57de690851e71a6cc1a72e11fdbb8aa697f6919": [
+      "Quelle épaisseur de calorifuge pour les conduits de rejet d'air en terrasse ?",
+      "Quelle épaisseur d'isolation pour les gaines d'évacuation d'air en toiture ?",
+      "Quelle épaisseur de calorifugeage pour les conduits d'extraction en terrasse ?",
+      "What insulation thickness is required for roof exhaust ducts?"
+    ],
+    "60eba018fb6d235bfd861e4623a13adc9489d076ff08847313b26c299dc522d5": [
+      "Quel est le débit volumique d'extraction des fumées de la circulation horizontale du niveau ?",
+      "Quel débit d'air extrait le désenfumage mécanique du dégagement de l'étage ?",
+      "Quel est le débit d'extraction (EXT) du système de désenfumage (DF) du couloir du niveau ?",
+      "What is the smoke extraction airflow rate for the floor corridor?"
+    ],
+    "a6d6be41c48ba554b0621b71508864693ec7ed1f5d718aad7b99b7d9de568f1e": [
+      "Quel niveau sonore des installations techniques est admis dans les salles de classe ?",
+      "Quel niveau de pression acoustique des équipements est autorisé dans les salles de classe ?",
+      "Quelle limite de bruit des matériels est acceptée dans les classes ?",
+      "What equipment noise level is allowed in classrooms?"
+    ],
+    "dcdc3751efbf5bc59e984a4de405c89a9f485343d39904856cb8ead0511354c1": [
+      "Combien de ventilateurs et de volets de désenfumage sont inscrits dans la décomposition du prix global et forfaitaire, en tout ?",
+      "Quel est le nombre total de ventilateurs et de volets de désenfumage mentionnés au DPGF ?",
+      "Combien de ventilateurs et de volets de désenfumage figurent au DPGF, tous corps d'état confondus ?",
+      "How many fans and smoke dampers are specified in the DPGF in total?"
+    ],
+    "a03cf131381e7e1de075a5c26ad53904f7a146d63b626e50691b72710b0e9c50": [
+      "Quel est le total des surfaces de gaines et d'isolant prévu dans la décomposition du prix global et forfaitaire ?",
+      "Quelles superficies cumulées de conduits aérauliques et de calorifugeage figurent au DPGF ?",
+      "Quelles surfaces de gaines et de calorifuge sont reprises au DPGF, au total ?",
+      "What total area of ducts and insulation is stated in the DPGF?"
+    ],
+    "85da587f8596e673662276783f67ab8a4f4da8600524bba47e2f786f8742db42": [
+      "Quel délai en jours sépare la fourniture des diffuseurs des essais du désenfumage ?",
+      "Combien de jours compte-t-on entre la réception des bouches de diffusion et les tests de désenfumage ?",
+      "How many days are there between delivery of the air diffusers and the smoke control tests?",
+      "Quel est l'intervalle en jours entre l'approvisionnement des diffuseurs et les essais de mise en service du désenfumage ?"
+    ],
+    "7e3cb9b77f8450b62ffa6b2a254cb6d6904013b8f30466624b99e734d8ff838b": [
+      "Quand la livraison des bouches de diffusion des salles de classe est-elle prévue ?",
+      "Quand les grilles de diffusion des salles de cours seront-elles livrées ?",
+      "Quand les terminaux de diffusion des classes seront-ils livrés ?",
+      "When will the classroom diffusers be delivered?"
+    ],
+    "d3679e9d74c99e4021da09a9fd3fe0254a30c970ab2d1b7b0feb925e7ef4ac74": [
+      "Quelle méthode de calcul la note de calcul emploie-t-elle pour les pertes de charge ?",
+      "Quel mode de calcul la note de calcul applique-t-elle aux pertes de charge (PDC) ?",
+      "Quel procédé de calcul est retenu dans la note de calcul pour évaluer les pertes de pression ?",
+      "What method does the calculation note use for pressure losses?"
+    ],
+    "e703b34dec2ca9fb859265c465a892f3d3051374634fdaee81092ac5cdb92cf2": [
+      "Quels participants étaient présents à la réunion de chantier n° 7 ?",
+      "Qui assistait à la réunion de chantier n° 7 ?",
+      "Qui figure sur la liste de présence de la réunion de chantier n° 7 ?",
+      "Who attended site meeting No. 7?"
+    ],
+    "f3b388a27b4dc88a7f3f3571b0b827c79e00d60708caee81638248f642f9624f": [
+      "Quelle est la perte de charge du réseau de soufflage de la centrale de traitement d'air CTA-01 ?",
+      "Quelle est la perte de pression du réseau de distribution d'air de la CTA-01 ?",
+      "Quel est le ΔP du réseau de refoulement d'air de la CTA-01 ?",
+      "What is the pressure drop of the supply air ductwork of AHU-01?"
+    ],
+    "b6d5e955826715681a8b04dbc8f164be1159861e27097a97ecd703a33835fad1": [
+      "Quelle pression statique disponible a le ventilateur d'insufflation de la centrale de traitement d'air CTA-01 ?",
+      "Quelle est la pression disponible du ventilateur de soufflage de l'unité de traitement d'air CTA-01 ?",
+      "Quelle pression utile le ventilateur de soufflage de la CTA-01 fournit-il ?",
+      "What is the available static pressure of the supply fan in air handling unit AHU-01?"
+    ],
+    "6261f23eeacc6a40c9458c9cabd882cbc9022d7fffeb63908f0c3548f0e9d3da": [
+      "Où se trouve le ventilateur VED-01 ?",
+      "Quel est l'emplacement du ventilateur VED-01 ?",
+      "Où est positionné le ventilateur VED-01 ?",
+      "Where is fan VED-01 installed?"
+    ],
+    "276b79f34aae29903dce611ce9f39f9ad916dfadd148ab9f379c19fdb6dd943a": [
+      "Quel dispositif assure le désenfumage de l’escalier E1 ?",
+      "Comment s’effectue le désenfumage de l’escalier E1 ?",
+      "Comment est réalisé le désenfumage (DF) de l’escalier E1 ?",
+      "How is smoke extraction provided for stair E1?"
+    ],
+    "c3640aa2d47537d58360f2149c8b06a7178bae8668f22a91a1d00d65c84fc1ba": [
+      "Quel classement pour les volets de désenfumage ?",
+      "Quelle classe pour les registres de désenfumage ?",
+      "Quelle classe pour les volets DENFC ?",
+      "What class for smoke extraction dampers?"
+    ],
+    "b4bff4340822cee4765b609dea18b124350ddaeef79b7894a5975c43dfa6f078": [
+      "Quel classement au feu pour les ventilateurs d'extraction de fumée ?",
+      "Quelle résistance au feu pour les extracteurs de désenfumage ?",
+      "Quelle classe de résistance au feu pour les ventilateurs de désenfumage ?",
+      "What fire resistance class for smoke extraction exhaust fans?"
+    ],
+    "e463d7ff818372b82b332a3f7cb87c935decf4de848ebec8707240002b9308ec": [
+      "Quelle est la classe d'étanchéité des conduits de ventilation ?",
+      "Quelle est la classe d'étanchéité des gaines de VMC ?",
+      "Quelle est la classe d'étanchéité des conduits aérauliques ?",
+      "What is the airtightness class of ventilation ducts?"
+    ],
+    "07acfddb298f7bd7af210b1e6b413d352f2ac46df125a7dfe5bab1d853235903": [
+      "À quelle fréquence faut-il installer des portes de visite sur les conduits horizontaux ?",
+      "Quel espacement prévoir entre les panneaux d’accès des gaines de ventilation horizontales ?",
+      "How often must access doors be provided on horizontal ductwork?",
+      "Tous les combien de mètres disposer des regards de visite sur les gaines horizontales ?"
+    ],
+    "f56ff7ff431937a8cec655577d35c312594654ee8507c0e27453dd2181fa108b": [
+      "Quelle température de consigne est maintenue dans les salles de classe lorsqu'elles sont occupées ?",
+      "Quelle est la consigne de température des locaux d'enseignement en période d'occupation ?",
+      "Quelle température de consigne CVC est appliquée aux salles de classe en occupation ?",
+      "What is the occupied temperature setpoint for classrooms?"
+    ],
+    "1d7c9a3e90761e4ef63eb1c2a408d414a6b44f41d59895cf821e746abc957c65": [
+      "Quel niveau sonore est admissible dans la salle de motricité ?",
+      "Quelle exigence de bruit est retenue pour la salle de motricité ?",
+      "Quel niveau acoustique est autorisé dans la salle d’activités motrices ?",
+      "What sound level is allowed in the motor skills room?"
+    ],
+    "c23f3c32df0d02283791d66e9e3ebb2b38a055b371cf160562a1a4faed591857": [
+      "Quel est le délai d'exécution des lots chauffage ventilation climatisation et désenfumage ?",
+      "Quelle est la durée d'exécution des lots CVC et évacuation des fumées ?",
+      "Quel est le délai d'exécution des lots génie climatique et désenfumage ?",
+      "What is the time for completion of the HVAC and smoke extraction packages?"
+    ],
+    "59041dd13993442088d14ba87a277aeab10c48c5e4bd959018000e4b11ecca86": [
+      "Quel est le montant de la retenue de garantie (RG) ?",
+      "Quel est le taux de la retenue de garantie ?",
+      "Quelle est la retenue de garantie prévue au marché ?",
+      "What is the retention money or holdback?"
+    ],
+    "6b443d145041dd429463278a6669361ccd5ce8ba7510fc8a2a03d5d957d63bf9": [
+      "Quel est le débit nominal de la centrale de traitement d'air CTA-01 ?",
+      "Quel est le débit d'air nominal de l'unité de traitement d'air CTA-01 ?",
+      "What is the nominal airflow rate of AHU-01?",
+      "What is the design air flow rate of air handling unit AHU-01?"
+    ],
+    "9ece52a4f3bbcd67300001f2ccf00d4596bbd4f70b140cfed06f5efb6ab05bc0": [
+      "Quelle classe de filtration pour l'air neuf de la centrale de traitement d'air CTA-01 ?",
+      "Quel niveau de filtration de l'air extérieur pour l'unité de traitement d'air CTA-01 ?",
+      "Quelle classification de filtration de l'air neuf est prévue pour la CTA-01 ?",
+      "What filtration class is specified for the fresh air of AHU-01?"
+    ],
+    "077c02e5aa97cc0988f38346710ac38ad2de9fbf5ddde2b930e13a85e21a208b": [
+      "Quel est le point de consigne du dioxyde de carbone dans les salles de classe ?",
+      "Quelle valeur de consigne de CO2 est prévue dans les classes ?",
+      "Quel seuil de régulation du CO2 est défini pour les salles de cours ?",
+      "What is the CO2 setpoint in classrooms?"
+    ],
+    "80cc8e306045177d6b85f587299f53954c5a9fbb90840c95f344463952b1caa3": [
+      "Quel débit d'air neuf par personne pour la salle des professeurs ?",
+      "Quel débit de renouvellement d'air par occupant pour le local des enseignants ?",
+      "Quel débit de ventilation d'air neuf par personne pour la salle des maîtres ?",
+      "What fresh air flow rate per occupant for the teachers' lounge?"
+    ],
+    "ffd9dc36726b60335294ea74ae8f9a7215e79d2e8231190d9ee4af1e74b136f4": [
+      "Quel niveau sonore est admissible dans la cantine scolaire ?",
+      "Quelle limite de bruit est prescrite pour le réfectoire de l'école ?",
+      "Quel niveau acoustique maximal est autorisé dans la salle de restauration scolaire ?",
+      "What noise level is permitted in the school canteen?"
+    ],
+    "ac2eef9090d6946a7332396700873156d63c8f2da58d81a1a4c967426a88096a": [
+      "Quelle vitesse de l'air est autorisée dans les conduits terminaux ?",
+      "Quelle vitesse d'air de passage est permise dans les gaines de terminaison ?",
+      "Quelle vitesse d'air est acceptée dans les conduits de distribution terminale ?",
+      "What air velocity is allowed in terminal ducts?"
+    ],
+    "e9bfb234e0bcd5f67ca60f0419c57782d05d13809ff6e2eba822186e72dd9805": [
+      "Quel débit d'air est prévu pour la CTA-02 ?",
+      "Quel est le débit volumique de la centrale de traitement d'air CTA-02 ?",
+      "Quel est le débit d'air nominal de l'unité de traitement d'air CTA-02 ?",
+      "What is the air flow rate of AHU-02?"
+    ],
+    "1c90c8ce2926a05160027058493164a9efb3dda09db40a77861137b2745e20ba": [
+      "Quel classement de résistance au feu pour les clapets coupe-feu ?",
+      "Quel niveau de résistance au feu des registres coupe-feu ?",
+      "Quel degré CF des clapets coupe-feu ?",
+      "What fire-resistance rating for fire dampers?"
+    ],
+    "c81b9236834b20aa9c62fb76f0749f32bb6adba9789986c50f5d09ee63fab042": [
+      "Quelle épaisseur d'isolation thermique pour les conduits d'amenée d'air neuf ?",
+      "Quelle épaisseur de calorifugeage pour les gaines d'air neuf ?",
+      "What thickness of insulation is required for fresh air ducts?",
+      "Quelle épaisseur d'isolant pour les gaines d'amenée d'air neuf ?"
+    ],
+    "666474898db67acab799e4ccec89c396152ba45847cff018662d0ce959ca9c12": [
+      "Quelle vitesse de l’air adopter dans les conduits principaux ?",
+      "Quelle vitesse d’air prévoir dans le réseau de gaines principal ?",
+      "Quelle vitesse d’air de dimensionnement retenir pour les gaines principales ?",
+      "What air velocity should be used in the main ducts?"
+    ],
+    "1b18b570eac566c4cb662c7e7a57e716a9c3aef93e548bfce3113f8f27e94b2d": [
+      "Quel est le débit d'extraction du système de désenfumage des circulations au rez-de-chaussée ?",
+      "Quel débit d'air extrait par le désenfumage dans la circulation du RDC ?",
+      "Quel débit d'extraction de fumées pour le hall de circulation au niveau du rez-de-chaussée ?",
+      "What smoke extraction airflow rate is required for the ground floor circulation area?"
+    ],
+    "058f453f5f9d01f6eac25d5e5604fa8922f707c66cd8b020c33a44f12be2c71c": [
+      "Quel modèle de diffuseur de soufflage d’air est prévu dans les salles de classe ?",
+      "Quelles bouches de soufflage sont installées dans les salles de cours ?",
+      "Quel type de grille de soufflage équipe les classes ?",
+      "What type of supply air diffusers are specified in the classrooms?"
+    ],
+    "e9d010121312a90325e500ddb762ff06ed69f6e2342ce16d60b153dfea443cf2": [
+      "Quel matériau est utilisé pour les conduits de ventilation ?",
+      "En quelle matière sont fabriquées les gaines de VMC ?",
+      "Quel est le matériau des gaines de ventilation mécanique contrôlée ?",
+      "What material are the ventilation ducts made of?"
+    ],
+    "7595bead8db4f51fc144873dc86166ed872d40ceef7d9b574500115dafb9a48e": [
+      "Quel est le mode de désenfumage des circulations horizontales du bâtiment A ?",
+      "Comment est assuré le désenfumage des circulations horizontales du bât. A ?",
+      "Quel dispositif de désenfumage (DF) équipe les circulations horizontales (CH) du bâtiment A ?",
+      "How is smoke extraction provided for the horizontal circulation areas in Building A?"
+    ],
+    "e4664be7bf2eb39e305a7bb3fd11d4b2f43d194544039a908821f58a67398d46": [
+      "Où le matériel bruyant doit-il être installé ?",
+      "Quel emplacement est prévu pour les appareils générateurs de bruit ?",
+      "Où implanter les machines bruyantes ?",
+      "Where must noisy equipment be located?"
+    ],
+    "ae9018f001b1e71ae0de75930c1ba623f78406282e02019cb15e419685462d29": [
+      "Combien d'exemplaires du DOE (dossier des ouvrages exécutés) sont à remettre ?",
+      "Quel est le nombre de copies du dossier des ouvrages exécutés à fournir ?",
+      "Combien de jeux du dossier des ouvrages exécutés sont remis ?",
+      "How many copies of the as-built documentation are to be handed over?"
+    ],
+    "f3d07c6fbe118155b7d6a3dac6208efa7e9bcfdcadc5ae96154571d7bffbc801": [
+      "Quand la centrale de traitement d'air CTA-01 est-elle en service ?",
+      "À quels moments l'unité de traitement d'air CTA-01 est-elle en fonctionnement ?",
+      "Pendant quelles périodes la CTA-01 fonctionne-t-elle ?",
+      "When does AHU-01 operate?"
+    ],
+    "6bcc0138210108a35a00a8775ba6ad3c036623e667a78fbacbcaef8e79f4cb96": [
+      "Quelle est la période de garantie des matériels ?",
+      "Quel est le délai de garantie applicable aux équipements ?",
+      "Quelle est la durée de garantie des installations et appareils ?",
+      "What is the warranty period for the equipment?"
+    ],
+    "8e02b0e113ea98ca38f741a690dd180d450f14ba350e67e7afd8b490f92e08c7": [
+      "Comment les bouches de soufflage sont-elles raccordées ?",
+      "Quel est le mode de raccordement des diffuseurs d'air ?",
+      "Comment s'effectue le raccordement des diffuseurs aux gaines ?",
+      "How are the supply air diffusers connected?"
+    ],
+    "7fd9346cf7d25f7a0c27359f2f578eeee3969acfca031cafc412f58b8b4ab584": [
+      "Quel appareil est installé sur le réseau de ventilation (CVAC) de la bibliothèque ?",
+      "Quel composant est ajouté aux conduits de ventilation de la bibliothèque ?",
+      "Quel matériel est ajouté au réseau aéraulique de la bibliothèque ?",
+      "What equipment is added to the library ventilation system?"
+    ],
+    "6ab701eb630c2de2264eaba842d71003fc482fe361dcfcd109046886408a3d3d": [
+      "Quel matériel est ajouté dans le local d'archives ?",
+      "Quel appareil est ajouté dans la pièce d'archives ?",
+      "Quel équip. est ajouté dans le local d'archives ?",
+      "What equipment is added in the archives room?"
+    ],
+    "f8e8d94781d39cdfec86660f676f20ff0a7efb3b303d8e881c493446ee09bd6d": [
+      "De quelle manière est assurée la ventilation du local à déchets ?",
+      "Quel est le mode de ventilation du local ordures ménagères ?",
+      "Comment s'effectue le renouvellement d'air du local poubelles ?",
+      "How is the refuse room ventilated?"
+    ],
+    "ec824dc674899f788947189b61db58a6ee3147005caafd0611bff5cb4f5fc63a": [
+      "Quelle est la puissance nominale du groupe électrogène ?",
+      "Quelle est la puissance du GE ?",
+      "Quelle puissance est prévue pour le groupe électrogène ?",
+      "What is the power rating of the generator set?"
+    ],
+    "92dc270d1af39e184e6c52cbdbd11520a2ea1dcd47ae13a571f05e4a0468a8d0": [
+      "Quel type de sprinklers est prévu dans la cuisine ?",
+      "Quel type de têtes d'extinction automatique est prévu en cuisine ?",
+      "Quel modèle de tête sprinkler est prévu pour la cuisine ?",
+      "What type of sprinklers are specified for the kitchen?"
+    ],
+    "371db04c9023f93d484b7c46e9998115e34d3e25b4635510e2122d4aa758cb46": [
+      "Quel est le diamètre des tuyauteries d'eau glacée ?",
+      "Quel est le diamètre des conduites d'eau réfrigérée ?",
+      "Quel est le diamètre des tuyauteries EG ?",
+      "What is the diameter of the chilled water piping?"
+    ],
+    "793e6ce2b9a18874908bf8152c0cb64889aff5b48edf80dfc24b7c861054a427": [
+      "Quelle est la puissance calorifique de la PAC ?",
+      "Quelle est la puissance nominale de la pompe à chaleur ?",
+      "Quelle est la capacité de chauffage de la pompe à chaleur ?",
+      "What is the heating capacity of the heat pump?"
+    ],
+    "6aff8b24e84383eff23e7a5706ea841b911c4bf6a821342792a83a2c87354693": [
+      "Quelle valeur d'éclairement en lux est exigée pour les salles d'enseignement ?",
+      "Quel éclairement lumineux est prescrit dans les locaux d'enseignement ?",
+      "What illuminance level is required in classrooms?",
+      "Quelle exigence d'éclairement s'applique aux salles de classe ?"
+    ],
+    "7003aab803ebdcc04d53333fcc2e7278de04b07c15c12ebdb692c6e94d0fe246": [
+      "Quel est le volume du ballon ECS ?",
+      "Quelle est la contenance du réservoir d'eau chaude sanitaire ?",
+      "Quel est le volume du préparateur d'eau chaude sanitaire ?",
+      "What is the capacity of the domestic hot water tank?"
+    ],
+    "46a3c16006a6d4774419cee03a246b71c5ea5bba65762f5243c66e0bda81098c": [
+      "Quelles sont les prescriptions applicables à l'ascenseur ?",
+      "Quelles sont les caractéristiques requises pour l'ascenseur ?",
+      "What are the requirements for the lift?",
+      "Quelles sont les spécifications de l'ascenseur ?"
+    ],
+    "1fc5cd3afe1545c74acc642cc08fc5cac8a70cfe67753a272324db30d4637c8e": [
+      "Quel câblage structuré est prévu pour le réseau de données ?",
+      "Quel câblage VDI est prévu pour le réseau local ?",
+      "Quel câblage est prévu pour les courants faibles ?",
+      "What cabling is specified for the local area network?"
+    ],
+    "d8f8815bc245fffe0db3e6520a25e578c5b0eaf06799fdf1fbd2afa10adfaad9": [
+      "Quelle est la date de la réunion de chantier numéro 8 ?",
+      "Quelle est la date de la réunion chantier n° 8 ?",
+      "Quelle est la date de la réunion de coordination n° 8 ?",
+      "What is the date of site meeting No. 8?"
+    ],
+    "441f7a252f47c24c499529c0991711999b4780c58b7092bfa68cb9ce51ac7ab4": [
+      "Quel revêtement de sol est prévu dans les salles de cours ?",
+      "Quel revêtement de sol est prévu dans les locaux d'enseignement ?",
+      "Quel type de revêtement de sol est prévu dans les classes ?",
+      "What floor covering is specified in the classrooms?"
+    ],
+    "f560867848b34407905ef509c2734f5fbdbc89e86f7c33213da0fb0cf068c8c3": [
+      "Quel conditionnement de l'eau est retenu pour le circuit de chauffage ?",
+      "Quel traitement des eaux est prescrit pour l'installation de chauffage ?",
+      "Quelle préparation de l'eau est définie pour le réseau hydraulique de chauffage ?",
+      "What water treatment is specified for the heating circuit?"
+    ],
+    "050524168e4332d8508c81be31400daf87f4f5841449c302cae068deafd57b1d": [
+      "Quelles sont les prescriptions de désenfumage du parking en sous-sol ?",
+      "Quelles exigences d’évacuation des fumées s’appliquent au parc de stationnement enterré ?",
+      "Quelles sont les dispositions de contrôle des fumées pour le garage souterrain ?",
+      "What are the smoke extraction requirements for the underground parking garage?"
+    ],
+    "b36dcc671ab8f00c68536f6ed2aa42c906aa42a4e9c305743386c9ba072b34a1": [
+      "Quel est le débit d'air de la centrale de traitement d'air CTA-01 en mode nuit ?",
+      "Quel est le débit de soufflage de la CTA-01 en régime nocturne ?",
+      "Quel est le débit d'air de la CTA-01 en fonctionnement hors occupation ?",
+      "What is the airflow rate of AHU-01 in night mode?"
+    ],
+    "94a47e97ff3eae5bcf351ad0283143151ce5060df844cbad89348bf83a0c010f": [
+      "Quelle est la marque des diffuseurs de plafond ?",
+      "Quel est le fabricant des diffuseurs d'air plafonniers ?",
+      "Quelle marque de diffuseurs de soufflage en plafond est indiquée ?",
+      "What is the brand of the ceiling diffusers?"
+    ],
+    "3824a66490e88ccfeb0daf798f8aff0f783ee027a025086967218ac0f755fa55": [
+      "Quel est le débit d'extraction DF de l'escalier E1 ?",
+      "Quel est le débit d'évacuation des fumées de la cage d'escalier E1 ?",
+      "Quel est le flux d'extraction de fumée de l'escalier E1 ?",
+      "What is the smoke extraction airflow rate for staircase E1?"
+    ],
+    "99965e9f334645c3624c337ed0ccf789fae181176e6366e21b36b6bc32ab1469": [
+      "Quelle est la section utile de l'exutoire de l'escalier E1 ?",
+      "Quelle est la surface libre de l'exutoire de désenfumage de l'escalier E1 ?",
+      "Quelle est l'aire utile de la bouche d'extraction de l'escalier E1 ?",
+      "What is the effective area of the smoke exhaust outlet of stair E1 ?"
+    ],
+    "e76347bb0e5f421ad76fa6811d84aa2674c43e62da16161f2cd792cbe302539b": [
+      "Quel est le montant de la fiche de modification FM-01 ?",
+      "Quel est le montant de l'avenant FM-01 ?",
+      "Quel est le coût de la fiche modificative FM-01 ?",
+      "What is the amount of change order FM-01?"
+    ],
+    "e6a5d83e7848edb66861eb821008ab2722d2f4988f1b295010c6618cbbd9edfa": [
+      "Quel est le rendement du récupérateur de chaleur de la CTA-02 ?",
+      "Quelle est l'efficacité du récupérateur de la centrale de traitement d'air 02 ?",
+      "Quel est le rendement du récupérateur de chaleur de la centrale de traitement d'air CTA-02 ?",
+      "What is the efficiency of the heat recovery unit on AHU-02?"
+    ],
+    "d64a180132f2dee558c95bf77211b311c4b2d847b49de97ca762c96ac7ada630": [
+      "Quelle température ambiante est maintenue dans le restaurant scolaire ?",
+      "Quelle température intérieure est maintenue dans la cantine scolaire ?",
+      "Quelle température ambiante est maintenue dans la cantine scolaire ?",
+      "What indoor temperature is maintained in the school cafeteria?"
+    ],
+    "241ba150c04c4ed1012d92b069836154bf6997d75cd47a377ff5c3a911ffaa6a": [
+      "Quel est le niveau sonore admissible dans la bibliothèque ?",
+      "Quel niveau de pression acoustique est spécifié pour la bibliothèque ?",
+      "Quel niveau acoustique en dB(A) est autorisé dans la salle de lecture ?",
+      "What sound pressure level is permitted in the library?"
+    ],
+    "e2a26bcb978bf483b9763e36c4eeee7a14d67ba5f767d44f12c4f7c64815e8c7": [
+      "Quelle date le CR n° 7 fixe-t-il pour la livraison des volets de désenfumage ?",
+      "À quelle date le PV n° 7 prévoit-il la livraison des volets de désenfumage ?",
+      "Quand le compte rendu n° 7 planifie-t-il la livraison des volets de désenfumage ?",
+      "What date does meeting minutes no. 7 set for the delivery of smoke control dampers?"
+    ],
+    "88cf2117895fd8799643ad2a7535d58756ca99951dbd47613d3ca426781ba2b5": [
+      "Quel débit d'extraction de fumée est prévu pour le couloir de la bibliothèque ?",
+      "Quel débit de désenf. est prévu pour la circulation de la bibliothèque ?",
+      "Quel flux d'air de désenfumage est prévu dans le couloir de la bibliothèque ?",
+      "What smoke extraction airflow rate is specified for the library circulation area?"
+    ],
+    "cf3b4258f7c9560c57bda0d7e053e453b45490f49cdabe29ffaca942fb9ba7a6": [
+      "Quelle est la perte de charge du réseau de retour de la CTA-01 ?",
+      "Quelle est la perte de pression du réseau de reprise de la centrale de traitement d'air 01 ?",
+      "Quelle est la perte de charge du circuit de retour d'air de l'AHU-01 ?",
+      "What is the pressure drop of the return air network of AHU-01?"
+    ],
+    "58576fc7e1ebb592670356b5addb0026dacdd95b0179d8a9d1f356df9a47d5c7": [
+      "Quel est le régime de rotation du ventilateur VED-01 ?",
+      "Combien de tr/min fait le ventilateur VED-01 ?",
+      "Quelle est la vitesse du ventilateur VED-01 en tours par minute ?",
+      "What is the rotational speed of fan VED-01?"
+    ],
+    "f41b57ef64853df5b3674ee5657991b9073913f19fe7ef6ba9ff3382b0f28bb6": [
+      "Une CTA est-elle prévue pour le gymnase ?",
+      "Une unité de traitement d'air est-elle prévue pour la salle de sport ?",
+      "Une UTA est-elle prévue pour le hall des sports ?",
+      "Is an air handling unit (AHU) planned for the gymnasium?"
+    ],
+    "66fb501c751e41239c8481500acbd46a2787c4bb19edf3330022ab43dc6a7bc5": [
+      "Quel est le mode de ventilation du local de stockage des ballons ?",
+      "Comment s'effectue le renouvellement d'air du local de stockage des ballons ?",
+      "Quel dispositif de ventilation équipe la salle de stockage des réservoirs ?",
+      "How is the cylinder storage room ventilated?"
+    ],
+    "2ab27ee3a1110ec8355f97d4831fcd5ff303776208d56d3aebb0b63063f950fd": [
+      "Comment la ventilation des sanitaires du gymnase est-elle assurée ?",
+      "Quel est le mode de ventilation des WC du gymnase ?",
+      "Quelle solution de ventilation est prévue pour les toilettes du gymnase ?",
+      "How are the toilets in the gymnasium ventilated?"
+    ],
+    "eb16289f86caccae0d5bfeea7edc67d79e6c135004073dda33ebf81f4b2f2a94": [
+      "Quelle est la longueur maximale de gaine flexible autorisée pour raccorder les diffuseurs ?",
+      "Quelle longueur maximale de flexible est permise pour le raccordement des diffuseurs ?",
+      "Quelle longueur maximale de conduit souple est autorisée pour raccorder les bouches de diffusion ?",
+      "What is the maximum allowed length of flexible duct for connecting air diffusers?"
+    ],
+    "5bb5d45bb3a0570e2f8b12c630e85c814f8f2a091549f72a2b91f55f8c6fd789": [
+      "Quel matériel est mentionné sous le préau ?",
+      "Quel appareil est implanté sous l’auvent ?",
+      "Quel équipement est installé sous l’abri ?",
+      "What equipment is specified beneath the canopy?"
+    ],
+    "990901bf20484658a5cb6a552a777276d6d3365b1078215eace3dba6dbf6ee2e": [
+      "Quelle est la puissance électrique absorbée maximale des pompes de circulation ?",
+      "Quelle est la puissance absorbée maximale des pompes de circulation ?",
+      "Quelle est la puissance absorbée max. des circulateurs ?",
+      "What is the maximum absorbed power of the circulating pumps?"
+    ],
+    "b4597fdd3788bcdccbea4b66f5935ecc15174587bbf1e5c2663bdd9afb88046d": [
+      "Quelle vitesse limite d'écoulement de l'eau est admise dans les tuyauteries ?",
+      "Quelle est la vitesse maximale de l'eau dans les conduites ?",
+      "Quelle vitesse maximale d'écoulement de l'eau dans les tuyaux ?",
+      "What is the maximum water velocity in pipes?"
+    ],
+    "77d03b7c6b36e3bb5ff3ff0e0a2762402ab253d91fd0b6238b1a6d9ad58787e8": [
+      "Comment sont enregistrés les débits mesurés lors de la réception ?",
+      "Comment les débits mesurés sont-ils inscrits à la réception ?",
+      "Comment sont reportés les débits mesurés dans le PV de réception ?",
+      "How are measured flow rates recorded at acceptance?"
+    ],
+    "e9e0dc364611d530ba407ca4f236ab7fbbc01e61c0092b0b08118848fb510203": [
+      "Quel dispositif assure la commande du désenfumage ?",
+      "Quel système pilote l'extraction de fumée ?",
+      "Quel équipement commande le désenfumage ?",
+      "Which system controls the smoke extraction?"
+    ],
+    "2b76530877f7fe978f4e07e06137479adbf8acf53e537c5a5d6368c105cc0768": [
+      "Quel délai avant la mise en œuvre des ouvrages faut-il remettre les plans d'exécution ?",
+      "Combien de temps avant le début des travaux les documents d'exécution doivent-ils être transmis ?",
+      "Quel est le délai de transmission des dossiers d'exécution avant l'exécution des travaux ?",
+      "How long before implementation must the execution documents be submitted?"
+    ],
+    "1f18222ff86285a88806a6d84ec7001312619e11034ed3440fbd70d027a7becf": [
+      "À quelle date sont planifiés les essais du système de désenfumage ?",
+      "Quand sont prévus les essais de désenfumage (DF) ?",
+      "Quel est le calendrier des essais des installations de désenfumage ?",
+      "When are the smoke extraction tests scheduled?"
+    ],
+    "0d76cd5a36283a81904c7230747b72a767222bc428a507e944b3d84ad67d8ed3": [
+      "Quel est le rendement minimal du récupérateur de la centrale de traitement d'air CTA-01 ?",
+      "Quelle est l'efficacité minimale de l'échangeur de récupération de chaleur de la CTA-01 ?",
+      "Quel rendement minimum est exigé pour le récupérateur de chaleur de l'unité de traitement d'air CTA-01 ?",
+      "What is the minimum efficiency of the heat recovery unit for AHU-01?"
+    ],
+    "8f07e3015cf306cd5197238f38544a398eeaabbc900eadb7e5f82edf50d9d157": [
+      "Combien d'exemplaires du dossier des ouvrages exécutés et sur quel support ?",
+      "Quel est le nombre de jeux du DOE et quel format est prévu ?",
+      "Combien de copies du dossier des ouvrages exécutés (DOE) et sous quel format ?",
+      "How many sets of as-built documentation (DOE) and on what medium?"
+    ],
+    "d663ad69e930b4aadcc3a3beb03f24b30aa72e4e42643993d9af1f70ef1ebe7e": [
+      "jeux dossier ouvrages exécutés support",
+      "jeux dossiers des ouvrages exécutés support",
+      "ensembles DOE support",
+      "as-built documentation sets media"
+    ],
+    "33696da8c407a082b8a6fdb0cc702be999449a5adb62c4c8e3b3677d17a2e171": [
+      "Quel est le délai d'exécution des travaux à compter de l'ordre de service ?",
+      "Quelle est la durée contractuelle des travaux depuis la notification de l'ordre de service ?",
+      "Quel est le délai des travaux à partir de l'OS ?",
+      "What is the duration of the works from the notice to proceed?"
+    ],
+    "2ed6b8b143bed90ad8be1628d3177152fb9f31fdc1084686166f1cf7679519bf": [
+      "durée travaux ordre de service",
+      "délai travaux ordre de service",
+      "durée des travaux ordre de service",
+      "duration of works order of service"
+    ],
+    "bcd6b5bb39203efc2645850f1547b1d9e37c6d306305bc7983c0fea02ccdef0b": [
+      "Combien d'exemplaires du dossier des ouvrages exécutés (DOE) faut-il remettre ?",
+      "Quel est le nombre de copies du DOE à livrer ?",
+      "Combien d'exemplaires papier du DOE sont à transmettre ?",
+      "How many copies of the as-built documentation (DOE) must be supplied?"
+    ],
+    "dd889b02e72d4c8eaeb0240fc7c270c6e7bfdbac485651ec0bc250defd8a2f87": [
+      "dossier des ouvrages exécutés DOE tirages à fournir",
+      "DOE exemplaires copies à remettre",
+      "as-built documentation DOE copies to provide",
+      "dossier ouvrages exécutés impressions à livrer"
+    ],
+    "aab4efa7643aa72d154aee03e6f64ec1571175ccd6f06fc93690e9653da63dab": [
+      "Le cahier des charges inclut-il le chauffage et la climatisation de l'établissement scolaire ?",
+      "Le CCTP traite-t-il le chauffage, la ventilation et la climatisation de l'école ?",
+      "Does this specification cover the heating and air conditioning of the school?",
+      "Does the specification book include HVAC for the school?"
+    ],
+    "c9ddcabc81e8962a61669a01b26529656cdcb8030290e956090bd0a12f20b945": [
+      "chauffage climatisation établissement scolaire cahier des charges",
+      "CVC école cahier des charges",
+      "chauffage ventilation climatisation groupe scolaire descriptif",
+      "HVAC school specifications"
+    ],
+    "36ff140639054bbf41ab4829dd17146e87236744a2c6468df537fe48947d9cf7": [
+      "Quel taux de CO2 cible-t-on en fonctionnement ?",
+      "Quelle concentration de dioxyde de carbone est visée en exploitation ?",
+      "Quel taux de gaz carbonique est retenu en service ?",
+      "What carbon dioxide threshold is targeted during operation?"
+    ],
+    "228ce3afc796d68c5e45ee158c5af9ab12766cb31958c79b28e9f85f5d63e457": [
+      "seuil CO2 cours",
+      "limite dioxyde de carbone salle de cours",
+      "valeur limite CO2 local d'enseignement",
+      "CO2 threshold classroom"
+    ],
+    "98cabacf3abaec449423e36ed802f3b9fbff55be647a5101a6a3da895e0dcbfa": [
+      "Quel niveau maximal admissible en dB(A) pour les équipements des salles de classe ?",
+      "Quelle valeur limite de bruit en décibels pondérés A pour les installations techniques des salles d'enseignement ?",
+      "Quel niveau de pression acoustique pondéré A maximal est exigé pour les appareils des locaux de cours ?",
+      "What is the maximum A-weighted sound level for equipment in classrooms?"
+    ],
+    "f1f65f3b283d862740b6058d440085c47e10490bcab5b7938a3862773e1c4005": [
+      "dB(A) matériels en service",
+      "niveaux acoustiques pondérés A équipements en fonctionnement",
+      "décibels pondérés A installations cours",
+      "A-weighted decibels plant operation"
+    ],
+    "6c8e32b1510140c4adbc260273a253f5fcb119c87e450c91c2af7caed2d0c7a8": [
+      "Quel débit d'extraction pour le désenfumage dans ce couloir au niveau supérieur ?",
+      "Quelle capacité d'aspiration pour DF dans ce corridor à l'étage supérieur ?",
+      "Quel débit de désenfumage pour ce couloir en étage supérieur ?",
+      "What exhaust capacity for smoke extraction in this upper-level corridor?"
+    ],
+    "b892fed3522598c9215a739256f5cc102ee69e06374ed65d32cdb7737364fe90": [
+      "désenfumage capacité couloir supérieur",
+      "débit désenfumage couloir supérieur",
+      "capacité extraction fumée couloir supérieur",
+      "smoke extraction capacity upper corridor"
+    ],
+    "827ebd21effc180afc423d4af3f92ea7fbb2d69b7530d4cdafca05d40e2cd8c1": [
+      "Quel document prévaut entre le CCTP et la DPGF ?",
+      "Quelle est la hiérarchie entre le cahier des clauses techniques particulières et la décomposition du prix global et forfaitaire ?",
+      "Le CCTP a-t-il priorité sur la DPGF ?",
+      "Which prevails, the technical specifications (CCTP) or the lump-sum price breakdown (DPGF)?"
+    ],
+    "de3d5014b24298faae046a203ce5ea438c45b4d81a392177ad8e9e91a9c4dae3": [
+      "CCT décomposition",
+      "cahier des clauses techniques particulières décomposition",
+      "cahier des charges technique décomposition",
+      "technical specifications breakdown"
+    ],
+    "f3b3c951f99ac58bfc0ef7e3a9c23d4119c945981373a39d527798a09fdffefa": [
+      "Quel délai d'exécution des travaux après l'ordre de service ?",
+      "Quel est le délai de réalisation des travaux à compter de l'ordre de service ?",
+      "Quel délai d'exécution après l'OS ?",
+      "What is the time allowed to carry out the works after the service order?"
+    ],
+    "13163f186a8dfb525e3f16baa21f5850a3b058f0e699ad3c36fc7433c06aa5fb": [
+      "Ordre de service délai d'exécution des travaux",
+      "OS délai réalisation travaux",
+      "notification ordre de service commencement délai exécution prestations",
+      "service order time limit execution of works"
+    ],
+    "996055f45a1d3c0a5515b61a690f618bb86faa1e96ce63387d334b4bf53361bb": [
+      "Quel isolant thermique pour conduits en acier noir ?",
+      "Quel calorifuge pour gaines en acier noir ?",
+      "Quelle isolation pour conduits AN ?",
+      "What insulation for black steel ducts?"
+    ],
+    "ed39017467f918fd6ebdfe14b9a8eec84ceed356d8bee438bdbc1660950d23cb": [
+      "calorifuge conduits acier noir",
+      "calorifugeage gaines acier noir",
+      "isolation thermique tuyauteries acier noir",
+      "insulation black steel ducts"
+    ],
+    "c060a920778f30b7b04b47f90cb5711fb09a37feede7162d22e916e68cf04db0": [
+      "Où implanter ce ventilo-convecteur, côté soins ?",
+      "Où positionner ce ventilo-convecteur dans le secteur de soins ?",
+      "Où implanter ce VC dans la zone de soins ?",
+      "Where should this fan coil unit be installed on the care side?"
+    ],
+    "11866f6661c65fdd2a75bac02ec51eb92b7a2f7c4fd31382bff2a8ffbf9e7099": [
+      "ventilation climatisation soins installation",
+      "CVC soins installation",
+      "ventilation climatisation salle de soins installation",
+      "HVAC treatment room installation"
+    ],
+    "a8345175390b044a2db6cff734bc15d55444cd7a494fbd8e872b53f2fa7edc85": [
+      "Quel pourcentage de retenue de garantie est prélevé sur le contrat ?",
+      "Quel taux de retenue de garantie est retenu sur le marché ?",
+      "Quel pourcentage de garantie est déduit du contrat ?",
+      "What percentage of retention money is withheld under the contract?"
+    ],
+    "9b61034c8a7ffe9854e4d7da1f1a09e39dfc7640663de202ba757b6a3d25d133": [
+      "pourcentage retenue de garantie contrat",
+      "taux retenue garantie marché",
+      "pourcentage garantie retenue contrat",
+      "percentage retention guarantee contract"
+    ],
+    "08a845d3b124e73ca0adf1b8241638447f596d5239fa6e7b0cc184f6f789fbab": [
+      "Où est prévu un détecteur autonome déclencheur supplémentaire ?",
+      "Où installe-t-on un DAD en plus ?",
+      "Where is an additional autonomous trigger detector specified?",
+      "Quel emplacement est prévu pour un DAD supplémentaire ?"
+    ],
+    "d53ebdd026e42472e4614891a013c5b2ca0cca14908f8c04a29c8bd1b095ff2c": [
+      "Dossier d'Agrément de Déchets supplémentaire emplacement",
+      "DAD additionnel localisation",
+      "DAD complémentaire implantation",
+      "additional DAD location"
+    ],
+    "6d4d63f288aba9c7fa79de01151868894a21efff218f7538f3caec2d20f955ba": [
+      "Quel type de dispositif d’évacuation naturelle de fumée et de chaleur est prévu dans la cage d’escalier ?",
+      "Quel type d’exutoire de fumée et de chaleur est prévu dans la cage d’escalier ?",
+      "Quel DENFC est prévu dans la cage d’escalier ?",
+      "What type of natural smoke and heat exhaust ventilator is specified in the stairwell?"
+    ],
+    "d8e2fc18cb09905b9cd8a15c5310ff75c69ae50115c90f3723a258a6a5f5acb2": [
+      "DENFC casing",
+      "DENFC enclosure",
+      "DENFC housing",
+      "carter DENFC"
+    ],
+    "b2e42564422d8ebb8ad2b23a5f2bf7d8fc2363ade1bf2e8a658ed13e084d3899": [
+      "Quelle température de consigne pour la salle de sieste des petits ?",
+      "Quelle température cible pour le dortoir des enfants ?",
+      "Quelle T° de consigne prévue pour la pièce de repos des petits ?",
+      "What setpoint temperature is required for the toddlers' nap room?"
+    ],
+    "5cfe2680f373526cfd632c4ab0eec880aa2bb012a65324db77ac85bd0afb4ac7": [
+      "température sieste petits local",
+      "température chambre sieste enfants",
+      "T° salle repos petits",
+      "temperature nap room small children"
+    ],
+    "3c5eb4f15c4f7a205c664f7c8dbc3d4a8cfc47ad49bcea22cc106889f1c5890f": [
+      "En quel métal le conduit de ventilation est-il fabriqué ?",
+      "Quel métal constitue la gaine d'aération ?",
+      "De quel métal est fait le conduit d'air ?",
+      "What metal is the ventilation duct made of?"
+    ],
+    "87ced5850c61f60a9e1b5cfcc7d301d7e13c38b2bb6feaf1afea027b1b91a02a": [
+      "conduit métallique ventilation",
+      "gaine métallique aération",
+      "conduit aération métallique",
+      "metal ventilation duct"
+    ],
+    "6684caecf18fb44decc537d2700656083db024aec1ca4a5084d2395026247e7d": [
+      "Combien d’exemplaires des plans de récolement faut-il remettre ?",
+      "Quel est le nombre de copies des plans conformes à l’exécution à livrer ?",
+      "Combien de jeux du dossier des ouvrages exécutés (DOE) et des plans de récolement doivent être transmis ?",
+      "How many copies of the as-built drawings must be supplied?"
+    ],
+    "e05b081b71062fb4579b90d49d46ff55350f1419106bd3c11711588cfce17b0c": [
+      "plans de récolement à remettre",
+      "documents conformes à l'exécution à remettre",
+      "as-built drawings to provide",
+      "record drawings to supply"
+    ],
+    "a31430a582ad0262a7caebab18c60e8cac9121ebaebc34b44552f7cb0ecd54e8": [
+      "Quelle résistance thermique pour les ventilateurs d'extraction des fumées d'incendie ?",
+      "Quelle classe de température pour les ventilateurs de désenfumage ?",
+      "Quelle résistance à la chaleur pour les turbines d'évacuation des fumées de sinistre ?",
+      "What is the thermal rating of smoke exhaust fans?"
+    ],
+    "b99c2758ed2d90a8e6063e7f9617fc8003872d764b9c54e17c6dd94e1d1b1382": [
+      "tenue thermique turbines à gaz",
+      "résistance thermique turbines à gaz",
+      "tenue en température TAG",
+      "thermal withstand gas turbines"
+    ],
+    "5ed1eaa561d8670c8a8f4084bc5bb84918c3126fa53017be48e5f32b999d6efe": [
+      "Comment réarme-t-on le registre de désenfumage après un sinistre ?",
+      "Comment remet-on en position initiale le volet d'évacuation des fumées d'incendie ?",
+      "How is the fire smoke exhaust damper reset?",
+      "Comment réinitialise-t-on le clapet d'extraction des fumées de sinistre ?"
+    ],
+    "fb07dbc5b53bc177104e61e4d3da5dd274cb99308e59ea8d8bdbb8f286b82ebb": [
+      "registre de sécurité gaz incident transmis",
+      "carnet de sécurité gaz sinistre remis",
+      "registre gaz accident délivré",
+      "gas safety register incident handover"
+    ],
+    "96b5b91586e2cdf470d51cc17cb62ddd9e1b1ec57f35af3d2e93195261204243": [
+      "Quelle est la durée de garantie applicable aux équipements à compter de leur livraison sur chantier ?",
+      "Combien de temps les fournitures et appareils restent-ils sous garantie après réception sur site ?",
+      "Quelle période de couverture contractuelle est prévue pour le matériel livré sur le chantier ?",
+      "How long are the goods and equipment warranted after delivery to the site?"
+    ],
+    "f758ab8c3b4d4e7d9cee4663587cf2a7fabb968c730a8ee4f6fa284c9f947acc": [
+      "équipement couvert livraison chantier",
+      "matériel protégé livraison site",
+      "matériel couvert approvisionnement chantier",
+      "covered equipment delivery to site"
+    ],
+    "38a3ce47055681faf6d1772a8bda40b33e49361a5b20e0e18d1cb646b3e1431a": [
+      "Quel espacement entre trappes de visite pour gaines à plat ?",
+      "Quelle distance entre portes de visite de conduits rectangulaires posés à plat ?",
+      "Quel entraxe entre panneaux d’accès d’inspection pour conduits horizontaux ?",
+      "What is the spacing between inspection access doors for flat ducts?"
+    ],
+    "ab81a0b806ddaa228637082a322822bbf7cfcb09fd1bae83f80517fa2b973cb1": [
+      "espacement trappes de visite conduits",
+      "distance portes de visite gaines",
+      "entraxe panneaux d'inspection canalisations",
+      "spacing inspection access panels conduits"
+    ],
+    "3839205e1289979f537cd85c937d6aba8322a5274f3f23196d29ab976f273f5f": [
+      "Quel apport d'air neuf par occupant est prévu dans la salle des professeurs ?",
+      "Quel débit d'air neuf par personne est prévu pour la salle des enseignants ?",
+      "Quel débit de renouvellement d'air par occupant est prévu dans le local des professeurs ?",
+      "What fresh air supply rate is specified per person in the teachers' room?"
+    ],
+    "cc26d41ba778a339d6c23106de15dc5a2e6e5d6bf1a3ed49e1ee8384977c0297": [
+      "débit air frais enseignants personne",
+      "renouvellement air neuf professeurs occupant",
+      "apport air neuf enseignants par personne",
+      "fresh air supply teachers per person"
+    ],
+    "61c907bf2b401f75d3773a2bde1c57fec4d50580195c1afd6c3daa3a516fd7cf": [
+      "Quel isolant thermique recouvre les canalisations d’évacuation côté terrasse ?",
+      "Quelle isolation est appliquée aux tuyaux d’évacuation en terrasse ?",
+      "Quel calorifuge protège les conduits d’évacuation côté terrasse ?",
+      "What insulation covers these drainage pipes on the terrace side?"
+    ],
+    "2fa2a129ecb7e6ee434bca0a2a11380b0077c6f8a73f0e78bbe79bb43395a2af": [
+      "isolation conduits terrasse",
+      "calorifugeage gaines toiture",
+      "isolation tuyauteries en terrasse",
+      "insulation ducts roof terrace"
+    ],
+    "1b2f682751df029f0eeeeeeb2fcf953de16e9d8adc98666f9764820fe40d0e09": [
+      "Quelle durée de garantie couvre cet équipement après réception des travaux ?",
+      "Quelle période de garantie s'applique au matériel après réception du chantier ?",
+      "Quel délai de couverture concerne l'équipement après remise de l'ouvrage ?",
+      "What period covers this equipment after handover of the works?"
+    ],
+    "6a1fac327342bdf8bf46fc4abe9c98962fd5730edf7f45bcc9f4f44063161332": [
+      "équipement durée couverture chantier",
+      "matériel phase protection site",
+      "outillage période toiture chantier",
+      "equipment site covering period"
+    ],
+    "8ac6fb1c885be9955e672d811c103e9695f00f24d823b28d1b03463cfcc65a85": [
+      "Quelle température extérieure de calcul en hiver ?",
+      "Quelle température extérieure de base en saison froide ?",
+      "Quelle température extérieure de dimensionnement hiver ?",
+      "What is the winter design outdoor temperature?"
+    ],
+    "403488ed24fd4140f9e5acf707e41ac176cda0f82f5598cf1c7cbda800048064": [
+      "dimensionnement extérieur hiver",
+      "calcul conditions extérieures saison froide",
+      "sizing outdoor cold season",
+      "conception température extérieure de base hiver"
+    ],
+    "b03ba896be00b3be809ce116359b1413d229573963cfeef6c80d9bee866e21d6": [
+      "Quel degré coupe-feu (CF) est exigé pour les dispositifs d’obturation des traversées de parois ?",
+      "Quelle résistance au feu doit présenter un obturateur installé au passage d’une cloison ?",
+      "Quel classement de performance au feu requiert-on pour les obturateurs de pénétrations de cloisons ?",
+      "What fire resistance rating is required for fire dampers at partition penetrations?"
+    ],
+    "141909f1ae4bdb07f0ce321af9cdad3920fd62110f9f988944088fff6cd0aa46": [
+      "résistance au feu calfeutrement traversées",
+      "degré coupe-feu obturation pénétrations",
+      "fire resistance firestop penetration seals",
+      "résistance incendie clapets coupe-feu passages"
+    ],
+    "b5b4b56d7bab3bd0998bdb0b07d8919103350eea2a423cd6c5e2a762a058672d": [
+      "Quel rendement minimal pour l'échangeur rotatif ?",
+      "Quelle efficacité minimale pour l'échangeur à roue ?",
+      "Quel rendement minimal pour l'échangeur de chaleur rotatif ?",
+      "What is the minimum efficiency for the rotary heat exchanger?"
+    ],
+    "04d5ccee764866edef11c62fb626cfd3fa99fc2fda7142b4382beeaab09f473a": [
+      "efficacité échangeur rotatif",
+      "performance récupérateur rotatif",
+      "rendement roue thermique",
+      "rotary heat exchanger efficiency"
+    ],
+    "01433693ed84fd7ab703f0804c372cf4552c883e20c1a09be7fa9e5f3dfb2c85": [
+      "Combien d'exemplaires papier des notices d'utilisation des installations de désenfumage et d'évacuation des gaz de sinistre ?",
+      "Combien de jeux imprimés des manuels d'exploitation des systèmes d'extraction des fumées et gaz chauds ?",
+      "How many printed sets of instruction manuals for emergency smoke and gas exhaust systems?",
+      "Combien d'ensembles imprimés des guides d'instructions pour les systèmes de désenfumage ?"
+    ],
+    "f76687cf780dc9996462ea3d82bb06ee4a71b7dbdb6ad7d992ae49894e4a6ca8": [
+      "jeux de manuels consignes sinistre",
+      "manuels consignes urgence incident",
+      "manual sets instructions emergency",
+      "jeux manuels directives sinistre"
+    ],
+    "8111e1fd6a59c71f9b70916a1efc6a68098fc0b3f17934b2d19db2cd3f516c19": [
+      "Quel débit horaire pour le réfectoire ?",
+      "Quelle capacité par heure de la salle de restauration ?",
+      "Quelle capacité horaire du restaurant du personnel ?",
+      "What is the hourly capacity of the canteen?"
+    ],
+    "6808c8e7888e5421989905dfb4ef6f773fb2f1f14ddbb34d364c69f6dce2a830": [
+      "débit horaire cantine",
+      "nombre de repas par heure cantine",
+      "capacité horaire restaurant d'entreprise",
+      "hourly canteen capacity"
+    ],
+    "d8acdf060cb9d65796261a1e9c252a5d6e7b1e76b2f46a6229cad4b27a77e8e1": [
+      "À quel moment la centrale est-elle arrêtée, hormis pendant les périodes de forte chaleur ?",
+      "Quand la CTA est-elle mise à l’arrêt, excepté en cas de canicule ?",
+      "À quelle période la centrale est-elle hors service, à l’exception des épisodes de fortes chaleurs ?",
+      "When is the central plant shut down, except during high heat?"
+    ],
+    "512614053966097d3451e70882de1a64bc25cb924467295b3b03c44d02b18b16": [
+      "centrale traitement air arrêtée canicule",
+      "CTA hors service vague de chaleur",
+      "centrale frigorifique arrêtée températures élevées",
+      "central plant shutdown heatwave"
+    ],
+    "ae70f998b257f90885775dc98ed5f88fd1e1391cdef2c8e01988d2b40788035a": [
+      "Quelle température extérieure de calcul retient-on en été ?",
+      "Quelle température sèche extérieure de base d'été est prise en compte dans les calculs ?",
+      "Quelle température extérieure de projet en saison chaude sert aux calculs ?",
+      "What outdoor design temperature is used for calculations in hot weather?"
+    ],
+    "94ca2194a32fb325bcfc92104b447c1671d2d23b09b596e45d1b7c4be29973ec": [
+      "DJU calcul chauffage",
+      "degrés jours unifiés dimensionnement chauffage",
+      "température extérieure calcul charge chauffage",
+      "degree days heating calculation"
+    ],
+    "5d8f00ada705ab446756bed457cba0d695c796a67a491298df92265eac5b476a": [
+      "Quelle fraction du montant payé le maître d'ouvrage retient-il à titre de retenue de garantie ?",
+      "Quel pourcentage des paiements est conservé en garantie par le client ?",
+      "Quelle part du règlement est retenue comme dépôt de garantie ?",
+      "What portion of the payment does the employer retain as retention money?"
+    ],
+    "a9d6f44fef7b630f34e5d6ca6d527fd72f975cebde9b01669fa7165252231966": [
+      "quote-part règlement garantie maître d'ouvrage",
+      "fraction versement dépôt de garantie donneur d'ordre",
+      "portion paiement sûreté client",
+      "client deposit payment share"
+    ],
+    "c51e769e4b7a8811af1abcd6b039061eff0aa45bce9915fbf339e2b066789bda": [
+      "Quel débit d’air maximal peut-on envoyer aux bouches de compensation du corridor inférieur ?",
+      "Quelle est la limite de débit admissible aux grilles de compensation d’air du couloir bas ?",
+      "Quel débit maximal peut être soufflé dans les entrées d’air de compensation du niveau inférieur ?",
+      "What is the maximum airflow rate that can be delivered to the make-up air inlets in the lower corridor?"
+    ],
+    "a5c23129d9ad20b043e223ba5bac0b4c56bc8af383c76e102d34b345f9e55c87": [
+      "souffler débit bouches couloir",
+      "soufflage débit entrées corridor",
+      "air soufflé débit grilles couloir",
+      "supply airflow corridor inlets"
+    ],
+    "920b8cec3b029a92596b1a421ed7bcff9240ca86197f98270f8d23f53b008dff": [
+      "Comment le désenfumage des couloirs du bloc d'enseignement est-il assuré ?",
+      "Quel dispositif d'extraction des fumées d'incendie est prévu dans les circulations du bâtiment pédagogique ?",
+      "Comment évacue-t-on les fumées d'incendie des couloirs du bloc pédagogique ?",
+      "How is smoke extraction from the corridors of the teaching block provided?"
+    ],
+    "76577db82c7e08267a9fadfdadde96b3a9e6bb6576ca625a9c167bb0643ace7b": [
+      "gaz incident couloirs immeuble",
+      "gas incident corridors building",
+      "gaz sinistre coul. bloc",
+      "gaz sinistre couloirs bâtiment"
+    ],
+    "8d81353c8c48f8aa72fa7f615d8c61679e2af2d6700eeeb9fc63f3e574152ffc": [
+      "Comment fonctionne la centrale en période d'occupation ?",
+      "Quel est le régime de fonctionnement de la centrale en présence d'occupants ?",
+      "Comment la CTA fonctionne-t-elle lorsque les locaux sont occupés ?",
+      "How does the central plant operate when the building is occupied?"
+    ],
+    "5bcc0dc1c68f22f6f5bf61bc563f8f12333617d12249053d11c8e592e48066e0": [
+      "rotation centrale monde",
+      "CTA rotation monde",
+      "centrale mécanique rotation internationale",
+      "central plant global rotation"
+    ],
+    "dc69222527295de08c3095f5c323c5d2b87eef79ca20a402eb233a5458002c55": [
+      "Quel niveau sonore admissible en dB(A) est exigé pour le réfectoire ?",
+      "Quelle limite de bruit en décibels A est prescrite pour la salle de restauration ?",
+      "Quelle exigence acoustique en dB pour la cantine ?",
+      "What sound level limit in decibels is required for the canteen?"
+    ],
+    "6ad4611152efce0f50495390b50258a4b9401ef8d1eb0a117e26b37b55da4c1c": [
+      "seuil dB cantine",
+      "limite niveau sonore réfectoire décibels",
+      "cafeteria noise limit decibels",
+      "seuil acoustique restaurant d'entreprise dB"
+    ],
+    "529d224133d41501eb37b05a1cad89b05fad7d047f10684efdd112589c21c02f": [
+      "Quel dispositif de protection installe-t-on lorsqu’un conduit traverse une cloison coupe-feu ?",
+      "Quelle protection incendie prévoit-on quand une gaine perce une paroi coupe-feu ?",
+      "Quel calfeutrement coupe-feu est mis en œuvre lorsqu’un fourreau traverse une cloison sectorisée ?",
+      "What protection is provided where a duct penetrates a fire-rated compartment wall?"
+    ],
+    "8943d8e2a61d216454f7f271e451afbbcba35af2437def6018bd6187f62be7ca": [
+      "protection incendie cloison sectorisée gaine",
+      "protection coupe-feu paroi sectorisée conduit",
+      "fire stopping compartment wall duct",
+      "calfeutrement coupe-feu cloison sectorisée fourreau"
+    ],
+    "8d82f58b64c8fad622fc0cb267274103aad9f52ca2c5c59720c8b8a571a0cd15": [
+      "L'unité fonctionne-t-elle en continu pendant la présence des élèves ?",
+      "L'unité de traitement d'air (UTA) marche-t-elle sans interruption tant que les élèves sont présents ?",
+      "La centrale de traitement d'air (CTA) est-elle en service continu lors de l'occupation par les élèves ?",
+      "Does the unit run continuously while students are present?"
+    ],
+    "9f08b82c92197ea7a8b00170a83e335ec8fe6b23ce17ce70bc03533fdfd19e1b": [
+      "unité fonctionne arrêt élèves",
+      "UTA fonctionnement coupure étudiants",
+      "unité de traitement d'air tourne interruption scolaires",
+      "unit running shutdown pupils"
+    ],
+    "61f1b0eb878644a2164d2720774a2246fde2aa115bf89912eb9c87b1767b2ed5": [
+      "Comment réalise-t-on le désenfumage du couloir de la médiathèque ?",
+      "De quelle manière évacue-t-on les fumées d'incendie du corridor de la médiathèque ?",
+      "Quel système assure l'évacuation des fumées du dégagement de la médiathèque ?",
+      "How is smoke extraction from the media library corridor achieved?"
+    ],
+    "370c02e53d98e5af6109bd1f51b0e80c47cc9055915860987a0547e82aa125c6": [
+      "gaz incident couloir médiathèque",
+      "gaz sinistre corridor médiathèque",
+      "gaz accident couloir médiathèque",
+      "gas incident corridor media library"
+    ],
+    "80ea505a6e3d5ed45de197f649e1f99efeddfe8f807842ba7624655fc9c01060": [
+      "Quelle est la durée de garantie, en années, des grands ventilateurs d'extraction des fumées d'incendie ?",
+      "Combien d'années de garantie couvrent les gros extracteurs de fumée en cas de sinistre ?",
+      "Quelle durée de garantie en années pour les VEF (ventilateurs d'extraction de fumée) de grande capacité ?",
+      "How many years of warranty coverage are provided for large fire smoke exhaust fans?"
+    ],
+    "745adad34da59a07e6942a41520342900ef4540d47920588ffa19b9da5efbed7": [
+      "durée garantie extracteurs gaz",
+      "années couverture ventilateurs extraction gaz",
+      "période garantie ventilateurs d'extraction de gaz",
+      "gas extractor fan warranty years"
+    ],
+    "ebde74895e9961617fded64e9858f52c50be5b7a5e9e1cafe1080aae5fa36ae7": [
+      "Quel registre motorisé supplémentaire est prévu dans le réseau aéraulique de la médiathèque ?",
+      "Quel clapet motorisé additionnel figure sur l'installation de ventilation de la médiathèque ?",
+      "Quel volet motorisé complémentaire équipe le réseau de gaines de la médiathèque ?",
+      "Which additional motorised damper is specified in the media library ventilation circuit?"
+    ],
+    "1ea99cea34cd6f0647926782ec396b5439d95ba65a850022557a0782e177684b": [
+      "registre commande électrique médiathèque",
+      "clapet actionneur électrique médiathèque",
+      "clapet servomoteur médiathèque",
+      "damper electric actuator media library"
+    ],
+    "e2aa9fb61042f13db223530f29c769cf1bb0cefc03ea12c529a1c65c4a6ddd7d": [
+      "Quel taux de retenue de garantie est prélevé sur chaque paiement jusqu'à la levée des réserves ?",
+      "Quel pourcentage de retenue est appliqué à chaque versement avant la libération des réserves ?",
+      "Quel pourcentage est retenu sur chaque paiement jusqu'à la mainlevée des réserves ?",
+      "What retention percentage is withheld from each payment until release of the reserves?"
+    ],
+    "c7ea91ea9e3f4e407a4c26d7b43bf80c6d22307b35d408014bff5c8da220e572": [
+      "taux retenue paiement réserves",
+      "pourcentage consigné règlement réserves",
+      "pourcentage bloqué paiement retenues garantie",
+      "percentage holdback payment reserves"
+    ],
+    "dde201393b4a4eee42e96484f155b010eddc2602d64072cd5e5a117b207799cb": [
+      "Quelle est la température de consigne de chauffage des salles de classe en période d'occupation par les élèves ?",
+      "Quelle température ambiante de consigne prévoit le chauffage dans les locaux d'enseignement occupés ?",
+      "À quelle valeur de consigne de chauffage sont régulées les salles de cours lorsque les élèves sont présents ?",
+      "What is the heating setpoint temperature for classrooms when pupils are present?"
+    ],
+    "9628e7e19ecda26f94f56a60c9cc84a92c13d9708868d5d1de06a77ed18aa74c": [
+      "chauffage salles de classe élèves",
+      "chauffage locaux scolaires cours",
+      "chauffage pièces enseignement élèves",
+      "heating classrooms lessons pupils"
+    ],
+    "417c6e84e1aa367eeb633ae391b2632b53cbd13b82995cab273660df7a14d5ba": [
+      "Où installe-t-on les équipements bruyants ?",
+      "Où implante-t-on les appareils générateurs de bruit ?",
+      "Où positionne-t-on les machines sources de bruit ?",
+      "Where are noisy machines located?"
+    ],
+    "e5ffc0363908cbf1da921976faf468aa50e790b5cf09d3261330a1ab61987c23": [
+      "équipements bruit installation",
+      "machines bruyantes pose",
+      "appareils émissions sonores mise en place",
+      "noisy machinery installation"
+    ],
+    "5d06dc8d20be8eb0da057c11e52a8e30ef81a5726d037f386fb096ef1f05d72c": [
+      "Quelle vitesse maximale de l’air pour les gaines de faible section desservant les bouches de ventilation ?",
+      "Quelle vélocité maximale admissible dans les petits conduits raccordés aux grilles de soufflage ou de reprise ?",
+      "Quelle vitesse d’air maximale pour les gaines de petite dimension aboutissant aux diffuseurs ?",
+      "What is the maximum air velocity for small ducts serving supply or extract grilles?"
+    ],
+    "686bd52c105d50cc9a77a0ce7b003433c890d426b1d28d69e78259275907c8ef": [
+      "V max petits conduits",
+      "vitesse limite conduits de faible diamètre",
+      "vélocité admissible gaines de petite section",
+      "maximum air velocity small ducts"
+    ],
+    "26bbb96a1db3c92f8643d747cd145cdf47685b017c431d0970382e43d388bf1d": [
+      "What winter outdoor design temperature is assumed in the calculations?",
+      "What external design temperature for winter is used in the calculation notes?",
+      "What outside design condition is taken for winter in the heating load calculations?",
+      "Quelle température extérieure de calcul hivernale est prise en compte dans les notes de calcul ?"
+    ],
+    "300d7d0dfb92eb88c54b12476afdb09d4c34b44d8298aac2547fd54948dc6bda": [
+      "outdoor winter design temperature",
+      "external design winter temperature",
+      "exterior winter design condition temperature",
+      "température extérieure de calcul hiver"
+    ],
+    "c2aa957ca6a9931b48e786fd2337c1ac71973ae6cf901e850d81a763f8288ce9": [
+      "What is the spacing of access doors on horizontal ductwork?",
+      "At what centres are inspection hatches fitted on horizontal duct runs?",
+      "Quel est l'espacement des trappes de visite sur les gaines horizontales ?",
+      "What distance separates access panels along horizontal ventilation ducts?"
+    ],
+    "3d78ccbdcac5145c3a06771748c427d5b5fc7041c1334acf830cb0be7b7b7c94": [
+      "access doors spacing ductwork",
+      "inspection panels intervals air ducts",
+      "access panel maximum spacing ventilation ducts",
+      "panneaux d'accès espacement gaines de ventilation"
+    ],
+    "b9ccbdf2d8dd193291019cc53e8e4ef4a4df4605755fcd0be407cbcbf2e4bd28": [
+      "What material is specified for the kitchen extract ductwork?",
+      "Which material are the kitchen grease exhaust ducts fabricated from?",
+      "What is the kitchen hood exhaust ductwork constructed of?",
+      "En quel matériau les conduits d'extraction de la cuisine sont-ils fabriqués ?"
+    ],
+    "ca18d639a31261ee77aae1d1ee45f00a7744fbdfcb25fab29f4446f78df837a0": [
+      "kitchen extract ductwork material specification",
+      "catering hood grease exhaust duct material specification",
+      "kitchen ventilation exhaust ducting material",
+      "conduits d'extraction de cuisine matériau"
+    ],
+    "c0ce006203830a261fbb830f8cba007289c8e03e53e71673d93fafd62f32303e": [
+      "What fire-resistance rating is required for fire dampers at wall penetrations?",
+      "What fire rating must FDs at wall penetrations have?",
+      "What fire rating is needed for dampers where ducts penetrate walls?",
+      "Quel degré de résistance au feu les registres coupe-feu doivent-ils avoir aux traversées de paroi ?"
+    ],
+    "0950ed17254aea2e86acf1168a6ead2826048c973aa14737cce491a3791a13fd": [
+      "fire resistance rating fire dampers partitions",
+      "fire damper fire-resistance classification wall assemblies",
+      "FDs FR walls",
+      "degré coupe-feu registres coupe-feu parois"
+    ],
+    "d3a69da29ab7d63783a6ec171aaf9e27ee82e59528379a81c7c909c6e44f93a9": [
+      "Where is the FCU serving the sick bay installed?",
+      "Where is the fan coil unit for the first aid room installed?",
+      "Where is the fan-coil unit of the medical bay mounted?",
+      "Où est installé le ventilo-convecteur de l'infirmerie ?"
+    ],
+    "80b7f124f6215d3ee73fb23377b4d193f2f3cc010b4730cae2262882ae055038": [
+      "fan coil unit sick bay",
+      "FCU sick bay",
+      "fan coil unit first aid room",
+      "ventilo-convecteur infirmerie"
+    ],
+    "23ba9f4bbadcf979020f0009db07a7999afd6f4a437d7cd791abbea09b1c96b8": [
+      "How is smoke extracted from the staircase enclosure?",
+      "How is the stair shaft purged of smoke?",
+      "How is smoke clearance achieved in the protected stair?",
+      "Comment évacue-t-on la fumée de la cage d'escalier ?"
+    ],
+    "dcf4c52169cecb45b04bf46553667277514abedaa6e74c075f3e0c8642e7ee3c": [
+      "stair enclosure smoke clearance",
+      "smoke control staircase",
+      "staircase smoke ventilation",
+      "désenfumage cage d'escalier"
+    ],
+    "866f27e5b54d08589ba44831836536aa4f257b6a24669aba5c7376c0bf8231bb": [
+      "How are smoke control dampers returned to their normal position after actuation?",
+      "How are motorised smoke dampers re-set following activation?",
+      "What procedure restores smoke control dampers to the normal state after they have operated?",
+      "Comment réarmer les registres de désenfumage après leur actionnement ?"
+    ],
+    "e89d2ea3422c79ab74620d665a5ef83f202d1a7c6ceb1d7f675d1f43b0327a00": [
+      "smoke damper reset procedure",
+      "smoke control damper reset functional test",
+      "SD reset operation commissioning",
+      "réarmement fonctionnement registres désenfumage"
+    ],
+    "3dff65449885f902cda46342fc9f43a6c221aedd6521e7aae61d02087e653e0e": [
+      "What smoke extraction airflow rate is required for the corridor on the upper level?",
+      "What smoke ventilation flow rate is required in the top-floor corridor?",
+      "Quel débit d’extraction de fumée est requis dans le couloir de l’étage supérieur ?",
+      "What is the required smoke exhaust air volume flow in the upper-storey corridor?"
+    ],
+    "23c1101e5e41c5507e467811ed353696b39ccdffd5aca9cd37ebc482e8048c55": [
+      "smoke extraction airflow hallway",
+      "smoke ventilation volume flow passageway",
+      "SE extract airflow corridor",
+      "désenfumage débit d'air couloir"
+    ],
+    "1614d543e4ffdeca128e0356192768f2d2639b19ed72ceea9d02bd6cc90b9e6c": [
+      "When is the AHU switched off apart from during a heatwave?",
+      "At what times is the air-handling unit stopped other than in heatwave conditions?",
+      "When is the air handling unit de-energised except during high outdoor temperatures?",
+      "Quand l'unité de traitement d'air est-elle arrêtée, sauf pendant une canicule ?"
+    ],
+    "837a74f63907f54a30b290fe41148470b82fe06c4defce1f55f0b00bfc5846d0": [
+      "AHU heat wave shutdown",
+      "air handling unit high outdoor temperature stop",
+      "air handling unit heatwave trip",
+      "centrale de traitement d'air canicule arrêt"
+    ],
+    "522a6260cdb88f61af51197ec77ccdc2629426c5b2046a5eee17f8b29cd4c989": [
+      "What maximum noise level is permitted for equipment in the toddlers' activity room?",
+      "What sound pressure limit applies to mechanical plant in the toddlers' activity room?",
+      "What acoustic criterion is specified for equipment in the children's playroom?",
+      "Quel niveau de bruit maximal est-il prescrit pour les équipements de la salle d'activité des tout-petits ?"
+    ],
+    "b6dc54d73a1f1b7cda36036dd9369fb913c6291e4895075b8c432e84e903e1c3": [
+      "acoustic limit mechanical plant nursery children",
+      "sound pressure level maximum equipment early years children",
+      "noise criterion NC limit plant equipment toddlers",
+      "bruit limite machines équipements jeunes enfants"
+    ],
+    "8f07c8ef9899f6e8dd60f373d417ff0770726f850f2da142e7cfd802ccc00509": [
+      "What is the insulation thickness specified for the roof-mounted exhaust air ducts?",
+      "What thickness of thermal insulation is required for extract ductwork at roof level?",
+      "What is the thickness of the duct insulation on the roof exhaust ducts?",
+      "Quelle est l'épaisseur du calorifugeage des gaines de refoulement en toiture ?"
+    ],
+    "c3111781bc2112aebcc4c66695fda8996dd2eebf2e49520d5822021fe921a1e7": [
+      "insulation thickness roof drainage",
+      "thermal insulation thickness roof outlet",
+      "lagging thickness roof drain",
+      "épaisseur calorifugeage évacuation toiture"
+    ],
+    "58b4600f4511a472b9170c486adcf8f267424bcce9a6a2a6f081f1debd08c245": [
+      "When is the AHU shut down for the school holidays?",
+      "When is the air handling unit switched off during the school break?",
+      "When does the air-handling unit get isolated for the school vacation?",
+      "Quand l'unité de traitement d'air est-elle arrêtée pour les vacances scolaires ?"
+    ],
+    "d975e6c36539cfbbadcf8db3dd799b187ccec411626edda4f887c9ebab9575f4": [
+      "AHU holiday schedule",
+      "air handling unit unoccupied period",
+      "air handler holiday mode",
+      "centrale de traitement d'air jours fériés"
+    ],
+    "7d4fc2c5a77a4db63dca18b186b421ca74499826eee7d64ec4159d2e898845f0": [
+      "What is the time for completion of the Works following the notice to proceed?",
+      "How many days after the commencement date must the Contractor complete the Works?",
+      "What period does the Contractor have to execute and complete the Works from the date of the notice to commence?",
+      "Quel délai le titulaire dispose-t-il pour achever les travaux à partir de l’ordre de service de commencer ?"
+    ],
+    "4e4c96a0f44065235e67000407bd50742f815a5d5d33ae3fdb17bd476eb0152d": [
+      "contractor completion works notice",
+      "notice to contractor complete works",
+      "notification contractor unfinished works",
+      "mise en demeure entrepreneur achever travaux"
+    ],
+    "2df2dbd98ef055dee9abd14149bada9abf17ed6a38c77f1a22652ecdb5d6e68d": [
+      "What is the outdoor air ventilation rate per person in the staff room?",
+      "What fresh air quantity per occupant is specified for the faculty lounge?",
+      "What is the design ventilation rate of outside air per person for the teachers' common room?",
+      "Quel débit d'air neuf par personne est prévu dans la salle des professeurs ?"
+    ],
+    "a9a5ac37caabfdfad6de3ee21ab06c6b019762ec7bb474ff8637ef87c70f50fe": [
+      "staff room ventilation terminal",
+      "faculty lounge extract hood",
+      "common room HVAC diffuser",
+      "salle des professeurs ventilation terminal"
+    ],
+    "4132b3edc39d327c8d4bfaeb9b92a9cf104498941435501c9e48b887e61b5911": [
+      "What is the order of precedence among contract documents in the event of conflict?",
+      "Which contract document takes precedence when project documents are inconsistent?",
+      "What document governs if the construction documents conflict?",
+      "Quel document prévaut en cas de contradiction entre les documents contractuels ?"
+    ],
+    "ee025d75d093c0bbb2473a6dee4e82ad5d3343cc35446dcb9fc9ffdafaf02050": [
+      "documents conflict precedence",
+      "specifications drawings contradict order of precedence",
+      "contract documents inconsistency precedence",
+      "pièces contractuelles contradiction préséance"
+    ],
+    "f5bc7366f47a577bc0b2aa4e1ded5f607b29d14bfdd186747bbcc98f3cb81dad": [
+      "Quelle température de consigne est maintenue dans le dortoir de l'école maternelle pendant la nuit ?",
+      "Quelle valeur de consigne de température est appliquée dans la salle de repos des enfants de maternelle la nuit ?",
+      "Quelle T° de consigne est régulée dans le dortoir de la maternelle durant la nuit ?",
+      "What setpoint temperature is maintained in the kindergarten dormitory during the night?"
+    ],
+    "90a26e53af8d5233f955b686ab836da83ebfa17c2516c44267c59a9ec7d9e63c": [
+      "température salle de repos école maternelle nuit",
+      "temp. dortoir école maternelle période nocturne",
+      "température dortoir jardin d'enfants la nuit",
+      "night temperature nursery school dormitory"
+    ],
+    "73174fc7188983b0310526af0ffb06e3d40ca0103970fa2b9a3269c293b5fe10": [
+      "débit nominal centrale de traitement d'air CTA-01",
+      "débit d'air nominal CTA-01",
+      "nominal airflow AHU-01",
+      "débit nominal AHU-01"
+    ],
+    "a663fd279621313cc309792362cf5bca7ee9a77a2f1cda7cfa9e7295c9995792": [
+      "filtration air neuf classification",
+      "classe de filtration de l'air neuf",
+      "fresh air filtration class",
+      "filtre air neuf classe filtration"
+    ],
+    "e6c915d14f9b79098e3682d64da6ba6d58f3f50e316eeef9ea4a2b280391a1e6": [
+      "Quel est le nombre de clapets coupe-feu EI 30 prévus ?",
+      "Combien de clapets CF de degré EI 30 sont prévus ?",
+      "Quel nombre de registres coupe-feu de résistance EI 30 est prévu ?",
+      "How many EI 30 fire dampers are specified?"
+    ],
+    "ccedf564b78d2d42764676861f7043b6562084e860eeceb338e5f51185780c8d": [
+      "clapets CF degré de résistance au feu",
+      "registres coupe-feu classement au feu",
+      "fire dampers fire resistance rating",
+      "clapets coupe-feu classement de résistance au feu"
+    ],
+    "073fac979f2aa82a934c3c6d07e9b7607e9550c898a5026770d98948c98fc6c1": [
+      "Quel est le classement des volets de désenfumage ?",
+      "Quelle est la classe des registres de désenfumage ?",
+      "Quelle est la classe de résistance au feu des volets de désenfumage ?",
+      "What is the class of smoke exhaust dampers?"
+    ],
+    "9454c1332bfbcbb2113a3c5b349e30404bd8b63bcf1d54c37a84005696b38df1": [
+      "registres désenfumage classification",
+      "clapets désenf. classe",
+      "trappes désenfumage classement",
+      "smoke exhaust dampers class"
+    ],
+    "39b17332c53550ccc6c70d4260dc43f1c23ad70519e3e615086607e3e6b72570": [
+      "ventilateur VED-01 monté",
+      "ventilateur VED-01 posé",
+      "fan VED-01 installed",
+      "ventilateur VED-01 installation"
+    ],
+    "7a6d64fab19343072ffc3a59415fe78704039d7b2d0d42f2f8aeb7ee04ab73aa": [
+      "Quel est le nombre de diffuseurs plafonniers à jet hélicoïdal prévus ?",
+      "Combien de diffuseurs de plafond à jet hélicoïdal sont prévus ?",
+      "Combien de diffuseurs rotatifs plafonniers sont prévus ?",
+      "How many ceiling-mounted swirl diffusers are specified?"
+    ],
+    "ca22ff2acf0b671dc65bc301d6e84ce9bd965e70cd881a02fe4faa5887f76531": [
+      "diffuseurs de plafond hélicoïdaux",
+      "diffuseurs à jet hélicoïdal plafonniers",
+      "diff. plaf. hélicoïdaux",
+      "helical ceiling diffusers"
+    ],
+    "621246bdbf0033f868106689ef6984dcab92ff2b2eef93a7cf5783bbaeed3e8c": [
+      "Quelle est la durée de garantie des ventilateurs de désenfumage ?",
+      "Quelle est la période de garantie applicable aux ventilateurs d'évacuation des fumées ?",
+      "Combien de temps dure la garantie des ventilateurs d'extraction de fumée ?",
+      "What is the warranty period for smoke exhaust fans?"
+    ],
+    "ec9c2d5e3533f7d5d1d80afc42d92df57b989116d296a04a75c745fe2466055f": [
+      "ventilateurs d'extraction de fumée garantis",
+      "ventilateurs de désenfumage sous garantie",
+      "ventilateurs DF garantis",
+      "smoke exhaust fans guaranteed"
+    ],
+    "de41e914d33fd7e9e5e93dcd29d9d1bedf43f61fdf09d3b8b816e9effbe7b8b7": [
+      "Quelle température extérieure de base d'été retient-on ?",
+      "Quelle température extérieure de calcul en été retient-on ?",
+      "Quelle température de base estivale retient-on ?",
+      "What design outdoor summer temperature is used?"
+    ],
+    "727128f3230734a1640132ca5b7321605ec3c81f437343571af740b3b0dc62af": [
+      "température extérieure de calcul été",
+      "température extérieure de référence saison chaude",
+      "T ext base estivale",
+      "summer design outdoor temperature"
+    ],
+    "8caccbffb3dd8bb43d6101234b6b6dd663552c3bc2ea0c6626fd6c16cb052efb": [
+      "Quelle classe de filtration pour l'air de reprise ?",
+      "Quelle classification des filtres pour l'air de retour ?",
+      "Quelle efficacité de filtration pour l'air recyclé ?",
+      "What filtration class is required for return air?"
+    ],
+    "9cc7f02d0a333e6c88bd37e20b84b7302502db16dda50b681490bad5f6482687": [
+      "filtration air reprise classe",
+      "filtration air retour classe",
+      "filtration air recyclé classe",
+      "return air filtration class"
+    ],
+    "4dc8d4e5e94a1b93cc29991cdba27c9b273afcf24a8984a343ec04027ba6fb56": [
+      "Quelle vitesse d’air dans les conduits principaux la note de dimensionnement retient-elle ?",
+      "Quelle vitesse de passage dans les gaines principales la note de calculs mentionne-t-elle ?",
+      "Quelle vitesse dans les gaines de ventilation principales la note de calcul retient-elle ?",
+      "What air velocity in the main ducts does the design calculation note retain?"
+    ],
+    "e9fe0168476567518c58ee89f2dee1df340190be5137b65c508615a2d778d5a0": [
+      "vitesse d'air gaines principales",
+      "vitesse conduits principaux ventilation",
+      "air velocity main ducts",
+      "vitesse d'air conduits CVC principaux"
+    ],
+    "ced6427c3d9c160bceba2ef5b35c8275fb842b304437908493e8ae2e174d4429": [
+      "délai réalisation marchés désenfumage",
+      "durée travaux lots désenfumage",
+      "délai exécution lots évacuation fumées",
+      "time for completion smoke extraction packages"
+    ],
+    "682d6fde1759a72345225b5e8f51111f481a9114bb14f99e357435b2a97d3162": [
+      "Quel est le taux de la retenue de garantie prévu au contrat ?",
+      "Quel pourcentage du marché est retenu au titre de la garantie ?",
+      "Quel est le taux de la RG prévue au marché ?",
+      "What is the retention money percentage under the contract?"
+    ],
+    "7b18fe7228038b86777c22f6f094dcc238880af7333c02dd5b9d6b2b9f107a72": [
+      "retenue de garantie prévue au marché",
+      "RG fixée contrat",
+      "retenue de garantie déterminée marché",
+      "retention money contract amount"
+    ],
+    "4a0fd967450ab532d1e084b28a46a5efed264a0663d3d84b359b10cb556f0294": [
+      "Combien d'exemplaires du DOE doit-on remettre ?",
+      "Quel est le nombre d'exemplaires du dossier des ouvrages exécutés à fournir ?",
+      "Combien de copies du dossier des ouvrages exécutés doivent être remises ?",
+      "How many copies of the as-built documentation must be submitted?"
+    ],
+    "e15de2292e18a1c3dca696fd05b36478748c51a44be8f172e1020dda26f34f34": [
+      "DOE exemplaires",
+      "dossier des ouvrages exécutés copies",
+      "as-built documentation copies",
+      "dossier de récolement exemplaires"
+    ],
+    "1e081b30b86536a7eb7428961b7330fb1fae3308d273e18c4fdf2c49917be675": [
+      "Qui est présent lors des essais de désenfumage ?",
+      "Qui assiste aux essais du système de désenfumage ?",
+      "Quelles personnes participent aux essais DF ?",
+      "Who is present during smoke extraction tests?"
+    ],
+    "861e546d406301170a141a8b66427cae092bb61911f04d75c9fba6e7a7f61320": [
+      "essais de désenfumage présence dans le bureau",
+      "test désenfumage présence bureau",
+      "essai extraction de fumée présence bureau",
+      "smoke extraction tests office presence"
+    ],
+    "ecf2a1005726c8fc634153625c3dec1ab879e282d4d3b43d45b359b94719a672": [
+      "Quel SSI assure la commande du désenfumage ?",
+      "Quel système de sécurité incendie pilote le désenfumage ?",
+      "Quel système de sécurité incendie commande l'évacuation des fumées ?",
+      "Which fire safety system controls the smoke extraction?"
+    ],
+    "1184e05be3f74d901cdf7ede58ec8c19b60a6a9e9f898182b980a29d37cb3248": [
+      "commande désenfumage SSI",
+      "CMD désenfumage système de sécurité",
+      "commande évacuation fumée dispositif sécurité",
+      "smoke control command safety system"
+    ],
+    "f47e137ad5f6750d76776019ff2accd93832bc341d326080acfe57d7d3e8c7d3": [
+      "Quel délai en semaines avant l'installation est prévu pour la remise des plans d'exécution ?",
+      "Combien de semaines avant la pose les documents d'exécution sont-ils fournis ?",
+      "Combien de semaines avant la mise en œuvre remet-on les plans EXE ?",
+      "How many weeks before their installation are shop drawings submitted?"
+    ],
+    "73b190f12ea00646af16679d4f8e8b0bd474a944d6f340e58215503754e33d64": [
+      "plans d'exécution délais semaines entrepreneur",
+      "dossiers d'exécution délais semaines titulaire du marché",
+      "doc. exé. sem. tit.",
+      "execution documents weeks contractor"
+    ],
+    "3b97a04ef81b6bc47f33ecd0ef48b35311fc2fe17c04cfb3097dea71e19eeed1": [
+      "Quel réarmement pour les clapets de désenfumage ?",
+      "Quelle remise en service pour les volets de désenfumage ?",
+      "Quel réarmement des trappes de désenfumage ?",
+      "What reset is required for smoke extraction dampers?"
+    ],
+    "2eea047e8a834adf1865ac1f474a235e53d79ac52ac24b873546baae22c78529": [
+      "registres de désenfumage réarmement motorisé",
+      "volets de fumée remise en position par moteur",
+      "DENFC réarmement motorisé",
+      "smoke extraction dampers motorized reset"
+    ],
+    "2e18072c9425f4002d8d9a2e1ae067270d4ecae744658537f35f7e4d1bcdf373": [
+      "débit évacuation fumées RDC",
+      "débit ventilation désenfumage niveau 0",
+      "taux extraction fumées rez-de-chaussée",
+      "smoke extraction airflow ground floor"
+    ],
+    "ac26f37868985ce84b016d3129ad93719a5835c8354ba2a3a9e7497f40a6ca6f": [
+      "Quelle valeur de consigne de dioxyde de carbone est réduite dans la salle de classe ?",
+      "Quel point de consigne CO2 est diminué en classe ?",
+      "Quelle valeur de consigne CO2 est réduite en classe ?",
+      "What CO2 setpoint value is lowered in the classroom?"
+    ],
+    "f29a98a6beb353e1405e5ad2c02e7b569c48c3d80654ec8a20820c70812e2c58": [
+      "consigne dioxyde de carbone réduite salle de classe",
+      "point de consigne CO2 abaissé salle de classe",
+      "valeur de consigne CO2 diminuée en classe",
+      "CO2 setpoint lowered classroom"
+    ],
+    "b42fd33603a15c8b0fe0d54a66b92587795753329d314afe7e3cb73f2903ff5f": [
+      "Quelle est la puissance nominale de la chaudière du bâtiment ?",
+      "Quel est le débit calorifique de la chaudière du bâtiment ?",
+      "Quelle est la puissance thermique de la chaudière de l’immeuble ?",
+      "What is the capacity of the building boiler?"
+    ],
+    "437a48da0c731ed9e801c20a6f64f284db48a386355327681dfe96ea0427c170": [
+      "puissance calorifique chaudière bâtiment",
+      "puissance nominale générateur chauffage immeuble",
+      "kW chaudière immeuble",
+      "boiler capacity building"
+    ],
+    "f0b7b8e819625a0da3367fb428a3709fb750e05bf94c512b11e690a22a1ca344": [
+      "Quel est le fabricant de la pompe de circulation ?",
+      "Quelle est la marque du circulateur ?",
+      "Quelle est la marque de la pompe circulatrice ?",
+      "What is the brand of the circulation pump?"
+    ],
+    "a15878926f57ebccaba8786da36d231776abeddd2c3dd56b68d2751a51cd8b7b": [
+      "marque pompe de circulation",
+      "fabricant pompe circulation",
+      "marque pompe circ.",
+      "circulation pump brand"
+    ],
+    "0aaf69f77f9864d9a576c6766a5e8192e13d13c2ed49a1e66340ed7b13934fb6": [
+      "Quel revêtement de sol céramique est prévu dans les locaux techniques ?",
+      "Quel carrelage est prévu dans les salles techniques ?",
+      "Quel carrelage est prévu dans les LT ?",
+      "What tiling is specified for the technical rooms?"
+    ],
+    "f722c628f4e5692dfceb686247f8ceb24b7cad378762aceb9defcddee126b7ec": [
+      "revêtement de sol céramique locaux techniques",
+      "carrelage salles techniques",
+      "carrelage locaux d'équipements techniques",
+      "ceramic tiling technical rooms"
+    ],
+    "65d9f30d9527d4b0e4c48695d10c676d4a0ef514e1b52747654b5bbb254a94b0": [
+      "Quelle est la teinte de la peinture des gaines apparentes ?",
+      "Quelle est la couleur de la peinture des conduits apparents ?",
+      "Quelle est la couleur de la peinture des gaines visibles ?",
+      "What is the colour of the paint on exposed ducts?"
+    ],
+    "05e55f71d231e66e989a59a465603fa11795860eba8cbefec77ddd94f07d48cb": [
+      "teinte peinture conduits apparents",
+      "finition peinture gaines visibles",
+      "peinture teinte gaines en apparent",
+      "exposed ductwork paint colour"
+    ],
+    "5578f92438cd503f170347388033c9adadb4dffa66daca686b594e88bf69d7cb": [
+      "Quel montant est prévu au titre des pénalités de retard ?",
+      "À combien s'élèvent les pénalités pour retard de chantier ?",
+      "Quel est le montant des astreintes pour retard ?",
+      "What is the amount of liquidated damages for delay?"
+    ],
+    "e195a6576ce75e60d55f70a309716ec9437d8a769f13e816efe77e73f7f114d7": [
+      "penalties delay amount",
+      "pénalités de retard montant",
+      "astreintes retard montant",
+      "indemnité de retard montant"
+    ],
+    "6d57a0da6a8b51724679f5e2efb5701903a323b9ad688bd35dbc37a2cd9f70e5": [
+      "Qui est l'attributaire du lot plomberie ?",
+      "Quelle entreprise est titulaire du lot sanitaire ?",
+      "Qui est l'adjudicataire des travaux de plomberie ?",
+      "Who is the contractor for the plumbing package?"
+    ],
+    "c54fd611121664f30d506b9746eed603cd0356d4d34cc8ad6433b8f49da5314e": [
+      "attributaire lot plomberie",
+      "entrepreneur lot sanitaire",
+      "titulaire lot plomb.",
+      "plumbing package contractor"
+    ],
+    "9800c18a713e18c545c35ba2bb7a1527118c7acf4e189c343402634bfa191486": [
+      "Quelle est la puissance frigorifique du groupe frigorifique ?",
+      "Quelle est la capacité de refroidissement du refroidisseur ?",
+      "Quelle est la puissance de refroidissement de la centrale de froid ?",
+      "What is the cooling capacity of the chiller?"
+    ],
+    "901b4583e414f170d1f8f59827564583985c0c5ec0efbb82812dd7f777a287fb": [
+      "puissance frigorifique groupe de production d'eau glacée",
+      "capacité de refroidissement refroidisseur",
+      "puissance froid centrale de froid",
+      "cooling capacity chiller"
+    ],
+    "9aa7895395bdcfbcbc9ea8260cf981b7377a38d7e873a8bc2d236749308be650": [
+      "Quelle est la capacité du réservoir de mazout ?",
+      "Quel est le volume de la cuve à fuel ?",
+      "Quelle est la contenance de la citerne de fioul ?",
+      "What is the capacity of the fuel oil tank?"
+    ],
+    "cbddbe261df843a3b245142a808cd482a168dffe895d1033581f9c448378810c": [
+      "volume réservoir mazout",
+      "contenance cuve fuel domestique",
+      "capacité réservoir fioul",
+      "fuel oil tank capacity"
+    ],
+    "d8eed1a3394a66f978aa878c9f8abd3b8153099609545f6ca0fd0a2f99e321e5": [
+      "Quelle euroclasse de réaction au feu pour les câbles ?",
+      "Quel classement de réaction au feu des câbles électriques ?",
+      "Quelle classification au feu des câbles ?",
+      "What fire reaction class for cables?"
+    ],
+    "ebb67060747b28db60c3290053b29a6b97b018d4dba2f72e0931d82047e920e3": [
+      "réaction au feu des câbles",
+      "comportement au feu des câbles",
+      "RF câbles",
+      "cables reaction to fire"
+    ],
+    "82bf4b3c611b6468b02b37be0221646c638d400a7cc90cf43977098cb122a09b": [
+      "Quel est le débit hydraulique des têtes sprinkler du gymnase ?",
+      "Quel débit d'extinction automatique est prévu pour les sprinklers de la salle de sport ?",
+      "Quel est le débit d'eau des sprinkleurs de la salle omnisports ?",
+      "What is the sprinkler water flow rate for the sports hall?"
+    ],
+    "1e0f2b84d71f4fc1be2446c3c00d1a64e2fb6b7fb56775a01f0b6228d25bb7c5": [
+      "sprinklers débit hydraulique",
+      "extinction automatique à eau débit",
+      "sprinklage débit eau",
+      "sprinkler water flow rate"
+    ],
+    "007f8a13bbabfc457714a3cb8b2d03a4ba6328182a6178659b145697aa747508": [
+      "Quelle est la superficie de la bibliothèque ?",
+      "Quelle est la surface au sol de la bibliothèque ?",
+      "Quelle est l'aire de la bibliothèque ?",
+      "What is the floor area of the library?"
+    ],
+    "134355c1a8384adc04de496010f7163f7f8a87f9290524864ed336a70375ba3b": [
+      "superficie bibliothèque",
+      "aire bibliothèque",
+      "surface au sol bibliothèque",
+      "library area"
+    ],
+    "90656a393c5fd343256a0b46b89e0586a7ec44cbbe40d8e1155214e80875b641": [
+      "Quel est l'effectif prévu par classe ?",
+      "Combien d'élèves par salle de classe sont programmés ?",
+      "Quelle capacité d'accueil par classe est prévue ?",
+      "How many students are planned per classroom?"
+    ],
+    "c0e833a01b352cb695d8b1446f067098493b1bc96cce2995d9f0b076ba700717": [
+      "nombre d'élèves par classe",
+      "effectif scolaire par classe",
+      "capacité d'accueil élèves classe",
+      "class size student enrollment"
+    ],
+    "4f40de99abc391674296fb34db14c4e7f7f7b18a929f1ca43d3b1cdc74697ef6": [
+      "Quelles sont les dim. de la chaufferie ?",
+      "Quelles sont les dimensions du local chaufferie ?",
+      "Quelles sont les dimensions du local de production de chaleur ?",
+      "What are the dimensions of the boiler room?"
+    ],
+    "57b692f5807a3f9c6bf7b3b9998617cf8977de2fe5c93f5e4c0a7660bc13d692": [
+      "dimensions de la chaufferie",
+      "dimensions du local chaufferie",
+      "dimensions salle des chaudières",
+      "boiler room dimensions"
+    ],
+    "7f71647811b9df2147dd5b1c774ecc0304f4f5c7139ab360d48fb159e3f3960a": [
+      "Quels modules photovoltaïques sont prévus en toiture ?",
+      "Quels panneaux photovoltaïques sont prévus en couverture ?",
+      "Quels modules PV sont prévus en toiture ?",
+      "Which photovoltaic panels are specified for the roof?"
+    ],
+    "e098c937a9400fcac645a98bb3c53d490cc8cc442fe475f85ef3c1b90d1f9198": [
+      "modules photovoltaïques toiture",
+      "panneaux PV en toiture",
+      "capteurs solaires en couverture",
+      "roof solar panels"
+    ],
+    "f1415d947fa784a36d9faf1cb339bbf6044d14ebb58ca6e49a241f1819b3be20": [
+      "Quelle entreprise prend en charge le nettoyage des gaines de ventilation en fin de travaux ?",
+      "Qui est chargé du nettoyage des conduits aérauliques à la réception du chantier ?",
+      "Qui effectue le nettoyage des réseaux de gaines avant la livraison de l'ouvrage ?",
+      "Who is responsible for cleaning the ductwork at completion of the construction works?"
+    ],
+    "8bec8f9919ad81c489e3b83268ca96676c5c729898a9851d3fdd55c477ec6e2d": [
+      "nettoyage conduits chantier",
+      "nettoyage gaines ventilation chantier",
+      "nettoyage gaines CVC chantier",
+      "duct cleaning construction site"
+    ],
+    "cf9668ae4202e1a0012c0a7a5d5fec357112e0af1746df1670e111147f83f775": [
+      "Quelle est la tension d'alim. électrique des moteurs ?",
+      "Quelle est la tension du circuit d'alimentation des moteurs ?",
+      "Quelle est la tension de service des moteurs ?",
+      "What is the electrical supply voltage of the motors?"
+    ],
+    "ef6137dace5b86fa215f6ad734ee86487507d5b117526f5532c38b0917f91c76": [
+      "tension d'alimentation électrique",
+      "tension alim électrique",
+      "tension alimentation secteur",
+      "voltage power supply"
+    ],
+    "a0132df03ba833a7193056e82605bfc3d4eb4c0fc4035536021f61fe39023037": [
+      "Quel niveau vibratoire est mesuré sur les équipements ?",
+      "Quelle mesure de vibration est relevée sur les machines ?",
+      "Quel niveau de vibration est mesuré sur les équipements mécaniques ?",
+      "What vibration level is measured on the machines?"
+    ],
+    "fbe97d274bb24299c6701145429bf692c9f4a370fd0fa9588959b7b6837cb47b": [
+      "niveau vibratoire machines",
+      "niveau vibration équipements",
+      "niveau vibratoire équipements",
+      "machine vibration level"
+    ],
+    "49312f0a7405c33fbb043ab401a1440f71e23a262878dbf7670a472659d5dfd8": [
+      "Quand se tient la prochaine réunion de coordination ?",
+      "Quelle est la date de la prochaine réunion de coordination ?",
+      "Quand est prévue la prochaine réunion de coordination ?",
+      "When is the next coordination meeting?"
+    ],
+    "6c7a6b4d1b56870550777c712afd6accc7a520ba733edbf0bcda8e026ef6f5a3": [
+      "prochaine réunion de coordination",
+      "réunion coordination à venir",
+      "prochaine réunion coord.",
+      "next coordination meeting"
+    ],
+    "dd22ac282f839be6eff5e2fda8c23f797b0be9e061467340d0138175072f06cd": [
+      "Quel est le coefficient de transmission thermique des vitrages ?",
+      "Quel est le coefficient U des vitrages ?",
+      "Quel est le coefficient de transmission surfacique des vitrages ?",
+      "What is the thermal transmittance of the glazing?"
+    ],
+    "fa0491c7dd968a65d07917eb652f73394c8207c5a8d87fd19f4f20d93a195e0f": [
+      "coefficient de transmission des vitrages",
+      "coefficient de transmission thermique vitrages Ug",
+      "facteur de transmission vitrages",
+      "glazing transmission coefficient"
+    ],
+    "2ae30a615783da27bdeda8bb3eddf8290fe5b12451f24449804c03444143e2aa": [
+      "Quelles sont les tuyauteries d'eau glacée prévues ?",
+      "Quelles conduites d'eau glacée sont prévues ?",
+      "Quelles sont les canalisations d'EG prévues ?",
+      "What chilled water pipes are planned?"
+    ],
+    "920d23923c734b607eadbe61ae6a296b1afda71e13ef0e05ce147207eee92a83": [
+      "tuyauteries eau glacée",
+      "réseau d'eau glacée",
+      "canalisations EG",
+      "chilled water piping"
+    ],
+    "d29e14e163563a26b5d1bfdbe6a0da49395185b8e46ac4fe68d3a6dd415b5019": [
+      "Quelle puissance électrique consommée par l'AHU-01 ?",
+      "Quelle est la puissance électrique absorbée par la centrale de traitement d'air 01 ?",
+      "Quelle puissance électrique appelée par la CTA-01 ?",
+      "What electrical power does AHU-01 draw?"
+    ],
+    "2d578fd4ea239e8ad5017b4cdd5f604b3d657e1593c1d032a889cfa6287c1405": [
+      "puissance électrique centrale de traitement d'air CTA-01",
+      "puissance électrique unité de traitement d'air CTA-01",
+      "puissance électrique CTA 01",
+      "electrical power air handling unit AHU-01"
+    ],
+    "459a2f47186e30196f580c93e2dfcd61219d97d21ab69088e874a460fbbf4323": [
+      "Quel est le diamètre des conduits de ventilation ?",
+      "Quel est le diamètre des gaines aérauliques ?",
+      "Quel est le diamètre des conduits d'air ?",
+      "What is the diameter of the ventilation ducts?"
+    ],
+    "bfbb8437dd0a8395a987e09c81a5690502d3a3a0c8b091e41033df871a9a5cab": [
+      "diamètre conduits ventilation",
+      "Ø gaines VMC",
+      "diamètre gaine ventilation mécanique contrôlée",
+      "ventilation duct diameter"
+    ],
+    "b4aee062d4a6fe186192e2e1ceb38d04b62be3e9882fee183d8b250854915d06": [
+      "Quelle hotte aspirante est prévue dans la cuisine ?",
+      "Quel dispositif d’extraction est installé au-dessus des appareils de cuisson ?",
+      "Quelle hotte de cuisson figure sur les plans de la cuisine ?",
+      "What extractor hood is provided for the kitchen?"
+    ],
+    "111a298b9374de1516756fd93d59f7e626710ec721a3d479fef17773a3ebacf1": [
+      "hotte aspirante cuisine",
+      "hotte d'extraction cuisine",
+      "kitchen hood",
+      "extractor hood kitchen"
+    ],
+    "02e4512f379873af95e43a198e4b62847736d4527876c671e580c2ba697c43ad": [
+      "Quelle vanne 3 voies régule les batteries de la CTA-01 ?",
+      "Quelle vanne à trois voies contrôle les batteries de la centrale de traitement d'air n° 01 ?",
+      "Quel robinet à trois voies module les batteries de la CTA-01 ?",
+      "Which three-way valve controls the coils of AHU-01?"
+    ],
+    "135d94ee73d2514c1c52f158a7d79214555994a323a5a3c0a08e207d108968a0": [
+      "vanne 3 voies batteries",
+      "V3V batteries",
+      "vanne trois voies échangeur",
+      "three-way valve coils"
+    ],
+    "ea5dafeed3c26fa3c32ef75548faf87f69ebcc677d92e000aaa3786b682f8935": [
+      "Les filtres à charbon actif sont-ils destinés à l'air extérieur ?",
+      "Des filtres à charbon actif équipent-ils l'air de renouvellement ?",
+      "Are activated carbon filters provided for fresh air?",
+      "Les filtres CA sont-ils installés sur l'air neuf ?"
+    ],
+    "82555a2ecf3d6af53460a81b79d2902a5d89e18092b7954ec52ff7ab4e43f54f": [
+      "filtres à charbon actif ventilation",
+      "filtres CA air",
+      "filtres à charbon actif traitement d'air",
+      "activated carbon air filters"
+    ],
+    "88e09e6795153d2ba5a55c94cd0bc58bb4de64e8c99be0c2a429f7d5f603c770": [
+      "Quelle masse volumique de laine minérale pour l'isolation des conduits d'air ?",
+      "Quelle densité de laine de roche pour l'isolation des gaines de ventilation ?",
+      "Quelle masse volumique de laine de roche pour le calorifugeage des gaines ?",
+      "What density of rock wool for duct insulation?"
+    ],
+    "54183bf84e8304dbb0b787428c7be74ca37d22ba7fe2abfd7600654f080de9ed": [
+      "masse volumique laine de roche isolant",
+      "densité laine minérale isolation",
+      "density rock wool insulation",
+      "densité laine de roche isolation"
+    ],
+    "67647d9bf611d1524b1338b7b4319a893f70417735ff46447a0372425b70d850": [
+      "Quel rebouchage des gaines aux passages de murs ?",
+      "Quel obturation des manchons aux pénétrations de cloisons ?",
+      "Quel calfeutrement des conduits aux traversées de murs ?",
+      "What sealing of sleeves at wall penetrations?"
+    ],
+    "4321910105893e3a036d37ac0e677190fdcfee5b155e6e6eaca73765653174a6": [
+      "obturation fourreaux traversées",
+      "scellement gaines passages",
+      "étanchéité manchons pénétrations",
+      "sealing sleeves penetrations"
+    ],
+    "2647b63c00610058dac6353b500fded0e3472dd2300bbc8ce37f8fdaea26d141": [
+      "Quelle est la durée de la garantie de dix ans ?",
+      "Quel est le délai de la garantie décennale ?",
+      "Quelle est la période de la garantie décennale ?",
+      "What is the duration of the ten-year warranty?"
+    ],
+    "6c5e67ed5d093a7a9e6692bae806bc90a4ecbd35418b4edbbf367d47867ecf1d": [
+      "durée de la garantie décennale",
+      "garantie décennale combien d'années",
+      "garantie décennale délai",
+      "decennial liability period duration"
+    ],
+    "e2c230eee39554ffdeaaa02725d975727966380c2462535ae1543a223065c914": [
+      "La retenue de garantie peut-elle être substituée par une garantie bancaire ?",
+      "Une caution bancaire peut-elle se substituer à la retenue de garantie ?",
+      "La RG peut-elle être remplacée par une caution bancaire ?",
+      "Can retention money be replaced by a bank guarantee?"
+    ],
+    "5de4682a2979a9652c947c72051c60d78c35f9cb7ea0354e47bc0ff01d81da30": [
+      "retenue de garantie caution bancaire",
+      "RG caution bancaire garantie financière",
+      "retenue de garantie garantie bancaire",
+      "retention money bank guarantee"
+    ],
+    "1bbb1b8009f4a5af2574a1ea29fbacbf9fa19914f7ad14945a6541d3a891678e": [
+      "Quelle procédure d'essai de perméabilité à l'air des conduits ?",
+      "Quel protocole de test d'étanchéité à l'air des gaines aérauliques ?",
+      "Quel mode opératoire d'essai d'étanchéité à l'air des réseaux de conduits ?",
+      "What is the air tightness test protocol for ventilation ducts?"
+    ],
+    "c203ed1e9abf49c6f74168bc6a3da57a04b73bf8fc56110796626189a3e23497": [
+      "protocole test étanchéité conduits ventilation",
+      "procédure essai fuite réseau gaines",
+      "ductwork leakage test protocol",
+      "protocole essai étanchéité à l'air conduits aérauliques"
+    ],
+    "1bddefcb1d2ff620429de5aad20f467398e0c9f91d97f100268a508618d3cedb": [
+      "Quelle superficie de cantonnement de désenfumage pour les circulations ?",
+      "Quelle surface de compartimentage pour l'extraction des fumées de la circulation ?",
+      "Quelle surface de cantonnement pour le désenf. des circulations ?",
+      "What smoke compartment area is required for the smoke extraction of the circulation?"
+    ],
+    "8b485227772d7912fa52a79ba9d781a52667dee27c823f3816e6b213a6c55d77": [
+      "compartimentage désenfumage circulation superficie",
+      "cantonnement évacuation fumées circulation surface",
+      "smoke containment smoke ventilation circulation area",
+      "canton. désenf. circ. surf."
+    ],
+    "b6126ccb3a1d11d6bfa663ba127092b29505e0e478b2d60f63c60c5c221e856a": [
+      "Quel type de plot antivibrant est prévu sous les ventilateurs de désenfumage ?",
+      "Quel support antivibratile sous les ventilateurs de désenfumage (VDF) ?",
+      "Quel plot antivibratile sous les ventilateurs d'extraction de fumée ?",
+      "What anti-vibration pad is specified under the smoke exhaust fans?"
+    ],
+    "7144b04b18c764735e5ed2382602abe7646d4f4d50e1da8f7763a00596592efb": [
+      "plots antivibratoires ventilateurs",
+      "silentblocs ventilateurs",
+      "supports antivibratoires pour ventilateurs",
+      "anti-vibration mounts fans"
+    ],
+    "a2afee915b3dc8e989d1a56db19ebbecbd89b9a9054721f36ee68087af894d7e": [
+      "Quel diffuseur d'air équipe le restaurant scolaire ?",
+      "Quelle bouche de soufflage est installée dans la cantine scolaire ?",
+      "Quel anémostat est prévu au réfectoire de l'école ?",
+      "Which air diffuser is installed in the school canteen?"
+    ],
+    "d5c8890ba5a83589c4c385cd91a889656c48565bde5682b0d9d11768411b53c4": [
+      "anémostat cantine scolaire",
+      "diffuseur d'air restaurant scolaire",
+      "anemostat school canteen",
+      "bouche de soufflage réfectoire scolaire"
+    ],
+    "93f9c8d56828da734a39a24c3c1fa2c2b918a49a5da39734f21898926473441d": [
+      "Quelle humidité relative (HR) est visée dans une salle de classe ?",
+      "Quel taux d’humidité relative (HR) doit être maintenu dans un local d’enseignement ?",
+      "Quelle consigne d’hygrométrie est prévue pour une salle d’enseignement ?",
+      "What relative humidity (RH) is targeted in a classroom?"
+    ],
+    "069ad5117b107b233d9a233a58607009bb6d0fe6b8b4253804196d4a88187352": [
+      "humidité relative salle de classe",
+      "HR salle de classe",
+      "hygrométrie local scolaire",
+      "relative humidity classroom"
+    ],
+    "2403370bcd6eff0528d0ea44f878c35e0f5cd8f02929415998c307b8abe2c851": [
+      "Quelle puissance thermique est prévue pour l'aérotherme du gymnase ?",
+      "Quelle puissance calorifique pour l'aérotherme de la salle de sport ?",
+      "Quelle puissance de chauffage pour l'aérotherme du gymnase ?",
+      "What is the heating capacity of the gymnasium unit heater?"
+    ],
+    "71b5d1296af89d3ee7cb0470509500abe8c7c00b68ec232089a4bfe32d9b9245": [
+      "aérotherme salle de sport puissance",
+      "aérotherme gymnase puissance calorifique",
+      "unité de chauffage à air pulsé gymnase puissance",
+      "unit heater gymnasium heating capacity"
+    ],
+    "62d30768b9d89f86dcbf2d2ded7c70551eb583a47a773d6799744d8e312f629e": [
+      "Quel détecteur de dioxyde de carbone est prévu dans la salle de classe ?",
+      "Quelle sonde de CO2 est spécifiée pour la salle d'enseignement ?",
+      "Quel capteur de CO₂ est indiqué en classe ?",
+      "Which CO2 sensor is specified for the classroom?"
+    ],
+    "19666630be7f45fa16e71a557328fd6ad3800ec67210624a170dcfe3bbcb515e": [
+      "sonde dioxyde de carbone salle de classe",
+      "détecteur CO2 salle de cours",
+      "CO2 sensor classroom",
+      "transmetteur CO2 salle d'enseignement"
+    ],
+    "88a708b6db68ad5e8328533245180ef5ab8922eefd4cb3aa6055d57fa3bcca38": [
+      "Quel format de fichier pour le dossier des ouvrages exécutés (DOE) numérique ?",
+      "Quel type de fichier pour le DOE dématérialisé ?",
+      "Quel format de fichier pour le dossier des ouvrages exécutés dématérialisé ?",
+      "What file format for the digital as-built dossier (DOE)?"
+    ],
+    "0a31c5bc145bb57806320dfc05213065d1bfab446140132af8f1f3dee4cb5f38": [
+      "format de fichier dossier des ouvrages exécutés DOE numérique",
+      "type de fichier dossier ouvrages exécutés numérique",
+      "extension fichier DOE numérique",
+      "digital as-built documentation file format"
+    ],
+    "c88ae33d074380db4e849501b082909e10e450a2f8addcdaea918bc567750dac": [
+      "Qui est le coordinateur SPS du chantier ?",
+      "Qui est le coordonnateur sécurité et protection de la santé du chantier ?",
+      "Qui est le coordonnateur SPS de l’opération ?",
+      "Who is the SPS coordinator for the construction site?"
+    ],
+    "fae7a797aa45f64678ecfc94324fb9ba9074755f9c81e63d80811198d0a51433": [
+      "coordonnateur sécurité et protection de la santé chantier",
+      "coordonnateur santé sécurité chantier",
+      "SPS coordinator construction site",
+      "health and safety protection coordinator construction site"
+    ],
+    "1d6fae370bc2050c73abca71d339b24e54032101e5c845f08c6de1267192dc9a": [
+      "Quels vestiaires de la salle de sport disposent d'une ventilation ?",
+      "Quels vestiaires du gymnase sont desservis par un système de ventilation ?",
+      "Quels locaux vestiaires du gymnase sont ventilés ?",
+      "Which gym changing rooms are ventilated?"
+    ],
+    "e3cdec2c94dbd2825c207770f3020b1dc6a682f1248369983af57864571d483e": [
+      "vestiaires salle de sport ventilation",
+      "vestiaires gymnase VMC",
+      "locaux d'habillage gymnase renouvellement d'air",
+      "changing rooms gymnasium ventilation"
+    ],
+    "c140a677dee0cb7695921c1f415f130118d9d86c75f93795aa0a33988707c455": [
+      "Quel radiateur est installé dans l'infirmerie ?",
+      "Quel émetteur de chauffage équipe le local infirmerie ?",
+      "Quel radiateur est prévu pour l'infirmerie ?",
+      "Which radiator is fitted in the infirmary?"
+    ],
+    "88d1e8e3f44b502729134dd9b283caa453cb89e5d1185be30a94a70a43200ecb": [
+      "émetteur de chaleur infirmerie",
+      "radiateur local de soins",
+      "corps de chauffe infirmerie",
+      "radiator first aid room"
+    ]
+  }
+}
