@@ -89,7 +89,10 @@ test("API screen: the uploads switch, and the upload right on a new token", asyn
     sql(`insert into public.upload_setting (enabled, operator_name, created_by)
       select false, 'E2E operator', id from auth.users where email = '${email}';
       insert into public.api_setting (enabled, operator_name, created_by)
-      select false, 'E2E operator', id from auth.users where email = '${email}'`);
+      select false, 'E2E operator', id from auth.users where email = '${email}';
+      insert into public.upload_person_limit (files_per_day, bytes_per_day, parts_in_flight,
+        operator_name, created_by)
+      select 5000, 21474836480, 8, 'E2E operator', id from auth.users where email = '${email}'`);
   try {
     await page.goto("/settings/api");
     await expect(page.getByLabel(t("language.label"))).toBeEnabled();
@@ -112,6 +115,24 @@ test("API screen: the uploads switch, and the upload right on a new token", asyn
     await expect(page.getByLabel(t("apiSettings.create.allProjects"))).toBeDisabled();
     await expect(page.getByLabel(t("apiSettings.create.onlyThese"))).toBeChecked();
     await expect(page.getByLabel(t("apiSettings.create.days"))).toHaveAttribute("max", "30");
+
+    // R129: the upload limits, shown while uploads are on, saved under a name, read back.
+    const limits = page.getByRole("form", { name: t("apiSettings.uploadLimits.title") });
+    await expect(limits.getByLabel(t("apiSettings.uploadLimits.filesPerBatch"))).toHaveValue(
+      "3000",
+    );
+    await expect(limits.getByLabel(t("apiSettings.uploadLimits.gibPerDay"))).toHaveValue("20");
+    await limits.getByLabel(t("apiSettings.uploadLimits.filesPerDay")).fill("4000");
+    await limits.getByLabel(t("apiSettings.switch.operatorName")).fill("E2E Admin");
+    await limits.getByRole("button", { name: t("apiSettings.uploadLimits.save") }).click();
+    await expect(limits.getByText(t("apiSettings.uploadLimits.saved"))).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel(t("language.label"))).toBeEnabled();
+    await expect(
+      page
+        .getByRole("form", { name: t("apiSettings.uploadLimits.title") })
+        .getByLabel(t("apiSettings.uploadLimits.filesPerDay")),
+    ).toHaveValue("4000");
   } finally {
     restore();
     admin(email, "revoke");

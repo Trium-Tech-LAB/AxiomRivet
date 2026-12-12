@@ -402,7 +402,9 @@ function Confirmation({
   const outcomeOf = new Map((outcomes ?? []).map((o) => [o.id, o]));
 
   const pages = Math.max(1, Math.ceil(ordered.length / PAGE_ROWS));
-  const shown = ordered.slice(page * PAGE_ROWS, (page + 1) * PAGE_ROWS);
+  // Rows confirmed or filtered away may leave fewer pages than the one shown: the last one stands.
+  const current = Math.min(page, pages - 1);
+  const shown = ordered.slice(current * PAGE_ROWS, (current + 1) * PAGE_ROWS);
 
   const submit = async () => {
     const sent = new Set(selected.map((r) => r.id));
@@ -679,20 +681,20 @@ function Confirmation({
             type="button"
             variant="outline"
             size="sm"
-            disabled={page === 0}
-            onClick={() => setPage(page - 1)}
+            disabled={current === 0}
+            onClick={() => setPage(current - 1)}
           >
             {t("intake.upload.previousPage")}
           </Button>
           <span data-testid="intake-page">
-            {t("intake.upload.page", { page: page + 1, pages })}
+            {t("intake.upload.page", { page: current + 1, pages })}
           </span>
           <Button
             type="button"
             variant="outline"
             size="sm"
-            disabled={page >= pages - 1}
-            onClick={() => setPage(page + 1)}
+            disabled={current >= pages - 1}
+            onClick={() => setPage(current + 1)}
           >
             {t("intake.upload.nextPage")}
           </Button>
