@@ -70,6 +70,7 @@ const ASK_RPCS = [
 const ASSESS_TABLES = [
   "citation",
   "comment",
+  "comment_ocr",
   "current_assessment",
   "current_validation",
   "document",
@@ -80,6 +81,7 @@ const ASSESS_TABLES = [
 ];
 const ASSESS_RPCS = [
   "access_level",
+  "change_order_in_force",
   "has_role",
   "owns_project",
   "record_assessment",
@@ -165,6 +167,7 @@ export const ANALYSIS_ENDPOINTS: Endpoint[] = [
       const model = await call.model("reply_proposal");
       const outcome = await assessComment(call.db, model, remarkId, {
         arms: await searchArmsInForce(call.db),
+        storedDrawingOnly: true,
       });
       const { data: current, error: failed } = await call.db
         .from("current_assessment")

@@ -249,6 +249,8 @@ export async function assessComment(
     searchMode?: SearchMode;
     /** The search arms (R115-R117), read once per run; the deployment's switches when absent. */
     arms?: readonly SearchArm[];
+    /** The drawing's words only as already read and stored (the API, R121): no file is read. */
+    storedDrawingOnly?: boolean;
   } = {},
 ): Promise<AssessOutcome> {
   const comment = await supabase
@@ -277,7 +279,9 @@ export async function assessComment(
     itemMark: comment.data.item_mark,
     pinnedText: typeof where.quote === "string" ? where.quote : null,
     // The drawing around a callout names what a few words of remark designate (step 15).
-    drawingText: (await drawingContext(supabase, comment.data))?.words || null,
+    drawingText:
+      (await drawingContext(supabase, comment.data, { storedOnly: options.storedDrawingOnly }))
+        ?.words || null,
   };
   // File name, page and marks locate the remark; the text it is pinned on, or the drawing words
   // around it, say its subject.

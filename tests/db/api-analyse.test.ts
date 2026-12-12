@@ -4,6 +4,7 @@ import { askQuestion } from "@/lib/assistant/assistant.server";
 import { readExchanges } from "@/lib/assistant/screen";
 import { runCheck } from "@/lib/checks/run.server";
 import { CallCapError, MeteredModel, type ModelClient, SimulatedModel } from "@/lib/llm";
+import { OCR_ENGINE } from "@/lib/ocr/context.server";
 import { type BenchProject, setupBenchProject } from "../../evals/lib/assistant/setup";
 import { type AccessProject, accessProject } from "./access-setup";
 import { apiOn, call, createToken, post, signer } from "./api-setup";
@@ -138,6 +139,28 @@ describe("an assessment of a remark", () => {
   });
 });
 
+describe("an assessment of a remark pinned on a drawing", () => {
+  it("uses the drawing's stored words only, reading no file and storing no reading", async () => {
+    const remark = ownerSql(`select id from public.comment where document_id = '${t.returns.a2}'
+      order by ordinal offset 1 limit 1`);
+    // A remark anchored on an annotated drawing: the screen would read the file; the API does not.
+    ownerSql(`set session_replication_role = replica;
+      update public.comment set anchor = '{"kind": "pdf", "page": 1, "rect": [10, 10, 50, 50]}'
+      where id = '${remark}'`);
+    const token = await createToken(t.owner.db, { scopes: ["read", "analyse"] });
+    const path = `/projects/${t.projectId}/remarks/${remark}/assessment`;
+    expect((await post(path, token, {})).status).toBe(200);
+    expect(ownerSql(`select count(*) from public.comment_ocr where comment_id = '${remark}'`)).toBe(
+      "0",
+    );
+    // Once a screen read it, its stored words go with the remark.
+    ownerSql(`insert into public.comment_ocr (comment_id, project_id, zone, origin, words,
+      word_count, engine) values ('${remark}', '${t.projectId}', '[0, 0, 60, 60]', 'rectangle',
+      'Gaine 400x200', 2, '${OCR_ENGINE}')`);
+    expect((await post(path, token, {})).status).toBe(200);
+  });
+});
+
 describe("a check run", () => {
   it("gives the screen's result, with the label of R5a", async () => {
     const who = await newUser();
@@ -171,22 +194,54 @@ describe("a check run", () => {
 });
 
 describe("the database, whatever the application sends", () => {
+  it("lets no volatile function an account runs skip require_aal2, but a reviewed few", () => {
+    // Each of these reaches require_aal2 another way, or is a trigger function, or (the TOTP
+    // claim, how a session reaches aal2) refuses an API session itself.
+    const reviewed = [
+      "claim_totp_code",
+      "import_review_return",
+      "request_upgrade",
+      "require_person_act",
+      "save_mail_settings",
+    ];
+    const skipping = ownerSql(`select string_agg(p.proname, ',' order by p.proname)
+      from pg_proc p where p.pronamespace = 'public'::regnamespace and p.provolatile = 'v'
+        and has_function_privilege('authenticated', p.oid, 'execute')
+        and p.prosrc not like '%require_aal2%'`).split(",");
+    expect(skipping).toEqual(reviewed);
+    expect(
+      ownerSql(
+        "select prosrc like '%is_api_session%' from pg_proc where proname = 'claim_totp_code'",
+      ),
+    ).toBe("t");
+  });
+
   it("refuses every other write of an API session", async () => {
     const who = await newUser();
-    const { projectId, air } = await projectWithAirVelocity(who.db);
+    const { projectId, air, validatedVersionId } = await projectWithAirVelocity(who.db);
     const token = await createToken(who.db, { scopes: ["read", "analyse"] });
     const session = await signer(token);
     if (!session) throw new Error("no session");
     // A client with every relation listed: only the database stands in the way.
     const any = { has: () => true } as unknown as Set<string>;
     const db = sessionDb(session, token, signer, { tables: any, rpcs: any, inserts: any });
-    const decided = await db.rpc("decide_requirement", {
-      p_revises_id: air.id as string,
-      p_status: "rejected",
+    const decision = {
+      p_revises_id: validatedVersionId as string,
+      p_status: "rejected" as const,
       p_text: air.text as string,
       p_passage: air.passage as string,
-    });
-    expect(decided.error?.code).toBe("42501");
+    };
+    const decided = await db.rpc("decide_requirement", decision);
+    expect([decided.error?.code, decided.error?.message]).toEqual([
+      "42501",
+      "an API session writes nothing here",
+    ]);
+    // A write by GET runs in a read-only transaction.
+    const byGet = await db.rpc("decide_requirement", decision, { get: true });
+    expect(byGet.error).not.toBeNull();
+    // The same decision from the person's own screen session goes through: the refusal is the
+    // API's, not the person's.
+    expect((await who.db.rpc("decide_requirement", decision)).error).toBeNull();
     const inserted = await db.from("project").insert({ name: "From the API" });
     expect(inserted.error?.code).toBe("42501");
     const human = await db.rpc("record_assessment", {
@@ -198,6 +253,24 @@ describe("the database, whatever the application sends", () => {
       p_status: "validated",
     });
     expect(human.error?.code).toBe("42501");
+    // A token without the scope `analyse` makes neither of its two writes.
+    const reader = await createToken(who.db);
+    const readerSession = await signer(reader);
+    if (!readerSession) throw new Error("no session");
+    const readOnly = sessionDb(readerSession, reader, signer, {
+      tables: any,
+      rpcs: any,
+      inserts: any,
+    });
+    const asked = await readOnly.from("assistant_exchange").insert({
+      project_id: projectId,
+      kind: "question",
+      question: "x",
+      as_of: AS_OF,
+      status: "not_found",
+      prompt_version: "x",
+    } as never);
+    expect(asked.error?.code).toBe("42501");
     // Reads, by GET and by a stable function, still answer.
     expect((await db.from("project").select("id").eq("id", projectId)).data).toHaveLength(1);
     expect((await db.rpc("access_level", { p_project_id: projectId })).data).toBe("full");

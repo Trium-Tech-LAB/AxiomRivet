@@ -3,41 +3,39 @@
 -- An outside model reaching the API through a person's token is that person's client, and it
 -- never writes a validated status, a decision or a sending (ROADMAP R119-R124). The application's
 -- guard (src/lib/api/guard.ts) keeps each endpoint to the relations it lists; the database holds
--- the same line on its own, whatever the application sends:
+-- the same line on its own, whatever the application sends. An API session may:
 --
---   - a read (GET, HEAD) is a read: PostgREST runs it in a read-only transaction;
---   - a POST to a function that is stable or immutable is a read too (supabase-js calls read
---     functions by POST);
---   - the only writes are the three the analysis endpoints make: a question to the project
---     assistant (an `assistant_exchange` row, R43), a model proposal on a remark
---     (`record_assessment`, origin `llm`, status `proposed`, step 6), and a check run, whose result
---     the server's own client records after the database prepared its snapshot under the
---     person's rights (`prepare_check_run`, stable);
---   - anything else an API session writes is refused, on every table and in every function.
+--   - read: any statement in a read-only transaction (PostgREST runs GET, HEAD and a POST to a
+--     stable or immutable function so; the database's own setting is read, not inferred);
+--   - make the two writes of the analysis endpoints, and only with a token of scope `analyse`: a
+--     question to the project assistant (an `assistant_exchange` row, R43, checked by its own
+--     trigger) and a model proposal on a remark (`record_assessment`, origin `llm`, status
+--     `proposed`, step 6). A check run's result is recorded by the server's own client after the
+--     database prepared its snapshot under the person's rights (`prepare_check_run`, stable).
 --
+-- Anything else an API session writes is refused, on every table and in every function.
 -- Where: `require_aal2()`, which every table's restrictive `second_factor` policy and the first
--- line of every security definer function call (catalog tests in second-factor-migration.test.ts
--- and access-model-migration.test.ts). PostgREST tells the outermost request in `request.method`
--- and `request.path`; a session that names neither writes nothing.
+-- line of every security definer function call (catalog tests in second-factor-migration.test.ts,
+-- access-model-migration.test.ts and api-analyse.test.ts). PostgREST tells the outermost request
+-- in `request.method` and `request.path`, transaction-local settings it sets from the request.
+
+-- Whether the token of this API session holds the scope `analyse`.
+create function public.api_session_analyses() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce((
+    select 'analyse' = any (t.scopes) from public.api_token t
+    where t.id = nullif((select auth.jwt()) ->> 'axr_api_token', '')::uuid
+  ), false);
+$$;
+revoke execute on function public.api_session_analyses() from public, anon;
+grant execute on function public.api_session_analyses() to authenticated, service_role;
 
 create function public.api_request_writes_allowed() returns boolean
 language sql stable set search_path = '' as $$
-  select case
-    when current_setting('request.method', true) in ('GET', 'HEAD') then true
-    when current_setting('request.method', true) is distinct from 'POST' then false
-    when current_setting('request.path', true) in ('/assistant_exchange', '/rpc/record_assessment')
-      then true
-    when current_setting('request.path', true) !~ '^/rpc/[a-z0-9_]+$' then false
-    else exists (
-        select 1 from pg_catalog.pg_proc p
-        where p.pronamespace = 'public'::regnamespace
-          and p.proname = substr(current_setting('request.path', true), 6))
-      and not exists (
-        select 1 from pg_catalog.pg_proc p
-        where p.pronamespace = 'public'::regnamespace
-          and p.proname = substr(current_setting('request.path', true), 6)
-          and p.provolatile = 'v')
-  end;
+  select current_setting('transaction_read_only') = 'on'
+    or (current_setting('request.method', true) = 'POST'
+      and current_setting('request.path', true) in ('/assistant_exchange', '/rpc/record_assessment')
+      and public.api_session_analyses());
 $$;
 revoke execute on function public.api_request_writes_allowed() from public, anon;
 grant execute on function public.api_request_writes_allowed() to authenticated, service_role;
@@ -81,5 +79,19 @@ select pg_temp.patch(
       using errcode = 'insufficient_privilege';
   end if;
   -- Role, scope and the lock that serializes the writers of one remark.$n$);
+
+-- The one volatile function an account runs without require_aal2 (it is how a session reaches
+-- aal2): an API session never claims a code.
+select pg_temp.patch(
+  'public.claim_totp_code(uuid, text)',
+  $o$begin
+  if not exists (
+    select 1 from auth.mfa_factors f where f.id = p_factor_id and f.user_id = auth.uid()$o$,
+  $n$begin
+  if public.is_api_session() then
+    raise exception 'an API session writes nothing here' using errcode = 'insufficient_privilege';
+  end if;
+  if not exists (
+    select 1 from auth.mfa_factors f where f.id = p_factor_id and f.user_id = auth.uid()$n$);
 
 drop function pg_temp.patch(text, text, text);

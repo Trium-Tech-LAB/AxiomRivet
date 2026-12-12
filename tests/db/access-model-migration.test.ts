@@ -843,6 +843,8 @@ describe("the catalog (design test 2)", () => {
         "api_enabled",
         // R120: whether an API session's token reaches a project (true outside the API).
         "api_reaches",
+        // R121: whether an API session's token holds the scope `analyse`.
+        "api_session_analyses",
         "api_session_live",
         "api_tokens",
         "create_api_token",
