@@ -19,12 +19,24 @@ const session = (projectIds: string[] | null): ApiSession => ({
 const call = async (path: string, projectIds: string[] | null, handle = async () => ({})) =>
   handleApi(
     new Request(`http://app/api/v1${path}`, { headers: { authorization: "Bearer x" } }),
-    { enabled: async () => true, signer: async () => session(projectIds), db: () => ({}) as never },
+    {
+      enabled: async () => true,
+      signer: async () => session(projectIds),
+      db: () => projectRows as never,
+    },
     [
       { method: "GET", path: "/projects/{anyName}/things", scope: "read", allow: NONE, handle },
       { method: "GET", path: "/things/{id}", scope: "read", allow: NONE, handle },
     ],
   );
+// The router reads the project row before an endpoint runs: the stub sees every project.
+const projectRows = {
+  from: () => ({
+    select: () => ({
+      eq: (_: string, id: string) => ({ maybeSingle: async () => ({ data: { id }, error: null }) }),
+    }),
+  }),
+};
 const NONE = { tables: new Set<string>(), rpcs: new Set<string>() };
 
 describe("the API's router", () => {

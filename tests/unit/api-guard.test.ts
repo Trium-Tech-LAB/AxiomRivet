@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { ApiRefused, guardedFetch } from "@/lib/api/guard";
+import { ApiRefused, embeddedRelations, guardedFetch } from "@/lib/api/guard";
 import { signerHandler, signSession } from "@/lib/api/signer";
 
 // R119: the API session's client reaches only what an endpoint lists; the signer answers only the
 // application, and signs a session never longer than a minute or than its token.
 
 const BASE = "http://db.test";
-const allow = { tables: new Set(["project"]), rpcs: new Set(["access_level"]) };
+const allow = { tables: new Set(["project", "document"]), rpcs: new Set(["access_level"]) };
 const sent: string[] = [];
 const fetchOk = (async (input: RequestInfo | URL, init?: RequestInit) => {
   sent.push(`${init?.method ?? "GET"} ${String(input)}`);
@@ -18,7 +18,19 @@ describe("the guard", () => {
   it("lets through a listed table read and a listed function", async () => {
     await guarded(`${BASE}/rest/v1/project?select=id,name`, { method: "GET" });
     await guarded(`${BASE}/rest/v1/rpc/access_level`, { method: "POST", body: "{}" });
-    expect(sent).toHaveLength(2);
+    await guarded(`${BASE}/rest/v1/project?select=id,doc:document!inner(id,file_name)`);
+    expect(sent).toHaveLength(3);
+  });
+
+  it("reads the relations a select embeds, and refuses one it does not understand", () => {
+    expect(embeddedRelations("id,name")).toEqual([]);
+    expect(embeddedRelations("id, d:document!fk(id, f:fragment(id)), ...party(kind)")).toEqual([
+      "document",
+      "fragment",
+      "party",
+    ]);
+    for (const odd of ['id,"tender"(id)', "id,document(id", "id),x(", "id,(id)", "id,a-b(id)"])
+      expect({ odd, read: embeddedRelations(odd) }).toEqual({ odd, read: null });
   });
 
   it.each([
@@ -26,6 +38,8 @@ describe("the guard", () => {
     ["a write to a listed table", `${BASE}/rest/v1/project`, "POST"],
     ["an update", `${BASE}/rest/v1/project?id=eq.x`, "PATCH"],
     ["an embedded resource", `${BASE}/rest/v1/project?select=id,owner:owner_id(id)`, "GET"],
+    ["an embed of an unlisted table", `${BASE}/rest/v1/project?select=id,tender_document(id)`, "GET"],
+    ["an embed nested in a listed one", `${BASE}/rest/v1/project?select=document(comment(id))`, "GET"],
     ["an unlisted function", `${BASE}/rest/v1/rpc/decide_validation`, "POST"],
     ["a listed function by GET", `${BASE}/rest/v1/rpc/access_level`, "GET"],
     ["Storage", `${BASE}/storage/v1/object/list/documents`, "POST"],

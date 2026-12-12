@@ -38,6 +38,7 @@ export type Endpoint = {
 };
 
 const NONE: Allowlist = { tables: new Set(), rpcs: new Set() };
+const PROJECT_ONLY: Allowlist = { tables: new Set(["project"]), rpcs: new Set() };
 
 export const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), {
@@ -173,6 +174,18 @@ export async function handleApi(
   if (project !== null && !reachesProject(session, project)) return error(403, "forbidden");
   const db = (deps.db ?? sessionDb)(session, token, sign, endpoint.allow);
   try {
+    // A project the person does not read answers as one that does not exist, on every endpoint
+    // under it, before its code runs.
+    if (project !== null) {
+      const probe = (deps.db ?? sessionDb)(session, token, sign, PROJECT_ONLY);
+      const { data, error: failed } = await probe
+        .from("project")
+        .select("id")
+        .eq("id", project)
+        .maybeSingle();
+      if (failed) throw failed;
+      if (!data) return error(404, "not_found");
+    }
     return json(200, await endpoint.handle({ session, db, params, query: url.searchParams }));
   } catch (failure) {
     // A database refusal (a token revoked within its minute, a policy) reads as forbidden; nothing

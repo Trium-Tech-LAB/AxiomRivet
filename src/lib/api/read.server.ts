@@ -1,4 +1,6 @@
 import type { z } from "zod";
+import { en } from "../../i18n/en";
+import { readChecks } from "../checks/list.server";
 import { resolveModel } from "../model-settings/settings.server";
 import { searchSchema } from "../search/screen";
 import { searchProjectWith } from "../search/screen.server";
@@ -28,6 +30,9 @@ const allow = (tables: string[], rpcs: string[]): Allowlist => ({
 });
 
 const project = (call: ApiCall) => call.params.projectId ?? "";
+
+/** The label of R5a beside every result of a rule no practitioner validated (English catalog). */
+const INDICATIVE = en.validation.ruleIndicative;
 
 export const READ_ENDPOINTS: Endpoint[] = [
   {
@@ -101,6 +106,50 @@ export const READ_ENDPOINTS: Endpoint[] = [
       if (failed) throw failed;
       if (!document) throw notFound();
       return { fragment, document };
+    },
+  },
+  {
+    // The checks screen (R5a): each check with its validated requirement, its inputs and its
+    // latest result, the assurance level, the rule's validation status and the label of R5a.
+    method: "GET",
+    path: "/projects/{projectId}/checks",
+    scope: "read",
+    allow: allow(
+      [
+        "deliverable",
+        "rule_check",
+        "current_check_input",
+        "displayed_check_result",
+        "requirement_decision",
+        "fragment",
+        "document",
+        "reference_clause",
+        "requirement_class",
+        "work_package",
+        "requirement",
+      ],
+      ["fire_safety_requirements"],
+    ),
+    handle: async (call) => {
+      const screen = await readChecks(call.db, project(call));
+      return {
+        items: screen.deliverables.flatMap((d) =>
+          d.checks.map((c) => ({
+            id: c.id,
+            deliverable: { id: d.id, title: d.title },
+            rule: c.rule,
+            object_label: c.objectLabel,
+            fire_safety_rule: c.fireSafetyRule,
+            requirement: c.requirement,
+            inputs: c.inputs,
+            result: c.result && {
+              ...c.result,
+              label: c.result.validationStatus === "validated" ? null : INDICATIVE,
+            },
+          })),
+        ),
+        work_packages: screen.workPackages,
+      };
     },
   },
 ];

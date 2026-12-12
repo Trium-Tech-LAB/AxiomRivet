@@ -1,7 +1,8 @@
 /**
  * R119: what an API session's client may send to the database. Default deny: only PostgREST
- * paths, only the tables and read functions an endpoint names, never an embedded resource (a
- * `select` naming another table would bypass the list), never Storage or Auth. The database still
+ * paths, only the tables and read functions an endpoint names, an embedded resource only when its
+ * relation is on the same list (a `select` naming another table would otherwise bypass it), never
+ * Storage or Auth. The database still
  * decides every row by row-level security; this list keeps the API to its endpoints, so a session
  * can never reach a decision, a validation or a sending even where its person could on the screens.
  */
@@ -35,6 +36,37 @@ export function failureKind(failure: unknown): "refused" | "ended" | null {
   return null;
 }
 
+/**
+ * The relations a PostgREST `select` embeds: the name before each `(`, without its alias, spread
+ * or hint (`alias:relation!hint(...)`, `...relation(...)`). Null for a select this reading does not
+ * understand (a quoted name, unbalanced brackets, an odd name): the caller refuses it.
+ */
+export function embeddedRelations(select: string): string[] | null {
+  if (/["'\\]/.test(select)) return null;
+  const names: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < select.length; i++) {
+    const c = select[i];
+    if (c === ",") start = i + 1;
+    else if (c === "(") {
+      const token = select.slice(start, i).trim().replace(/^\.\.\./, "");
+      const relation = (token.includes(":") ? token.slice(token.lastIndexOf(":") + 1) : token)
+        .split("!")[0]
+        ?.trim();
+      if (!relation || !/^[a-z0-9_]+$/.test(relation)) return null;
+      names.push(relation);
+      depth++;
+      start = i + 1;
+    } else if (c === ")") {
+      depth--;
+      if (depth < 0) return null;
+      start = i + 1;
+    }
+  }
+  return depth === 0 ? names : null;
+}
+
 /** A fetch for the session's Supabase client that refuses anything off the list before it leaves. */
 export function guardedFetch(restBase: string, allow: Allowlist, base: typeof fetch = fetch) {
   const root = `${restBase.replace(/\/+$/, "")}/rest/v1/`;
@@ -51,7 +83,10 @@ export function guardedFetch(restBase: string, allow: Allowlist, base: typeof fe
       throw new ApiRefused(`refused ${method} outside the REST API`);
     const rest = url.pathname.slice(rootPath.length);
     const select = url.searchParams.getAll("select").join(",");
-    if (select.includes("(")) throw new ApiRefused("refused an embedded resource");
+    const embedded = embeddedRelations(select);
+    if (embedded === null) throw new ApiRefused("refused a select it does not read");
+    for (const relation of embedded)
+      if (!allow.tables.has(relation)) throw new ApiRefused(`refused an embedded ${relation}`);
     const rpc = rest.match(/^rpc\/([a-z0-9_]+)$/)?.[1];
     const table = rest.match(/^([a-z0-9_]+)$/)?.[1];
     const allowed =

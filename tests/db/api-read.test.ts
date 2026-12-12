@@ -1,10 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { bannedVerdictWords } from "@/i18n/banned-words";
 import { READ_ENDPOINTS } from "@/lib/api/read.server";
+import { readChecks } from "@/lib/checks/list.server";
+import { runCheck } from "@/lib/checks/run.server";
 import { searchProjectWith } from "@/lib/search/screen.server";
 import { type AccessProject, accessProject, TERM } from "./access-setup";
 import { apiOn, call, createToken, read } from "./api-setup";
+import { ductCheck, projectWithAirVelocity } from "./checks-setup";
 import type { Db } from "./helpers";
-import { ownerSql } from "./helpers";
+import { newUser, ownerSql, serviceClient } from "./helpers";
 
 // R120: each read endpoint returns what the matching screen shows to the same person, per role.
 
@@ -92,6 +96,48 @@ describe("fragments", () => {
       }
     }
   });
+});
+
+describe("checks", () => {
+  it("answers the checks screen's own rows with the label of R5a, and 404 to anyone else", async () => {
+    const who = await newUser();
+    const { projectId, requirementId } = await projectWithAirVelocity(who.db);
+    const { checkId } = await ductCheck(who.db, projectId, requirementId);
+    const run = await runCheck(who.db, serviceClient(), who.userId, checkId);
+    expect(run.ok).toBe(true);
+    const mine = await createToken(who.db);
+    const body = await read<{
+      items: {
+        id: string;
+        result: { state: string; validationStatus: string; label: string | null } | null;
+      }[];
+    }>(`/projects/${projectId}/checks`, mine);
+    const screen = await readChecks(who.db, projectId);
+    expect(body.items.map((c) => c.id)).toEqual(
+      screen.deliverables.flatMap((d) => d.checks.map((c) => c.id)),
+    );
+    const item = body.items.find((c) => c.id === checkId);
+    expect(item?.result?.validationStatus).toBe("not_validated");
+    expect(item?.result?.label).toEqual(expect.any(String));
+    // The text the API writes itself carries no verdict word; the result's own state is the one
+    // exception of invariant 1, under its own field.
+    const label = (item?.result?.label ?? "").toLowerCase();
+    for (const word of Object.values(bannedVerdictWords).flat())
+      expect({ word, found: label.includes(word.toLowerCase()) }).toEqual({ word, found: false });
+    // A member of none of its projects reads it as a project that does not exist.
+    for (const role of ROLES) {
+      const r = await call(`/projects/${projectId}/checks`, token(role));
+      expect({ role, status: r.status }).toEqual({ role, status: 404 });
+    }
+    // A token limited to another project of the same person is refused before any read.
+    const { data: second } = await who.db
+      .from("project")
+      .insert({ name: "Other" })
+      .select()
+      .single();
+    const other = await createToken(who.db, { projects: [second?.id ?? ""] });
+    expect((await call(`/projects/${projectId}/checks`, other)).status).toBe(403);
+  }, 120_000);
 });
 
 describe("every read endpoint", () => {
