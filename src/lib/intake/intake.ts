@@ -7,6 +7,7 @@ import type { BatchReport } from "../upload/limits";
 import { featureIndicative, validatedFeatures } from "../validation/features";
 import { type ConfirmInput, confirmIntake } from "./confirm.server";
 import type { NamingPattern } from "./patterns";
+import { latestAgain } from "./reproposal";
 import { INTAKE_TTL_HOURS, patternsOf, type SheetRows } from "./stage.server";
 
 /** The latest drop of the project still open to confirmation, with each file's proposal. */
@@ -98,6 +99,12 @@ export const getIntake = createServerFn({ method: "GET" })
     const patterns = list.some((r) => r.pattern_id)
       ? new Map((await patternsOf(supabase)).map((p) => [p.id, p]))
       : new Map<string, NamingPattern>();
+    // R134: the latest proposal made again for a file nothing classified, beside its own.
+    const again = await latestAgain(
+      supabase,
+      "intake_file_id",
+      list.filter((r) => r.kind === null).map((r) => r.id),
+    );
     return {
       openDrop,
       upload,
@@ -125,6 +132,7 @@ export const getIntake = createServerFn({ method: "GET" })
               r.origin === "model" &&
               featureIndicative(validated, "piece_classification", r.prompt_version),
             sheets: r.sheets as SheetRows[] | null,
+            again: again.get(r.id) ?? null,
             // In the project before this drop, or confirmed from it.
             imported: at
               ? at < r.created_at

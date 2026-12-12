@@ -684,6 +684,22 @@ export const ARCHIVED: Record<string, readonly string[]> = {
     // R133: the naming pattern a proposal came from (the patterns are the deployment's).
     "pattern_id",
   ],
+  // R134: the proposals made again for a staged file or a piece confirmed as `other`.
+  classification_reproposal: [
+    "id",
+    "seq",
+    "project_id",
+    "intake_file_id",
+    "document_id",
+    "kind",
+    "kind_label",
+    "origin",
+    "pattern_id",
+    "model",
+    "prompt_version",
+    "created_by",
+    "created_at",
+  ],
   interface_citation: [
     "id",
     "project_id",

@@ -2499,6 +2499,7 @@ export const en = {
       kindHint:
         "The kind decides which readings run on the piece and whether a design office reads it. What was already read stays.",
       kindLabel: "Name of the kind",
+      againUse: "Use this kind",
       kindSubmit: "Correct the kind",
       kindExposure: "{parties} will read this piece once it has this kind.",
       kindExposureConfirm: "Correct and give access",
@@ -2735,6 +2736,15 @@ export const en = {
   },
   intake: {
     patternOrigin: "Proposed by the naming pattern {token} (word {position} of the name)",
+    again: {
+      staged: "Propose the unclassified files again",
+      other: "Propose the pieces classified as other again",
+      busy: "Proposing again\u2026",
+      done: "Proposed again: {proposed} \u00b7 given a kind: {classified} \u00b7 not read: {unread} \u00b7 not yet proposed again: {left}. Nothing changes until a person confirms.",
+      forbidden: "Only a person who may import the contract pieces proposes them again.",
+      origin: "Proposed again by: {origin}",
+      nothing: "Proposed again: no kind found",
+    },
     files: "Files or .zip",
     folder: "Folder",
     reading: "Reading\u2026",
@@ -3287,7 +3297,7 @@ export const en = {
   classificationSettings: {
     title: "Classification",
     intro:
-      "How the import screen proposes a kind for each file dropped or sent, and what people confirmed. Counts over every project of this server: no file name, path or label is shown.",
+      "How the import screen proposes a kind for each file dropped or sent, and what people confirmed. Counts over every project of this server: no file name or path is shown.",
     forbidden: "Only a deployment administrator reads the classification counts.",
     origins: {
       rule: "Built-in rule",
@@ -3317,6 +3327,15 @@ export const en = {
       noneInForce: "No pattern is in force.",
       inForce: "Word {token} in position {position}: {kind}. Validated by {name} on {date}.",
       withdraw: "Withdraw",
+    },
+    otherLabels: {
+      title: "Labels of the kind \u201cother\u201d",
+      intro:
+        "The names people gave to pieces they confirmed as \u201cother\u201d, grouped when they differ only by accents, case or punctuation. A label that comes back often is evidence for a new kind of piece: adding one is the maintainer's decision, in the code.",
+      none: "No piece has been confirmed as \u201cother\u201d with a label.",
+      label: "Label",
+      pieces: "Pieces",
+      projects: "Projects",
     },
     agreement: {
       title: "Proposals and confirmations",

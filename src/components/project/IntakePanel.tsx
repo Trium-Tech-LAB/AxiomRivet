@@ -2,6 +2,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
+import { AgainOrigin, ProposeAgain } from "@/components/project/ProposeAgain";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +31,8 @@ type Draft = {
   sheet: string;
   headerRow: number;
   designation: string;
+  /** The proposal made again (R134) this draft took its kind from, if any. */
+  from: string | null;
 };
 
 const selectClass = "h-8 rounded-md border bg-background px-1 text-sm";
@@ -73,6 +76,7 @@ function draftsFor(rows: Row[]) {
         kindLabel: r.kindLabel ?? "",
         workPackageIds: r.workPackageIds,
         ...workbookDefaults(r),
+        from: null,
       },
     ]),
   );
@@ -377,8 +381,27 @@ function Confirmation({
   // R127: a batch sent by a program stages more rows while this table is shown; each new row
   // gets its proposal as a draft, the person's edits of the others kept.
   const missing = rows.filter((r) => !stored.has(r.id));
-  const drafts = missing.length > 0 ? new Map([...stored, ...draftsFor(missing)]) : stored;
-  if (missing.length > 0) setDrafts(drafts);
+  let drafts = missing.length > 0 ? new Map([...stored, ...draftsFor(missing)]) : stored;
+  // R134: a file nothing classified takes the kind proposed again as its draft, left unticked: a
+  // person ticks it to confirm it. A kind the person already chose stays.
+  const proposedAgain = rows.filter((r) => {
+    const d = drafts.get(r.id);
+    return r.again?.kind && d && d.kind === "" && d.from !== r.again.id;
+  });
+  if (proposedAgain.length > 0) {
+    drafts = new Map(drafts);
+    for (const r of proposedAgain) {
+      const again = r.again as NonNullable<Row["again"]>;
+      drafts.set(r.id, {
+        ...(drafts.get(r.id) as Draft),
+        kind: again.kind as Kind,
+        kindLabel: again.kindLabel ?? "",
+        from: again.id,
+        keep: false,
+      });
+    }
+  }
+  if (drafts !== stored) setDrafts(drafts);
   const [effectiveOn, setEffectiveOn] = useState("");
   const [outcomes, setOutcomes] = useState<Outcomes | null>(null);
   const [pending, setPending] = useState(false);
@@ -471,6 +494,13 @@ function Confirmation({
           unclassified: count((s) => s.problem === "unclassified"),
         })}
       </p>
+      {count((s) => s.problem === "unclassified") > 0 && (
+        <ProposeAgain
+          projectId={projectId}
+          target={{ kind: "staged", batchId: intake.batchId }}
+          label={t("intake.again.staged")}
+        />
+      )}
       <div className="overflow-x-auto rounded-md border">
         <table className="w-full text-sm" aria-label={t("intake.table")}>
           <thead className="border-b bg-muted/40 text-left">
@@ -660,6 +690,9 @@ function Confirmation({
                             position: row.pattern.position + 1,
                           })}
                         </span>
+                      )}
+                      {row.again && (!row.again.kind || draft.from === row.again.id) && (
+                        <AgainOrigin again={row.again} />
                       )}
                       {row.indicative && draft.kind === row.kind && (
                         <>

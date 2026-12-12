@@ -38,9 +38,54 @@ function ClassificationPage() {
         <>
           <Agreement loaded={loaded} />
           <Patterns loaded={loaded} />
+          <OtherLabels loaded={loaded} />
         </>
       ) : (
         <p className="text-sm">{t("classificationSettings.forbidden")}</p>
+      )}
+    </section>
+  );
+}
+
+/** R134: the labels typed for `other`, grouped and counted, as evidence for a new kind. */
+function OtherLabels({ loaded }: { loaded: Loaded }) {
+  const t = useT();
+  return (
+    <section
+      className="flex flex-col gap-4 rounded-md border p-4"
+      aria-labelledby="other-labels-title"
+    >
+      <h2 id="other-labels-title" className="text-lg font-semibold">
+        {t("classificationSettings.otherLabels.title")}
+      </h2>
+      <p className="text-sm text-muted-foreground">
+        {t("classificationSettings.otherLabels.intro")}
+      </p>
+      {loaded.otherLabels.length === 0 ? (
+        <p className="text-sm">{t("classificationSettings.otherLabels.none")}</p>
+      ) : (
+        <table className="w-full text-sm" data-testid="other-labels">
+          <thead>
+            <tr className="text-left">
+              <th className="py-1 pr-2">{t("classificationSettings.otherLabels.label")}</th>
+              <th className="py-1 pr-2 text-right">
+                {t("classificationSettings.otherLabels.pieces")}
+              </th>
+              <th className="py-1 text-right">
+                {t("classificationSettings.otherLabels.projects")}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {loaded.otherLabels.map((g) => (
+              <tr key={g.key} className="border-t">
+                <td className="py-1 pr-2">{g.label}</td>
+                <td className="py-1 pr-2 text-right tabular-nums">{g.pieces}</td>
+                <td className="py-1 text-right tabular-nums">{g.projects}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
     </section>
   );

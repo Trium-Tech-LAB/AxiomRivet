@@ -1189,6 +1189,44 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"classification_reproposal": {
+                  Row: {
+                    "created_at": string,"created_by": string,"document_id": string | null,"id": string,"intake_file_id": string | null,"kind": Database["public"]['Enums']["piece_kind"] | null,"kind_label": string | null,"model": string | null,"origin": Database["public"]['Enums']["intake_origin"] | null,"pattern_id": string | null,"project_id": string,"prompt_version": string | null,"seq": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by": string,"document_id"?: string | null,"id"?: string,"intake_file_id"?: string | null,"kind"?: Database["public"]['Enums']["piece_kind"] | null,"kind_label"?: string | null,"model"?: string | null,"origin"?: Database["public"]['Enums']["intake_origin"] | null,"pattern_id"?: string | null,"project_id": string,"prompt_version"?: string | null,"seq"?: never
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string,"document_id"?: string | null,"id"?: string,"intake_file_id"?: string | null,"kind"?: Database["public"]['Enums']["piece_kind"] | null,"kind_label"?: string | null,"model"?: string | null,"origin"?: Database["public"]['Enums']["intake_origin"] | null,"pattern_id"?: string | null,"project_id"?: string,"prompt_version"?: string | null,"seq"?: never
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "classification_reproposal_document_id_fkey"
+      columns: ["document_id"]
+isOneToOne: false
+      referencedRelation: "document"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "classification_reproposal_intake_file_id_fkey"
+      columns: ["intake_file_id"]
+isOneToOne: false
+      referencedRelation: "intake_file"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "classification_reproposal_pattern_id_fkey"
+      columns: ["pattern_id"]
+isOneToOne: false
+      referencedRelation: "classification_pattern"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "classification_reproposal_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"comment": {
                   Row: {
                     "anchor": NonNullable<Json>,"author": string | null,"bcf_status": string | null,"bcf_type": string | null,"created_at": string,"document_id": string,"element_ids": (string)[] | null,"id": string,"item_mark": string | null,"mapped_due_on": string | null,"mapped_due_text": string | null,"mapped_work_package": string | null,"model_file": string | null,"ordinal": number,"original_text": string,"parent_id": string | null,"project_id": string,"reviewed_document": string | null,"snapshot_path": string | null,"work_package_id": string | null
@@ -9648,6 +9686,14 @@ isOneToOne: false
               "document_id": string,"file_name": string,"order_id": string,"revised_at": string
             }[]
                            },
+"other_label_groups":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "label": string,"label_key": string,"pieces": number,"projects": number
+            }[]
+                           },
+"other_label_key":
+{ Args: { "p_label": string }; Returns: string
+                           },
 "owns_project":
 { Args: { "p_project_id": string }; Returns: boolean
                            },
@@ -9907,6 +9953,9 @@ isOneToOne: false
                            },
 "record_replies_sent":
 { Args: { "p_comment_ids": (string)[] }; Returns: number
+                           },
+"record_reproposals":
+{ Args: { "p_project_id": string,"p_rows": Json }; Returns: number
                            },
 "record_return_code":
 { Args: { "p_code": string,"p_entry_id": string }; Returns: string

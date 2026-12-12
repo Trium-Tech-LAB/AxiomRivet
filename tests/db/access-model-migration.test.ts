@@ -899,6 +899,10 @@ describe("the catalog (design test 2)", () => {
         "refuse_classification_pattern",
         "validate_classification_pattern",
         "withdraw_classification_pattern",
+        // R134: labels of `other` grouped for a deployment administrator; proposals made again
+        // recorded by a project's importer (require_importer), for files of that project.
+        "other_label_groups",
+        "record_reproposals",
       ],
     };
     const exposed = sql(`select p.proname from pg_proc p join pg_namespace n

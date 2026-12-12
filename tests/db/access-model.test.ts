@@ -416,6 +416,9 @@ function do1Expected(): Record<string, string[]> {
     "classification_pattern",
     "classification_pattern_refusal",
     "classification_pattern_withdrawal",
+    // R134: proposals made again, read with their file; the seed has none
+    // (classification-reproposals.test.ts).
+    "classification_reproposal",
     "upload_batch",
     "upload_batch_end",
     "upload_batch_purge",

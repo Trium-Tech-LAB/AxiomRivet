@@ -25,12 +25,14 @@ export const PATTERN_KINDS = [
 export const getClassificationSettings = createServerFn({ method: "GET" }).handler(async () => {
   const { supabase } = await requireUser();
   if (!(await isDeploymentAdmin(supabase))) return { ok: false as const };
-  const [agreement, proposals, patterns] = await Promise.all([
+  const [agreement, proposals, patterns, labels] = await Promise.all([
     supabase.rpc("intake_agreement", {}),
     supabase.rpc("classification_pattern_proposals"),
     supabase.rpc("classification_patterns"),
+    supabase.rpc("other_label_groups"),
   ]);
-  for (const r of [agreement, proposals, patterns]) if (r.error) throw new Error(r.error.message);
+  for (const r of [agreement, proposals, patterns, labels])
+    if (r.error) throw new Error(r.error.message);
   return {
     ok: true as const,
     agreement: (agreement.data ?? []).map(agreementRow),
@@ -41,6 +43,12 @@ export const getClassificationSettings = createServerFn({ method: "GET" }).handl
       corrections: p.corrections,
       agreeing: p.agreeing,
       disagreeing: p.disagreeing,
+    })),
+    otherLabels: (labels.data ?? []).map((g) => ({
+      key: g.label_key,
+      label: g.label,
+      pieces: g.pieces,
+      projects: g.projects,
     })),
     patterns: (patterns.data ?? []).map((p) => ({
       id: p.id,

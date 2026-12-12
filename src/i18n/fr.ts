@@ -2538,6 +2538,7 @@ export const fr: Messages = {
       kindHint:
         "Le type décide des lectures faites sur la pièce et de sa lecture par un bureau d'études. Ce qui a déjà été lu reste.",
       kindLabel: "Nom du type",
+      againUse: "Prendre ce type",
       kindSubmit: "Corriger le type",
       kindExposure: "{parties} lira cette pièce une fois ce type donné.",
       kindExposureConfirm: "Corriger et donner l'accès",
@@ -2776,6 +2777,16 @@ export const fr: Messages = {
   },
   intake: {
     patternOrigin: "Proposé par le motif de nommage {token} (mot {position} du nom)",
+    again: {
+      staged: "Proposer de nouveau les fichiers non classés",
+      other: "Proposer de nouveau les pièces classées « autre »",
+      busy: "Nouvelle proposition en cours\u2026",
+      done: "Proposés de nouveau : {proposed} \u00b7 avec un type : {classified} \u00b7 non lus : {unread} \u00b7 pas encore proposés de nouveau : {left}. Rien ne change avant la confirmation d'une personne.",
+      forbidden:
+        "Seule une personne qui peut importer les pièces du marché les propose de nouveau.",
+      origin: "Proposé de nouveau par : {origin}",
+      nothing: "Proposé de nouveau : aucun type trouvé",
+    },
     files: "Fichiers ou .zip",
     folder: "Dossier",
     reading: "Lecture…",
@@ -3344,7 +3355,7 @@ export const fr: Messages = {
   classificationSettings: {
     title: "Classement",
     intro:
-      "Comment l'écran d'import propose un type pour chaque fichier déposé ou envoyé, et ce que les personnes ont confirmé. Des nombres sur tous les projets de ce serveur : aucun nom de fichier, chemin ni libellé n'est affiché.",
+      "Comment l'écran d'import propose un type pour chaque fichier déposé ou envoyé, et ce que les personnes ont confirmé. Des nombres sur tous les projets de ce serveur : aucun nom de fichier ni chemin n'est affiché.",
     forbidden: "Seul un administrateur du déploiement lit les nombres du classement.",
     origins: {
       rule: "Règle intégrée",
@@ -3374,6 +3385,15 @@ export const fr: Messages = {
       noneInForce: "Aucun motif n'est en vigueur.",
       inForce: "Mot {token} en position {position} : {kind}. Validé par {name} le {date}.",
       withdraw: "Retirer",
+    },
+    otherLabels: {
+      title: "Libellés du type « autre »",
+      intro:
+        "Les noms donnés aux pièces confirmées comme « autre », regroupés quand ils ne diffèrent que par les accents, la casse ou la ponctuation. Un libellé qui revient souvent plaide pour un nouveau type de pièce : l'ajouter est la décision du mainteneur, dans le code.",
+      none: "Aucune pièce n'a été confirmée comme « autre » avec un libellé.",
+      label: "Libellé",
+      pieces: "Pièces",
+      projects: "Projets",
     },
     agreement: {
       title: "Propositions et confirmations",
