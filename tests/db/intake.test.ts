@@ -437,7 +437,7 @@ describe("bulk intake", () => {
     expect(staged.ok).toBe(true);
     const rows = await stagedRows(db, projectId);
     expect(rows.map((r) => [r.kind, r.origin, r.model, r.prompt_version, r.piece_index])).toEqual([
-      ["technical_note", "model", "stub", "classify-2", "B"],
+      ["technical_note", "model", "stub", "classify-3", "B"],
       ["ccap", "rule", null, null, null],
     ]);
     const subject = await db

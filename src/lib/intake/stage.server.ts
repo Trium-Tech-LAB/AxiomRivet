@@ -13,7 +13,7 @@ import {
   validDate,
   type WorkPackageRef,
 } from "./classify";
-import { buildClassifyPrompt, CLASSIFY_PROMPT_VERSION } from "./prompt";
+import { buildClassifyPrompt, CLASSIFY_PROMPT_VERSION, type ClassifyExample } from "./prompt";
 import { type Reading, readSample } from "./sample.server";
 
 export { SHEET_PREVIEW, type SheetRows } from "./sample.server";
@@ -43,11 +43,35 @@ type Staged = {
   model: string | null;
 };
 
+/** Confirmed pieces closest to a file, among those the person reads (R132). */
+export type ExampleSource = (name: string, text: string) => Promise<ClassifyExample[]>;
+
+/** The examples of R132, read under the caller's session: row-level security decides. */
+export const examplesOf =
+  (supabase: Client): ExampleSource =>
+  async (name, text) => {
+    const { data, error } = await supabase.rpc("classification_examples", {
+      p_name: name,
+      p_text: text,
+    });
+    // Without examples the file is still classified, as before R132.
+    if (error) {
+      console.warn(`intake: examples not read: ${error.code}`);
+      return [];
+    }
+    return (data ?? []).map((e) => ({
+      fileName: e.file_name,
+      firstLines: e.first_lines,
+      kind: e.kind,
+    }));
+  };
+
 /** The model fills what the rules left open, for the first MAX_MODEL_FILES files with text. */
 async function proposeWithModel(
   model: ClassificationModel,
   staged: Staged[],
   workPackages: WorkPackageRef[],
+  examples: ExampleSource | null,
 ) {
   const open = staged
     .filter(
@@ -59,12 +83,14 @@ async function proposeWithModel(
   const ask = async (file: Staged) => {
     if (stopped) return;
     let answer: Awaited<ReturnType<ClassificationModel["classifyPiece"]>>;
+    const name = file.path.replace(/^.*\//, "");
     try {
       answer = await model.classifyPiece(
         buildClassifyPrompt({
-          name: file.path.replace(/^.*\//, ""),
+          name,
           workPackageCodes: workPackages.map((wp) => wp.code),
           text: file.reading.text,
+          examples: examples ? await examples(name, file.reading.text) : [],
         }),
       );
     } catch (error) {
@@ -126,6 +152,7 @@ export async function classifyForStaging(
   model: ClassificationModel | null,
   workPackages: WorkPackageRef[],
   files: StageItem[],
+  examples: ExampleSource | null = null,
 ) {
   const staged: Staged[] = [];
   for (const file of files) {
@@ -147,7 +174,7 @@ export async function classifyForStaging(
       model: null,
     });
   }
-  if (model) await proposeWithModel(model, staged, workPackages);
+  if (model) await proposeWithModel(model, staged, workPackages, examples);
   const rows = staged.map((s, ordinal) => ({
     ordinal,
     // An archive's entry path comes after the archive's own (each up to 1000 characters).
@@ -204,6 +231,7 @@ export async function stageIntakeFiles(
     model,
     await workPackagesOf(supabase, projectId),
     files,
+    examplesOf(supabase),
   );
   const batchId = randomUUID();
   const { error } = await supabase.rpc("stage_intake", {

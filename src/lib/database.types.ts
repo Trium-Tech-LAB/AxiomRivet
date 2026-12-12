@@ -8887,6 +8887,11 @@ isOneToOne: false
 "claim_totp_code":
 { Args: { "p_code": string,"p_factor_id": string }; Returns: boolean
                            },
+"classification_examples":
+{ Args: { "p_name": string,"p_text": string }; Returns: {
+              "file_name": string,"first_lines": string,"kind": Database["public"]['Enums']["piece_kind"]
+            }[]
+                           },
 "clean_label":
 { Args: { "p": string,"p_max": number }; Returns: boolean
                            },

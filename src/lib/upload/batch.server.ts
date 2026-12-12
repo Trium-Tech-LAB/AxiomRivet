@@ -14,6 +14,7 @@ import { INTAKE_LIMITS, unpackZip } from "../intake/archive";
 import { isJunk } from "../intake/junk";
 import {
   classifyForStaging,
+  examplesOf,
   purgeExpiredIntake,
   type StageItem,
   workPackagesOf,
@@ -425,6 +426,7 @@ async function advanceOne(supabase: Client, model: ClassificationModel | null, b
       model,
       await workPackagesOf(supabase, batch.project_id),
       items,
+      examplesOf(supabase),
     );
     // The bytes first: a staged row always has them. Stored without a row (the slice refused),
     // they are the same bytes a retried slice stores again.
