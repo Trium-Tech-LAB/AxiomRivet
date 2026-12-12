@@ -6069,7 +6069,7 @@
                 "properties": {
                   "files": {
                     "minItems": 1,
-                    "maxItems": 3000,
+                    "maxItems": 100000,
                     "type": "array",
                     "items": {
                       "type": "object",

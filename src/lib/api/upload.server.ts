@@ -54,8 +54,11 @@ const UPLOAD: Allowlist = {
   ]),
 };
 
-/** A manifest of 3,000 files with long paths and hints fits within it. */
-const MANIFEST_BYTES = 4 * 1024 * 1024;
+/**
+ * A manifest of the largest batch a deployment may allow (100,000 files, `upload_limit`) with
+ * ordinary paths fits within it; the deployment's own limit is enforced when the batch opens.
+ */
+const MANIFEST_BYTES = 32 * 1024 * 1024;
 
 const hint = z
   .record(z.string().regex(/^[a-z][a-z0-9_]{0,39}$/), z.string().max(200))
@@ -82,7 +85,9 @@ const manifest = z.object({
       }),
     )
     .min(1)
-    .max(3000),
+    // The range an administrator may set (upload_limit.max_files); the active limit is the
+    // database's, checked when the batch opens.
+    .max(100_000),
 });
 
 /** Seconds until the next UTC midnight, when the person's day of uploads starts again. */

@@ -255,7 +255,8 @@ async function plan(total: number): Promise<Planned[]> {
   }
   // The same bytes under a second path: received twice, staged twice, counted as repeated.
   for (let i = 0; i < duplicates; i++) {
-    const original = files[i * 7] as Planned;
+    // Within the ordinary files, whatever their number (--files 100 makes about 70).
+    const original = files[(i * 7) % files.length] as Planned;
     files.push({ ...original, path: `Doublons/${original.path.replace(/^.*\//, "")}` });
   }
   return [...files, ...special];
