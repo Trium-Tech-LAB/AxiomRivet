@@ -148,10 +148,15 @@ estimate. Nothing of the tender file is sent by any other task. Turning the sett
 the runs at their next call; a call already sent is not recalled. Read the provider's terms
 (next section) with those prices in mind before turning it on.
 
-**The search options of version 1.11 are off.** The search settings screen (deployment
-administrators) lists the options that help a search find a passage worded differently from the
-question; each is off after an install or an upgrade, each change is a row of the audit trail,
-and none is turned on by default until the measurement of 1.11 (R118) shows a gain. The trade
+**Two search options of version 1.11 are on by default.** The search settings screen
+(deployment administrators) lists the options that help a search find a passage worded differently
+from the question. After an install or an upgrade the trade glossary and the reformulated
+questions are on and the questions per passage are off: the measurement of 1.11 (R118) had left
+all three off, and the maintainer chose to turn the first two on for the questions they find
+(2026-12-12, `docs/MEASUREMENT-v3.md`). Each change on the screen is a row of the audit trail and
+stays in force over the default, either way. With the reformulated questions on, what a person
+types on the search screen reaches the model provider too, which it did not before 1.11: turn
+them off before the first search if it must not. The trade
 glossary (R115) makes no model call and sends nothing: it adds to a query the equivalents of its
 terms (an abbreviation and its words), from a list of generic trade terms the administrator edits.
 The questions per passage (R116) do send text to the model: once switched on, the server sends

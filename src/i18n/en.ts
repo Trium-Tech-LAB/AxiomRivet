@@ -3232,7 +3232,7 @@ export const en = {
   searchSettings: {
     title: "Search",
     intro:
-      "How the searches find passages: a remark's candidates, the search screen and the project assistant. Each option below is off until the measurement of version 1.11 shows that it finds more without answering where nothing exists. A passage found through an option is still cited as itself; nothing here adds a source.",
+      "How the searches find passages: a remark's candidates, the search screen and the project assistant. The trade glossary and the reformulated questions are on by default, the questions per passage off (maintainer's decision after the measurement of version 1.11). A passage found through an option is still cited as itself; nothing here adds a source.",
     forbidden: "Only a deployment administrator sets the search options.",
     arms: {
       title: "Options",
@@ -3266,6 +3266,7 @@ export const en = {
     save: "Save the options",
     saved: "Options recorded in the audit trail.",
     lastChange: "Last change by {name} on {date}.",
+    byDefault: "Default setting: nobody has changed it.",
     glossary: {
       title: "Glossary",
       intro:

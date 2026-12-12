@@ -24,7 +24,7 @@ const language = async (id: string) => {
   return row.data.language;
 };
 const files = async (q: string) =>
-  (await searchProject(owner.db, projectId, { q })).map((hit) => hit.file_name);
+  (await searchProject(owner.db, projectId, { q }, { arms: [] })).map((hit) => hit.file_name);
 
 beforeAll(async () => {
   owner = await newUser();
@@ -62,7 +62,7 @@ describe("R16: pieces in English", () => {
   });
 
   it("finds the English pieces with English terms on the search screen", async () => {
-    const hits = await searchProject(owner.db, projectId, { q: DATASHEET_PDF.query });
+    const hits = await searchProject(owner.db, projectId, { q: DATASHEET_PDF.query }, { arms: [] });
     expect(hits.some((h) => h.text.includes(DATASHEET_PDF.passage))).toBe(true);
     // "rated" and "fans" are found through English stemming ("fan", "rate").
     expect(await files("fan rate")).toContain(TECHNICAL_NOTE_DOCX.file);
@@ -71,7 +71,12 @@ describe("R16: pieces in English", () => {
 
   it("still finds the French passage of a French remark", async () => {
     const passage = "Les gaines rectangulaires sont en t\u00f4le d'acier galvanis\u00e9";
-    const hits = await searchProject(owner.db, projectId, { q: "gaines rectangulaires acier" });
+    const hits = await searchProject(
+      owner.db,
+      projectId,
+      { q: "gaines rectangulaires acier" },
+      { arms: [] },
+    );
     expect(hits.map((h) => h.file_name)).toEqual([CCTP_NUMBERED.file]);
     expect(hits[0]?.text).toContain(passage);
     const { candidates } = await searchCandidates(
