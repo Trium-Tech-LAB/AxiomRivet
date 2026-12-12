@@ -1293,9 +1293,10 @@ sets; none is evidence about real documents, a real model or a real deployment's
 | Confirmed / failed at confirmation | 300 / 0 | 300 / 0 |
 | Staging duration (one drop) | 5.7 s | 3.8 s |
 
-Patterns: 10 proposed from the first set's corrections (the four house prefixes, the mixed prefix
-for each of its two kinds, and lot codes at the second place); 4 validated under the policy, 6 left
-because files with the same word at the same place were confirmed as another kind.
+Patterns: 10 proposed from the first set's corrections; 4 validated under the policy (one per
+house prefix of a single kind, as the results after show), 6 left because files with the same word
+at the same place were confirmed as another kind (the mixed prefix and words shared across
+families).
 
 By family, after: every file of the four house prefixes classified by its pattern (35, 32, 26 and
 35 files); the mixed prefix (31 files) and the photographs (21 files) left unclassified, as they
