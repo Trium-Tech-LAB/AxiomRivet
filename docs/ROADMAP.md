@@ -3181,14 +3181,18 @@ documents the person can read in that project, so that the answer never tells wh
 exists elsewhere on the server. A batch is classified in bounded slices (R8's code, at most 20
 files per call), advanced by its caller as the review of R79 is, with no background worker. A
 batch reports declared, received, staged, duplicates, unreadable and refused files, and lists
-every gap (invariant 5). An unconfirmed batch is purged after 72 hours (R8's staging time,
-24 hours, is raised for batches); the report says so. Every row is inserted, never updated.
-`expert` review of the tables and their row-level security (CLAUDE.md case 1).
+every gap (invariant 5). A batch is not bound by a screen drop's limits: a server administrator
+sets its own (by default 3,000 files and 10 GB, 50 MB per file unchanged), so that a folder of
+several gigabytes is one batch, confirmed on R8's screen in pages rather than as dozens of drops.
+An unconfirmed batch is purged after 72 hours (R8's staging time, 24 hours, is raised for
+batches); the report says so. Every row is inserted, never updated. `expert` review of the
+tables and their row-level security (CLAUDE.md case 1).
 
 **Done when**: a file whose bytes do not match its declared hash is refused (database test);
 every difference between declared and received files is listed with its count (test); the
-known-hash answer leaks nothing outside the person's project (database test); nothing enters
-the contract baseline before confirmation (database test).
+known-hash answer leaks nothing outside the person's project (database test); a fabricated batch
+above the screen's 300 files is staged and confirmed in pages (test); nothing enters the contract
+baseline before confirmation (database test).
 
 ### R127 — Upload scope and endpoints (new)
 
