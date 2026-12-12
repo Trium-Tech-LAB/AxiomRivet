@@ -77,7 +77,7 @@ async function imported(result: Promise<{ ok: boolean; documentId?: string; erro
 }
 
 const search = (query: string, extra: Parameters<typeof searchProject>[2] = {}) =>
-  searchProject(db, t.projectId, { q: query, ...extra });
+  searchProject(db, t.projectId, { q: query, ...extra }, { arms: [] });
 
 beforeAll(async () => {
   t = await registerTeam();
@@ -346,7 +346,7 @@ describe("access (R11) to the new sources", () => {
       limited.db.from("fragment").select("comment_id").eq("document_id", doc.return),
     );
     expect(fragments.map((f) => f.comment_id)).toEqual([remarks[1]?.id]);
-    const hits = await searchProject(limited.db, t.projectId, { q: PHASE_TERM });
+    const hits = await searchProject(limited.db, t.projectId, { q: PHASE_TERM }, { arms: [] });
     expect(hits.map((h) => h.document_id).sort()).toEqual([doc.minutes13, doc.minutes12].sort());
   });
 

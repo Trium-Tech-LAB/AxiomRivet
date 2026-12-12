@@ -5,6 +5,7 @@ import { READ_ENDPOINTS } from "@/lib/api/read.server";
 import { readChecks } from "@/lib/checks/list.server";
 import { runCheck } from "@/lib/checks/run.server";
 import { readFollowUp } from "@/lib/follow-up/follow-up.server";
+import { resolveModel } from "@/lib/model-settings/settings.server";
 import { readRegister } from "@/lib/register/register.server";
 import { readRequirements } from "@/lib/requirements/list.server";
 import { readReview } from "@/lib/review.server";
@@ -91,8 +92,14 @@ const token = (role: Role) => tokens.get(role) ?? "";
 describe("search", () => {
   it("answers each role with the search screen's own hits", async () => {
     for (const role of ROLES) {
-      // The deployment's own mode, as the API runs it: the hybrid suite runs this test in hybrid.
-      const screen = await searchProjectWith(db(role), t.projectId, { q: TERM });
+      // The deployment's own mode and arms, as the screen and the API run them: the hybrid suite
+      // runs this test in hybrid, and the reformulation is on by default.
+      const screen = await searchProjectWith(
+        db(role),
+        t.projectId,
+        { q: TERM },
+        { reformulate: () => resolveModel("reformulation") },
+      );
       const api = await read<{ items: { fragment_id: string }[]; search: { mode: string } }>(
         `/projects/${t.projectId}/search?q=${TERM}`,
         token(role),

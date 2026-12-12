@@ -1154,6 +1154,17 @@ then `--arms-compare`) wait for the rest of its documents. Only counts will be w
 Each stays an option a server administrator can turn on. The real-sample run cannot change this:
 rule 3 of section 6 asks for no fall on the fictional benches.
 
+**Maintainer's decision, 2026-12-12: glossary and reformulation on by default.** After reading
+these figures, the maintainer chose to turn the glossary and the reformulation on by default
+(migration `20270211101000_search_arms_default.sql`), for the vocabulary-gap questions they
+answer (live, glossary + reformulation 50/60 against 0/60 for `none`), against rule 4 of section
+6: live F2 38/41 under the 39/41 floor, F1 53/63 as `none`. This is a deployment choice, not a
+result of the measurement, and the figures above stand as written. The reverse questions stay off.
+A server administrator's change on the search settings screen stays in force over the default.
+The cost: one more model call per question of the assistant and of the search screen, and the
+search screen's question now reaches the model provider. The next measurement applies section 10
+of `evals/RETRIEVAL.md` to these defaults as to any arm.
+
 ### Not measured
 
 The list of section 9 of `evals/RETRIEVAL.md` holds: the search screen and the assistant on real

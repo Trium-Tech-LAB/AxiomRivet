@@ -134,6 +134,7 @@ describe("the preset question", () => {
     ).toEqual([]);
     await expect(
       askQuestion(db, noModel, {
+        arms: [],
         projectId: b.projectId,
         question: "Quel est le débit nominal de la CTA-01 ?",
         asOf: NOW.x,
@@ -147,6 +148,7 @@ describe("a free question", () => {
   it("answers a verdict request with its sources and no model call", async () => {
     const db = b.owner.db;
     const id = await askQuestion(db, noModel, {
+      arms: [],
       projectId: b.projectId,
       question: "Le débit nominal de la CTA-01 est-il conforme ?",
       asOf: NOW.x,
@@ -191,6 +193,7 @@ describe("a free question", () => {
     const row = await exchange(
       db,
       await askQuestion(db, async () => model, {
+        arms: [],
         projectId: b.projectId,
         question: "Quel est le débit nominal de la CTA-01 ?",
         asOf: NOW.x,
@@ -247,6 +250,7 @@ describe("a free question", () => {
     ).toEqual([]);
     await expect(
       askQuestion(db, noModel, {
+        arms: [],
         projectId: b.projectId,
         question: "Quel est le débit nominal de la CTA-01 ?",
         asOf: NOW.x,

@@ -153,10 +153,9 @@ export async function benchAdmin(): Promise<Db> {
   return admin.db;
 }
 
-/** Whether the questions arm is on in the deployment now: the latest row, off when none. */
+/** Whether the questions arm is on in the deployment now: the latest row, its default when none. */
 const switchState = (): boolean =>
-  ownerSql(`select coalesce((select enabled from public.search_arm_setting
-    where arm = 'reverse_questions' order by seq desc limit 1), false)`).trim() === "t";
+  ownerSql("select public.search_arm_on('reverse_questions')").trim() === "t";
 
 /**
  * Refuses a bench run while the deployment's questions are on: every import of a bench project

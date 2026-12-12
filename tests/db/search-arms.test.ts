@@ -1,5 +1,6 @@
 // R115 (docs/ROADMAP.md, 1.11): the deployment's search switches, one row per change for the whole
-// database. This file switches them, so it runs by itself (vitest.config.ts) and leaves them off.
+// database. This file switches them, so it runs by itself (vitest.config.ts) and leaves the
+// glossary on, as a deployment where nobody changed it (maintainer's decision, 2026-12-12).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { searchCandidates } from "@/lib/assessment/assess.server";
 import { searchArmsInForce } from "@/lib/search/arms.server";
@@ -48,13 +49,24 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(async () => {
-  must(await setArm(admin.db, false));
+  must(await setArm(admin.db, true));
 });
 
 describe("the search switches", () => {
-  it("are off by default, set by a deployment administrator, and read by the server's searches", async () => {
+  it("follow their default while nobody changed them: glossary and reformulation on, questions per passage off", () => {
+    // A deployment where nobody switched anything, seen in a transaction the owner rolls back:
+    // the rows refuse a delete otherwise, and the other files never see this state.
+    const seen = ownerSql(`begin; set local session_replication_role = replica;
+      delete from public.search_arm_setting;
+      select public.search_arm_on('glossary'), public.search_arm_on('reformulation'),
+        public.search_arm_on('reverse_questions');
+      rollback;`);
+    expect(seen.split("\n")).toContain("t|t|f");
+  });
+
+  it("are set by a deployment administrator, either way over the default, and read by the server's searches", async () => {
     must(await setArm(admin.db, false));
-    expect(await searchArmsInForce(owner.db)).toEqual([]);
+    expect(await searchArmsInForce(owner.db)).not.toContain("glossary");
     const ask = async () =>
       (await searchCandidates(owner.db, projectId, "Quel débit pour la CTA ?")).candidates.map(
         (c) => c.id,
@@ -63,7 +75,7 @@ describe("the search switches", () => {
 
     expect((await setArm(owner.db, true)).error?.code).toBe("42501");
     must(await setArm(admin.db, true));
-    expect(await searchArmsInForce(owner.db)).toEqual(["glossary"]);
+    expect(await searchArmsInForce(owner.db)).toContain("glossary");
     expect(await ask()).toContain(fullId);
     // An administrator reads the changes; another account does not.
     const changes = must(await admin.db.from("search_arm_setting").select("arm, enabled"));
@@ -71,7 +83,7 @@ describe("the search switches", () => {
     expect(must(await owner.db.from("search_arm_setting").select("arm"))).toEqual([]);
 
     must(await setArm(admin.db, false));
-    expect(await searchArmsInForce(owner.db)).toEqual([]);
+    expect(await searchArmsInForce(owner.db)).not.toContain("glossary");
     expect(await ask()).not.toContain(fullId);
   });
 });

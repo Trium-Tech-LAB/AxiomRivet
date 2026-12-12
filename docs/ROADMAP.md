@@ -3021,7 +3021,9 @@ setting off, the assistant answers as before (tests).
   recorded only from the maintainer's own run.
 - **Defaults.** An arm becomes the default only if it passes on the real sample and nothing
   regresses on the fictional benches; otherwise it stays an option, off, and the result is
-  written as it is.
+  written as it is. Amended by the maintainer, 2026-12-12: after the measurement, the glossary
+  and the reformulation are on by default by the maintainer's decision
+  (`docs/MEASUREMENT-v3.md`); the reverse questions stay off.
 
 **Done when**: the fictional runs are written in `docs/MEASUREMENT-v3.md` with their figures; the
 real-sample run is recorded from the maintainer's run, or left pending and said so.
