@@ -3288,7 +3288,7 @@ export const fr: Messages = {
   searchSettings: {
     title: "Recherche",
     intro:
-      "Comment les recherches trouvent les passages : les candidats d'une remarque, l'écran de recherche et l'assistant du projet. Chaque option ci-dessous reste coupée tant que la mesure de la version 1.11 n'a pas montré qu'elle trouve davantage sans répondre là où rien n'existe. Un passage trouvé grâce à une option est cité tel qu'il est ; rien ici n'ajoute de source.",
+      "Comment les recherches trouvent les passages : les candidats d'une remarque, l'écran de recherche et l'assistant du projet. Le glossaire métier et les questions reformulées sont actifs par défaut, les questions par passage coupées (décision du mainteneur après la mesure de la version 1.11). Un passage trouvé grâce à une option est cité tel qu'il est ; rien ici n'ajoute de source.",
     forbidden: "Seul un administrateur du déploiement règle les options de recherche.",
     arms: {
       title: "Options",
@@ -3322,6 +3322,7 @@ export const fr: Messages = {
     save: "Enregistrer les options",
     saved: "Options inscrites dans le journal d'audit.",
     lastChange: "Dernier changement par {name} le {date}.",
+    byDefault: "Réglage par défaut : personne ne l'a changé.",
     glossary: {
       title: "Glossaire",
       intro:

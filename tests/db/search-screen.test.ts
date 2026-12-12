@@ -81,7 +81,12 @@ beforeAll(async () => {
 
 describe("search screen", () => {
   it("returns only fragments of the work package and kind filtered, each with its place", async () => {
-    const dpgf = await searchProject(db, projectId, { q: "gaine", wp: wp.hvac, kind: "dpgf" });
+    const dpgf = await searchProject(
+      db,
+      projectId,
+      { q: "gaine", wp: wp.hvac, kind: "dpgf" },
+      { arms: [] },
+    );
     expect(dpgf.length).toBeGreaterThan(0);
     for (const hit of dpgf) {
       expect(hit).toMatchObject({ document_id: doc.dpgf, piece_kind: "dpgf", sheet: "DPGF CVC" });
@@ -90,51 +95,65 @@ describe("search screen", () => {
       expect(hit.page).toBeNull();
     }
 
-    const cctp = await searchProject(db, projectId, { q: "gaine", wp: wp.hvac, kind: "cctp" });
+    const cctp = await searchProject(
+      db,
+      projectId,
+      { q: "gaine", wp: wp.hvac, kind: "cctp" },
+      { arms: [] },
+    );
     expect(cctp.length).toBeGreaterThan(0);
     for (const hit of cctp) {
       expect(hit).toMatchObject({ document_id: doc.cctp, piece_kind: "cctp", sheet: null });
       expect(hit.page).toBeGreaterThan(0);
     }
 
-    const smoke = await searchProject(db, projectId, { q: "gaine", wp: wp.smoke, kind: "dpgf" });
+    const smoke = await searchProject(
+      db,
+      projectId,
+      { q: "gaine", wp: wp.smoke, kind: "dpgf" },
+      { arms: [] },
+    );
     expect(smoke.map((h) => [h.document_id, h.sheet, h.row_number])).toEqual([
       [doc.dsf, "DPGF DSF", 2],
     ]);
 
     // Unfiltered, the same query reaches the three pieces.
-    const all = await searchProject(db, projectId, { q: "gaine" });
+    const all = await searchProject(db, projectId, { q: "gaine" }, { arms: [] });
     expect(new Set(all.map((h) => h.document_id))).toEqual(new Set([doc.cctp, doc.dpgf, doc.dsf]));
   });
 
   it("keeps common pieces under every work package, and filters contract pieces by date", async () => {
-    const smoke = await searchProject(db, projectId, { q: "lot", wp: wp.smoke });
+    const smoke = await searchProject(db, projectId, { q: "lot", wp: wp.smoke }, { arms: [] });
     const pieces = new Set(smoke.map((h) => h.document_id));
     expect(pieces.has(doc.ccap)).toBe(true);
     expect(pieces.has(doc.cctp) || pieces.has(doc.dpgf)).toBe(false);
     const ccap = smoke.find((h) => h.document_id === doc.ccap);
     expect(ccap).toMatchObject({ effective_on: "2027-01-01", work_package_ids: [] });
 
-    const before = await searchProject(db, projectId, { q: "lot", on: "2026-12-31" });
+    const before = await searchProject(db, projectId, { q: "lot", on: "2026-12-31" }, { arms: [] });
     expect(before.some((h) => h.document_id === doc.ccap)).toBe(false);
-    const after = await searchProject(db, projectId, { q: "lot", on: "2027-01-01" });
+    const after = await searchProject(db, projectId, { q: "lot", on: "2027-01-01" }, { arms: [] });
     expect(after.some((h) => h.document_id === doc.ccap)).toBe(true);
 
     // A phase with no fragment yet returns nothing; the contract phase returns the pieces.
-    expect(await searchProject(db, projectId, { q: "lot", phase: "execution" })).toEqual([]);
     expect(
-      (await searchProject(db, projectId, { q: "lot", phase: "contract" })).length,
+      await searchProject(db, projectId, { q: "lot", phase: "execution" }, { arms: [] }),
+    ).toEqual([]);
+    expect(
+      (await searchProject(db, projectId, { q: "lot", phase: "contract" }, { arms: [] })).length,
     ).toBeGreaterThan(0);
   });
 
   it("gives a second user no hit from the first user's project", async () => {
     const { db: other } = await newUser();
-    expect(await searchProject(other, projectId, { q: "gaine" })).toEqual([]);
-    expect(await searchProject(other, projectId, { q: "lot", wp: wp.hvac })).toEqual([]);
+    expect(await searchProject(other, projectId, { q: "gaine" }, { arms: [] })).toEqual([]);
+    expect(await searchProject(other, projectId, { q: "lot", wp: wp.hvac }, { arms: [] })).toEqual(
+      [],
+    );
   });
 
   it("answers nothing to an empty or stop-word query instead of every fragment", async () => {
-    expect(await searchProject(db, projectId, { q: "" })).toEqual([]);
-    expect(await searchProject(db, projectId, { q: "de la" })).toEqual([]);
+    expect(await searchProject(db, projectId, { q: "" }, { arms: [] })).toEqual([]);
+    expect(await searchProject(db, projectId, { q: "de la" }, { arms: [] })).toEqual([]);
   });
 });

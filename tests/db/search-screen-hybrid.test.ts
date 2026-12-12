@@ -16,7 +16,8 @@ const day = (offset: number) =>
 const embedder = hashEmbedder(64, randomUUID().slice(0, 8));
 const qdrant = new Qdrant();
 const deps = { qdrant, embedder: async () => embedder };
-const hybrid = { mode: "hybrid" as const, deps };
+// No search arm: this file measures the hybrid mode alone (the arms are in search-arms.test.ts).
+const hybrid = { mode: "hybrid" as const, deps, arms: [] };
 
 afterAll(async () => {
   const collection = collectionFor(embedder);
@@ -66,7 +67,7 @@ describe("search screen, hybrid mode", () => {
     ]);
     // Every word must match in full text: "inox" is in no fragment, so it finds nothing.
     const q = "gaines soufflage galvanisé inox";
-    const full = await searchProjectWith(db, projectId, { q }, { mode: "full_text" });
+    const full = await searchProjectWith(db, projectId, { q }, { arms: [], mode: "full_text" });
     expect(full.hits).toEqual([]);
     const found = await searchProjectWith(db, projectId, { q }, hybrid);
     expect(found.search).toEqual({ mode: "hybrid", fallback: null, variants: null });
@@ -101,6 +102,7 @@ describe("search screen, hybrid mode", () => {
       mine.projectId,
       { q: "gaines" },
       {
+        arms: [],
         mode: "hybrid",
         deps: { qdrant: new Qdrant("http://127.0.0.1:9"), embedder: deps.embedder },
       },

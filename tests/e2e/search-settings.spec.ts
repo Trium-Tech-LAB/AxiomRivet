@@ -26,7 +26,7 @@ function grantAdmin(email: string) {
   ]);
 }
 
-test("search settings: administrators only, the glossary arm off, a pair added and retired", async ({
+test("search settings: administrators only, the options listed, a pair added and retired", async ({
   page,
 }) => {
   test.setTimeout(120_000);

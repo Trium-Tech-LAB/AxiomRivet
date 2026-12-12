@@ -242,6 +242,7 @@ describe("the offer as a source group of the assistant (R92b)", () => {
   it("cites no tender fragment in an answer without the source group", async () => {
     const { sent, resolve } = scripted();
     const id = await askQuestion(reader.db, resolve, {
+      arms: [],
       projectId: b.projectId,
       question: QUESTION,
       asOf: NOW.x,
