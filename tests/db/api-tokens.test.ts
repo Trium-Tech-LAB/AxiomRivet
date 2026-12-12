@@ -416,6 +416,34 @@ describe("an API session reads as its person's screens, never the tender file", 
     // The roots answer as the screens do for a project in the list, nothing for another.
     const level = await raw(second.jwt).rpc("access_level", { p_project_id: t.projectId });
     expect(level.data).toBeNull();
+    // And the functions the screens call give nothing of a project outside the list, though the
+    // person owns it: refused, or empty.
+    const outside = raw(session.jwt);
+    const empty = (r: { data: unknown; error: { code?: string } | null }) =>
+      r.error?.code === "42501" ||
+      r.data === null ||
+      r.data === false ||
+      (Array.isArray(r.data) && r.data.length === 0);
+    for (const [fn, args] of [
+      ["dashboard_items", { p_project_id: other.id }],
+      ["dashboard_counts", { p_project_id: other.id }],
+      ["project_invitations", { p_project_id: other.id }],
+      ["my_roles", { p_project_id: other.id }],
+      ["has_role", { p_project_id: other.id, p_roles: ["administrator"] }],
+    ] as const) {
+      // biome-ignore lint/suspicious/noExplicitAny: functions of the catalog, by name.
+      const r = await (outside as any).rpc(fn, args);
+      expect({ fn, empty: empty(r) }).toEqual({ fn, empty: true });
+    }
+    // biome-ignore lint/suspicious/noExplicitAny: a function of the catalog, by name.
+    const owned = await (outside as any).rpc("transferable_projects");
+    expect(JSON.stringify(owned.data ?? [])).not.toContain(other.id);
+    // The same calls for the project in the list answer as the screens do.
+    // biome-ignore lint/suspicious/noExplicitAny: a function of the catalog, by name.
+    const inside = await (outside as any).rpc("my_roles", { p_project_id: t.projectId });
+    // biome-ignore lint/suspicious/noExplicitAny: a function of the catalog, by name.
+    const screen = await (person.db as any).rpc("my_roles", { p_project_id: t.projectId });
+    expect(inside.data).toEqual(screen.data);
   }, 300_000);
 
   it("every table of a project keeps an API session to its token's projects", () => {
@@ -429,6 +457,37 @@ describe("an API session reads as its person's screens, never the tender file", 
           and p.permissive = 'RESTRICTIVE' and p.cmd = 'ALL')
       order by 1`);
     expect(missing).toBe("");
+  });
+
+  it("every function that grants a project by the person's own rows checks the token's list", () => {
+    // A security-definer function bypasses the tables' policies. Those that grant a project from
+    // the person's own rows (the project's owner, their membership) must ask api_reaches
+    // themselves; the others authorise through the roots and helpers patched for it
+    // (access_level, has_role, my_*, in_scope, can_read_*), which answer nothing outside the list.
+    const direct = ownerSql(`select distinct p.proname from pg_proc p
+      where p.pronamespace = 'public'::regnamespace and p.prosecdef
+        and has_function_privilege('authenticated', p.oid, 'execute')
+        and p.prosrc ~ '(owner_id|user_id)\\s*=\\s*(\\(select auth\\.uid\\(\\)\\)|auth\\.uid\\(\\)|v_uid)'
+        and p.prosrc !~ 'public\\.api_reaches\\('
+      order by 1`).split("\n");
+    expect(direct).toEqual([
+      // Refused to every API session outright (is_api_session), or its own liveness.
+      "accept_invitation",
+      "api_session_live",
+      // The person's own rows outside any project: a code, a validator's role, a kind of account.
+      "claim_totp_code",
+      "decide_validation",
+      // Writes that authorise through has_role first; the comparison only spares the person.
+      "grant_role",
+      "is_deployment_admin",
+      "is_external_account",
+      "names_tender_readers",
+      "record_account_action",
+      "revoke_party_member",
+      "revoke_role",
+      "tender_projects",
+      "writes_tender",
+    ]);
   });
 
   it("its client reaches only what the endpoint lists, never Storage or Auth", async () => {
