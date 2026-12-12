@@ -115,6 +115,10 @@ const PROMPT = /^[a-z]+-[0-9]{1,6}$/;
 const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-(?:dev|alpha|beta|rc)(?:\.\d{1,4})?)?$/;
 
 export const REPORT_LIMITS = { agreement: 500, patterns: 200, labels: 200, files: 10_000_000 };
+/** Longest label a report carries, once reduced. */
+export const LABEL_CHARS = 200;
+/** Largest report body built, in bytes of JSON: under the 64 KiB the server and the site accept. */
+export const REPORT_BYTES = 60_000;
 
 /** The words of a text, accents folded, upper case, split at every other character. */
 function words(text: string): string[] {
@@ -170,17 +174,26 @@ export function buildLearningReport(input: {
   const labels = new Map<string, number>();
   for (const l of input.labels) {
     const reduced = reduceToVocabulary(l.label);
-    if (reduced) labels.set(reduced, (labels.get(reduced) ?? 0) + l.pieces);
+    // A label longer than LABEL_CHARS once reduced is left out, never cut: the site refuses it.
+    if (reduced && reduced.length <= LABEL_CHARS)
+      labels.set(reduced, (labels.get(reduced) ?? 0) + l.pieces);
   }
-  return {
+  const report: LearningReport = {
     schema: 1,
     app_version: input.appVersion,
-    agreement: input.agreement.slice(0, REPORT_LIMITS.agreement).map((a) => ({
-      ...a,
-      model: a.model === null ? null : MODEL.test(a.model) ? a.model : "<model>",
-      prompt_version:
-        a.prompt_version === null ? null : PROMPT.test(a.prompt_version) ? a.prompt_version : null,
-    })),
+    agreement: [...input.agreement]
+      .sort((a, b) => b.files - a.files)
+      .slice(0, REPORT_LIMITS.agreement)
+      .map((a) => ({
+        ...a,
+        model: a.model === null ? null : MODEL.test(a.model) ? a.model : "<model>",
+        prompt_version:
+          a.prompt_version === null
+            ? null
+            : PROMPT.test(a.prompt_version)
+              ? a.prompt_version
+              : null,
+      })),
     patterns: input.patterns
       .filter((p) => VOCABULARY.has(p.token))
       .slice(0, REPORT_LIMITS.patterns)
@@ -190,6 +203,15 @@ export function buildLearningReport(input: {
       .slice(0, REPORT_LIMITS.labels)
       .map(([label, pieces]) => ({ label, pieces })),
   };
+  // Past REPORT_BYTES, the lines that count the fewest files or pieces go first (labels, then
+  // agreement lines, then patterns), so a large deployment still sends a report the site takes.
+  while (new TextEncoder().encode(JSON.stringify(report)).length > REPORT_BYTES) {
+    if (report.labels.length > 0) report.labels.pop();
+    else if (report.agreement.length > 0) report.agreement.pop();
+    else if (report.patterns.length > 0) report.patterns.pop();
+    else break;
+  }
+  return report;
 }
 
 const count = (v: unknown, max: number) =>
@@ -202,7 +224,7 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
 /** A label as a report carries it: vocabulary words, `<word>` and `<n>`, at least one word kept. */
 const isReducedLabel = (v: unknown) =>
   typeof v === "string" &&
-  v.length <= 200 &&
+  v.length <= LABEL_CHARS &&
   /^(?:[A-Z0-9]+|<word>|<n>)(?: (?:[A-Z0-9]+|<word>|<n>))*$/.test(v) &&
   v.split(" ").every((w) => w === "<word>" || w === "<n>" || VOCABULARY.has(w)) &&
   v.split(" ").some((w) => VOCABULARY.has(w));
