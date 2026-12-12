@@ -19,12 +19,24 @@ const session = (projectIds: string[] | null): ApiSession => ({
 const call = async (path: string, projectIds: string[] | null, handle = async () => ({})) =>
   handleApi(
     new Request(`http://app/api/v1${path}`, { headers: { authorization: "Bearer x" } }),
-    { enabled: async () => true, signer: async () => session(projectIds), db: () => ({}) as never },
+    {
+      enabled: async () => true,
+      signer: async () => session(projectIds),
+      db: () => projectRows as never,
+    },
     [
       { method: "GET", path: "/projects/{anyName}/things", scope: "read", allow: NONE, handle },
       { method: "GET", path: "/things/{id}", scope: "read", allow: NONE, handle },
     ],
   );
+// The router reads the project row before an endpoint runs: the stub sees every project.
+const projectRows = {
+  from: () => ({
+    select: () => ({
+      eq: (_: string, id: string) => ({ maybeSingle: async () => ({ data: { id }, error: null }) }),
+    }),
+  }),
+};
 const NONE = { tables: new Set<string>(), rpcs: new Set<string>() };
 
 describe("the API's router", () => {
@@ -32,6 +44,36 @@ describe("the API's router", () => {
     expect((await call(`/projects/${P1}/things`, [P1])).status).toBe(200);
     expect((await call(`/projects/${P2}/things`, [P1])).status).toBe(403);
     expect((await call(`/projects/${P2}/things`, null)).status).toBe(200);
+  });
+
+  it("answers 404 under a project the person does not read, before the endpoint runs", async () => {
+    let ran = false;
+    const none = {
+      from: () => ({
+        select: () => ({
+          eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
+        }),
+      }),
+    };
+    const r = await handleApi(
+      new Request(`http://app/api/v1/projects/${P1}/things`, {
+        headers: { authorization: "Bearer x" },
+      }),
+      { enabled: async () => true, signer: async () => session(null), db: () => none as never },
+      [
+        {
+          method: "GET",
+          path: "/projects/{anyName}/things",
+          scope: "read",
+          allow: NONE,
+          handle: async () => {
+            ran = true;
+            return {};
+          },
+        },
+      ],
+    );
+    expect([r.status, ran]).toEqual([404, false]);
   });
 
   it("puts every project-scoped endpoint under /projects/{id}", () => {
