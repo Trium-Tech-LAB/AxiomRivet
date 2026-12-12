@@ -238,6 +238,10 @@ describe("deny by default", () => {
       "claim_totp_code",
       // The operator's setting: a boolean, the same for everyone.
       "second_factor_required",
+      // R119: whether the API is on, a boolean the same for everyone (read without a session too),
+      // and the liveness of an API session's token, which require_aal2 itself calls.
+      "api_enabled",
+      "api_session_live",
     ];
     const guards = [
       "require_aal2",

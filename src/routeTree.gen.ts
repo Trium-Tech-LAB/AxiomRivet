@@ -23,6 +23,7 @@ import { Route as AppRecurringRouteImport } from './routes/_app/recurring'
 import { Route as AppProjectsIndexRouteImport } from './routes/_app/projects.index'
 import { Route as AppProjectsProjectIdRouteImport } from './routes/_app/projects.$projectId'
 import { Route as AppSettingsAccountsRouteImport } from './routes/_app/settings.accounts'
+import { Route as AppSettingsApiRouteImport } from './routes/_app/settings.api'
 import { Route as AppSettingsAppearanceRouteImport } from './routes/_app/settings.appearance'
 import { Route as AppSettingsMailRouteImport } from './routes/_app/settings.mail'
 import { Route as AppSettingsModelRouteImport } from './routes/_app/settings.model'
@@ -31,6 +32,7 @@ import { Route as AppSettingsReferencesRouteImport } from './routes/_app/setting
 import { Route as AppSettingsSearchRouteImport } from './routes/_app/settings.search'
 import { Route as AppSettingsStatusRouteImport } from './routes/_app/settings.status'
 import { Route as AppSettingsValidationsRouteImport } from './routes/_app/settings.validations'
+import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
 import { Route as AppProjectsProjectIdAcrossRouteImport } from './routes/_app/projects.$projectId_.across'
 import { Route as AppProjectsProjectIdApprovalFormRouteImport } from './routes/_app/projects.$projectId_.approval-form'
 import { Route as AppProjectsProjectIdAsBuiltRouteImport } from './routes/_app/projects.$projectId_.as-built'
@@ -150,6 +152,11 @@ const AppSettingsAccountsRoute = AppSettingsAccountsRouteImport.update({
   path: '/settings/accounts',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSettingsApiRoute = AppSettingsApiRouteImport.update({
+  id: '/settings/api',
+  path: '/settings/api',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsAppearanceRoute = AppSettingsAppearanceRouteImport.update({
   id: '/settings/appearance',
   path: '/settings/appearance',
@@ -190,6 +197,11 @@ const AppSettingsValidationsRoute = AppSettingsValidationsRouteImport.update({
   id: '/settings/validations',
   path: '/settings/validations',
   getParentRoute: () => AppRoute,
+} as any)
+const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
+  id: '/api/v1/$',
+  path: '/api/v1/$',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AppProjectsProjectIdAcrossRoute =
   AppProjectsProjectIdAcrossRouteImport.update({
@@ -499,6 +511,7 @@ export interface FileRoutesByFullPath {
   '/recurring': typeof AppRecurringRoute
   '/projects/$projectId': typeof AppProjectsProjectIdRoute
   '/settings/accounts': typeof AppSettingsAccountsRoute
+  '/settings/api': typeof AppSettingsApiRoute
   '/settings/appearance': typeof AppSettingsAppearanceRoute
   '/settings/mail': typeof AppSettingsMailRoute
   '/settings/model': typeof AppSettingsModelRoute
@@ -507,6 +520,7 @@ export interface FileRoutesByFullPath {
   '/settings/search': typeof AppSettingsSearchRoute
   '/settings/status': typeof AppSettingsStatusRoute
   '/settings/validations': typeof AppSettingsValidationsRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/projects/': typeof AppProjectsIndexRoute
   '/projects/$projectId/across': typeof AppProjectsProjectIdAcrossRoute
   '/projects/$projectId/approval-form': typeof AppProjectsProjectIdApprovalFormRoute
@@ -571,6 +585,7 @@ export interface FileRoutesByTo {
   '/recurring': typeof AppRecurringRoute
   '/projects/$projectId': typeof AppProjectsProjectIdRoute
   '/settings/accounts': typeof AppSettingsAccountsRoute
+  '/settings/api': typeof AppSettingsApiRoute
   '/settings/appearance': typeof AppSettingsAppearanceRoute
   '/settings/mail': typeof AppSettingsMailRoute
   '/settings/model': typeof AppSettingsModelRoute
@@ -579,6 +594,7 @@ export interface FileRoutesByTo {
   '/settings/search': typeof AppSettingsSearchRoute
   '/settings/status': typeof AppSettingsStatusRoute
   '/settings/validations': typeof AppSettingsValidationsRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/projects': typeof AppProjectsIndexRoute
   '/projects/$projectId/across': typeof AppProjectsProjectIdAcrossRoute
   '/projects/$projectId/approval-form': typeof AppProjectsProjectIdApprovalFormRoute
@@ -645,6 +661,7 @@ export interface FileRoutesById {
   '/_app/recurring': typeof AppRecurringRoute
   '/_app/projects/$projectId': typeof AppProjectsProjectIdRoute
   '/_app/settings/accounts': typeof AppSettingsAccountsRoute
+  '/_app/settings/api': typeof AppSettingsApiRoute
   '/_app/settings/appearance': typeof AppSettingsAppearanceRoute
   '/_app/settings/mail': typeof AppSettingsMailRoute
   '/_app/settings/model': typeof AppSettingsModelRoute
@@ -653,6 +670,7 @@ export interface FileRoutesById {
   '/_app/settings/search': typeof AppSettingsSearchRoute
   '/_app/settings/status': typeof AppSettingsStatusRoute
   '/_app/settings/validations': typeof AppSettingsValidationsRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/_app/projects/': typeof AppProjectsIndexRoute
   '/_app/projects/$projectId_/across': typeof AppProjectsProjectIdAcrossRoute
   '/_app/projects/$projectId_/approval-form': typeof AppProjectsProjectIdApprovalFormRoute
@@ -719,6 +737,7 @@ export interface FileRouteTypes {
     | '/recurring'
     | '/projects/$projectId'
     | '/settings/accounts'
+    | '/settings/api'
     | '/settings/appearance'
     | '/settings/mail'
     | '/settings/model'
@@ -727,6 +746,7 @@ export interface FileRouteTypes {
     | '/settings/search'
     | '/settings/status'
     | '/settings/validations'
+    | '/api/v1/$'
     | '/projects/'
     | '/projects/$projectId/across'
     | '/projects/$projectId/approval-form'
@@ -791,6 +811,7 @@ export interface FileRouteTypes {
     | '/recurring'
     | '/projects/$projectId'
     | '/settings/accounts'
+    | '/settings/api'
     | '/settings/appearance'
     | '/settings/mail'
     | '/settings/model'
@@ -799,6 +820,7 @@ export interface FileRouteTypes {
     | '/settings/search'
     | '/settings/status'
     | '/settings/validations'
+    | '/api/v1/$'
     | '/projects'
     | '/projects/$projectId/across'
     | '/projects/$projectId/approval-form'
@@ -864,6 +886,7 @@ export interface FileRouteTypes {
     | '/_app/recurring'
     | '/_app/projects/$projectId'
     | '/_app/settings/accounts'
+    | '/_app/settings/api'
     | '/_app/settings/appearance'
     | '/_app/settings/mail'
     | '/_app/settings/model'
@@ -872,6 +895,7 @@ export interface FileRouteTypes {
     | '/_app/settings/search'
     | '/_app/settings/status'
     | '/_app/settings/validations'
+    | '/api/v1/$'
     | '/_app/projects/'
     | '/_app/projects/$projectId_/across'
     | '/_app/projects/$projectId_/approval-form'
@@ -934,6 +958,7 @@ export interface RootRouteChildren {
   SecondFactorRoute: typeof SecondFactorRoute
   SetupRoute: typeof SetupRoute
   SignInCodeRoute: typeof SignInCodeRoute
+  ApiV1SplatRoute: typeof ApiV1SplatRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1036,6 +1061,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsAccountsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/api': {
+      id: '/_app/settings/api'
+      path: '/settings/api'
+      fullPath: '/settings/api'
+      preLoaderRoute: typeof AppSettingsApiRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings/appearance': {
       id: '/_app/settings/appearance'
       path: '/settings/appearance'
@@ -1091,6 +1123,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings/validations'
       preLoaderRoute: typeof AppSettingsValidationsRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/api/v1/$': {
+      id: '/api/v1/$'
+      path: '/api/v1/$'
+      fullPath: '/api/v1/$'
+      preLoaderRoute: typeof ApiV1SplatRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_app/projects/$projectId_/across': {
       id: '/_app/projects/$projectId_/across'
@@ -1443,6 +1482,7 @@ interface AppRouteChildren {
   AppRecurringRoute: typeof AppRecurringRoute
   AppProjectsProjectIdRoute: typeof AppProjectsProjectIdRoute
   AppSettingsAccountsRoute: typeof AppSettingsAccountsRoute
+  AppSettingsApiRoute: typeof AppSettingsApiRoute
   AppSettingsAppearanceRoute: typeof AppSettingsAppearanceRoute
   AppSettingsMailRoute: typeof AppSettingsMailRoute
   AppSettingsModelRoute: typeof AppSettingsModelRoute
@@ -1508,6 +1548,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppRecurringRoute: AppRecurringRoute,
   AppProjectsProjectIdRoute: AppProjectsProjectIdRoute,
   AppSettingsAccountsRoute: AppSettingsAccountsRoute,
+  AppSettingsApiRoute: AppSettingsApiRoute,
   AppSettingsAppearanceRoute: AppSettingsAppearanceRoute,
   AppSettingsMailRoute: AppSettingsMailRoute,
   AppSettingsModelRoute: AppSettingsModelRoute,
@@ -1585,6 +1626,7 @@ const rootRouteChildren: RootRouteChildren = {
   SecondFactorRoute: SecondFactorRoute,
   SetupRoute: SetupRoute,
   SignInCodeRoute: SignInCodeRoute,
+  ApiV1SplatRoute: ApiV1SplatRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,0 +1,425 @@
+import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { type FormEvent, useState } from "react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useDateFormat, useT } from "@/i18n";
+import {
+  type ApiTokenRow,
+  createApiToken,
+  getApiSettings,
+  revokeApiToken,
+  setApiEnabled,
+} from "@/lib/api/tokens";
+
+export const Route = createFileRoute("/_app/settings/api")({
+  loader: () => getApiSettings(),
+  component: ApiSettingsPage,
+});
+
+type Loaded = Awaited<ReturnType<typeof getApiSettings>>;
+type Outcome = { ok: boolean; text: string } | null;
+type ErrorCode =
+  | "off"
+  | "signInAgain"
+  | "project"
+  | "tooMany"
+  | "alreadyRevoked"
+  | "forbidden"
+  | "invalidCode";
+
+/** R119: a person's API tokens, and for a deployment administrator the switch and every token. */
+function ApiSettingsPage() {
+  const t = useT();
+  const loaded = Route.useLoaderData();
+  return (
+    <section className="mx-auto flex max-w-4xl flex-col gap-8 px-6 py-10">
+      <div className="flex flex-col gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight">{t("apiSettings.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("apiSettings.intro")}</p>
+      </div>
+      {loaded.admin && <SwitchForm loaded={loaded} />}
+      {loaded.enabled ? (
+        <NewToken loaded={loaded} />
+      ) : (
+        <Alert role="status">
+          <AlertDescription>{t("apiSettings.off")}</AlertDescription>
+        </Alert>
+      )}
+      <TokenTable
+        titleKey="apiSettings.mine.title"
+        noneKey="apiSettings.mine.none"
+        tokens={loaded.tokens}
+        withOwner={false}
+      />
+      {loaded.admin && loaded.all && (
+        <TokenTable
+          titleKey="apiSettings.all.title"
+          noneKey="apiSettings.all.none"
+          tokens={loaded.all}
+          withOwner
+        />
+      )}
+    </section>
+  );
+}
+
+function Status({ outcome }: { outcome: Outcome }) {
+  if (!outcome) return null;
+  return (
+    <Alert variant={outcome.ok ? "default" : "destructive"} role="status">
+      <AlertDescription>{outcome.text}</AlertDescription>
+    </Alert>
+  );
+}
+
+function SwitchForm({ loaded }: { loaded: Loaded }) {
+  const t = useT();
+  const router = useRouter();
+  const hydrated = useHydrated();
+  const save = useServerFn(setApiEnabled);
+  const [pending, setPending] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome>(null);
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setPending(true);
+    setOutcome(null);
+    try {
+      const result = await save({
+        data: {
+          enabled: form.get("enabled") === "on",
+          operatorName: String(form.get("operatorName") ?? "").trim(),
+        },
+      });
+      setOutcome(
+        result.ok
+          ? { ok: true, text: t("apiSettings.switch.saved") }
+          : { ok: false, text: t(`apiSettings.errors.${result.error}`) },
+      );
+      if (result.ok) await router.invalidate();
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <form
+      className="flex flex-col gap-4 rounded-md border p-4"
+      aria-labelledby="api-switch-title"
+      onSubmit={onSubmit}
+    >
+      <h2 id="api-switch-title" className="text-lg font-semibold">
+        {t("apiSettings.switch.title")}
+      </h2>
+      <p className="text-sm text-muted-foreground">{t("apiSettings.switch.intro")}</p>
+      <label className="flex items-center gap-2 text-sm font-medium">
+        <input type="checkbox" name="enabled" defaultChecked={loaded.enabled} />
+        {t("apiSettings.switch.enabled")}
+      </label>
+      {loaded.enabled && !loaded.signer && (
+        <Alert variant="destructive" role="status">
+          <AlertDescription>{t("apiSettings.switch.noSigner")}</AlertDescription>
+        </Alert>
+      )}
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="api-operator">{t("apiSettings.switch.operatorName")}</Label>
+        <Input id="api-operator" name="operatorName" required maxLength={200} />
+      </div>
+      <Status outcome={outcome} />
+      <div>
+        <Button type="submit" disabled={pending || !hydrated}>
+          {t("apiSettings.switch.save")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function NewToken({ loaded }: { loaded: Loaded }) {
+  const t = useT();
+  const router = useRouter();
+  const hydrated = useHydrated();
+  const create = useServerFn(createApiToken);
+  const [pending, setPending] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome>(null);
+  const [onlyThese, setOnlyThese] = useState(false);
+  // The token's text lives in this state alone: never in the URL, never in storage.
+  const [token, setToken] = useState<string | null>(null);
+  const [copyOutcome, setCopyOutcome] = useState<Outcome>(null);
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const picked = form.getAll("project").map(String);
+    if (onlyThese && (picked.length < 1 || picked.length > 50)) {
+      setOutcome({ ok: false, text: t("apiSettings.errors.pickProjects") });
+      return;
+    }
+    const code = String(form.get("code") ?? "").trim();
+    setPending(true);
+    setOutcome(null);
+    setToken(null);
+    setCopyOutcome(null);
+    try {
+      const result = await create({
+        data: {
+          name: String(form.get("name") ?? "").trim(),
+          analyse: form.get("analyse") === "on",
+          projectIds: onlyThese ? picked : null,
+          days: Number(form.get("days")),
+          ...(loaded.hasFactor ? { code } : {}),
+        },
+      });
+      if (result.ok) {
+        setToken(result.token);
+        formElement.reset();
+        setOnlyThese(false);
+        await router.invalidate();
+      } else {
+        setOutcome({ ok: false, text: t(`apiSettings.errors.${result.error as ErrorCode}`) });
+      }
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function onCopy() {
+    if (token === null) return;
+    try {
+      await navigator.clipboard.writeText(token);
+      setCopyOutcome({ ok: true, text: t("apiSettings.created.copied") });
+    } catch {
+      setCopyOutcome({ ok: false, text: t("apiSettings.created.copyFailed") });
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4 rounded-md border p-4">
+      <h2 id="api-new-title" className="text-lg font-semibold">
+        {t("apiSettings.create.title")}
+      </h2>
+      <form className="flex flex-col gap-4" aria-labelledby="api-new-title" onSubmit={onSubmit}>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="api-token-name">{t("apiSettings.create.name")}</Label>
+          <Input id="api-token-name" name="name" required maxLength={80} />
+        </div>
+        <div className="flex flex-col gap-1">
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input type="checkbox" name="analyse" />
+            {t("apiSettings.create.analyse")}
+          </label>
+          <p className="text-sm text-muted-foreground">{t("apiSettings.create.analyseHelp")}</p>
+        </div>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-medium">{t("apiSettings.create.projects")}</legend>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="radio"
+              name="scope"
+              checked={!onlyThese}
+              onChange={() => setOnlyThese(false)}
+            />
+            {t("apiSettings.create.allProjects")}
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="radio"
+              name="scope"
+              checked={onlyThese}
+              onChange={() => setOnlyThese(true)}
+            />
+            {t("apiSettings.create.onlyThese")}
+          </label>
+          {onlyThese && (
+            <ul className="ml-6 flex max-h-60 flex-col gap-1 overflow-y-auto">
+              {loaded.projects.map((project) => (
+                <li key={project.id}>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" name="project" value={project.id} />
+                    {project.name}
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+        </fieldset>
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="api-token-days">{t("apiSettings.create.days")}</Label>
+          <Input
+            id="api-token-days"
+            name="days"
+            type="number"
+            min={1}
+            max={90}
+            step={1}
+            defaultValue={30}
+            required
+            className="w-32"
+          />
+        </div>
+        {loaded.hasFactor && (
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="api-token-code">{t("apiSettings.create.code")}</Label>
+            <Input
+              id="api-token-code"
+              name="code"
+              required
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="\d{6}"
+              maxLength={6}
+              className="w-32"
+            />
+          </div>
+        )}
+        <Status outcome={outcome} />
+        <div>
+          <Button type="submit" disabled={pending || !hydrated}>
+            {t("apiSettings.create.submit")}
+          </Button>
+        </div>
+      </form>
+      {token !== null && (
+        <div className="flex flex-col gap-2 rounded-md border p-3" role="status">
+          <h3 className="text-sm font-semibold">{t("apiSettings.created.title")}</h3>
+          <p className="text-sm text-muted-foreground">{t("apiSettings.created.once")}</p>
+          <div className="flex gap-2">
+            <Input
+              readOnly
+              value={token}
+              aria-label={t("apiSettings.created.label")}
+              className="font-mono"
+              onFocus={(event) => event.currentTarget.select()}
+            />
+            <Button type="button" variant="outline" onClick={onCopy} disabled={!hydrated}>
+              {t("apiSettings.created.copy")}
+            </Button>
+          </div>
+          <Status outcome={copyOutcome} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TokenTable({
+  titleKey,
+  noneKey,
+  tokens,
+  withOwner,
+}: {
+  titleKey: "apiSettings.mine.title" | "apiSettings.all.title";
+  noneKey: "apiSettings.mine.none" | "apiSettings.all.none";
+  tokens: ApiTokenRow[];
+  withOwner: boolean;
+}) {
+  const t = useT();
+  const router = useRouter();
+  const hydrated = useHydrated();
+  const revoke = useServerFn(revokeApiToken);
+  const date = useDateFormat();
+  const [pending, setPending] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome>(null);
+  const now = Date.now();
+
+  const statusOf = (token: ApiTokenRow) => {
+    if (token.revokedAt) return token.revokedByAdmin ? "revokedByAdmin" : "revoked";
+    if (new Date(token.expiresAt).getTime() <= now) return "expired";
+    return token.live ? "active" : "ended";
+  };
+
+  async function onRevoke(token: ApiTokenRow) {
+    if (!window.confirm(t("apiSettings.revokeConfirm", { name: token.name }))) return;
+    setPending(true);
+    setOutcome(null);
+    try {
+      const result = await revoke({ data: { tokenId: token.id } });
+      setOutcome(
+        result.ok
+          ? { ok: true, text: t("apiSettings.revoked") }
+          : { ok: false, text: t(`apiSettings.errors.${result.error as ErrorCode}`) },
+      );
+      await router.invalidate();
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <section className="flex flex-col gap-3 rounded-md border p-4" aria-labelledby={titleKey}>
+      <h2 id={titleKey} className="text-lg font-semibold">
+        {t(titleKey)}
+      </h2>
+      <Status outcome={outcome} />
+      {tokens.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t(noneKey)}</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left">
+                <th className="py-1 pr-2 font-medium">{t("apiSettings.columns.name")}</th>
+                {withOwner && (
+                  <th className="py-1 pr-2 font-medium">{t("apiSettings.columns.owner")}</th>
+                )}
+                <th className="py-1 pr-2 font-medium">{t("apiSettings.columns.prefix")}</th>
+                <th className="py-1 pr-2 font-medium">{t("apiSettings.columns.scopes")}</th>
+                <th className="py-1 pr-2 font-medium">{t("apiSettings.columns.projects")}</th>
+                <th className="py-1 pr-2 font-medium">{t("apiSettings.columns.created")}</th>
+                <th className="py-1 pr-2 font-medium">{t("apiSettings.columns.expires")}</th>
+                <th className="py-1 pr-2 font-medium">{t("apiSettings.columns.status")}</th>
+                <th className="py-1 font-medium">
+                  <span className="sr-only">{t("apiSettings.columns.actions")}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {tokens.map((token) => {
+                const status = statusOf(token);
+                return (
+                  <tr key={token.id} className="border-t">
+                    <td className="py-1 pr-2">{token.name}</td>
+                    {withOwner && <td className="py-1 pr-2">{token.owner}</td>}
+                    <td className="py-1 pr-2 font-mono">
+                      {t("apiSettings.prefixShown", { prefix: token.prefix })}
+                    </td>
+                    <td className="py-1 pr-2">
+                      {token.scopes.map((scope) => t(`apiSettings.scopes.${scope}`)).join(", ")}
+                    </td>
+                    <td className="py-1 pr-2">
+                      {token.projectCount === null
+                        ? t("apiSettings.everyProject")
+                        : t.plural("apiSettings.projectCount", token.projectCount)}
+                    </td>
+                    <td className="py-1 pr-2">{date.format(new Date(token.createdAt))}</td>
+                    <td className="py-1 pr-2">{date.format(new Date(token.expiresAt))}</td>
+                    <td className="py-1 pr-2">{t(`apiSettings.statuses.${status}`)}</td>
+                    <td className="py-1 text-right">
+                      {status === "active" && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={pending || !hydrated}
+                          onClick={() => onRevoke(token)}
+                          aria-label={t("apiSettings.revokeLabel", { name: token.name })}
+                        >
+                          {t("apiSettings.revoke")}
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}

@@ -20,6 +20,8 @@ const SETTING = [
   "tests/db/reverse-questions.test.ts",
   "tests/db/arms-compare.test.ts",
   "tests/db/retrieval-bench.test.ts",
+  // R119: the API's switch, the same way.
+  "tests/db/api-tokens.test.ts",
 ];
 
 export default defineConfig({

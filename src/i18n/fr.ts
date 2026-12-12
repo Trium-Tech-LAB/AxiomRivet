@@ -609,6 +609,7 @@ export const fr: Messages = {
     accounts: "Comptes",
     referenceSettings: "Réglages des normes",
     searchSettings: "Réglages de la recherche",
+    apiSettings: "Jetons d’API",
     status: "État",
     appearance: "Apparence",
     notifications: "E-mails",
@@ -3162,6 +3163,90 @@ export const fr: Messages = {
     },
     recovery:
       "Si des réglages enregistrés cessent de fonctionner et que personne ne peut se connecter, l’exploitant du serveur revient au fichier du serveur avec : sudo axr mail-settings environment",
+  },
+  apiSettings: {
+    title: "Jetons d’API",
+    intro:
+      "Un jeton permet à un programme (par exemple du code écrit par un modèle extérieur) de lire, en votre nom, les projets que vous lisez, par l’API à l’adresse /api/v1. Tout ce que le programme lit part vers ce programme et vers son fournisseur de modèle. Un jeton dure 90 jours au plus : révoquez-le dès qu’il ne sert plus.",
+    switch: {
+      title: "Interrupteur",
+      intro:
+        "L’API est désactivée par défaut. Chaque changement est consigné avec votre nom dans la piste d’audit.",
+      enabled: "API activée",
+      operatorName: "Votre nom, pour la piste d’audit",
+      save: "Enregistrer",
+      saved: "Enregistré.",
+      noSigner:
+        "Ce serveur n’a pas de signataire configuré : chaque appel à l’API répondra « indisponible » tant qu’il n’y en a pas (voir docs/DEPLOY.md).",
+    },
+    off: "L’API est désactivée sur ce serveur : aucun jeton ne peut être créé. Les jetons que vous avez déjà sont listés ci-dessous.",
+    create: {
+      title: "Nouveau jeton",
+      name: "Nom",
+      analyse: "Analyser aussi",
+      analyseHelp:
+        "Permet au programme d’interroger l’assistant, d’évaluer une remarque et de lancer une vérification, avec le même code que les écrans. Il ne valide jamais rien.",
+      projects: "Projets",
+      allProjects: "Tous les projets que je lis",
+      onlyThese: "Seulement ces projets",
+      days: "Durée de validité en jours (1 à 90)",
+      code: "Code de votre application d’authentification",
+      submit: "Créer le jeton",
+    },
+    created: {
+      title: "Jeton créé",
+      once: "Copiez-le maintenant : il ne sera plus affiché.",
+      label: "Jeton",
+      copy: "Copier",
+      copied: "Copié.",
+      copyFailed: "La copie a échoué : sélectionnez le texte et copiez-le à la main.",
+    },
+    mine: {
+      title: "Mes jetons",
+      none: "Vous n’avez aucun jeton.",
+    },
+    all: {
+      title: "Tous les jetons de ce serveur",
+      none: "Aucun jeton sur ce serveur.",
+    },
+    columns: {
+      name: "Nom",
+      owner: "Titulaire",
+      prefix: "Début",
+      scopes: "Droits",
+      projects: "Projets",
+      created: "Créé le",
+      expires: "Expire le",
+      status: "État",
+      actions: "Actions",
+    },
+    prefixShown: "axr_{prefix}…",
+    scopes: { read: "Lecture", analyse: "Analyse" },
+    everyProject: "Tous les projets",
+    projectCount: { one: "{count} projet", other: "{count} projets" },
+    statuses: {
+      active: "Actif",
+      expired: "Expiré",
+      revoked: "Révoqué",
+      revokedByAdmin: "Révoqué par un administrateur",
+      ended: "Terminé : l'API a été coupée, ou une action a visé le compte, après sa création",
+    },
+    revoke: "Révoquer",
+    revokeLabel: "Révoquer le jeton {name}",
+    revokeConfirm: "Révoquer le jeton {name} ? Les programmes qui l’utilisent s’arrêtent aussitôt.",
+    revoked: "Jeton révoqué.",
+    errors: {
+      off: "L’API est désactivée sur ce serveur.",
+      signInAgain:
+        "Confirmez avec un nouveau code de votre application d’authentification, ou déconnectez-vous et reconnectez-vous, puis réessayez.",
+      project: "L’un des projets n’en est pas un que vous lisez.",
+      tooMany: "Vous avez trop de jetons actifs : révoquez-en un d’abord.",
+      alreadyRevoked: "Ce jeton est déjà révoqué.",
+      forbidden: "Cette action n’est pas permise pour votre compte.",
+      invalidCode:
+        "Le code n’est pas valide. Vérifiez votre application d’authentification et réessayez.",
+      pickProjects: "Choisissez au moins un projet, ou choisissez tous les projets.",
+    },
   },
   searchSettings: {
     title: "Recherche",

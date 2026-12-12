@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import { failureKind } from "@/lib/api/guard";
+import { ENDPOINTS, handleApi, pathProject } from "@/lib/api/router.server";
+import type { ApiSession } from "@/lib/api/signer";
+
+const P1 = "11111111-1111-4111-8111-111111111111";
+const P2 = "22222222-2222-4222-8222-222222222222";
+
+const session = (projectIds: string[] | null): ApiSession => ({
+  jwt: "eyJ.never-shown",
+  tokenId: "33333333-3333-4333-8333-333333333333",
+  userId: "44444444-4444-4444-8444-444444444444",
+  scopes: ["read"],
+  projectIds,
+  expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+  sessionExpiresAt: Date.now() + 60_000,
+});
+
+const call = async (path: string, projectIds: string[] | null, handle = async () => ({})) =>
+  handleApi(
+    new Request(`http://app/api/v1${path}`, { headers: { authorization: "Bearer x" } }),
+    { enabled: async () => true, signer: async () => session(projectIds), db: () => ({}) as never },
+    [
+      { method: "GET", path: "/projects/{anyName}/things", scope: "read", allow: NONE, handle },
+      { method: "GET", path: "/things/{id}", scope: "read", allow: NONE, handle },
+    ],
+  );
+const NONE = { tables: new Set<string>(), rpcs: new Set<string>() };
+
+describe("the API's router", () => {
+  it("keeps a token to its projects whatever an endpoint names its parameter", async () => {
+    expect((await call(`/projects/${P1}/things`, [P1])).status).toBe(200);
+    expect((await call(`/projects/${P2}/things`, [P1])).status).toBe(403);
+    expect((await call(`/projects/${P2}/things`, null)).status).toBe(200);
+  });
+
+  it("puts every project-scoped endpoint under /projects/{id}", () => {
+    for (const endpoint of ENDPOINTS) {
+      const parts = endpoint.path.split("/").filter(Boolean);
+      // A parameter naming a project anywhere else would escape the check of the token's list.
+      parts.forEach((part, i) => {
+        if (/^\{project/i.test(part))
+          expect({ path: endpoint.path, i }).toEqual({ path: endpoint.path, i: 1 });
+      });
+      if (parts[0] === "projects" && parts.length > 1)
+        expect(pathProject(endpoint.path)).toBe(parts[1]);
+    }
+  });
+
+  it("answers 404, not a database error, for an identifier that is not a UUID", async () => {
+    expect((await call(`/things/${"-".repeat(36)}`, null)).status).toBe(404);
+    expect((await call(`/things/${"ABCDEF01-2345-4678-8abc-def012345678"}`, null)).status).toBe(
+      404,
+    );
+    expect((await call(`/things/${P1}`, null)).status).toBe(200);
+  });
+
+  it("answers 401 when the token died during the call, 500 when the guard refused", async () => {
+    const failing = (message: string) => async () => {
+      throw { message, code: "" };
+    };
+    expect((await call(`/things/${P1}`, null, failing("ApiSessionEnded: gone"))).status).toBe(401);
+    expect((await call(`/things/${P1}`, null, failing("ApiRefused: refused GET x"))).status).toBe(
+      500,
+    );
+    expect(failureKind({ message: "TypeError: fetch failed" })).toBeNull();
+  });
+
+  it("never returns the session's JWT", async () => {
+    const r = await call(`/things/${P1}`, null, async () => ({ ok: true }));
+    expect(await r.text()).not.toContain("eyJ");
+  });
+});
