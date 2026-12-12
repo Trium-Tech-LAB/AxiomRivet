@@ -841,6 +841,8 @@ describe("the catalog (design test 2)", () => {
         // administrator; a person's own tokens (every token for that administrator); and the
         // liveness of an API session's token, which require_aal2 itself calls.
         "api_enabled",
+        // R120: whether an API session's token reaches a project (true outside the API).
+        "api_reaches",
         "api_session_live",
         "api_tokens",
         "create_api_token",

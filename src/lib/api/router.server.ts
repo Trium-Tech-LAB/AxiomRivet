@@ -1,4 +1,6 @@
 import { type Allowlist, failureKind } from "./guard";
+import { paging, parse } from "./query";
+import { READ_ENDPOINTS } from "./read.server";
 import { type Db, type Signer, sessionDb } from "./session.server";
 import type { ApiScope, ApiSession } from "./signer";
 
@@ -27,7 +29,7 @@ export type ApiCall = {
   query: URLSearchParams;
 };
 
-type Endpoint = {
+export type Endpoint = {
   method: "GET" | "POST";
   /** Path below `/api/v1`, `{name}` for a parameter. */
   path: string;
@@ -37,6 +39,7 @@ type Endpoint = {
 };
 
 const NONE: Allowlist = { tables: new Set(), rpcs: new Set() };
+const PROJECT_ONLY: Allowlist = { tables: new Set(["project"]), rpcs: new Set() };
 
 export const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), {
@@ -51,12 +54,6 @@ export const reachesProject = (session: ApiSession, projectId: string) =>
   session.projectIds === null || session.projectIds.includes(projectId);
 
 /** The size of a page: at most 100 items (R120). */
-export function page(query: URLSearchParams): { limit: number; offset: number } {
-  const limit = Math.min(100, Math.max(1, Number.parseInt(query.get("limit") ?? "100", 10) || 100));
-  const offset = Math.max(0, Number.parseInt(query.get("offset") ?? "0", 10) || 0);
-  return { limit, offset };
-}
-
 export const ENDPOINTS: Endpoint[] = [
   {
     method: "GET",
@@ -78,12 +75,17 @@ export const ENDPOINTS: Endpoint[] = [
     scope: "read",
     allow: { tables: new Set(["project"]), rpcs: new Set() },
     handle: async ({ session, db, query }) => {
-      const { limit, offset } = page(query);
-      let read = db.from("project").select("id, name, created_at").order("name").order("id");
+      const { limit, offset } = parse(paging.strict(), query);
+      let read = db
+        .from("project")
+        .select("id, name, created_at", { count: "exact" })
+        .order("name")
+        .order("id");
       if (session.projectIds !== null) read = read.in("id", session.projectIds);
-      const { data, error: failed } = await read.range(offset, offset + limit - 1);
+      const { data, count, error: failed } = await read.range(offset, offset + limit - 1);
       if (failed) throw failed;
-      return { items: data, limit, offset };
+      const total = count ?? data.length;
+      return { items: data, total, next_offset: offset + limit < total ? offset + limit : null };
     },
   },
   {
@@ -102,6 +104,7 @@ export const ENDPOINTS: Endpoint[] = [
       return { project: data };
     },
   },
+  ...READ_ENDPOINTS,
 ];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -171,6 +174,18 @@ export async function handleApi(
   if (project !== null && !reachesProject(session, project)) return error(403, "forbidden");
   const db = (deps.db ?? sessionDb)(session, token, sign, endpoint.allow);
   try {
+    // A project the person does not read answers as one that does not exist, on every endpoint
+    // under it, before its code runs.
+    if (project !== null) {
+      const probe = (deps.db ?? sessionDb)(session, token, sign, PROJECT_ONLY);
+      const { data, error: failed } = await probe
+        .from("project")
+        .select("id")
+        .eq("id", project)
+        .maybeSingle();
+      if (failed) throw failed;
+      if (!data) return error(404, "not_found");
+    }
     return json(200, await endpoint.handle({ session, db, params, query: url.searchParams }));
   } catch (failure) {
     // A database refusal (a token revoked within its minute, a policy) reads as forbidden; nothing
@@ -183,6 +198,8 @@ export async function handleApi(
     const code = (failure as { code?: string }).code;
     // A project the person does not read answers as one that does not exist.
     if (code === "not_found") return error(404, "not_found");
+    // A query the endpoint's schema refuses: the parameters are named, never their values.
+    if (code === "bad_request") return error(400, "bad_request");
     if (code === "42501" || code === "PGRST301" || code === "PGRST303")
       return error(403, "forbidden");
     return error(500, "internal");
