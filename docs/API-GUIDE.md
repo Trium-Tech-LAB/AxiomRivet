@@ -44,6 +44,8 @@ You are working with a person's AxiomRivet deployment through its HTTP API, as t
 - Anything labelled "not validated, indicative result" stays indicative: say so.
 - Nothing you do through the API is a decision. A person decides on AxiomRivet's screens.
 - Lists come in pages of at most 100 items: follow next_offset until it is null.
+- On status 429 rate_limited, wait the Retry-After seconds before the next call. On
+  daily_cap_reached or model_cap_reached, stop analysing and tell the person.
 - Keep the token out of your output, your logs and any text you send elsewhere.
 ```
 
@@ -99,6 +101,8 @@ Every error is `{ "error": code }` and never echoes the request or any data.
 | 403 | `forbidden` | The token lacks the scope or the project, or the person may not do this. |
 | 404 | `not_found` | No such path, project or item for this person. The whole API answers 404 while it is off. |
 | 413 / 415 | `too_large` / `unsupported_media_type` | A body over 16 KB, or not JSON. |
+| 429 | `rate_limited` | The token made too many calls this minute. Wait `Retry-After` seconds (at most 60). |
+| 429 | `daily_cap_reached` | The person's analyses of the day are used up (every token of theirs counts). `Retry-After` gives the seconds until midnight UTC. |
 | 429 | `model_cap_reached` | The deployment's model cap is reached. |
 | 503 | `unavailable` / `no_model` | The API cannot be reached now, or no model is configured. |
 
@@ -152,6 +156,25 @@ of an `OpenApiConnector` of `@cloudflare/codemode`. It holds `spec()`, built fro
 document, and `request()`, which adds the token on the host so that model-written code never sees
 it. The class around it is shown in a comment in that file. It is the caller's own Worker:
 AxiomRivet itself is never deployed on Cloudflare.
+
+## Limits and the call log
+
+Each call is written to a log that holds no content: the token, the person, the operation's name,
+the project id of its path, when it started, its status, the number of items it answered, the
+number of model calls it made, the size of the answer and its duration. Never a search's words, a
+question, a passage or an answer. The person reads their own calls on the account screen, and a
+server administrator reads every call there.
+
+The administrator sets two limits on the same screen:
+
+- **Calls per minute, per token** (120 by default): every call counts, read or analysis. Past it
+  the API answers 429 `rate_limited` with `Retry-After`.
+- **Analyses per day, per person** (100 by default): the calls of the `analyse` scope, plus the
+  searches that made a model call (the reformulation), over every token of the person, counted
+  from midnight UTC. Past it an analysis answers 429 `daily_cap_reached`; a search still answers,
+  without its reformulations (`search.variants.outcome` is `failed`).
+
+The deployment's monthly model cap, shared with the screens, applies on top of both.
 
 ## What the API keeps out
 

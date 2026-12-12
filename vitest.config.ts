@@ -24,6 +24,8 @@ const SETTING = [
   "tests/db/api-examples.test.ts",
   "tests/db/api-read.test.ts",
   "tests/db/api-analyse.test.ts",
+  // R123: the API's limits, one row for the whole database too.
+  "tests/db/api-calls.test.ts",
 ];
 
 export default defineConfig({

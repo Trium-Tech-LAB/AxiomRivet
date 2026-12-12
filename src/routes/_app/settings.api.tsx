@@ -7,11 +7,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useDateFormat, useT } from "@/i18n";
 import {
+  type ApiCallRow,
   type ApiTokenRow,
   createApiToken,
   getApiSettings,
   revokeApiToken,
   setApiEnabled,
+  setApiLimits,
 } from "@/lib/api/tokens";
 
 export const Route = createFileRoute("/_app/settings/api")({
@@ -27,6 +29,7 @@ type ErrorCode =
   | "project"
   | "tooMany"
   | "alreadyRevoked"
+  | "limits"
   | "forbidden"
   | "invalidCode";
 
@@ -41,6 +44,7 @@ function ApiSettingsPage() {
         <p className="text-sm text-muted-foreground">{t("apiSettings.intro")}</p>
       </div>
       {loaded.admin && <SwitchForm loaded={loaded} />}
+      {loaded.admin && <LimitsForm loaded={loaded} />}
       {loaded.enabled ? (
         <NewToken loaded={loaded} />
       ) : (
@@ -59,6 +63,22 @@ function ApiSettingsPage() {
           titleKey="apiSettings.all.title"
           noneKey="apiSettings.all.none"
           tokens={loaded.all}
+          withOwner
+        />
+      )}
+      <CallTable
+        titleKey="apiSettings.calls.mine.title"
+        noneKey="apiSettings.calls.mine.none"
+        calls={loaded.calls}
+        projects={loaded.projects}
+        withOwner={false}
+      />
+      {loaded.admin && loaded.allCalls && (
+        <CallTable
+          titleKey="apiSettings.calls.all.title"
+          noneKey="apiSettings.calls.all.none"
+          calls={loaded.allCalls}
+          projects={loaded.projects}
           withOwner
         />
       )}
@@ -416,6 +436,195 @@ function TokenTable({
                   </tr>
                 );
               })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** R123: the API's two limits, set by a deployment administrator. */
+function LimitsForm({ loaded }: { loaded: Loaded }) {
+  const t = useT();
+  const router = useRouter();
+  const hydrated = useHydrated();
+  const save = useServerFn(setApiLimits);
+  const [pending, setPending] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome>(null);
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setPending(true);
+    setOutcome(null);
+    try {
+      const result = await save({
+        data: {
+          callsPerMinute: Number(form.get("callsPerMinute")),
+          analysesPerDay: Number(form.get("analysesPerDay")),
+          operatorName: String(form.get("operatorName") ?? "").trim(),
+        },
+      });
+      setOutcome(
+        result.ok
+          ? { ok: true, text: t("apiSettings.limits.saved") }
+          : { ok: false, text: t(`apiSettings.errors.${result.error as ErrorCode}`) },
+      );
+      if (result.ok) await router.invalidate();
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <form
+      className="flex flex-col gap-4 rounded-md border p-4"
+      aria-labelledby="api-limits-title"
+      onSubmit={onSubmit}
+    >
+      <h2 id="api-limits-title" className="text-lg font-semibold">
+        {t("apiSettings.limits.title")}
+      </h2>
+      <p className="text-sm text-muted-foreground">{t("apiSettings.limits.intro")}</p>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="api-per-minute">{t("apiSettings.limits.perMinute")}</Label>
+        <Input
+          id="api-per-minute"
+          name="callsPerMinute"
+          type="number"
+          min={1}
+          max={10_000}
+          step={1}
+          defaultValue={loaded.limits.callsPerMinute}
+          required
+          className="w-32"
+        />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="api-per-day">{t("apiSettings.limits.perDay")}</Label>
+        <Input
+          id="api-per-day"
+          name="analysesPerDay"
+          type="number"
+          min={0}
+          max={100_000}
+          step={1}
+          defaultValue={loaded.limits.analysesPerDay}
+          required
+          className="w-32"
+        />
+        <p className="text-sm text-muted-foreground">{t("apiSettings.limits.perDayHelp")}</p>
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="api-limits-operator">{t("apiSettings.switch.operatorName")}</Label>
+        <Input id="api-limits-operator" name="operatorName" required maxLength={200} />
+      </div>
+      <Status outcome={outcome} />
+      <div>
+        <Button type="submit" disabled={pending || !hydrated}>
+          {t("apiSettings.limits.save")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * R123: the latest calls of the log: counts and times, never what was asked or answered. A
+ * project is named only when the reader reads it; otherwise its id's first characters stand.
+ */
+function CallTable({
+  titleKey,
+  noneKey,
+  calls,
+  projects,
+  withOwner,
+}: {
+  titleKey: "apiSettings.calls.mine.title" | "apiSettings.calls.all.title";
+  noneKey: "apiSettings.calls.mine.none" | "apiSettings.calls.all.none";
+  calls: ApiCallRow[];
+  projects: { id: string; name: string }[];
+  withOwner: boolean;
+}) {
+  const t = useT();
+  const date = useDateFormat({ dateStyle: "short", timeStyle: "medium" });
+  const names = new Map(projects.map((p) => [p.id, p.name]));
+  const outcomeOf = (call: ApiCallRow) => {
+    if (call.refused) return t(`apiSettings.calls.refused.${call.refused}`);
+    if (call.status === null) return t("apiSettings.calls.noEnd");
+    return String(call.status);
+  };
+
+  return (
+    <section className="flex flex-col gap-3 rounded-md border p-4" aria-labelledby={titleKey}>
+      <h2 id={titleKey} className="text-lg font-semibold">
+        {t(titleKey)}
+      </h2>
+      <p className="text-sm text-muted-foreground">{t("apiSettings.calls.intro")}</p>
+      {calls.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t(noneKey)}</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left">
+                <th className="py-1 pr-2 font-medium">{t("apiSettings.calls.columns.when")}</th>
+                {withOwner && (
+                  <th className="py-1 pr-2 font-medium">{t("apiSettings.columns.owner")}</th>
+                )}
+                <th className="py-1 pr-2 font-medium">{t("apiSettings.calls.columns.token")}</th>
+                <th className="py-1 pr-2 font-medium">
+                  {t("apiSettings.calls.columns.operation")}
+                </th>
+                <th className="py-1 pr-2 font-medium">{t("apiSettings.calls.columns.project")}</th>
+                <th className="py-1 pr-2 font-medium">{t("apiSettings.calls.columns.outcome")}</th>
+                <th className="py-1 pr-2 text-right font-medium">
+                  {t("apiSettings.calls.columns.items")}
+                </th>
+                <th className="py-1 pr-2 text-right font-medium">
+                  {t("apiSettings.calls.columns.modelCalls")}
+                </th>
+                <th className="py-1 text-right font-medium">
+                  {t("apiSettings.calls.columns.duration")}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {calls.map((call) => (
+                <tr key={call.seq} className="border-t">
+                  <td className="py-1 pr-2 whitespace-nowrap">
+                    {date.format(new Date(call.startedAt))}
+                  </td>
+                  {withOwner && <td className="py-1 pr-2">{call.owner}</td>}
+                  <td className="py-1 pr-2">
+                    {call.tokenName}{" "}
+                    <span className="font-mono text-muted-foreground">
+                      {t("apiSettings.prefixShown", { prefix: call.tokenPrefix })}
+                    </span>
+                  </td>
+                  <td className="py-1 pr-2 font-mono">{call.operation}</td>
+                  <td className="py-1 pr-2">
+                    {call.projectId === null
+                      ? ""
+                      : (names.get(call.projectId) ?? (
+                          <span className="font-mono">
+                            {t("apiSettings.calls.projectId", {
+                              id: call.projectId.slice(0, 8),
+                            })}
+                          </span>
+                        ))}
+                  </td>
+                  <td className="py-1 pr-2">{outcomeOf(call)}</td>
+                  <td className="py-1 pr-2 text-right">{call.items ?? ""}</td>
+                  <td className="py-1 pr-2 text-right">{call.modelCalls ?? ""}</td>
+                  <td className="py-1 text-right">
+                    {call.durationMs === null
+                      ? ""
+                      : t("apiSettings.calls.durationMs", { ms: call.durationMs })}
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
