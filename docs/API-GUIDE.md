@@ -234,7 +234,9 @@ Uploads (scope `upload`, R129) have limits of their own, on the same screen whil
 
 The calls of uploads do not count in the calls per minute, so that a folder of many small files
 does not crawl; they stay in the log, which holds no file name or path. Their classification's
-model calls count in the person's analyses of the day.
+model calls count in the person's analyses of the day. A push of files whose names and first pages say
+nothing calls the model once per such file: at the default limit, the model stops after 100 of
+them for the day, and the rest stay staged without a proposal (M-upload, `docs/MEASUREMENT-v3.md`).
 
 ## What the API keeps out
 

@@ -185,6 +185,37 @@ describe("the push client", () => {
   }, 120_000);
 });
 
+describe("a part the server never got", () => {
+  it("leaves its file listed and the others staged, and the next run sends it", async () => {
+    const { db } = await newUser();
+    const { projectId } = await newProject(db);
+    const token = await createToken(db, { scopes: ["read", "upload"], projects: [projectId] });
+    const dir = join(folder, "lost");
+    await mkdir(dir);
+    await writeFile(join(dir, "Notice lost.pdf"), await pdf(["Notice fabriquee, part perdue."]));
+    await writeFile(join(dir, "Plan kept.pdf"), await pdf(["Plan fabrique, bien recu."]));
+    const options = { server: "http://app", projectId, root: dir, token, yes: true };
+    const quiet = { log: () => {}, sleep: async () => {} };
+    // The part of the first file (ordinal 0) is answered as received, and never reaches the server.
+    const { send } = server();
+    const losing = (async (url: string | URL | Request, init?: RequestInit) => {
+      const request = new Request(url, init);
+      if (request.method === "PUT" && /\/files\/0\/parts\//.test(request.url))
+        return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
+      return send(request);
+    }) as typeof fetch;
+    const first = await push(options, { ...quiet, fetch: losing });
+    expect(first?.report).toMatchObject({ declaredFiles: 2, staged: 1, complete: false });
+    expect(first?.report.gaps.map((g) => [g.path, g.reason])).toEqual([
+      ["Notice lost.pdf", "notReceived"],
+    ]);
+    const second = server();
+    const done = await push(options, { ...quiet, fetch: second.send });
+    expect(second.seen.parts).toBe(1);
+    expect(done?.report).toMatchObject({ staged: 2, complete: true, gaps: [] });
+  }, 60_000);
+});
+
 describe("an agent writing a manifest, then running the client", () => {
   it("stages the demonstration project's new files for the person to confirm", async () => {
     const loaded = await loadDemo(`push-demo-${randomUUID()}@example.test`, serviceClient());

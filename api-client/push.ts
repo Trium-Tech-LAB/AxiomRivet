@@ -237,10 +237,17 @@ export function apiTransport(
         await client.putUploadPart({ projectId, batchId, ordinal, part, body: bytes });
       }),
     close: (batchId, ordinal) =>
-      again(
-        async () =>
-          (await client.closeUploadFile({ projectId, batchId, ordinal, body: {} })).refusal,
-      ),
+      again(async () => {
+        try {
+          return (await client.closeUploadFile({ projectId, batchId, ordinal, body: {} })).refusal;
+        } catch (error) {
+          // A part the server lacks: the file stays open, listed in the report's gaps, and the
+          // next run sends the part again. The other files go on, as on the import screen.
+          if (error instanceof ApiError && error.status === 409 && error.code === "parts_missing")
+            return "parts_missing" as const;
+          throw error;
+        }
+      }),
     advance: (batchId) =>
       again(async () =>
         reportIn((await client.advanceUpload({ projectId, batchId, body: {} })) as ApiReport),
