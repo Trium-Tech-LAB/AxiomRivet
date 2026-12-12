@@ -120,7 +120,8 @@ describe("search on 50,000 fragments", () => {
     // DO reads the CCTP only: 500 matching articles plus the first fragment, capped at 100.
     expect(figures.office?.hits).toBe(100);
     for (const { ms } of Object.values(figures)) expect(ms).toBeLessThan(BOUND_MS);
-  });
+    // BOUND_MS is what is measured; a slow runner may take up to 4 runs x 3 accounts of it.
+  }, 12 * BOUND_MS + 30_000);
 
   it("counts what each account reads of the project's fragments", async () => {
     const count = async (who: string) => {
