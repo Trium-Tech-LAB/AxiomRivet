@@ -19,20 +19,38 @@ export const getIntake = createServerFn({ method: "GET" })
     const since = new Date(Date.now() - INTAKE_TTL_HOURS * 3600_000).toISOString();
     const latest = await supabase
       .from("intake_file")
-      .select("batch_id")
+      .select("batch_id, created_at")
       .eq("project_id", data.projectId)
       .gte("created_at", since)
       .order("seq", { ascending: false })
       .limit(1)
       .maybeSingle();
     if (latest.error) throw new Error(latest.error.message);
-    if (!latest.data || latest.data.batch_id === openDrop?.report.batchId)
+    // R127: the caller's own latest batch sent through the API, which may have no staged row yet
+    // (still arriving, or every file refused): its counts and gaps still show.
+    const own = await supabase
+      .from("upload_batch")
+      .select("id, created_at")
+      .eq("project_id", data.projectId)
+      .eq("created_by", user.id)
+      .eq("kind", "batch")
+      .gte("created_at", since)
+      .order("seq", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (own.error) throw new Error(own.error.message);
+    const newer =
+      own.data !== null &&
+      own.data.id !== latest.data?.batch_id &&
+      (!latest.data || own.data.created_at > latest.data.created_at);
+    const batchId = newer ? (own.data?.id ?? null) : (latest.data?.batch_id ?? null);
+    if (!batchId || batchId === openDrop?.report.batchId)
       return { batch: null, openDrop, upload: null };
     // R126-R127: a batch sent in parts, by the screen or by a program through the API, shows its
     // counts and every gap beside its rows (invariant 5), to whoever confirms it; files still
     // arriving show as such, and the rows already staged may be confirmed meanwhile.
     const summary = await supabase
-      .rpc("upload_batch_summary", { p_batch_id: latest.data.batch_id })
+      .rpc("upload_batch_summary", { p_batch_id: batchId })
       .maybeSingle();
     if (summary.error) throw new Error(summary.error.message);
     const upload = summary.data
@@ -46,6 +64,8 @@ export const getIntake = createServerFn({ method: "GET" })
           gaps: summary.data.gaps as BatchReport["gaps"],
         }
       : null;
+    // A batch with no staged row yet: its counts and gaps alone.
+    if (newer || !latest.data) return { batch: null, openDrop, upload };
     // PostgREST answers at most 1000 rows per request: a batch of 3,000 files is read in pages.
     const list: IntakeRow[] = [];
     for (let from = 0; ; from += 1000) {

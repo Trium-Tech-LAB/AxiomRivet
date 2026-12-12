@@ -12,7 +12,9 @@ import { type MessageKey, useT } from "@/i18n";
 import { type PieceKind as Kind, PIECE_KINDS } from "@/lib/contract/kinds";
 import { planIntake, type RowState } from "@/lib/intake/classify";
 import { confirmIntakeFn, type getIntake } from "@/lib/intake/intake";
-import type { BatchReport } from "@/lib/upload/limits";
+import { isJunk } from "@/lib/intake/junk";
+import { type BatchReport, DROP_LIMITS } from "@/lib/upload/limits";
+import { cleanPath } from "@/lib/upload/paths";
 import { type Progress, sendBatch, sha256Hex, type Transport } from "@/lib/upload/sender";
 import { advanceUploadFn, closeFileFn, openDropFn, putPartFn } from "@/lib/upload/upload";
 import { COLUMNS } from "./SpecificationPanel";
@@ -60,6 +62,28 @@ function workbookDefaults(row: Row, sheetName?: string) {
 }
 
 /** Rows to plan: a piece already in the project counts as a duplicate, never imported again. */
+/** Each row's proposal as a draft, kept when it is confirmable as proposed. */
+function draftsFor(rows: Row[]) {
+  const initial = new Map<string, Draft>(
+    rows.map((r) => [
+      r.id,
+      {
+        keep: false,
+        kind: (r.kind ?? "") as Kind | "",
+        kindLabel: r.kindLabel ?? "",
+        workPackageIds: r.workPackageIds,
+        ...workbookDefaults(r),
+      },
+    ]),
+  );
+  const states = plan(rows, initial);
+  for (const r of rows) {
+    const draft = initial.get(r.id) as Draft;
+    draft.keep = confirmable(r, draft, states.get(r.id));
+  }
+  return initial;
+}
+
 function plan(rows: Row[], drafts: Map<string, Draft>) {
   return planIntake(
     rows.map((r) => ({
@@ -174,6 +198,17 @@ export function IntakePanel({
 
   const drop = async (files: File[]) => {
     if (files.length === 0) return;
+    // R8's limits from the files' sizes, before a byte is read: a drop above them is refused at
+    // once instead of being hashed whole in the browser.
+    const kept = files.filter((f) => !isJunk(cleanPath(f.webkitRelativePath || f.name)));
+    if (
+      kept.length > DROP_LIMITS.maxFiles ||
+      kept.reduce((n, f) => n + f.size, 0) > DROP_LIMITS.maxTotalBytes
+    ) {
+      setReport(null);
+      setError("import.errors.dropTooLarge");
+      return;
+    }
     await run(async () => {
       const sources = [];
       for (const [i, file] of files.entries()) {
@@ -338,26 +373,12 @@ function Confirmation({
   const confirm = useServerFn(confirmIntakeFn);
   // Files confirmed from this drop are in the contract documents below; the rest stays listed.
   const rows = intake.rows.filter((r) => r.imported !== "confirmed");
-  const [drafts, setDrafts] = useState(() => {
-    const initial = new Map<string, Draft>(
-      rows.map((r) => [
-        r.id,
-        {
-          keep: false,
-          kind: (r.kind ?? "") as Kind | "",
-          kindLabel: r.kindLabel ?? "",
-          workPackageIds: r.workPackageIds,
-          ...workbookDefaults(r),
-        },
-      ]),
-    );
-    const states = plan(rows, initial);
-    for (const r of rows) {
-      const draft = initial.get(r.id) as Draft;
-      draft.keep = confirmable(r, draft, states.get(r.id));
-    }
-    return initial;
-  });
+  const [stored, setDrafts] = useState(() => draftsFor(rows));
+  // R127: a batch sent by a program stages more rows while this table is shown; each new row
+  // gets its proposal as a draft, the person's edits of the others kept.
+  const missing = rows.filter((r) => !stored.has(r.id));
+  const drafts = missing.length > 0 ? new Map([...stored, ...draftsFor(missing)]) : stored;
+  if (missing.length > 0) setDrafts(drafts);
   const [effectiveOn, setEffectiveOn] = useState("");
   const [outcomes, setOutcomes] = useState<Outcomes | null>(null);
   const [pending, setPending] = useState(false);
