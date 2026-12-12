@@ -507,8 +507,21 @@ describe("an API session reads as its person's screens, never the tender file", 
     expect(listed.error?.message ?? "").toMatch(/refused/);
   });
 
-  it("every read function an endpoint lists is stable", () => {
-    const listed = [...new Set(ENDPOINTS.flatMap((e) => [...e.allow.rpcs]))];
+  it("every function an endpoint lists is stable, but the one write of R121", () => {
+    // The writes the database lets an API session make (migration 20270211100800): the guard's
+    // lists name the same ones, and nothing more.
+    const writes = ["record_assessment"];
+    const listed = [...new Set(ENDPOINTS.flatMap((e) => [...e.allow.rpcs]))].filter(
+      (fn) => !writes.includes(fn),
+    );
+    expect([...new Set(ENDPOINTS.flatMap((e) => [...(e.allow.inserts ?? [])]))]).toEqual([
+      "assistant_exchange",
+    ]);
+    expect(
+      ENDPOINTS.filter((e) => [...e.allow.rpcs].some((fn) => writes.includes(fn))).map(
+        (e) => e.path,
+      ),
+    ).toEqual(["/projects/{projectId}/remarks/{remarkId}/assessment"]);
     for (const fn of listed)
       expect({
         fn,

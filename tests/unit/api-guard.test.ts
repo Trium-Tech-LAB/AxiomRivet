@@ -77,6 +77,38 @@ describe("the guard", () => {
   });
 });
 
+describe("the guard's inserts (R121)", () => {
+  const writes = guardedFetch(
+    BASE,
+    {
+      tables: new Set(["assistant_exchange"]),
+      rpcs: new Set(),
+      inserts: new Set(["assistant_exchange"]),
+    },
+    fetchOk,
+  );
+  it("lets through a plain insert into a listed table", async () => {
+    await writes(`${BASE}/rest/v1/assistant_exchange?select=id`, { method: "POST", body: "{}" });
+  });
+  it.each([
+    ["an upsert by parameter", `${BASE}/rest/v1/assistant_exchange?on_conflict=id`, {}],
+    [
+      "an upsert by header",
+      `${BASE}/rest/v1/assistant_exchange`,
+      { prefer: "resolution=merge-duplicates" },
+    ],
+    ["an insert into another table", `${BASE}/rest/v1/assessment`, {}],
+  ])("refuses %s", (_what, url, headers) => {
+    expect(() => writes(url, { method: "POST", headers })).toThrow(ApiRefused);
+  });
+  it("refuses an update or a delete of a listed table", () => {
+    for (const method of ["PATCH", "PUT", "DELETE"])
+      expect(() => writes(`${BASE}/rest/v1/assistant_exchange?id=eq.x`, { method })).toThrow(
+        ApiRefused,
+      );
+  });
+});
+
 describe("the signer", () => {
   const token = {
     tokenId: "00000000-0000-4000-8000-000000000001",

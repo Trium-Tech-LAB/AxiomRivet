@@ -245,6 +245,8 @@ describe("deny by default", () => {
       // R120: whether an API session's token reaches a project, a boolean every policy of a
       // project's table asks beside the second factor's own policy.
       "api_reaches",
+      // R121: whether an API session's token holds the scope `analyse`, which require_aal2 calls.
+      "api_session_analyses",
     ];
     const guards = [
       "require_aal2",

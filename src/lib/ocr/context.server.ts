@@ -25,6 +25,7 @@ export type DrawingContext = {
 export async function drawingContext(
   supabase: Client,
   comment: { id: string; project_id: string; anchor: unknown; document_id: string },
+  options: { storedOnly?: boolean } = {},
 ): Promise<DrawingContext | null> {
   const anchor = (comment.anchor ?? {}) as { kind?: unknown; page?: unknown; rect?: unknown };
   if (anchor.kind !== "pdf" || typeof anchor.page !== "number" || !Array.isArray(anchor.rect))
@@ -43,6 +44,9 @@ export async function drawingContext(
       zone: stored.data.zone as number[],
       origin: stored.data.origin,
     };
+  // The API (R121) reads no file and stores no reading: a remark never read on a screen is
+  // assessed without its drawing's words.
+  if (options.storedOnly) return null;
 
   const document = await supabase
     .from("document")

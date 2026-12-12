@@ -9,8 +9,16 @@
 export type Allowlist = {
   /** Tables and views read with GET or HEAD. */
   tables: ReadonlySet<string>;
-  /** Functions called with POST; each must be stable or immutable (tests/db/api-tokens.test.ts). */
+  /**
+   * Functions called with POST. A read endpoint's are stable or immutable (tests/db/api-read.test.ts);
+   * an analysis endpoint (R121) may name the one function it writes through.
+   */
   rpcs: ReadonlySet<string>;
+  /**
+   * Tables an analysis endpoint inserts a row into (R121), never updated or upserted. The database
+   * refuses any other write of an API session (migration 20270211100800).
+   */
+  inserts?: ReadonlySet<string>;
 };
 
 export class ApiRefused extends Error {
@@ -92,9 +100,20 @@ export function guardedFetch(restBase: string, allow: Allowlist, base: typeof fe
       if (!allow.tables.has(relation)) throw new ApiRefused(`refused an embedded ${relation}`);
     const rpc = rest.match(/^rpc\/([a-z0-9_]+)$/)?.[1];
     const table = rest.match(/^([a-z0-9_]+)$/)?.[1];
+    const prefer = new Headers(
+      init?.headers ?? (typeof input === "object" && "headers" in input ? input.headers : {}),
+    ).get("prefer");
+    const inserts =
+      table !== undefined &&
+      method === "POST" &&
+      (allow.inserts?.has(table) ?? false) &&
+      // A plain insert: never an upsert, which would update a row.
+      !url.searchParams.has("on_conflict") &&
+      !/resolution=/i.test(prefer ?? "");
     const allowed =
       (rpc !== undefined && method === "POST" && allow.rpcs.has(rpc)) ||
-      (table !== undefined && (method === "GET" || method === "HEAD") && allow.tables.has(table));
+      (table !== undefined && (method === "GET" || method === "HEAD") && allow.tables.has(table)) ||
+      inserts;
     if (!allowed) throw new ApiRefused(`refused ${method} ${rest}`);
     return base(input, init);
   }) as typeof fetch;
