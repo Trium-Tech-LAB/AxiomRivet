@@ -159,6 +159,19 @@ describe("the glossary arm (R115)", () => {
     ).toBe("la CTA centrale de traitement d'air");
   });
 
+  it("leaves a term inside an equipment tag unexpanded, and keeps a hyphenated word", async () => {
+    // R118: "CTA-01" names one unit; expanding it ranked every air handling unit first.
+    const read = async (text: string) =>
+      must(await owner.db.rpc("search_query_text", { p_text: text, p_arms: ["glossary"] }));
+    expect(await read("Quand la CTA-01 fonctionne-t-elle ?")).toBe(
+      "Quand la CTA-01 fonctionne-t-elle ?",
+    );
+    expect(await read("la VMC-R1 et la CTA")).toBe(
+      "la VMC-R1 et la CTA centrale de traitement d'air",
+    );
+    expect(await read("le clapet coupe-feu")).toBe("le clapet coupe-feu CCF");
+  });
+
   it("never reads another project's passage through an equivalent", async () => {
     const stranger = await newUser();
     const theirs = must(
