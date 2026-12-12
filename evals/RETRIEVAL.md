@@ -360,3 +360,41 @@ Section "M-retrieval (R118)":
 - The answer quality of a real deployment.
 - A gap set written by a model overstates the model arms against a practitioner's wording; its
   gap figures are labelled indicative.
+
+## 10. Rule 4 for the next measurement
+
+The maintainer chose (2026-12-12), after the first complete run, to revise rule 4 of section 3.1
+for a **next** measurement, not for this one. The 1.11 decision stands as `docs/MEASUREMENT-v3.md`
+writes it: no arm is on by default. Nothing below may be applied to the figures already written.
+
+**What the first run showed.** `none` sat exactly on the F2 floor (39/41). Glossary,
+reformulation and the two together each gave 38/41 and fell on rule 4 by one question, while
+rule 3 (net loss of 2) held for all three and the A/A' line showed one flip each way between two
+identical blocks of `none`. A rule decided by one question when the measured noise is one
+question measures the noise. The floor also compared an arm's majority of 5 with a reference of
+3 repeats.
+
+**Rule 4, revised.** Live, an arm falls when, in the same run:
+
+- its F1 is below 51/63 or its F2 below 39/41 by **2 or more** questions; or
+- it is below one of those floors by **1** question, `none` is at or above it, and the question
+  it loses is not one that changed outcome between blocks A and A' on that measure.
+
+Rules 1 to 3 and the inconclusive rule are unchanged. A lost question is still listed by id.
+
+**What the next run must also do.**
+
+- Run `none`'s live reference with **5 repeats**, the arms' count, so that both sides of the floor
+  are majorities of 5.
+- Use a **new vocabulary-gap set** (`evals/retrieval/set-v2.ts`), written by a model of another
+  family in isolation, as the first set was, and frozen with its digest **before** any generation.
+  The first set's figures are known and stay descriptive.
+- The R43 bench cannot be renewed (it is the regression bench and its pinned figures are the
+  floors). Its first-run figures are known, so the next run states it: the revised rule 4 was
+  written after seeing them, which is why it only tolerates one question equal to the measured
+  noise, and never lowers the floors.
+- Add this section's digest to `evals/retrieval/FROZEN.sha256` with the new set, so the rule
+  cannot change between the freeze and the run.
+- Code: `evals/lib/retrieval/live.ts` (rule 4 and the reference's repeats) and its tests in
+  `tests/unit/retrieval-live.test.ts`, changed in the step that runs the next measurement, not
+  before.
