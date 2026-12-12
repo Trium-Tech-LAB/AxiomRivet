@@ -3117,7 +3117,8 @@ changes no state. Written in `docs/MEASUREMENT-v3.md`.
 **Status.** Written on 2026-12-12 from a design study the maintainer reviewed in the project
 thread. The maintainer chose on 2026-12-12 to add bulk upload to the plan, "the screen first,
 then the API" (steps R125 to R130), among three options (the screen then the API; the screen
-only; nothing for now). Nothing of it is built when this section is written. Build it after
+only; nothing for now), then learning to classify better and its anonymised report (steps R131
+to R136, subsection "Learning to classify better"). Nothing of it is built when this section is written. Build it after
 version 1.11, in order; R125 serves the screen whatever happens to the rest.
 
 **Purpose.** A whole contract folder is often thousands of files and several gigabytes. The
@@ -3165,7 +3166,7 @@ limits of R8 (files, total bytes, 50 MB per file) are unchanged and checked agai
 declaration before any byte is accepted. Progress and every refused file are shown, from the
 catalogs.
 
-**Done when**: a fabricated drop of about 300 MB in some forty files is staged through a proxy
+**Done when**: a fabricated drop of about 200 MB in some thirty files is staged through a proxy
 that refuses bodies above 64 MB (E2E); a drop interrupted halfway resumes and sends only the
 missing parts (test); the counts of R8's confirmation screen are unchanged (test).
 
@@ -3251,6 +3252,109 @@ fabricated piece that changes no state. Written in `docs/MEASUREMENT-v3.md`.
 
 **Done when**: those figures are written from a run.
 
+### Learning to classify better (maintainer, 2026-12-12)
+
+The maintainer added on 2026-12-12 that the tool should learn to classify better from what its
+people confirm, and that what one server learns should help every deployment, through an
+anonymised report like the bug reports. Steps R131 to R136 do it without retraining any model:
+the server keeps the examples people confirmed, proposes naming patterns a person validates,
+and measures whether it improves. Both a proposal (`intake_file.kind` with its origin, rule or
+model) and the kind confirmed (`document.piece_kind`, with the free label of `other`) are
+already stored.
+
+- **No fine-tuning.** No document is sent to train a model; nothing a model learns is kept
+  outside the deployment's database.
+- **No learning between deployments except through a release.** A server learns from its own
+  confirmations. What reaches the project is an administrator-reviewed report of counts and
+  public words (R136); a pattern enters every deployment only as a built-in rule merged through
+  an ordinary pull request, tested on fabricated data, and shipped in a release.
+- **A learned pattern classifies pieces only.** It is never a check rule, never runs in the rule
+  engine or Lean, and applies only once a person validated it.
+
+| R | Step | Depends on | Model call | Human gate |
+|---|---|---|---|---|
+| R131 | Agreement between proposals and confirmations, measured | R8 | no | no |
+| R132 | Confirmed examples in the classification prompt | R131 | as R8 | no |
+| R133 | Naming patterns proposed from corrections, validated by an administrator | R131 | no | no |
+| R134 | Labels of `other` grouped, unclassified files proposed again | R132, R133 | as R8 | no |
+| R135 | Measurement M-classification | R131 to R134 | as R8 | the maintainer's real-data run |
+| R136 | Anonymised report of what a server learned | R131, R133, site bug reports | no | no |
+
+### R131 — Agreement between proposals and confirmations (new)
+
+Per deployment, by piece kind, by origin (rule, deployment pattern, model), by prompt version
+and model: the proposals confirmed as proposed, the ones corrected and to what kind, the files
+left unclassified. Shown to a server administrator, from the catalogs, and printed by
+`pnpm measure <project> --intake-agreement`. Counts only: no file name, path or label.
+
+**Done when**: the counts are exact on a fabricated set with known corrections; no row or
+output holds a file name, a path or a label (tests).
+
+### R132 — Confirmed examples in the classification prompt (new)
+
+When the model classifies a file, the prompt carries up to five confirmed classifications of
+the same deployment closest to it by full-text search on the file name and its first page (the
+name, the first lines read, the kind confirmed), taken only from projects the person staging
+the file can read, never from the tender file. They go to the provider the deployment already
+configured, as the file itself does. The prompt version changes; the examples are data inside
+the prompt's delimiters (invariant 7).
+
+**Done when**: on the fabricated classification set, agreement rises and no kind falls; an
+example never comes from a project the person cannot read (tests).
+
+### R133 — Naming patterns proposed from corrections (new)
+
+When the same naming pattern (a token of the file name, a separator, a position) is corrected
+to the same kind several times, the server proposes a deployment pattern with its count. A
+server administrator validates, edits or refuses it; only a validated pattern applies, after
+R8's built-in rules and before the model, and it is shown as the origin of each proposal it
+makes. Patterns are rows of the deployment, inserted and audited, never code.
+
+**Done when**: an unvalidated pattern changes no proposal; a validated one applies and is named
+as the origin; its validation and withdrawal are in the audit chain (tests).
+
+### R134 — Labels of `other` grouped, unclassified files proposed again (new)
+
+The free labels typed for `other` are grouped and counted for an administrator, as the evidence
+for a new piece kind, which stays a maintainer's decision and an English identifier added to the
+code. Files left unclassified, or confirmed as `other`, can be proposed again with the examples
+and patterns learned since; each new proposal waits for a person's confirmation, and the earlier
+classification stays readable (invariant 6).
+
+**Done when**: labels are grouped and counted on a fabricated set; a file proposed again keeps
+its earlier classification and changes nothing until confirmed (tests).
+
+### R135 — Measurement M-classification (new)
+
+On the fabricated classification set, then on the maintainer's own data by the maintainer's own
+run: the share of files classified without correction, by kind and origin, before and after the
+examples and patterns. Written in `docs/MEASUREMENT-v3.md` as counts and ratios only; the
+real-data run is left pending until the maintainer runs it.
+
+**Done when**: the fabricated figures are written from a run, and the real-data line is either
+written from the maintainer's run or marked pending.
+
+### R136 — Anonymised report of what a server learned (new)
+
+A deployment setting, **off by default** and separate from the bug report address. A server
+administrator prepares a report, sees exactly what it holds and chooses to send it to the
+project's site, which keeps it 365 days at most; the attempt is recorded before the request,
+as for bug reports. A report holds only:
+
+- the counts of R131 by kind, origin, prompt version and model;
+- validated patterns of R133 and labels of R134, reduced to a public trade vocabulary shipped in
+  the repository (`CCTP`, `CCAP`, `DPGF`, drawing, technical note and similar terms): any other
+  word becomes `<word>`, any number `<n>`; a pattern or label that keeps no vocabulary term is
+  left out.
+
+Never a file name, a path, a passage, a title block, a confirmed example, a person, a project or
+anything of the tender file. The maintainer reads the reports; a pattern reaches other
+deployments only as described above.
+
+**Done when**: a fabricated client name or any word outside the vocabulary never appears in a
+report; nothing is sent without an administrator's action; with the setting off, nothing is
+prepared (tests).
+
 ### Decisions recorded for this section
 
 - The maintainer's choice of 2026-12-12, "yes, the screen first then the API", among three
@@ -3267,6 +3371,11 @@ fabricated piece that changes no state. Written in `docs/MEASUREMENT-v3.md`.
 - Cost estimated by the study: under $2 of the configured model to classify 2,000 files at
   2026-12-11 prices; the real cost is upload bandwidth and server disk.
 - A local MCP server wrapping the client is left for later, on demand.
+- The maintainer's choice of 2026-12-12, "yes, R131 to R136", among three options (learning and
+  the anonymised report; learning without the report; nothing for now). The report is not
+  telemetry: nothing leaves without an administrator's action, as for bug reports.
+- A classifier that sends each file of a mixed folder to the right module (contract baseline,
+  calculation note, datasheet, remark sheet) is left for a later decision.
 
 ## Lean feasibility
 
