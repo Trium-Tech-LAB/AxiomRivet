@@ -3262,6 +3262,8 @@ export const fr: Messages = {
         daily: "Refusé : analyses du jour",
       },
       noEnd: "Non enregistrée",
+      unavailable:
+        "Le journal des appels n'a pas pu être lu pour l'instant. Les jetons ci-dessus sont à jour.",
       projectId: "{id}…",
       durationMs: "{ms} ms",
     },

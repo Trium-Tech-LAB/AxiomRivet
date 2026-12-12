@@ -1,5 +1,6 @@
 import type { ModelClient } from "../llm";
 import { serviceClient } from "../service.server";
+import { failureKind } from "./guard";
 import type { ApiScope } from "./scopes";
 import { type Signer, sessionDb } from "./session.server";
 import type { ApiSession } from "./signer";
@@ -30,6 +31,8 @@ export type CallLog = {
     sign: Signer,
     call: { operation: string; scope: ApiScope; projectId: string | null },
   ) => Promise<CallStart>;
+  /** A read is about to call the model: false past the person's day, or when it cannot be told. */
+  spend: (id: string) => Promise<boolean>;
   end: (id: string, outcome: CallEnd) => Promise<void>;
 };
 
@@ -53,6 +56,8 @@ export const databaseLog: CallLog = {
       p_project_id: call.projectId as string,
     });
     if (error) {
+      // A token that died since the signer saw it: re-signing inside the client says so.
+      if (failureKind(error) === "ended") throw new CallStartRefused();
       if (error.code === "42501" || error.code === "PGRST301" || error.code === "PGRST303")
         throw new CallStartRefused();
       throw new CallStartFailed(error.code === "55P03");
@@ -63,6 +68,19 @@ export const databaseLog: CallLog = {
       return { kind: "refused", id: row.id, refused: row.refused, retryAfter: row.retry_after };
     return { kind: "admitted", id: row.id, modelAllowed: row.model_allowed };
   },
+  spend: async (id) => {
+    try {
+      const { data, error } = await withTimeout(
+        serviceClient().rpc("api_call_spend", { p_call_id: id }),
+      );
+      if (error) console.error(`api call log: a model call was not recorded (${error.code})`);
+      // Fail closed: a model call the log cannot record is not made.
+      return !error && data === true;
+    } catch {
+      console.error("api call log: a model call was not recorded (client)");
+      return false;
+    }
+  },
   end: async (id, outcome) => {
     const write = serviceClient().rpc("api_call_end", {
       p_call_id: id,
@@ -72,23 +90,33 @@ export const databaseLog: CallLog = {
       p_response_bytes: outcome.responseBytes,
       p_duration_ms: outcome.durationMs,
     });
-    const timeout = new Promise<{ error: { code: string } }>((resolve) =>
-      setTimeout(() => resolve({ error: { code: "timeout" } }), 2_000).unref?.(),
-    );
-    const { error } = await Promise.race([write, timeout]);
+    const { error } = await withTimeout(write);
     // The code alone: a message of PostgREST may echo the parameters.
     if (error) console.error(`api call log: the end was not written (${error.code})`);
   },
 };
 
-/** The same model client, counting the calls made through it (R123). */
-export function counted(client: ModelClient, count: () => void): ModelClient {
+/** A write of the server's client, answered `timeout` past two seconds. */
+function withTimeout<T>(
+  write: PromiseLike<{ data?: T; error: { code: string } | null }>,
+): Promise<{ data?: T; error: { code: string } | null }> {
+  const timeout = new Promise<{ error: { code: string } }>((resolve) =>
+    setTimeout(() => resolve({ error: { code: "timeout" } }), 2_000).unref?.(),
+  );
+  return Promise.race([Promise.resolve(write), timeout]);
+}
+
+/**
+ * The same model client, each call going through `before` first (R123): it counts the call, and
+ * throws to stop it before it is made. Every method of a model client is asynchronous.
+ */
+export function counted(client: ModelClient, before: () => Promise<void>): ModelClient {
   return new Proxy(client, {
     get(target, key, receiver) {
       const value = Reflect.get(target, key, receiver);
       if (typeof value !== "function") return value;
-      return (...args: unknown[]) => {
-        count();
+      return async (...args: unknown[]) => {
+        await before();
         return (value as (...a: unknown[]) => unknown).apply(target, args);
       };
     },

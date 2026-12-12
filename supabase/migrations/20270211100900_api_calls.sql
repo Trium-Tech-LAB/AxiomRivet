@@ -48,6 +48,10 @@ create table public.api_call (
 );
 create index api_call_token_idx on public.api_call (token_id, started_at) where refused is null;
 create index api_call_user_idx on public.api_call (user_id, started_at) where refused is null;
+-- The day's analyses of a person, and the screen's list of a person's calls.
+create index api_call_analyse_idx on public.api_call (user_id, started_at)
+  where scope = 'analyse' and refused is null;
+create index api_call_user_seq_idx on public.api_call (user_id, seq desc);
 create index api_call_refused_idx on public.api_call (token_id, started_at)
   where refused is not null;
 
@@ -63,11 +67,21 @@ create table public.api_call_end (
   ended_at timestamptz not null default clock_timestamp()
 );
 
+-- A read's model call, recorded before it is made and only within the person's day: the daily cap
+-- binds reads at the moment they spend, whatever becomes of the call's end.
+create table public.api_call_model (
+  seq bigint generated always as identity primary key,
+  call_id uuid not null references public.api_call (id),
+  user_id uuid not null references auth.users (id),
+  spent_at timestamptz not null default clock_timestamp()
+);
+create index api_call_model_user_idx on public.api_call_model (user_id, spent_at);
+
 do $$
 declare
   v_table text;
 begin
-  foreach v_table in array array['api_limit', 'api_call', 'api_call_end'] loop
+  foreach v_table in array array['api_limit', 'api_call', 'api_call_end', 'api_call_model'] loop
     execute format('create trigger %I before update on public.%I for each row execute function '
       'public.refuse_update()', v_table || '_refuse_update', v_table);
     execute format('create trigger %I before delete on public.%I for each row execute function '
@@ -129,7 +143,26 @@ revoke execute on function public.set_api_limits(integer, integer, text)
   from public, anon, authenticated, service_role;
 grant execute on function public.set_api_limits(integer, integer, text) to authenticated;
 
--- 3. A call starts and ends ---------------------------------------------------------------------
+-- 3. A call starts, spends and ends -------------------------------------------------------------
+
+/**
+ * A person's units of the day so far, counted up to the cap: the calls of the `analyse` scope by a
+ * token that holds it (one refused 403 for lack of it spends nothing), and the reads' model calls.
+ * Not exposed: called by the functions below.
+ */
+create function public.api_day_used(p_user uuid, p_day timestamptz, p_daily integer)
+returns integer language sql stable set search_path = '' as $$
+  select (select count(*) from (
+      select 1 from public.api_call c join public.api_token t on t.id = c.token_id
+      where c.user_id = p_user and c.scope = 'analyse' and c.refused is null
+        and c.started_at >= p_day and 'analyse' = any (t.scopes)
+      limit p_daily) a)::integer
+    + (select count(*) from (
+      select 1 from public.api_call_model m where m.user_id = p_user and m.spent_at >= p_day
+      limit p_daily) m)::integer;
+$$;
+revoke execute on function public.api_day_used(uuid, timestamptz, integer)
+  from public, anon, authenticated, service_role;
 
 /**
  * A call starts: logged under the token of the session (the claim, never a parameter) and checked
@@ -173,13 +206,9 @@ begin
   where c.token_id = v_token and c.refused is null and c.started_at > v_now - interval '1 minute'
   order by c.started_at desc
   offset v_minute - 1 limit 1;
-  -- The day, per person: analysis calls, and reads that called the model.
+  -- The day, per person: analysis calls, and reads' model calls.
   v_day := date_trunc('day', v_now at time zone 'utc') at time zone 'utc';
-  select count(*)::integer into v_used
-  from public.api_call c
-  left join public.api_call_end e on e.call_id = c.id
-  where c.user_id = v_user and c.refused is null and c.started_at >= v_day
-    and (c.scope = 'analyse' or coalesce(e.model_calls, 0) > 0);
+  v_used := public.api_day_used(v_user, v_day, v_daily);
 
   if v_kth is not null then
     v_refused := 'rate';
@@ -205,6 +234,47 @@ $$;
 revoke execute on function public.api_call_begin(text, public.api_scope, uuid)
   from public, anon, authenticated, service_role;
 grant execute on function public.api_call_begin(text, public.api_scope, uuid) to authenticated;
+
+/**
+ * A read is about to call the model: recorded within the person's day, else refused (false). The
+ * server's own client calls it, before each model call of a read; an analysis was counted at its
+ * start. Under the same lock as the starts, so concurrent reads cannot overspend.
+ */
+create function public.api_call_spend(p_call_id uuid) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_user uuid;
+  v_scope public.api_scope;
+  v_refused text;
+  v_now timestamptz;
+  v_day timestamptz;
+  v_daily integer;
+begin
+  perform public.require_aal2();
+  if auth.uid() is not null then
+    raise exception 'the server records a model call' using errcode = 'insufficient_privilege';
+  end if;
+  select c.user_id, c.scope, c.refused into v_user, v_scope, v_refused
+  from public.api_call c where c.id = p_call_id;
+  if v_user is null or v_refused is not null then
+    return false;
+  end if;
+  if v_scope = 'analyse' then
+    return true;
+  end if;
+  perform pg_advisory_xact_lock(726214, hashtext(v_user::text));
+  v_now := clock_timestamp();
+  v_day := date_trunc('day', v_now at time zone 'utc') at time zone 'utc';
+  select l.analyses_per_day into v_daily from public.api_limits() l;
+  if public.api_day_used(v_user, v_day, v_daily) >= v_daily then
+    return false;
+  end if;
+  insert into public.api_call_model (call_id, user_id, spent_at) values (p_call_id, v_user, v_now);
+  return true;
+end;
+$$;
+revoke execute on function public.api_call_spend(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.api_call_spend(uuid) to service_role;
 
 /** A call ends: its status and counts, written once by the server's own client. */
 create function public.api_call_end(

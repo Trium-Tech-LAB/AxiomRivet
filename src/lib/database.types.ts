@@ -73,6 +73,26 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"api_call_model": {
+                  Row: {
+                    "call_id": string,"seq": number,"spent_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "call_id": string,"seq"?: never,"spent_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "call_id"?: string,"seq"?: never,"spent_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "api_call_model_call_id_fkey"
+      columns: ["call_id"]
+isOneToOne: false
+      referencedRelation: "api_call"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"api_limit": {
                   Row: {
                     "analyses_per_day": number,"calls_per_minute": number,"created_at": string,"created_by": string,"id": string,"operator_name": string,"seq": number
@@ -8407,10 +8427,16 @@ isOneToOne: false
 "api_call_end":
 { Args: { "p_call_id": string,"p_duration_ms": number,"p_items": number,"p_model_calls": number,"p_response_bytes": number,"p_status": number }; Returns: undefined
                            },
+"api_call_spend":
+{ Args: { "p_call_id": string }; Returns: boolean
+                           },
 "api_calls":
 { Args: { "p_all"?: boolean,"p_before"?: number,"p_limit"?: number }; Returns: {
               "duration_ms": number,"id": string,"items": number,"model_calls": number,"operation": string,"owner_name": string,"project_id": string,"refused": string,"response_bytes": number,"scope": Database["public"]['Enums']["api_scope"],"seq": number,"started_at": string,"status": number,"token_id": string,"token_name": string,"token_prefix": string,"user_id": string
             }[]
+                           },
+"api_day_used":
+{ Args: { "p_daily": number,"p_day": string,"p_user": string }; Returns: number
                            },
 "api_enabled":
 { Args: Record<PropertyKey, never>; Returns: boolean

@@ -107,8 +107,9 @@ export const getApiSettings = createServerFn({ method: "GET" }).handler(async ()
     supabase.rpc("api_limits"),
     supabase.rpc("api_calls", { p_all: false, p_limit: CALLS_SHOWN }),
   ]);
-  for (const r of [enabled, own, projects, limits, calls])
-    if (r.error) throw new Error(r.error.message);
+  for (const r of [enabled, own, projects, limits]) if (r.error) throw new Error(r.error.message);
+  // The log grows without end: should its list fail, the tokens and the switch still show.
+  let callsFailed = calls.error !== null;
   let all: ApiTokenRow[] | null = null;
   let allCalls: ApiCallRow[] | null = null;
   if (admin) {
@@ -117,9 +118,9 @@ export const getApiSettings = createServerFn({ method: "GET" }).handler(async ()
       supabase.rpc("api_calls", { p_all: true, p_limit: CALLS_SHOWN }),
     ]);
     if (every.error) throw new Error(every.error.message);
-    if (everyCall.error) throw new Error(everyCall.error.message);
     all = (every.data as Row[]).map(toRow);
-    allCalls = (everyCall.data ?? []).map(toCall);
+    if (everyCall.error) callsFailed = true;
+    else allCalls = everyCall.data.map(toCall);
   }
   // OUT parameters, not a set: PostgREST answers one object.
   const limit = limits.data as { calls_per_minute: number; analyses_per_day: number } | null;
@@ -139,6 +140,7 @@ export const getApiSettings = createServerFn({ method: "GET" }).handler(async ()
     },
     calls: (calls.data ?? []).map(toCall),
     allCalls,
+    callsFailed,
   };
 });
 

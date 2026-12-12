@@ -279,13 +279,15 @@ export async function handleApi(
       { "retry-after": String(start.retryAfter) },
     );
     if (start.id)
-      await log.end(start.id, {
-        status: 429,
-        items: 0,
-        modelCalls: 0,
-        responseBytes: 0,
-        durationMs: Date.now() - started,
-      });
+      await log
+        .end(start.id, {
+          status: 429,
+          items: 0,
+          modelCalls: 0,
+          responseBytes: 0,
+          durationMs: Date.now() - started,
+        })
+        .catch(() => console.error("api call log: the end was not written (client)"));
     return response;
   }
 
@@ -295,14 +297,24 @@ export async function handleApi(
     // Past the person's daily cap a read makes no model call (a search runs without variants);
     // an analysis past it was refused above.
     if (!start.modelAllowed && what.scope === "read") throw new DailyModelCapReached();
-    return counted(await resolve(task), () => {
+    const id = start.id;
+    return counted(await resolve(task), async () => {
+      // A read's model call is recorded within the person's day before it is made; an analysis
+      // was counted at its start.
+      if (what.scope === "read" && !(await log.spend(id))) throw new DailyModelCapReached();
       modelCalls++;
     });
   };
-  const response =
-    "openapi" in target
-      ? json(200, openApiDocument(endpoints, pkg.version))
-      : await serve(request, url, path, deps, session, token, target, model);
+  let response: Response;
+  try {
+    response =
+      "openapi" in target
+        ? json(200, openApiDocument(endpoints, pkg.version))
+        : await serve(request, url, path, deps, session, token, target, model);
+  } catch {
+    // A body the caller stopped sending, or a defect: the call still ends in the log.
+    response = error(500, "internal");
+  }
   const text = await response.clone().text();
   let items = 0;
   if (response.status === 200) {
@@ -313,13 +325,18 @@ export async function handleApi(
       items = 1;
     }
   }
-  await log.end(start.id, {
-    status: response.status,
-    items,
-    modelCalls,
-    responseBytes: new TextEncoder().encode(text).length,
-    durationMs: Date.now() - started,
-  });
+  try {
+    await log.end(start.id, {
+      status: response.status,
+      items,
+      modelCalls,
+      responseBytes: new TextEncoder().encode(text).length,
+      durationMs: Date.now() - started,
+    });
+  } catch {
+    // The work is done: the answer stands even when its end cannot be written.
+    console.error("api call log: the end was not written (client)");
+  }
   return response;
 }
 
@@ -376,6 +393,8 @@ async function serve(
     // of the request, the token or the data is echoed.
     // R121: the deployment's model cap (shared by the screens and the API) or no model configured.
     if (failure instanceof CallCapError) return error(429, "model_cap_reached");
+    // R123: an endpoint that needs the model past the person's day.
+    if (failure instanceof DailyModelCapReached) return error(429, "daily_cap_reached");
     if (failure instanceof NoProviderError) return error(503, "no_model");
     const kind = failureKind(failure);
     // A token revoked or expired while the call ran: the same answer as a dead token.

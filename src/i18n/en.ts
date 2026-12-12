@@ -3208,6 +3208,7 @@ export const en = {
         daily: "Refused: analyses of the day",
       },
       noEnd: "Not recorded",
+      unavailable: "The call log could not be read just now. The tokens above are up to date.",
       projectId: "{id}…",
       durationMs: "{ms} ms",
     },

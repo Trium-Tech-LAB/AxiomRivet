@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import type { Endpoint } from "@/lib/api/endpoint";
+import { type CallLog, databaseLog } from "@/lib/api/log.server";
 import { handleApi } from "@/lib/api/router.server";
 import type { Database } from "@/lib/database.types";
 import { type ModelClient, SimulatedModel } from "@/lib/llm";
@@ -84,15 +85,27 @@ const fakes: Endpoint[] = [
     response: z.unknown(),
     handle: async (call) => {
       try {
-        const model = (await call.model("reformulation")) as unknown as { ping: () => number };
-        return { called: model.ping() };
+        const model = (await call.model("reformulation")) as unknown as {
+          ping: () => Promise<number>;
+        };
+        return { called: await model.ping() };
       } catch (failure) {
         return { refused: (failure as Error).constructor.name };
       }
     },
   },
 ];
-const fakeModel = async () => ({ model: "fake", ping: () => 1 }) as unknown as ModelClient;
+let pings = 0;
+/** A model whose one call takes a while, so that calls made at once overlap. */
+const fakeModel = async () =>
+  ({
+    model: "fake",
+    ping: async () => {
+      pings++;
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      return 1;
+    },
+  }) as unknown as ModelClient;
 
 const tryIt = (token: string, question = "one question") =>
   handleApi(
@@ -104,10 +117,10 @@ const tryIt = (token: string, question = "one question") =>
     { ...deps, model: fakeModel },
     fakes,
   );
-const peek = (token: string) =>
+const peek = (token: string, log?: CallLog) =>
   handleApi(
     new Request("http://app/api/v1/peek", { headers: { authorization: `Bearer ${token}` } }),
-    { ...deps, model: fakeModel },
+    { ...deps, model: fakeModel, ...(log && { log }) },
     fakes,
   );
 
@@ -201,6 +214,41 @@ describe("the limits", () => {
     expect(rows(token)).toEqual(["-:200:1", "-:200:1"]);
   });
 
+  it("spends nothing of the day for an analysis refused for lack of its scope", async () => {
+    await setLimits(120, 2);
+    const person = await newUser();
+    const readOnly = await createToken(person.db);
+    const analyses = await createToken(person.db, { scopes: ["read", "analyse"] });
+    for (let i = 0; i < 3; i++) expect((await tryIt(readOnly)).status).toBe(403);
+    expect((await tryIt(analyses)).status).toBe(200);
+    expect(await (await peek(readOnly)).json()).toEqual({ called: 1 });
+    // Now the day is spent: one analysis and one read's model call.
+    expect((await tryIt(analyses)).status).toBe(429);
+  });
+
+  it("lets no more reads call the model at once than the day has left", async () => {
+    await setLimits(120, 1);
+    const person = await newUser();
+    const tokens = await Promise.all(Array.from({ length: 2 }, () => createToken(person.db)));
+    pings = 0;
+    const answers = await Promise.all(
+      Array.from({ length: 10 }, (_, i) => peek(tokens[i % 2] as string)),
+    );
+    const bodies = await Promise.all(answers.map((a) => a.json()));
+    expect(pings).toBe(1);
+    expect(bodies.filter((b) => b.called === 1)).toHaveLength(1);
+    expect(bodies.filter((b) => b.refused === "DailyModelCapReached")).toHaveLength(9);
+  });
+
+  it("counts a read's model call even when its end is never written", async () => {
+    await setLimits(120, 1);
+    const person = await newUser();
+    const token = await createToken(person.db);
+    const noEnd: CallLog = { ...databaseLog, end: async () => {} };
+    expect(await (await peek(token, noEnd)).json()).toEqual({ called: 1 });
+    expect(await (await peek(token, noEnd)).json()).toEqual({ refused: "DailyModelCapReached" });
+  });
+
   it("is set by a deployment administrator alone, never from an API session", async () => {
     const person = await newUser();
     const refused = await person.db.rpc("set_api_limits", {
@@ -258,6 +306,7 @@ describe("the log", () => {
           select to_jsonb(c)::text as v from public.api_call c
           union all select to_jsonb(e)::text from public.api_call_end e
           union all select to_jsonb(l)::text from public.api_limit l
+          union all select to_jsonb(m)::text from public.api_call_model m
           union all select to_jsonb(a)::text from public.audit_event a) x
         where x.v ilike '%${CANARY}%'`);
       expect(stored).toBe("0");
@@ -271,7 +320,8 @@ describe("the log", () => {
   it("has no column that could hold content", () => {
     const columns = ownerSql(`select table_name || '.' || column_name
       from information_schema.columns
-      where table_schema = 'public' and table_name in ('api_call', 'api_call_end', 'api_limit')
+      where table_schema = 'public' and table_name in ('api_call', 'api_call_end', 'api_limit',
+        'api_call_model')
         and data_type in ('text', 'character varying', 'json', 'jsonb', 'bytea', 'ARRAY',
           'USER-DEFINED')
       order by 1`);

@@ -66,6 +66,11 @@ function ApiSettingsPage() {
           withOwner
         />
       )}
+      {loaded.callsFailed && (
+        <Alert variant="destructive" role="status">
+          <AlertDescription>{t("apiSettings.calls.unavailable")}</AlertDescription>
+        </Alert>
+      )}
       <CallTable
         titleKey="apiSettings.calls.mine.title"
         noneKey="apiSettings.calls.mine.none"

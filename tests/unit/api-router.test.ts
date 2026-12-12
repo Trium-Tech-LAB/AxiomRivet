@@ -11,6 +11,7 @@ const P2 = "22222222-2222-4222-8222-222222222222";
 /** No database behind these tests: every call is admitted and its end goes nowhere. */
 const log: CallLog = {
   begin: async () => ({ kind: "admitted", id: "call", modelAllowed: true }),
+  spend: async () => true,
   end: async () => {},
 };
 
@@ -187,7 +188,11 @@ describe("the call log (R123)", () => {
       new Request("http://app/api/v1/things", { headers: { authorization: "Bearer x" } }),
       {
         enabled: async () => true,
-        log: { begin, end: async (_id, outcome) => void ends.push(outcome.status) },
+        log: {
+          begin,
+          spend: async () => true,
+          end: async (_id, outcome) => void ends.push(outcome.status),
+        },
         signer: async () => session(null),
         db: () => projectRows as never,
       },
@@ -239,5 +244,50 @@ describe("the call log (R123)", () => {
     expect(refused.ends).toEqual([429]);
     const served = await through(async () => ({ kind: "admitted", id: "c", modelAllowed: true }));
     expect([served.r.status, served.ran, served.ends]).toEqual([200, true, [200]]);
+  });
+
+  it("stops a read's model call the log cannot record, and keeps an answer whose end fails", async () => {
+    const begin: CallLog["begin"] = async () => ({ kind: "admitted", id: "c", modelAllowed: true });
+    let called = 0;
+    const model = { model: "m", ping: async () => void called++ };
+    const answers: unknown[] = [];
+    for (const spend of [false, true]) {
+      const r = await handleApi(
+        new Request("http://app/api/v1/things", { headers: { authorization: "Bearer x" } }),
+        {
+          enabled: async () => true,
+          log: {
+            begin,
+            spend: async () => spend,
+            end: async () => {
+              throw new Error("down");
+            },
+          },
+          signer: async () => session(null),
+          db: () => projectRows as never,
+          model: async () => model as never,
+        },
+        [
+          {
+            method: "GET",
+            path: "/things",
+            scope: "read",
+            allow: NONE,
+            ...DOC,
+            handle: async (c) => {
+              const m = (await c.model("reformulation")) as unknown as typeof model;
+              await m.ping();
+              return { ok: true };
+            },
+          },
+        ],
+      );
+      answers.push([r.status, await r.json()]);
+    }
+    expect(answers).toEqual([
+      [429, { error: "daily_cap_reached" }],
+      [200, { ok: true }],
+    ]);
+    expect(called).toBe(1);
   });
 });
