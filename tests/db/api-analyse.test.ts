@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sessionDb } from "@/lib/api/session.server";
 import { askQuestion } from "@/lib/assistant/assistant.server";
-import { readExchanges } from "@/lib/assistant/screen";
+import { readExchanges } from "@/lib/assistant/exchanges.server";
 import { runCheck } from "@/lib/checks/run.server";
 import { CallCapError, MeteredModel, type ModelClient, SimulatedModel } from "@/lib/llm";
 import { OCR_ENGINE } from "@/lib/ocr/context.server";
