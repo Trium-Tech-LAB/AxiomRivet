@@ -1,13 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { verdictWordsOf } from "./assessment/verdict-words";
-import type { Anchor } from "./comments/types";
-import { latestPrecedence } from "./contract/precedence";
 import { copiedCitations } from "./library/copy.server";
-import { readFileReviewers, readReviewers } from "./reviewers/reviewers.server";
+import { readReview } from "./review.server";
 import { requireUser } from "./supabase.server";
 import { browserUrl } from "./supabase-config";
-import { featureIndicative, validatedFeatures } from "./validation/features";
 
 const STATUS_FILTERS = ["all", "toReview", "validated", "rejected", "undetermined"] as const;
 export type StatusFilter = (typeof STATUS_FILTERS)[number];
@@ -46,106 +43,18 @@ export const getReview = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const [comments, fragments, specifications, validated, precedence, reviewers, files] =
-      await Promise.all([
-        supabase
-          .from("comment")
-          .select(
-            "id, ordinal, anchor, original_text, author, item_mark, reviewed_document, bcf_status, bcf_type, snapshot_path, model_file, element_ids, document(id, file_name, type, storage_path), comment_ocr(words, zone, origin), current_assessment(id, technical_merit, contract_status, proposed_reply, missing_information, undetermined_reason, origin, model, prompt_version, status, created_at, citation(ordinal, fragment_id, passage))",
-          )
-          .eq("project_id", data.projectId)
-          .order("document_id")
-          .order("ordinal"),
-        supabase
-          .from("fragment")
-          .select("id, document_id, section_path, article, page, sheet, row_number, text")
-          .eq("project_id", data.projectId),
-        supabase
-          .from("document")
-          .select("id, file_name, storage_path, piece_kind, piece_kind_label")
-          .eq("project_id", data.projectId)
-          .eq("type", "specification"),
-        validatedFeatures(supabase),
-        latestPrecedence(supabase, data.projectId),
-        // R99: the project's reviewers and the reviewer of each returned file (our members only).
-        readReviewers(supabase, data.projectId),
-        readFileReviewers(supabase, data.projectId),
-      ]);
-    for (const result of [comments, fragments, specifications])
-      if (result.error) throw new Error(result.error.message);
-
     // Short-lived signed URLs: the browser reads the files without a public bucket.
-    const sign = async (path: string | null) =>
+    return readReview(supabase, data.projectId, async (path) =>
       path
         ? browserUrl(
             (await supabase.storage.from("documents").createSignedUrl(path, 60 * 60)).data
               ?.signedUrl,
           )
-        : null;
-    const rows = await Promise.all(
-      (comments.data ?? []).map(async (comment) => {
-        const assessment = comment.current_assessment[0] ?? null;
-        return {
-          id: comment.id,
-          anchor: comment.anchor as Anchor,
-          text: comment.original_text,
-          author: comment.author,
-          itemMark: comment.item_mark,
-          reviewedDocument: comment.reviewed_document,
-          source: comment.document && {
-            id: comment.document.id,
-            file_name: comment.document.file_name,
-            type: comment.document.type,
-          },
-          // The zone the local OCR read, rendered next to the remark (step 15): evidence only.
-          drawing:
-            comment.comment_ocr[0] && comment.document?.type === "annotated_pdf"
-              ? {
-                  words: comment.comment_ocr[0].words,
-                  zone: comment.comment_ocr[0].zone as number[],
-                  url: await sign(comment.document.storage_path),
-                }
-              : null,
-          bcf:
-            comment.bcf_status || comment.bcf_type || comment.model_file
-              ? {
-                  status: comment.bcf_status,
-                  type: comment.bcf_type,
-                  modelFile: comment.model_file,
-                  elementIds: comment.element_ids ?? [],
-                  snapshotUrl: comment.snapshot_path ? await sign(comment.snapshot_path) : null,
-                }
-              : null,
-          assessment: assessment && {
-            ...assessment,
-            // A model proposal of a feature version not validated (the human rows are decisions).
-            indicative:
-              assessment.origin === "llm" &&
-              featureIndicative(validated, "assessment", assessment.prompt_version),
-            citation: [...assessment.citation].sort((a, b) => a.ordinal - b.ordinal),
-          },
-        };
-      }),
+        : null,
     );
-    // Every citation shows its piece: kind and file.
-    const pieces = Object.fromEntries(
-      (specifications.data ?? []).map((d) => [
-        d.id,
-        { fileName: d.file_name, kind: d.piece_kind, kindLabel: d.piece_kind_label },
-      ]),
-    );
-    return {
-      comments: rows,
-      reviewers,
-      /** The reviewer key of each returned file; a file that is no return is absent. */
-      fileReviewers: Object.fromEntries(files.ofFile),
-      fragments: fragments.data ?? [],
-      pieces,
-      precedence,
-    };
   });
 
-export type Review = Awaited<ReturnType<typeof getReview>>;
+export type Review = Awaited<ReturnType<typeof readReview>>;
 export type ReviewComment = Review["comments"][number];
 
 export function reviewStatus(comment: ReviewComment): Exclude<StatusFilter, "all"> | "notAssessed" {

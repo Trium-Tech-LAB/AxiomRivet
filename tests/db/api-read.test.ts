@@ -1,9 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bannedVerdictWords } from "@/i18n/banned-words";
+import { en } from "@/i18n/en";
 import { READ_ENDPOINTS } from "@/lib/api/read.server";
 import { readChecks } from "@/lib/checks/list.server";
 import { runCheck } from "@/lib/checks/run.server";
+import { readFollowUp } from "@/lib/follow-up/follow-up.server";
+import { readRegister } from "@/lib/register/register.server";
+import { readRequirements } from "@/lib/requirements/list.server";
+import { readReview } from "@/lib/review.server";
 import { searchProjectWith } from "@/lib/search/screen.server";
+import { readSteering } from "@/lib/steering/steering.server";
 import { type AccessProject, accessProject, TERM } from "./access-setup";
 import { apiOn, call, createToken, read } from "./api-setup";
 import { ductCheck, projectWithAirVelocity } from "./checks-setup";
@@ -14,14 +20,45 @@ import { newUser, ownerSql, serviceClient } from "./helpers";
 
 let t: AccessProject;
 let off: () => Promise<void>;
-type Role = "owner" | "checker" | "limited" | "do1" | "do2";
-const ROLES: Role[] = ["owner", "checker", "limited", "do1", "do2"];
+// Owner, member, member limited to a work package, two design offices, and a reader of the
+// tender file (an internal member who reads the whole project, named by the owner).
+type Role = "owner" | "checker" | "limited" | "do1" | "do2" | "tender";
+const ROLES: Role[] = ["owner", "checker", "limited", "do1", "do2", "tender"];
 const tokens = new Map<Role, string>();
-const db = (role: Role): Db => t[role].db;
+let tender: Db;
+const db = (role: Role): Db => (role === "tender" ? tender : t[role].db);
 
 beforeAll(async () => {
   t = await accessProject();
   off = await apiOn();
+  const reader = await newUser();
+  tender = reader.db;
+  const added = await t.owner.db.rpc("add_party_member", {
+    p_party_id: t.parties.internal,
+    p_email: reader.email,
+  });
+  if (added.error) throw added.error;
+  const named = await t.owner.db.rpc("grant_tender_reader", {
+    p_project_id: t.projectId,
+    p_user_id: reader.userId,
+  });
+  if (named.error) throw named.error;
+  // A requirement per piece of the contract: each role reads those of the pieces it reads.
+  for (const doc of [t.docs.cctpA, t.docs.cctpB, t.docs.cctpC, t.docs.cctpCommon]) {
+    const { data: f } = await t.owner.db
+      .from("fragment")
+      .select("id, text")
+      .eq("document_id", doc)
+      .single();
+    if (!f) throw new Error("no fragment");
+    const proposed = await t.owner.db.rpc("propose_requirement", {
+      p_fragment_id: f.id,
+      p_text: `Requirement of ${f.id}`,
+      p_passage: f.text,
+      p_origin: "human",
+    });
+    if (proposed.error) throw proposed.error;
+  }
   for (const role of ROLES) tokens.set(role, await createToken(db(role)));
 }, 300_000);
 
@@ -109,7 +146,7 @@ describe("checks", () => {
     const body = await read<{
       items: {
         id: string;
-        result: { state: string; validationStatus: string; label: string | null } | null;
+        result: { state: string; validation_status: string; label: string | null } | null;
       }[];
     }>(`/projects/${projectId}/checks`, mine);
     const screen = await readChecks(who.db, projectId);
@@ -117,7 +154,7 @@ describe("checks", () => {
       screen.deliverables.flatMap((d) => d.checks.map((c) => c.id)),
     );
     const item = body.items.find((c) => c.id === checkId);
-    expect(item?.result?.validationStatus).toBe("not_validated");
+    expect(item?.result?.validation_status).toBe("not_validated");
     expect(item?.result?.label).toEqual(expect.any(String));
     // The text the API writes itself carries no verdict word; the result's own state is the one
     // exception of invariant 1, under its own field.
@@ -138,6 +175,138 @@ describe("checks", () => {
     const other = await createToken(who.db, { projects: [second?.id ?? ""] });
     expect((await call(`/projects/${projectId}/checks`, other)).status).toBe(403);
   }, 120_000);
+});
+
+describe("requirements", () => {
+  it("answers each role with the requirements screen's own rows, in pages of at most 100", async () => {
+    const seen = new Set<number>();
+    for (const role of ROLES) {
+      const screen = await readRequirements(db(role), t.projectId);
+      const api = await read<{
+        items: { version_id: string; passage: string | null; status: string }[];
+        total: number;
+        next_offset: number | null;
+      }>(`/projects/${t.projectId}/requirements`, token(role));
+      expect({ role, rows: api.items.map((r) => [r.version_id, r.passage, r.status]) }).toEqual({
+        role,
+        rows: screen.requirements.map((r) => [r.versionId, r.passage, r.status]),
+      });
+      expect(api.next_offset).toBeNull();
+      seen.add(api.total);
+    }
+    expect(seen.size).toBeGreaterThan(1);
+    const first = await read<{ items: unknown[]; next_offset: number | null }>(
+      `/projects/${t.projectId}/requirements?limit=1`,
+      token("owner"),
+    );
+    expect([first.items.length, first.next_offset]).toEqual([1, 1]);
+    for (const bad of ["limit=101", "limit=0", "offset=-1", "as_of=yesterday", "x=1"])
+      expect(
+        (await call(`/projects/${t.projectId}/requirements?${bad}`, token("owner"))).status,
+      ).toBe(400);
+  });
+});
+
+describe("remarks, register and steering", () => {
+  it("answers each role with the remarks the review screen shows, follow-up for our own", async () => {
+    for (const role of ROLES) {
+      const screen = await readReview(db(role), t.projectId, async () => null);
+      const followUp = await readFollowUp(db(role), t.projectId);
+      const api = await read<{
+        items: {
+          id: string;
+          assessment: {
+            proposed_reply: string;
+            citations: { fragment_id: string; document_id: string | null }[];
+          } | null;
+          follow_up: { status: string } | null;
+        }[];
+      }>(`/projects/${t.projectId}/remarks`, token(role));
+      expect({ role, ids: api.items.map((r) => r.id) }).toEqual({
+        role,
+        ids: screen.comments.map((c) => c.id),
+      });
+      for (const r of api.items)
+        expect({ role, follow: r.follow_up !== null }).toEqual({ role, follow: followUp.internal });
+      const assessed = api.items.find((r) => r.id === t.comment.id);
+      if (assessed) {
+        expect(assessed.assessment?.proposed_reply).toBe("Voir article 1.");
+        expect(assessed.assessment?.citations[0]?.document_id).toBe(t.docs.cctpA);
+      }
+    }
+    // The design offices read only the returns of their own entries.
+    expect(
+      (await read<{ items: unknown[] }>(`/projects/${t.projectId}/remarks`, token("do1"))).items
+        .length,
+    ).toBeLessThan(
+      (await read<{ items: unknown[] }>(`/projects/${t.projectId}/remarks`, token("owner"))).items
+        .length,
+    );
+  });
+
+  it("answers each role with the register's own rows", async () => {
+    for (const role of ROLES) {
+      const rows = await readRegister(db(role), t.projectId);
+      const api = await read<{ items: { entry_id: string; status: string }[] }>(
+        `/projects/${t.projectId}/register`,
+        token(role),
+      );
+      expect({ role, ids: api.items.map((r) => r.entry_id) }).toEqual({
+        role,
+        ids: rows.map((r) => r.entryId),
+      });
+    }
+  });
+
+  it("answers the steering counts to our own accounts, 404 to a design office", async () => {
+    for (const role of ROLES) {
+      const view = await readSteering(db(role), t.projectId);
+      const r = await call(`/projects/${t.projectId}/steering`, token(role));
+      if (!view) {
+        expect({ role, status: r.status }).toEqual({ role, status: 404 });
+        continue;
+      }
+      expect({ role, status: r.status }).toEqual({ role, status: 200 });
+      const api = (await r.json()) as {
+        figures: Record<string, { total: number }>;
+        alerts: Record<string, number>;
+      };
+      expect({ role, figures: api.figures }).toEqual({
+        role,
+        figures: Object.fromEntries(
+          Object.entries(view.lists).map(([k, v]) => [
+            k,
+            expect.objectContaining({ total: v.length }),
+          ]),
+        ),
+      });
+      expect(Object.values(api.alerts).reduce((a, b) => a + b, 0)).toBe(view.alerts.length);
+    }
+    expect((await call(`/projects/${t.projectId}/steering`, token("do1"))).status).toBe(404);
+  });
+
+  it("writes no verdict word in any label of its own", async () => {
+    const labels: string[] = [];
+    const collect = (v: unknown): void => {
+      if (Array.isArray(v)) v.forEach(collect);
+      else if (v && typeof v === "object")
+        for (const [k, x] of Object.entries(v))
+          if (k === "label" && typeof x === "string") labels.push(x);
+          else collect(x);
+    };
+    for (const path of ["remarks", "register", "requirements", "checks", "steering"])
+      collect(await (await call(`/projects/${t.projectId}/${path}`, token("owner"))).json());
+    // Every label the API writes comes from these two, found in the data or not.
+    labels.push(en.validation.ruleIndicative, en.validation.featureIndicative);
+    const words = Object.values(bannedVerdictWords).flat();
+    for (const label of labels)
+      for (const word of words)
+        expect({ label, word, found: label.toLowerCase().includes(word.toLowerCase()) }).toEqual({
+          label,
+          word,
+          found: false,
+        });
+  });
 });
 
 describe("every read endpoint", () => {

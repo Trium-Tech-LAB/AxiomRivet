@@ -50,7 +50,10 @@ export function embeddedRelations(select: string): string[] | null {
     const c = select[i];
     if (c === ",") start = i + 1;
     else if (c === "(") {
-      const token = select.slice(start, i).trim().replace(/^\.\.\./, "");
+      const token = select
+        .slice(start, i)
+        .trim()
+        .replace(/^\.\.\./, "");
       const relation = (token.includes(":") ? token.slice(token.lastIndexOf(":") + 1) : token)
         .split("!")[0]
         ?.trim();
