@@ -1,4 +1,5 @@
 import { type Allowlist, failureKind } from "./guard";
+import { READ_ENDPOINTS } from "./read.server";
 import { type Db, type Signer, sessionDb } from "./session.server";
 import type { ApiScope, ApiSession } from "./signer";
 
@@ -27,7 +28,7 @@ export type ApiCall = {
   query: URLSearchParams;
 };
 
-type Endpoint = {
+export type Endpoint = {
   method: "GET" | "POST";
   /** Path below `/api/v1`, `{name}` for a parameter. */
   path: string;
@@ -102,6 +103,7 @@ export const ENDPOINTS: Endpoint[] = [
       return { project: data };
     },
   },
+  ...READ_ENDPOINTS,
 ];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -183,6 +185,8 @@ export async function handleApi(
     const code = (failure as { code?: string }).code;
     // A project the person does not read answers as one that does not exist.
     if (code === "not_found") return error(404, "not_found");
+    // A query the endpoint's schema refuses: the parameters are named, never their values.
+    if (code === "bad_request") return error(400, "bad_request");
     if (code === "42501" || code === "PGRST301" || code === "PGRST303")
       return error(403, "forbidden");
     return error(500, "internal");

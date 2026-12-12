@@ -20,6 +20,7 @@ const SETTING = [
   "tests/db/reverse-questions.test.ts",
   // R119: the API's switch, the same way.
   "tests/db/api-tokens.test.ts",
+  "tests/db/api-read.test.ts",
 ];
 
 export default defineConfig({
