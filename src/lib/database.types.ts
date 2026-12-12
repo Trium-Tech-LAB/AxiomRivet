@@ -9291,6 +9291,11 @@ isOneToOne: false
 "installation_key":
 { Args: { "p": string }; Returns: string
                            },
+"intake_agreement":
+{ Args: { "p_project_id"?: string }; Returns: {
+              "confirmed_kind": Database["public"]['Enums']["piece_kind"],"files": number,"model": string,"origin": Database["public"]['Enums']["intake_origin"],"outcome": string,"prompt_version": string,"proposed_kind": Database["public"]['Enums']["piece_kind"]
+            }[]
+                           },
 "intake_expired_objects":
 { Args: { "p_older_than"?: string }; Returns: string[]
                            },

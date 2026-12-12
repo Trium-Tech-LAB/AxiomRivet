@@ -586,6 +586,7 @@ export const en = {
     mailSettings: "Mail server",
     accounts: "Accounts",
     referenceSettings: "Standards settings",
+    classificationSettings: "Classification",
     searchSettings: "Search settings",
     apiSettings: "API tokens",
     status: "Status",
@@ -3280,6 +3281,32 @@ export const en = {
       pickProjects: "Pick at least one project, or choose every project.",
       uploadsOff: "Uploads through the API are off on this server.",
       uploadDays: "A token that uploads lasts 30 days at most and names its projects.",
+    },
+  },
+  classificationSettings: {
+    title: "Classification",
+    intro:
+      "How the import screen proposes a kind for each file dropped or sent, and what people confirmed. Counts over every project of this server: no file name, path or label is shown.",
+    forbidden: "Only a deployment administrator reads the classification counts.",
+    origins: {
+      rule: "Built-in rule",
+      model: "Model",
+    },
+    agreement: {
+      title: "Proposals and confirmations",
+      intro:
+        "One proposal per file of a project: the latest before it was confirmed. Confirmed: the kind proposed is the kind confirmed. Corrected: a person chose another kind. Not confirmed: still on the import screen, or left there.",
+      totals:
+        "{confirmed} confirmed as proposed, {corrected} corrected, {unclassified} unclassified then confirmed, {unconfirmed} not confirmed.",
+      none: "No file has been staged on this server yet.",
+      unclassified: "Unclassified",
+      noOrigin: "None",
+      proposed: "Kind proposed",
+      origin: "Origin",
+      confirmed: "Confirmed",
+      corrected: "Corrected",
+      correctedTo: "Corrected to",
+      unconfirmed: "Not confirmed",
     },
   },
   searchSettings: {

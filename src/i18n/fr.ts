@@ -608,6 +608,7 @@ export const fr: Messages = {
     mailSettings: "Serveur d’e-mails",
     accounts: "Comptes",
     referenceSettings: "Réglages des normes",
+    classificationSettings: "Classement",
     searchSettings: "Réglages de la recherche",
     apiSettings: "Jetons d’API",
     status: "État",
@@ -3337,6 +3338,32 @@ export const fr: Messages = {
       pickProjects: "Choisissez au moins un projet, ou choisissez tous les projets.",
       uploadsOff: "Les envois par l’API sont désactivés sur ce serveur.",
       uploadDays: "Un jeton qui envoie dure 30 jours au plus et nomme ses projets.",
+    },
+  },
+  classificationSettings: {
+    title: "Classement",
+    intro:
+      "Comment l'écran d'import propose un type pour chaque fichier déposé ou envoyé, et ce que les personnes ont confirmé. Des nombres sur tous les projets de ce serveur : aucun nom de fichier, chemin ni libellé n'est affiché.",
+    forbidden: "Seul un administrateur du déploiement lit les nombres du classement.",
+    origins: {
+      rule: "Règle intégrée",
+      model: "Modèle",
+    },
+    agreement: {
+      title: "Propositions et confirmations",
+      intro:
+        "Une proposition par fichier d'un projet : la dernière avant sa confirmation. Confirmé : le type proposé est le type confirmé. Corrigé : une personne a choisi un autre type. Non confirmé : encore sur l'écran d'import, ou laissé là.",
+      totals:
+        "{confirmed} confirmés tels que proposés, {corrected} corrigés, {unclassified} non classés puis confirmés, {unconfirmed} non confirmés.",
+      none: "Aucun fichier n'a encore été déposé sur ce serveur.",
+      unclassified: "Non classé",
+      noOrigin: "Aucune",
+      proposed: "Type proposé",
+      origin: "Origine",
+      confirmed: "Confirmés",
+      corrected: "Corrigés",
+      correctedTo: "Corrigés en",
+      unconfirmed: "Non confirmés",
     },
   },
   searchSettings: {

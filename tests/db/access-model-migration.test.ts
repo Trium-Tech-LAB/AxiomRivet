@@ -322,7 +322,7 @@ describe("the catalog (design test 2)", () => {
         'upload_batch_of_caller', 'open_upload_batch', 'upload_part_expected',
         'record_upload_part', 'close_upload_file', 'stage_upload_slice',
         'set_upload_api_enabled', 'upload_batch_summary', 'upload_batch_open',
-        'set_upload_person_limits'])
+        'set_upload_person_limits', 'intake_agreement'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -888,6 +888,9 @@ describe("the catalog (design test 2)", () => {
         // everyone, set by a deployment administrator.
         "set_upload_person_limits",
         "upload_person_limits",
+        // R131: counts of the kinds proposed at intake against those confirmed, for a project's
+        // member with full access, or over the deployment for its administrators.
+        "intake_agreement",
       ],
     };
     const exposed = sql(`select p.proname from pg_proc p join pg_namespace n
