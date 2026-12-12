@@ -20,13 +20,15 @@ import { newUser, ownerSql, serviceClient } from "./helpers";
 
 let t: AccessProject;
 let off: () => Promise<void>;
-// Owner, member, member limited to a work package, two design offices, and a reader of the
-// tender file (an internal member who reads the whole project, named by the owner).
-type Role = "owner" | "checker" | "limited" | "do1" | "do2" | "tender";
-const ROLES: Role[] = ["owner", "checker", "limited", "do1", "do2", "tender"];
+// Owner, member, member limited to a work package, two design offices, a reader of the tender
+// file (an internal member who reads the whole project, named by the owner), and a member whose
+// account a deployment administrator gave another trade's domain (trade access).
+type Role = "owner" | "checker" | "limited" | "do1" | "do2" | "tender" | "trade";
+const ROLES: Role[] = ["owner", "checker", "limited", "do1", "do2", "tender", "trade"];
 const tokens = new Map<Role, string>();
 let tender: Db;
-const db = (role: Role): Db => (role === "tender" ? tender : t[role].db);
+let trade: Db;
+const db = (role: Role): Db => (role === "tender" ? tender : role === "trade" ? trade : t[role].db);
 
 beforeAll(async () => {
   t = await accessProject();
@@ -43,6 +45,24 @@ beforeAll(async () => {
     p_user_id: reader.userId,
   });
   if (named.error) throw named.error;
+  // Trade access: every package of the fixture is HVAC; this account works in electrical power.
+  const electrician = await newUser();
+  trade = electrician.db;
+  const joined = await t.owner.db.rpc("add_party_member", {
+    p_party_id: t.parties.internal,
+    p_email: electrician.email,
+  });
+  if (joined.error) throw joined.error;
+  const admin = await newUser();
+  ownerSql(`insert into public.deployment_admin_grant (user_id, action, display_name,
+    granted_by_name) values ('${admin.userId}', 'grant', 'Trades Admin', 'API test')`);
+  const domains = await admin.db.rpc("set_account_domains", {
+    p_user_id: electrician.userId,
+    p_domains: ["electrical_power"],
+  });
+  if (domains.error) throw domains.error;
+  ownerSql(`insert into public.deployment_admin_grant (user_id, action, display_name,
+    granted_by_name) values ('${admin.userId}', 'revoke', 'Trades Admin', 'API test')`);
   // A requirement per piece of the contract: each role reads those of the pieces it reads.
   for (const doc of [t.docs.cctpA, t.docs.cctpB, t.docs.cctpC, t.docs.cctpCommon]) {
     const { data: f } = await t.owner.db
@@ -326,7 +346,7 @@ describe("every read endpoint", () => {
             found: false,
           });
       }
-  });
+  }, 180_000);
 
   it("lists relations whose names PostgREST cannot read as a foreign key's column, a key or a function", () => {
     const names = [...new Set(READ_ENDPOINTS.flatMap((e) => [...e.allow.tables]))];
