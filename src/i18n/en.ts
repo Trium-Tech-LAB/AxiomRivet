@@ -3232,7 +3232,7 @@ export const en = {
   searchSettings: {
     title: "Search",
     intro:
-      "How the searches find passages: a remark's candidates, the search screen and the project assistant. The trade glossary and the reformulated questions are on by default, the questions per passage off (maintainer's decision after the measurement of version 1.11). A passage found through an option is still cited as itself; nothing here adds a source.",
+      "How the searches find passages: a remark's candidates, the search screen and the project assistant. The trade glossary and the reformulated questions are on by default, the questions per passage off (maintainer's decision after the measurement of version 1.11), and the cap per piece off until it is measured. A passage found through an option is still cited as itself; nothing here adds a source.",
     forbidden: "Only a deployment administrator sets the search options.",
     arms: {
       title: "Options",
@@ -3248,6 +3248,10 @@ export const en = {
       reformulation: {
         label: "Reformulated questions",
         help: "Rewrites each question of the assistant and of the search screen into up to four variants (abbreviations, synonyms, the other language) and searches each beside the question. One model call per question: the question goes to the model configured for the task, never a passage. A variant is never cited nor shown as a source; an assistant question that asks for an opinion gets no call.",
+      },
+      piece_cap: {
+        label: "Several pieces in the assistant's passages",
+        help: "The assistant sends at most five of its eight passages from one piece while another piece has a passage on the question, so that a later piece saying otherwise (a site meeting minute, a change order) is sent beside the long contract piece. No model call. The search screen and a remark's candidates are unchanged. Off until its measurement is done.",
       },
     },
     questions: {

@@ -53,15 +53,15 @@ afterAll(async () => {
 });
 
 describe("the search switches", () => {
-  it("follow their default while nobody changed them: glossary and reformulation on, questions per passage off", () => {
+  it("follow their default while nobody changed them: glossary and reformulation on, questions per passage and piece cap off", () => {
     // A deployment where nobody switched anything, seen in a transaction the owner rolls back:
     // the rows refuse a delete otherwise, and the other files never see this state.
     const seen = ownerSql(`begin; set local session_replication_role = replica;
       delete from public.search_arm_setting;
       select public.search_arm_on('glossary'), public.search_arm_on('reformulation'),
-        public.search_arm_on('reverse_questions');
+        public.search_arm_on('reverse_questions'), public.search_arm_on('piece_cap');
       rollback;`);
-    expect(seen.split("\n")).toContain("t|t|f");
+    expect(seen.split("\n")).toContain("t|t|f|f");
   });
 
   it("are set by a deployment administrator, either way over the default, and read by the server's searches", async () => {

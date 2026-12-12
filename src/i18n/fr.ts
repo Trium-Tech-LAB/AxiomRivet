@@ -3288,7 +3288,7 @@ export const fr: Messages = {
   searchSettings: {
     title: "Recherche",
     intro:
-      "Comment les recherches trouvent les passages : les candidats d'une remarque, l'écran de recherche et l'assistant du projet. Le glossaire métier et les questions reformulées sont actifs par défaut, les questions par passage coupées (décision du mainteneur après la mesure de la version 1.11). Un passage trouvé grâce à une option est cité tel qu'il est ; rien ici n'ajoute de source.",
+      "Comment les recherches trouvent les passages : les candidats d'une remarque, l'écran de recherche et l'assistant du projet. Le glossaire métier et les questions reformulées sont actifs par défaut, les questions par passage coupées (décision du mainteneur après la mesure de la version 1.11), et le plafond par pièce coupé tant qu'il n'est pas mesuré. Un passage trouvé grâce à une option est cité tel qu'il est ; rien ici n'ajoute de source.",
     forbidden: "Seul un administrateur du déploiement règle les options de recherche.",
     arms: {
       title: "Options",
@@ -3304,6 +3304,10 @@ export const fr: Messages = {
       reformulation: {
         label: "Questions reformulées",
         help: "Réécrit chaque question de l'assistant et de l'écran de recherche en quatre variantes au plus (abréviations, synonymes, l'autre langue) et cherche chacune à côté de la question. Un appel au modèle par question : la question part au modèle réglé pour cette tâche, jamais un passage. Une variante n'est jamais citée ni montrée comme source ; une question à l'assistant qui demande un avis ne donne lieu à aucun appel.",
+      },
+      piece_cap: {
+        label: "Plusieurs pièces dans les passages de l'assistant",
+        help: "L'assistant envoie au plus cinq de ses huit passages d'une même pièce tant qu'une autre pièce a un passage sur la question, pour qu'une pièce plus récente qui dit autre chose (un compte rendu de chantier, une fiche modificative) soit envoyée à côté de la longue pièce du marché. Aucun appel au modèle. L'écran de recherche et les candidats d'une remarque ne changent pas. Coupé tant que sa mesure n'est pas faite.",
       },
     },
     questions: {

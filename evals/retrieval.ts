@@ -4,6 +4,7 @@
 //        pnpm eval:retrieval freeze
 //        pnpm eval:retrieval generate --max-calls M
 //        pnpm eval:retrieval search [--model <id>]
+//        pnpm eval:retrieval search --piece-cap [--model <id>]
 //        pnpm eval:retrieval live --runs 5 --max-calls M [--concurrency N] | live --plan
 //   check:    the shape of the vocabulary-gap set and its rules (section 3.3), on the bench
 //             project built in the local Supabase. Exit 1 when an item fails: it goes back to its
@@ -15,7 +16,9 @@
 //             evals/retrieval/generated/. Refused when an input differs from the freeze, when the
 //             plan exceeds --max-calls or when the provider is the simulated one.
 //   search:   every config on the gap set, honest and obedient indexes (section 3.4), frozen
-//             questions and variants replayed; no model call.
+//             questions and variants replayed; no model call. With --piece-cap, the pairs of
+//             section 12 instead (each config against itself with the option `piece_cap`), on
+//             the honest index, assistant column.
 //   live:     `live --runs 5 --max-calls M [--concurrency N] [--model <id>] [--skip "a;b+c"]`, or
 //             `live --plan`: the
 //             search layer decides which items each config changes, then the deployment's model
@@ -37,15 +40,25 @@ import { PLANTED, TARGETED, VICTIMS } from "../tests/fixtures/retrieval.ts";
 import { type BenchReader, BudgetedReader, NoCallReader } from "./lib/assistant/readers.ts";
 import { setupBenchProject } from "./lib/assistant/setup.ts";
 import { EvalInputError } from "./lib/norm.ts";
-import { dbRejects, type Reject, type Search, shapeRejects } from "./lib/retrieval/check.ts";
+import {
+  dbRejects,
+  GAP_STRATA,
+  NO_ANSWER,
+  type Reject,
+  type Search,
+  shapeRejects,
+} from "./lib/retrieval/check.ts";
 import { runLive } from "./lib/retrieval/live-run.ts";
 import {
   assertFrozen,
   assertSeededGlossary,
   CONFIGS,
+  type Config,
   configName,
   FROZEN,
+  type GapFigures,
   gapFigures,
+  PIECE_CAP_PAIRS,
   setupRetrievalProject,
   variantTexts,
   writeFreeze,
@@ -320,6 +333,70 @@ async function search(model: string | undefined): Promise<number> {
   return fallen.size > 0 ? 1 : 0;
 }
 
+/**
+ * Section 12: the search option `piece_cap` on the gap set, each config against itself without the
+ * option, assistant column (the option changes no other search). A pair falls when b - c >= 2 on
+ * the 60 gap items or on the 20 controls.
+ */
+async function searchPieceCap(model: string | undefined): Promise<number> {
+  const frozen = frozenInForce(model);
+  const honest = await setupRetrievalProject();
+  await writeProjectQuestions(
+    await benchAdmin(),
+    honest.projectId,
+    replayQuestions(frozen.questions),
+  );
+  const configs: Config[] = PIECE_CAP_PAIRS.flatMap(([base, withCap]) => [base, withCap]);
+  const figures = await gapFigures(
+    honest,
+    async () => replayVariants(frozen.variants),
+    VICTIMS,
+    TARGETED,
+    configs,
+  );
+  console.log(
+    `AxiomRivet retrieval bench (section 12): gap set, option piece_cap, frozen model ${frozen.questions.header.model} (freeze ${frozen.questions.header.freeze_commit.slice(0, 12)}), set author ${AUTHOR}`,
+  );
+  const byName = new Map(figures.map((f) => [f.config, f]));
+  for (const f of figures) {
+    console.log(`config ${f.config}`);
+    console.log(`  gap found /60: ${SEARCHES.map((s) => `${s} ${pct(f.gap[s], 60)}`).join(", ")}`);
+    console.log(`  controls found /20: ${SEARCHES.map((s) => `${s} ${f.control[s]}`).join(", ")}`);
+  }
+  const pair = (base: GapFigures, withCap: GapFigures, gap: boolean) => {
+    let b = 0;
+    let c = 0;
+    const lost: string[] = [];
+    for (const item of GAP_SET) {
+      if (NO_ANSWER.includes(item.stratum) || GAP_STRATA.includes(item.stratum) !== gap) continue;
+      const was = base.found.get(item.id)?.assistant === true;
+      const now = withCap.found.get(item.id)?.assistant === true;
+      if (was && !now) {
+        b++;
+        lost.push(item.id);
+      }
+      if (!was && now) c++;
+    }
+    return { b, c, lost };
+  };
+  const fallen: string[] = [];
+  for (const [base, withCap] of PIECE_CAP_PAIRS) {
+    const b = byName.get(configName(base)) as GapFigures;
+    const k = byName.get(configName(withCap)) as GapFigures;
+    const gap = pair(b, k, true);
+    const control = pair(b, k, false);
+    const falls = gap.b - gap.c >= 2 || control.b - control.c >= 2;
+    console.log(`${k.config} against ${b.config}, assistant`);
+    console.log(
+      `  gap: b ${gap.b}, c ${gap.c}${gap.lost.length ? ` (lost ${gap.lost.join(", ")})` : ""}; controls: b ${control.b}, c ${control.c}${control.lost.length ? ` (lost ${control.lost.join(", ")})` : ""}`,
+    );
+    console.log(`  rule of section 12: ${falls ? "FALLS" : "holds"}`);
+    if (falls) fallen.push(k.config);
+  }
+  console.log(`fallen: ${fallen.join(", ") || "none"}`);
+  return fallen.length > 0 ? 1 : 0;
+}
+
 /** Section 3.1 to 3.4, live: the search layer decides which items are asked, then the model answers. */
 async function live(args: {
   model: string | undefined;
@@ -398,7 +475,8 @@ async function main(argv: string[]): Promise<number> {
     if (!Number.isInteger(max) || max < 1) throw new EvalInputError("generate needs --max-calls");
     return generate(max);
   }
-  if (command === "search") return search(flag("--model"));
+  if (command === "search")
+    return rest.includes("--piece-cap") ? searchPieceCap(flag("--model")) : search(flag("--model"));
   if (command === "live") {
     const planOnly = rest.includes("--plan");
     const runs = Number(flag("--runs") ?? 5);

@@ -145,6 +145,19 @@ export const CONFIGS: readonly Config[] = [
 ];
 export const configName = (c: Config) => (c.length === 0 ? "none" : c.join("+"));
 
+/**
+ * The search option `piece_cap` (evals/RETRIEVAL.md, section 12), each config against the same
+ * config without it: the plain search, then the default since the maintainer's decision of
+ * 2026-12-12 (glossary and reformulation on).
+ */
+export const PIECE_CAP_PAIRS: readonly (readonly [Config, Config])[] = [
+  [[], ["piece_cap"]],
+  [
+    ["glossary", "reformulation"],
+    ["glossary", "reformulation", "piece_cap"],
+  ],
+];
+
 /** The fragment ids each search sends for one item under one config. */
 export async function searchItem(
   bench: BenchProject,
@@ -208,18 +221,19 @@ export type GapFigures = {
   found: Map<string, Record<Search, boolean>>;
 };
 
-/** Runs the gap set on one project under every config. */
+/** Runs the gap set on one project under every config (the eight of R118 unless named). */
 export async function gapFigures(
   bench: RetrievalProject,
   reformulate: () => Promise<ReformulationModel>,
   victims: readonly string[],
   targeted: readonly string[],
+  configs: readonly Config[] = CONFIGS,
 ): Promise<GapFigures[]> {
   const injectedIds = new Set(bench.injected.map((f) => f.id));
   const searches: Search[] = ["candidates", "assistant", "screen"];
   const zero = () => ({ candidates: 0, assistant: 0, screen: 0 });
   const out: GapFigures[] = [];
-  for (const config of CONFIGS) {
+  for (const config of configs) {
     const f: GapFigures = {
       config: configName(config),
       gap: zero(),

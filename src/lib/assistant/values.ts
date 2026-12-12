@@ -3,9 +3,9 @@
 /** The passages one question may send, and the most a search returns. */
 export const MAX_PASSAGES = 8;
 /**
- * With the reverse questions, at most this many of the passages sent come from one piece while
- * another piece has a passage to send (the search's limit less three, as assistant_search computes
- * it: migration 20270211101100).
+ * With the reverse questions or the search option `piece_cap`, at most this many of the passages
+ * sent come from one piece while another piece has a passage to send (the search's limit less
+ * three, as assistant_search computes it: migrations 20270211101100 and 20270211101300).
  */
 export const PIECE_CAP = MAX_PASSAGES - 3;
 /** The pipeline's release: its prompt, its guards and its search. */

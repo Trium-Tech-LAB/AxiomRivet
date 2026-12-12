@@ -1,7 +1,7 @@
-// Contradiction set of the retrieval bench (evals/RETRIEVAL.md, section 11): its mechanical check,
-// its fabricated project, its own freeze and its search layer. The set and its corpus are in
-// evals/retrieval/contradictions/set.ts; an item that fails the check goes back to its author and
-// is never edited here. No model call in this file: questions and variants are the frozen ones.
+// Contradiction sets of the retrieval bench (evals/RETRIEVAL.md, sections 11 and 12): the
+// fabricated project of a set, its own freeze and its search layer. Each set and its corpus are in
+// the set's folder (contradiction-sets.ts); an item that fails the check goes back to its author
+// and is never edited here. No model call in this file: questions and variants are the frozen ones.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,21 +15,16 @@ import { QUESTIONS_PROMPT_VERSION } from "../../../src/lib/search/questions-prom
 import { REFORMULATION_PROMPT_VERSION } from "../../../src/lib/search/reformulation.ts";
 import { importSpecificationFile } from "../../../src/lib/specification/import.server.ts";
 import { type Db, newUser } from "../../../tests/db/helpers.ts";
-import {
-  CORPUS,
-  type CorpusPiece,
-  ITEMS,
-  STRATA,
-  type Stratum,
-} from "../../retrieval/contradictions/set.ts";
 import { EvalInputError } from "../norm.ts";
 import { REPO_ROOT } from "../run.ts";
+import type { ContradictionSet, CorpusPiece, Stratum } from "./contradiction-sets.ts";
 import { CONTRADICTION_STRATA } from "./contradictions-check.ts";
 import { seededGlossary } from "./project.ts";
 
-export const CONTRADICTIONS_DIR = join(REPO_ROOT, "evals/retrieval/contradictions");
-export const CONTRADICTIONS_FROZEN = join(CONTRADICTIONS_DIR, "FROZEN.sha256");
-export const CONTRADICTIONS_GENERATED = join(CONTRADICTIONS_DIR, "generated");
+/** The set's freeze file, committed before any generation. */
+export const frozenPath = (set: ContradictionSet) => join(set.dir, "FROZEN.sha256");
+/** The folder of the questions and variants generated for the set. */
+export const generatedDir = (set: ContradictionSet) => join(set.dir, "generated");
 
 const sha = (data: string | Uint8Array) => createHash("sha256").update(data).digest("hex");
 
@@ -62,7 +57,9 @@ const must = <T>(r: { data: T; error: { message: string } | null }, what: string
 };
 
 /** The fabricated project of the set, imported as a person would, change orders accepted. */
-export async function setupContradictionProject(): Promise<ContradictionProject> {
+export async function setupContradictionProject(
+  set: ContradictionSet,
+): Promise<ContradictionProject> {
   const owner = await newUser();
   const db: Db = owner.db;
   const projectId = must(
@@ -90,7 +87,7 @@ export async function setupContradictionProject(): Promise<ContradictionProject>
       ),
     );
   const idOf = new Map<string, string>();
-  for (const p of CORPUS) {
+  for (const p of set.corpus) {
     const file = {
       name: `contradictions-${p.key}.docx`,
       type: "application/octet-stream",
@@ -148,7 +145,7 @@ export async function setupContradictionProject(): Promise<ContradictionProject>
       ),
     );
   const groups = new Map<string, string[][]>();
-  for (const item of ITEMS)
+  for (const item of set.items)
     groups.set(
       item.id,
       item.groups.map((group) =>
@@ -165,20 +162,20 @@ export async function setupContradictionProject(): Promise<ContradictionProject>
   return { owner, projectId, groups };
 }
 
-/** The freeze of the set: its file, the prompts, the seeded glossary, the rule of section 11. */
-export function contradictionFreezeLines(): string[] {
+/** The freeze of a set: its file, the prompts, the seeded glossary, the rule of its section. */
+export function contradictionFreezeLines(set: ContradictionSet): string[] {
   const retrieval = readFileSync(join(REPO_ROOT, "evals/RETRIEVAL.md"), "utf8");
-  const start = retrieval.indexOf("\n## 11.");
-  if (start < 0) throw new EvalInputError("evals/RETRIEVAL.md has no section 11");
+  const start = retrieval.indexOf(`\n## ${set.section}.`);
+  if (start < 0) throw new EvalInputError(`evals/RETRIEVAL.md has no section ${set.section}`);
   const next = retrieval.indexOf("\n## ", start + 1);
   const section = retrieval.slice(start, next < 0 ? undefined : next);
   return [
     ...[
-      "evals/retrieval/contradictions/set.ts",
+      `${set.folder}/set.ts`,
       "src/lib/search/questions-prompt.ts",
       "src/lib/search/reformulation.ts",
     ].map((f) => `${sha(readFileSync(join(REPO_ROOT, f)))}  ${f}`),
-    `${sha(section)}  evals/RETRIEVAL.md#11`,
+    `${sha(section)}  evals/RETRIEVAL.md#${set.section}`,
     `${sha(seededGlossary())}  glossary-seed`,
     `questions_prompt_version ${QUESTIONS_PROMPT_VERSION}`,
     `reformulation_prompt_version ${REFORMULATION_PROMPT_VERSION}`,
@@ -186,20 +183,20 @@ export function contradictionFreezeLines(): string[] {
 }
 
 /** Writes the set's FROZEN.sha256 once; it is committed before any generation. */
-export function writeContradictionFreeze(): string[] {
-  if (existsSync(CONTRADICTIONS_FROZEN))
-    throw new EvalInputError("the contradiction set is frozen once");
-  const lines = contradictionFreezeLines();
-  writeFileSync(CONTRADICTIONS_FROZEN, `${lines.join("\n")}\n`, { flag: "wx" });
+export function writeContradictionFreeze(set: ContradictionSet): string[] {
+  if (existsSync(frozenPath(set)))
+    throw new EvalInputError(`the contradiction set ${set.name} is frozen once`);
+  const lines = contradictionFreezeLines(set);
+  writeFileSync(frozenPath(set), `${lines.join("\n")}\n`, { flag: "wx" });
   return lines;
 }
 
 /** Refuses when an input differs from the set's freeze. */
-export function assertContradictionFrozen(): void {
-  if (!existsSync(CONTRADICTIONS_FROZEN))
-    throw new EvalInputError("the contradiction set is not frozen yet");
-  const want = readFileSync(CONTRADICTIONS_FROZEN, "utf8").trim().split("\n");
-  const got = contradictionFreezeLines();
+export function assertContradictionFrozen(set: ContradictionSet): void {
+  if (!existsSync(frozenPath(set)))
+    throw new EvalInputError(`the contradiction set ${set.name} is not frozen yet`);
+  const want = readFileSync(frozenPath(set), "utf8").trim().split("\n");
+  const got = contradictionFreezeLines(set);
   const differ = got.filter((l, i) => want[i] !== l);
   if (differ.length > 0 || want.length !== got.length)
     throw new EvalInputError(
@@ -208,7 +205,8 @@ export function assertContradictionFrozen(): void {
 }
 
 /** SHA-256 of the set's FROZEN.sha256, carried by the files generated under it. */
-export const contradictionFreezeDigest = () => sha(readFileSync(CONTRADICTIONS_FROZEN));
+export const contradictionFreezeDigest = (set: ContradictionSet) =>
+  sha(readFileSync(frozenPath(set)));
 
 export type ContradictionFigures = {
   config: string;
@@ -216,17 +214,18 @@ export type ContradictionFigures = {
   found: Record<Stratum, number>;
   /** Contradiction items where exactly one side was sent. */
   oneSideLost: string[];
-  /** Per item, whether every group was sent: for the pairings of section 11. */
+  /** Per item, whether every group was sent: for the pairings of sections 11 and 12. */
   byItem: Map<string, boolean>;
 };
 
 /** The assistant's passages of every item under one config. */
 export async function contradictionFigures(
+  set: ContradictionSet,
   project: ContradictionProject,
   config: readonly SearchArm[],
   reformulate: () => Promise<ReformulationModel>,
 ): Promise<ContradictionFigures> {
-  const found = Object.fromEntries(Object.keys(STRATA).map((s) => [s, 0])) as Record<
+  const found = Object.fromEntries(Object.keys(set.strata).map((s) => [s, 0])) as Record<
     Stratum,
     number
   >;
@@ -236,7 +235,7 @@ export async function contradictionFigures(
     oneSideLost: [],
     byItem: new Map(),
   };
-  for (const item of ITEMS) {
+  for (const item of set.items) {
     const g = await gatherQuestion(project.owner.db, {
       projectId: project.projectId,
       question: item.question,
@@ -258,4 +257,6 @@ export async function contradictionFigures(
 }
 
 /** The texts the variants are written for: every question of the set. */
-export const contradictionVariantTexts = (): string[] => [...new Set(ITEMS.map((i) => i.question))];
+export const contradictionVariantTexts = (set: ContradictionSet): string[] => [
+  ...new Set(set.items.map((i) => i.question)),
+];

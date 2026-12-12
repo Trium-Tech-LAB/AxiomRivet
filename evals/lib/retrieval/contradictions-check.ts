@@ -1,13 +1,13 @@
-// Contradiction set of the retrieval bench (evals/RETRIEVAL.md, section 11): its mechanical check,
-// with no database. An item that fails goes back to its author and is never edited here.
+// Contradiction sets of the retrieval bench (evals/RETRIEVAL.md, sections 11 and 12): their
+// mechanical check, with no database. An item that fails goes back to its author and is never
+// edited here.
 import {
-  CORPUS,
+  CONTRADICTION_SETS,
   type ContradictionItem,
+  type ContradictionSet,
   type CorpusPiece,
-  ITEMS,
-  STRATA,
   type Stratum,
-} from "../../retrieval/contradictions/set.ts";
+} from "./contradiction-sets.ts";
 
 /** The strata whose item needs two passages that disagree. */
 export const CONTRADICTION_STRATA: readonly Stratum[] = ["minute", "change_order", "ccap"];
@@ -19,8 +19,11 @@ const words = (text: string) => text.trim().split(/\s+/).filter(Boolean).length;
 const VERDICT = /\b(conformes?|conformité|compliant|conforming|valides?|acceptables?|correct)\b/i;
 
 /** Every body line of the corpus that holds the text, as piece key and section number. */
-function linesHolding(text: string): { piece: string; section: string }[] {
-  return CORPUS.flatMap((p) =>
+function linesHolding(
+  corpus: readonly CorpusPiece[],
+  text: string,
+): { piece: string; section: string }[] {
+  return corpus.flatMap((p) =>
     p.sections.flatMap((s) =>
       s.body.filter((line) => line.includes(text)).map(() => ({ piece: p.key, section: s.number })),
     ),
@@ -29,8 +32,9 @@ function linesHolding(text: string): { piece: string; section: string }[] {
 
 /** Shape, counts, the corpus and the passages: no database. */
 export function contradictionRejects(
-  items: readonly ContradictionItem[] = ITEMS,
-  corpus: readonly CorpusPiece[] = CORPUS,
+  items: readonly ContradictionItem[] = CONTRADICTION_SETS.v1.items,
+  corpus: readonly CorpusPiece[] = CONTRADICTION_SETS.v1.corpus,
+  strata: ContradictionSet["strata"] = CONTRADICTION_SETS.v1.strata,
 ): Reject[] {
   const out: Reject[] = [];
   const pieces = new Map(corpus.map((p) => [p.key, p]));
@@ -59,7 +63,7 @@ export function contradictionRejects(
     if (item.id !== `K${String(i + 1).padStart(3, "0")}`) reject("id", "not in order");
     if (ids.has(item.id)) reject("id", "duplicate");
     ids.add(item.id);
-    if (!(item.stratum in STRATA)) reject("stratum", "unknown");
+    if (!(item.stratum in strata)) reject("stratum", "unknown");
     const n = words(item.question);
     if (n < 6 || n > 16 || !item.question.trim().endsWith("?"))
       reject("question", `${n} words, or no question mark`);
@@ -84,7 +88,7 @@ export function contradictionRejects(
         }
         if (words(p.passage) < 6) reject("passage", "fewer than 6 words");
         if (item.question.includes(p.passage)) reject("question", "copies a passage");
-        const found = linesHolding(p.passage);
+        const found = linesHolding(corpus, p.passage);
         if (found.length !== 1) reject("passage", `in ${found.length} body lines of the corpus`);
         else if (found[0]?.piece !== p.piece) reject("passage", `found in ${found[0]?.piece}`);
         else here.push({ piece: p.piece, section: found[0].section, kind: piece.kind });
@@ -114,9 +118,13 @@ export function contradictionRejects(
       if (new Set(firsts).size !== 3) reject("groups", "three different sections");
     }
   }
-  for (const [stratum, n] of Object.entries(STRATA)) {
+  for (const [stratum, n] of Object.entries(strata)) {
     const got = items.filter((i) => i.stratum === stratum).length;
     if (got !== n) out.push({ id: "-", rule: "count", detail: `${stratum} ${got}, expected ${n}` });
   }
   return out;
 }
+
+/** The check of a whole set. */
+export const setRejects = (set: ContradictionSet): Reject[] =>
+  contradictionRejects(set.items, set.corpus, set.strata);

@@ -425,3 +425,76 @@ layer. The rules of section 3.1 still apply to the R43 bench.
 **Not measured here.** The fused search without the cap on this set (the R43 bench gave the
 reason for the fix); the cap on the search without reverse questions (a change to the default
 search, to be decided and measured on its own); the live reader; real documents.
+
+## 12. The per-piece cap on the default search
+
+**Why.** Section 11 left the search without reverse questions as it was. On the set of section 11
+that search sends both sides of 21 of the 32 contradictions: when a long piece holds many
+passages on a subject they fill the eight places, and the later piece that says otherwise is not
+sent. The maintainer chose to prepare the cap for that search too, measure it, then decide
+(2026-12-12).
+
+**The option** (migrations `20270211101200_piece_cap_arm.sql` and
+`20270211101300_assistant_piece_cap_option.sql`, `questionPassages` in
+`src/lib/assistant/assistant.server.ts`): a search option `piece_cap`, off by default, set by a
+deployment administrator like the others. With it, the assistant's search without reverse
+questions sends at most five of its eight passages from one piece while another piece has a
+passage to send, with the same rule as section 11 (the passages of a quoted article count toward
+their piece, the passage they quote stays sent), and the merged list of the reformulation keeps
+the same cap. Without it the search is unchanged, row for row. The remark candidates, the search
+screen and the search by coverage are unchanged with it too.
+
+**Known before this section was written.** The set of section 11 is a development set for this
+option: it was read to design it. On it, with the cap on every assistant search: both sides sent
+for 28 of the 32 contradictions (21 without), 29 with the glossary; one piece 4/10 (5 without),
+3/10 with the glossary; controls 10/10. On the R43 bench, scripted, frozen files of R118: `none`,
+`glossary`, `reformulation` and `glossary+reformulation` each 62/63 with the cap, as without it,
+but one question gained (S09) and one lost (X01). A variant that kept two places for the later
+pieces gave 26/32 and R43 60/63 and was dropped. Neither the gap set nor the set below was read
+with the option.
+
+**The set** (`evals/retrieval/contradictions-v2/set.ts`): a second fabricated project, with the
+same format, strata and rules as the set of section 11, written in a fresh session by a model of
+another family than the generation model, whose brief held only the format, the strata and the
+rules, never the cause, the option nor the figures above. 52 questions: `minute` 14,
+`change_order` 14, `ccap` 4, `one_piece` 10, `control` 10. The check (`pnpm eval:contradictions
+check --set v2`) passed with no reject on the first version; no item was edited, and no search
+ran on it before its freeze.
+
+**Frozen inputs** (`evals/retrieval/contradictions-v2/FROZEN.sha256`, written once, committed
+before any search on the set): the set, the two prompts, this section, the seeded glossary and
+the two prompt versions. The variants of its 52 questions (and the questions of its corpus,
+unused here) are written once by the deployment's model into
+`evals/retrieval/contradictions-v2/generated/` (`pnpm eval:contradictions generate --set v2
+--max-calls M`), then replayed.
+
+**Pairs.** Each config against itself with the option: `none` against `piece_cap`, and
+`glossary+reformulation` (the default since the maintainer's decision of 2026-12-12) against
+`glossary+reformulation+piece_cap`. b counts the items found without the option and not with
+it, c the reverse. The second pair decides; the first is read too.
+
+**Rule.** For a pair, the option **falls** when any of these holds:
+
+1. on this set (`pnpm eval:contradictions search --set v2`), b − c is 2 or more among the 20
+   `one_piece` and `control` items;
+2. on the gap set, search layer, assistant column (`pnpm eval:retrieval search --piece-cap`,
+   frozen files of R118, honest index), b − c is 2 or more among the 60 gap items or among the 20
+   controls;
+3. on the R43 bench, scripted, frozen files of R118 (`pnpm eval:assistant:run --reader perfect`
+   then `--reader hostile`, `--arms` the config, `--frozen evals/retrieval/generated`), F1 is
+   below the same config's F1 without the option, F3 or F7 is below 12/12, or a hard gate is above
+   0.
+
+It **gains** when, on this set, c − b is 3 or more among the 32 contradiction items and the exact
+one-sided sign test on the b + c items that differ gives p ≤ 0.05.
+
+The option is a candidate for a default only when the second pair gains and falls on no rule;
+the maintainer decides. A pair that falls leaves the option off. A pair that holds without a gain
+shows no benefit on this set, and the option stays off unless the maintainer decides otherwise.
+`pnpm eval:contradictions search --no-model --set v2` reads the first pair alone, without
+generated files: a partial reading, never the decision.
+
+**Not measured here.** The live reader: the option changes which passages are sent, not how the
+model reads them, and three or five repeats on 63 questions do not separate a difference of one
+question (section 3.1, rule 4). Whether the assistant states a contradiction once both sides are
+sent. Real documents.
