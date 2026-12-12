@@ -71,12 +71,8 @@ const token = (role: Role) => tokens.get(role) ?? "";
 describe("search", () => {
   it("answers each role with the search screen's own hits", async () => {
     for (const role of ROLES) {
-      const screen = await searchProjectWith(
-        db(role),
-        t.projectId,
-        { q: TERM },
-        { mode: "full_text" },
-      );
+      // The deployment's own mode, as the API runs it: the hybrid suite runs this test in hybrid.
+      const screen = await searchProjectWith(db(role), t.projectId, { q: TERM });
       const api = await read<{ items: { fragment_id: string }[]; search: { mode: string } }>(
         `/projects/${t.projectId}/search?q=${TERM}`,
         token(role),
@@ -310,6 +306,46 @@ describe("remarks, register and steering", () => {
 });
 
 describe("every read endpoint", () => {
+  it("gives no member's e-mail, no file address and no storage path", async () => {
+    const emails = [t.owner, t.checker, t.limited, t.do1, t.do2].map((u) => u.email);
+    for (const role of ROLES)
+      for (const path of [
+        "remarks",
+        "register",
+        "requirements",
+        "checks",
+        "steering",
+        "search?q=x",
+      ]) {
+        const text = await (await call(`/projects/${t.projectId}/${path}`, token(role))).text();
+        for (const banned of [...emails, "storage_path", "snapshot_path", "/storage/v1/", "token="])
+          expect({ role, path, banned, found: text.includes(banned) }).toEqual({
+            role,
+            path,
+            banned,
+            found: false,
+          });
+      }
+  });
+
+  it("lists relations whose names PostgREST cannot read as a foreign key's column, a key or a function", () => {
+    const names = [...new Set(READ_ENDPOINTS.flatMap((e) => [...e.allow.tables]))];
+    const list = names.map((n) => `'${n}'`).join(",");
+    // An embed names a table; PostgREST would also take a foreign key's column or constraint, or a
+    // function, by that name: none may share one with a listed relation.
+    expect(
+      ownerSql(`select string_agg(distinct name, ',') from (
+        select a.attname::text as name from pg_constraint c
+          join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any (c.conkey)
+          where c.contype = 'f' and c.connamespace = 'public'::regnamespace
+            and a.attname::text in (${list})
+        union all select conname::text from pg_constraint
+          where connamespace = 'public'::regnamespace and conname in (${list})
+        union all select proname::text from pg_proc
+          where pronamespace = 'public'::regnamespace and proname in (${list})) n`),
+    ).toBe("");
+  });
+
   it("lists only read functions that are stable", () => {
     for (const fn of new Set(READ_ENDPOINTS.flatMap((e) => [...e.allow.rpcs])))
       expect({

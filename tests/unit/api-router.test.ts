@@ -46,6 +46,36 @@ describe("the API's router", () => {
     expect((await call(`/projects/${P2}/things`, null)).status).toBe(200);
   });
 
+  it("answers 404 under a project the person does not read, before the endpoint runs", async () => {
+    let ran = false;
+    const none = {
+      from: () => ({
+        select: () => ({
+          eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }),
+        }),
+      }),
+    };
+    const r = await handleApi(
+      new Request(`http://app/api/v1/projects/${P1}/things`, {
+        headers: { authorization: "Bearer x" },
+      }),
+      { enabled: async () => true, signer: async () => session(null), db: () => none as never },
+      [
+        {
+          method: "GET",
+          path: "/projects/{anyName}/things",
+          scope: "read",
+          allow: NONE,
+          handle: async () => {
+            ran = true;
+            return {};
+          },
+        },
+      ],
+    );
+    expect([r.status, ran]).toEqual([404, false]);
+  });
+
   it("puts every project-scoped endpoint under /projects/{id}", () => {
     for (const endpoint of ENDPOINTS) {
       const parts = endpoint.path.split("/").filter(Boolean);

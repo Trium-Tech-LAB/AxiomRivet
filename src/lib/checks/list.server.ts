@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
 import { heldPassage, readFragments } from "../reference/held";
+import { all } from "../tags/tags.server";
 import { isFireSafetyRule, resultView, ruleInputs } from "./rules";
 
 /**
@@ -20,41 +21,88 @@ export async function readChecks(supabase: SupabaseClient<Database>, projectId: 
     packages,
     fireSafety,
   ] = await Promise.all([
-    supabase
-      .from("deliverable")
-      .select("id, title, work_package_id, created_at")
-      .eq("project_id", projectId)
-      .order("created_at"),
-    supabase
-      .from("rule_check")
-      .select("id, deliverable_id, requirement_id, rule, object_label, created_at")
-      .eq("project_id", projectId)
-      .not("deliverable_id", "is", null)
-      .order("created_at"),
-    supabase.from("current_check_input").select("*").eq("project_id", projectId),
-    supabase
-      .from("displayed_check_result")
-      .select("*")
-      .eq("project_id", projectId)
-      .eq("is_current", true),
-    supabase.from("requirement_decision").select("*").eq("project_id", projectId),
-    supabase
-      .from("fragment")
-      .select("id, article, text")
-      .eq("project_id", projectId)
-      .order("document_id")
-      .order("ordinal"),
-    supabase.from("reference_clause").select("id, clause").eq("project_id", projectId),
-    supabase
-      .from("requirement_class")
-      .select("requirement_version_id, required, scales")
-      .eq("project_id", projectId),
+    // Paged: PostgREST returns at most max_rows per request (a screen and the API's total alike).
+    all((from, to) =>
+      supabase
+        .from("deliverable")
+        .select("id, title, work_package_id, created_at")
+        .eq("project_id", projectId)
+        .order("created_at")
+        .order("id")
+        .range(from, to),
+    ).then((data) => ({ data, error: null })),
+    all((from, to) =>
+      supabase
+        .from("rule_check")
+        .select("id, deliverable_id, requirement_id, rule, object_label, created_at")
+        .eq("project_id", projectId)
+        .not("deliverable_id", "is", null)
+        .order("created_at")
+        .order("id")
+        .range(from, to),
+    ).then((data) => ({ data, error: null })),
+    all((from, to) =>
+      supabase
+        .from("current_check_input")
+        .select("*")
+        .eq("project_id", projectId)
+        .order("id")
+        .range(from, to),
+    ).then((data) => ({ data, error: null })),
+    all((from, to) =>
+      supabase
+        .from("displayed_check_result")
+        .select("*")
+        .eq("project_id", projectId)
+        .eq("is_current", true)
+        .order("id")
+        .range(from, to),
+    ).then((data) => ({ data, error: null })),
+    all((from, to) =>
+      supabase
+        .from("requirement_decision")
+        .select("*")
+        .eq("project_id", projectId)
+        .order("id")
+        .range(from, to),
+    ).then((data) => ({ data, error: null })),
+    all((from, to) =>
+      supabase
+        .from("fragment")
+        .select("id, article, text")
+        .eq("project_id", projectId)
+        .order("document_id")
+        .order("ordinal")
+        .order("id")
+        .range(from, to),
+    ).then((data) => ({ data, error: null })),
+    all((from, to) =>
+      supabase
+        .from("reference_clause")
+        .select("id, clause")
+        .eq("project_id", projectId)
+        .order("id")
+        .range(from, to),
+    ).then((data) => ({ data, error: null })),
+    all((from, to) =>
+      supabase
+        .from("requirement_class")
+        .select("requirement_version_id, required, scales")
+        .eq("project_id", projectId)
+        .order("requirement_version_id")
+        .range(from, to),
+    ).then((data) => ({ data, error: null })),
     supabase
       .from("work_package")
       .select("id, code, name, trade")
       .eq("project_id", projectId)
       .order("code"),
-    supabase.rpc("fire_safety_requirements", { p_project_id: projectId }),
+    all((from, to) =>
+      supabase
+        .rpc("fire_safety_requirements", { p_project_id: projectId })
+        .order("requirement_id")
+        .range(from, to),
+    ).then((data) => ({ data, error: null })),
   ]);
   for (const r of [
     deliverables,
@@ -134,12 +182,15 @@ export async function readChecks(supabase: SupabaseClient<Database>, projectId: 
   };
   const workPackageOf = new Map<string, string | null>();
   for (const d of decisions.data ?? []) workPackageOf.set(d.requirement_id as string, null);
-  const requirementPackages = await supabase
-    .from("requirement")
-    .select("id, work_package_id")
-    .eq("project_id", projectId);
-  if (requirementPackages.error) throw new Error(requirementPackages.error.message);
-  for (const r of requirementPackages.data) workPackageOf.set(r.id, r.work_package_id);
+  const requirementPackages = await all((from, to) =>
+    supabase
+      .from("requirement")
+      .select("id, work_package_id")
+      .eq("project_id", projectId)
+      .order("id")
+      .range(from, to),
+  );
+  for (const r of requirementPackages) workPackageOf.set(r.id, r.work_package_id);
   return {
     deliverables: (deliverables.data ?? []).map((d) => ({
       id: d.id,

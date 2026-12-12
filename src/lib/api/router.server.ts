@@ -1,4 +1,5 @@
 import { type Allowlist, failureKind } from "./guard";
+import { paging, parse } from "./query";
 import { READ_ENDPOINTS } from "./read.server";
 import { type Db, type Signer, sessionDb } from "./session.server";
 import type { ApiScope, ApiSession } from "./signer";
@@ -53,12 +54,6 @@ export const reachesProject = (session: ApiSession, projectId: string) =>
   session.projectIds === null || session.projectIds.includes(projectId);
 
 /** The size of a page: at most 100 items (R120). */
-export function page(query: URLSearchParams): { limit: number; offset: number } {
-  const limit = Math.min(100, Math.max(1, Number.parseInt(query.get("limit") ?? "100", 10) || 100));
-  const offset = Math.max(0, Number.parseInt(query.get("offset") ?? "0", 10) || 0);
-  return { limit, offset };
-}
-
 export const ENDPOINTS: Endpoint[] = [
   {
     method: "GET",
@@ -80,12 +75,17 @@ export const ENDPOINTS: Endpoint[] = [
     scope: "read",
     allow: { tables: new Set(["project"]), rpcs: new Set() },
     handle: async ({ session, db, query }) => {
-      const { limit, offset } = page(query);
-      let read = db.from("project").select("id, name, created_at").order("name").order("id");
+      const { limit, offset } = parse(paging.strict(), query);
+      let read = db
+        .from("project")
+        .select("id, name, created_at", { count: "exact" })
+        .order("name")
+        .order("id");
       if (session.projectIds !== null) read = read.in("id", session.projectIds);
-      const { data, error: failed } = await read.range(offset, offset + limit - 1);
+      const { data, count, error: failed } = await read.range(offset, offset + limit - 1);
       if (failed) throw failed;
-      return { items: data, limit, offset };
+      const total = count ?? data.length;
+      return { items: data, total, next_offset: offset + limit < total ? offset + limit : null };
     },
   },
   {

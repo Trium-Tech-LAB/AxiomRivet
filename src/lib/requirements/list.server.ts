@@ -18,29 +18,48 @@ export async function readRequirements(
 ) {
   const [fragments, current, refusedScans, validated, clauses, packages, orders, statuses] =
     await Promise.all([
-      supabase
-        .from("fragment")
-        .select(
-          "id, text, article, page, sheet, row_number, section_path, document_id, ordinal, document(file_name, piece_kind, piece_kind_label)",
-        )
-        .eq("project_id", projectId)
-        .in("phase", REQUIREMENT_PHASES)
-        .order("document_id")
-        .order("ordinal"),
+      // Paged: PostgREST returns at most max_rows per request.
+      all((from, to) =>
+        supabase
+          .from("fragment")
+          .select(
+            "id, text, article, page, sheet, row_number, section_path, document_id, ordinal, document(file_name, piece_kind, piece_kind_label)",
+          )
+          .eq("project_id", projectId)
+          .in("phase", REQUIREMENT_PHASES)
+          .order("document_id")
+          .order("ordinal")
+          .order("id")
+          .range(from, to),
+      ).then((data) => ({ data, error: null })),
       // Read as of a date: the latest row of each requirement inserted by then.
-      asOf
-        ? supabase.rpc("requirements_as_of", { p_project_id: projectId, p_as_of: asOf })
-        : supabase.from("current_requirement").select("*").eq("project_id", projectId),
-      supabase
-        .from("requirement_scan")
-        .select("fragment_id")
-        .eq("project_id", projectId)
-        .eq("outcome", "citation"),
+      all((from, to) =>
+        (asOf
+          ? supabase.rpc("requirements_as_of", { p_project_id: projectId, p_as_of: asOf })
+          : supabase.from("current_requirement").select("*").eq("project_id", projectId)
+        )
+          .order("id")
+          .range(from, to),
+      ).then((data) => ({ data, error: null })),
+      all((from, to) =>
+        supabase
+          .from("requirement_scan")
+          .select("fragment_id")
+          .eq("project_id", projectId)
+          .eq("outcome", "citation")
+          .order("fragment_id")
+          .order("prompt_version")
+          .range(from, to),
+      ).then((data) => ({ data, error: null })),
       validatedFeatures(supabase),
-      supabase
-        .from("reference_clause")
-        .select("id, clause, document(reference_code)")
-        .eq("project_id", projectId),
+      all((from, to) =>
+        supabase
+          .from("reference_clause")
+          .select("id, clause, document(reference_code)")
+          .eq("project_id", projectId)
+          .order("id")
+          .range(from, to),
+      ).then((data) => ({ data, error: null })),
       supabase.from("work_package").select("id, trade").eq("project_id", projectId),
       supabase.from("change_order").select("document_id, number").eq("project_id", projectId),
       supabase
@@ -65,30 +84,34 @@ export async function readRequirements(
     }),
   );
   const tradeOf = new Map(packages.data.map((w) => [w.id, w.trade]));
-  if (clauses.error) throw new Error(clauses.error.message);
   const clauseOf = new Map(
     clauses.data.map((c) => [
       c.id,
       { reference: c.document.reference_code ?? "", clause: c.clause },
     ]),
   );
-  if (refusedScans.error) throw new Error(refusedScans.error.message);
-  if (fragments.error) throw new Error(fragments.error.message);
-  if (current.error) throw new Error(current.error.message);
   const requirementIds = (current.data ?? []).map((v) => v.requirement_id as string);
-  const owners = await supabase
-    .from("requirement")
-    .select("id, fragment_id, work_package_id")
-    .in(
-      "id",
-      requirementIds.length > 0 ? requirementIds : ["00000000-0000-0000-0000-000000000000"],
-    );
-  if (owners.error) throw new Error(owners.error.message);
-  const classes = await supabase
-    .from("requirement_class")
-    .select("requirement_version_id, required, scales")
-    .eq("project_id", projectId);
-  if (classes.error) throw new Error(classes.error.message);
+  // By chunks of ids: a long `in` list travels in the URL.
+  const owners = {
+    data: await allIn(requirementIds, (chunk, from, to) =>
+      supabase
+        .from("requirement")
+        .select("id, fragment_id, work_package_id")
+        .in("id", chunk)
+        .order("id")
+        .range(from, to),
+    ),
+  };
+  const classes = {
+    data: await all((from, to) =>
+      supabase
+        .from("requirement_class")
+        .select("requirement_version_id, required, scales")
+        .eq("project_id", projectId)
+        .order("requirement_version_id")
+        .range(from, to),
+    ),
+  };
   const classOf = new Map(
     classes.data.map((k) => [
       k.requirement_version_id,

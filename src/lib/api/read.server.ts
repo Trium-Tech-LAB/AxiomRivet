@@ -12,6 +12,7 @@ import { searchProjectWith } from "../search/screen.server";
 import { NO_PACKAGE } from "../steering/build";
 import { readSteering } from "../steering/steering.server";
 import type { Allowlist } from "./guard";
+import { notFound, page, paging, parse } from "./query";
 import type { ApiCall, Endpoint } from "./router.server";
 
 /**
@@ -20,31 +21,6 @@ import type { ApiCall, Endpoint } from "./router.server";
  * some projects reaches no other (migration 20270211100700). Items carry their sources and their
  * status as stored: enums are the stored English identifiers, never a translated label.
  */
-
-const notFound = () => Object.assign(new Error("not found"), { code: "not_found" });
-const badRequest = () => Object.assign(new Error("bad request"), { code: "bad_request" });
-
-/** The query's parameters through a screen's own schema; a refusal answers 400. */
-function parse<T extends z.ZodType>(schema: T, query: URLSearchParams): z.infer<T> {
-  const parsed = schema.safeParse(Object.fromEntries(query));
-  if (!parsed.success) throw badRequest();
-  return parsed.data;
-}
-
-/** A page of at most 100 items (R120): `offset` and `limit`, refused beyond. */
-const paging = z.object({
-  offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
-  limit: z.coerce.number().int().min(1).max(100).default(100),
-});
-
-function page<T>(items: T[], at: { offset: number; limit: number }) {
-  const end = at.offset + at.limit;
-  return {
-    items: items.slice(at.offset, end),
-    total: items.length,
-    next_offset: end < items.length ? end : null,
-  };
-}
 
 /**
  * The keys of a screen's rows as the API names them: camelCase becomes snake_case. Only keys that
@@ -102,38 +78,14 @@ const REMARK_RPCS = [
   "owns_project",
   "project_members",
   "remark_follow_up",
-  "replies_to_record",
 ];
 const REGISTER_TABLES = [
-  "comment",
-  "current_assessment",
   "current_validation",
-  "document",
   "duration_override",
-  "entry_link",
-  "entry_link_withdrawal",
-  "interface_item_current",
-  "refusal",
-  "refusal_withdrawal",
-  "register_entry",
   "register_entry_state",
-  "register_index_event",
   "register_needed_by_current",
-  "register_prerequisite_in_force",
-  "remark_impact",
-  "remark_sort_state",
-  "review_return",
-  "review_return_code",
-  "review_return_state",
-  "submission",
-  "work_package",
 ];
-const REGISTER_RPCS = [
-  "access_level",
-  "entry_check_states",
-  "register_waiting",
-  "resolved_durations",
-];
+const REGISTER_RPCS = ["register_waiting", "resolved_durations"];
 const STEERING_TABLES = [
   "assessment",
   "baseline_finding",
@@ -238,8 +190,9 @@ export const READ_ENDPOINTS: Endpoint[] = [
     method: "GET",
     path: "/projects/{projectId}/search",
     scope: "read",
+    // `fragment` and `document`: the hybrid mode reads its vector hits' rows (hybrid.server.ts).
     allow: allow(
-      ["project"],
+      ["project", "fragment", "document"],
       [
         "search_arms",
         "search_project_fragments",
