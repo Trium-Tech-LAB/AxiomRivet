@@ -20,6 +20,7 @@
     "eval:datasheet": "tsx evals/datasheet.ts",
     "eval:suggestions": "tsx evals/suggestions.ts",
     "eval:upload": "tsx evals/upload.ts",
+    "eval:classification": "tsx evals/classification.ts",
     "bench:models": "tsx evals/models.ts",
     "measure": "tsx evals/measure.ts",
     "gen:types": "supabase gen types typescript --schema public > src/lib/database.types.ts",
