@@ -12,7 +12,7 @@ import { writeMissingQuestions } from "@/lib/search/questions.server";
 import { buildQuestionsPrompt } from "@/lib/search/questions-prompt";
 import { searchProjectWith } from "@/lib/search/screen.server";
 import { addExternal, piece } from "./access-setup";
-import { type Db, newUser, ownerSql, serviceClient } from "./helpers";
+import { type Db, digest, newUser, ownerSql, serviceClient } from "./helpers";
 
 const E = String.fromCodePoint(0xe9);
 const A_GRAVE = String.fromCodePoint(0xe2);
@@ -507,6 +507,78 @@ describe("questions per passage (R116)", () => {
     expect(await assistant(["reverse_questions"])).toEqual(await assistant([]));
     expect((await assistant([])).length).toBeGreaterThan(0);
     expect((await remark([])).length).toBeGreaterThan(1);
+  });
+
+  it("sends at most five passages of one piece, so the other side of a contradiction stays sent", async () => {
+    const capped = must(
+      await owner.db.from("project").insert({ name: "Piece cap" }).select().single(),
+    ).id;
+    // A long piece: nine passages that each hold one word of the query in their text and a
+    // question with every word of it, so they rank well in both lists.
+    const long = Array.from(
+      { length: 9 },
+      (_, i) => `Le local technique ${i + 1} est desservi par la gaine principale du hall.`,
+    );
+    const sha = digest();
+    const path = `${capped}/${sha}`;
+    const upload = await owner.db.storage
+      .from("documents")
+      .upload(path, new Blob(["fabricated cctp"]), { contentType: "application/pdf" });
+    if (upload.error) throw upload.error;
+    const longDoc = must(
+      await owner.db.rpc("import_specification", {
+        p_project_id: capped,
+        p_file_name: `cctp-${sha.slice(0, 6)}.pdf`,
+        p_sha256: sha,
+        p_storage_path: path,
+        p_piece_kind: "cctp",
+        p_work_package_ids: [],
+        p_fragments: long.map((text, i) => ({
+          ordinal: i,
+          section_path: [`${i + 1} Local ${i + 1}`],
+          article: `${i + 1}`,
+          page: 1,
+          text,
+        })),
+      }),
+    );
+    // A short later piece: the text holds every word, its question none.
+    const minute =
+      "Le maitre d'oeuvre retient une teinte grise pour les grilles du hall d'accueil.";
+    const shortDoc = await piece(owner.db, capped, "ccap", [], minute);
+    await setArm(true);
+    const result = await run(
+      stub((text) =>
+        long.includes(text)
+          ? [`Quelle teinte pour les grilles du hall d'accueil ${long.indexOf(text) + 1} ?`]
+          : text === minute
+            ? ["Qui retient la decision ?"]
+            : undefined,
+      ),
+      [longDoc, shortDoc],
+    );
+    expect(result).toMatchObject({ stopped: null });
+    const query = "Quelle teinte pour les grilles du hall d'accueil ?";
+    const sent = async (arms: "reverse_questions"[] | []) => {
+      const g = await gatherQuestion(owner.db, {
+        projectId: capped,
+        question: query,
+        asOf: new Date().toISOString().slice(0, 10),
+        filters: {},
+        arms,
+      });
+      return g.search(query, 1, false);
+    };
+    const minuteId = must(
+      await owner.db.from("fragment").select("id").eq("document_id", shortDoc).single(),
+    ).id;
+    const withArm = await sent(["reverse_questions"]);
+    expect(withArm).toHaveLength(8);
+    expect(withArm.map((r) => r.fragment_id)).toContain(minuteId);
+    // The long piece fills the places left once every other piece's passage is in.
+    expect(withArm.filter((r) => r.document_id === longDoc)).toHaveLength(7);
+    // Without the arm the text alone already sends it: the search is unchanged there.
+    expect((await sent([])).map((r) => r.fragment_id)).toContain(minuteId);
   });
 
   it("lets a later prompt version's empty answer supersede the earlier questions", async () => {

@@ -360,3 +360,68 @@ Section "M-retrieval (R118)":
 - The answer quality of a real deployment.
 - A gap set written by a model overstates the model arms against a practitioner's wording; its
   gap figures are labelled indicative.
+
+## 11. Contradictions under reverse questions
+
+Added 2026-12-12 after the first complete run (maintainer's choice: a fix and a blind set). The
+figures of `docs/MEASUREMENT-v3.md` and the 1.11 decision stay as written; this section applies
+to a next run only. (Section 10, the revised rule 4, is written apart.)
+
+**What the first run showed.** With reverse questions, scripted F3 fell to 11/12: question C12
+lost its minute side. Cause, reproduced in the cloud and on the frozen questions: the fused
+search adds 1/(60 + rank) of the text list and of the question list, so a passage in both lists
+at middle ranks outranks a passage that only the text found near the top. The CCTP, whose every
+passage holds questions on the same subjects, took the eight places; the minute passage, second
+by text and sixteenth by questions, came eighth, and the passage added for a quoted article took
+that place. S11 fell the same way under reverse questions and reformulation.
+
+**The fix** (migration `20270211101100_assistant_piece_cap.sql`, `fuseById` in
+`src/lib/search/reformulation.server.ts`): with the arm `reverse_questions`, at most five of the
+eight passages sent come from one piece while another piece has a passage to send; the passages
+of a quoted article count toward their piece. The search without the arm is unchanged. Tried on
+the R43 bench before this section was written, so C12 and S11 are not evidence for it: every
+config with reverse questions gives scripted F1 63/63, F3 12/12, F7 12/12 (hostile reader: 0
+gates in the four). On the gap set's search layer
+(assistant column, against `docs/MEASUREMENT-v3.md`) it costs one to three items: reverse
+questions 16/60 instead of 17, with the glossary 19 instead of 20, with reformulation 51
+instead of 53, all three 50 instead of 53; controls 20/20 and displaced victims 0/10 in every
+config, as before.
+
+**The set** (`evals/retrieval/contradictions/set.ts`): a fabricated project of its own (one
+CCTP of 49 sections, one CCAP, three accepted change orders, four site meeting minutes) and 52
+questions, written by a model of another family than the generation model in a fresh session
+whose brief held only the format, the strata and the rules, never the cause nor the fix. Strata:
+`minute` 14 and `change_order` 14 (the CCTP against a later piece, half of each with the later
+piece wording the subject otherwise), `ccap` 4 (CCAP against CCTP), `one_piece` 10 (three CCTP
+passages needed: what the cap could cost), `control` 10 (one passage). An item counts as found
+when every group has a passage among those the assistant sends. The check
+(`pnpm eval:contradictions check`) passed with no reject on the first version; no item was edited.
+
+**Known before the freeze.** Building the check ran the `none` search layer on the set once (no
+model call): both sides sent for minute 10/14, change order 7/14, CCAP 4/4; one piece 5/10;
+control 10/10. Ten of the eleven lost sides are worded otherwise than the question. These
+figures are descriptive: the rule below compares each arm with `none` item by item, so `none`'s
+level sets no threshold.
+
+**Frozen inputs** (`evals/retrieval/contradictions/FROZEN.sha256`, written once, committed
+before any generation): the set, the two prompts, this section, the seeded glossary and the two
+prompt versions. The questions of the corpus and the variants of the 52 questions are written
+once by the deployment's model into `evals/retrieval/contradictions/generated/`
+(`pnpm eval:contradictions generate --max-calls M`), then replayed.
+
+**Rule.** Search layer, the eight configs of section 3.4, frozen files replayed, no model call
+(`pnpm eval:contradictions search`). For each config with reverse questions, paired with `none`
+item by item (b: found under `none` and not under the config; c: the reverse):
+
+1. it **falls** when b − c is 2 or more among the 32 contradiction items;
+2. it **falls** when b − c is 2 or more among the 20 `one_piece` and `control` items;
+3. a contradiction item where exactly one side is sent is listed by id, for every config.
+
+A config that does not fall shows that reverse questions with the cap lose no contradiction
+against the search without them, on this set. It does not show that the assistant states the
+contradiction: that needs the live reader (section 3.1), with the deployment's model, after this
+layer. The rules of section 3.1 still apply to the R43 bench.
+
+**Not measured here.** The fused search without the cap on this set (the R43 bench gave the
+reason for the fix); the cap on the search without reverse questions (a change to the default
+search, to be decided and measured on its own); the live reader; real documents.

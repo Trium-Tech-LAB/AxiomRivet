@@ -18,6 +18,7 @@ import {
   type CitationLabels,
   type ExchangeStatus,
   MAX_PASSAGES,
+  PIECE_CAP,
   type StoredSentence,
 } from "./values";
 import { asksVerdict, withoutVerdict } from "./verdict";
@@ -212,7 +213,11 @@ export async function questionPassages(
   if (variants.texts.length === 0) return { rows, variants };
   const lists = [rows];
   for (const text of variants.texts) lists.push(await g.search(text, 1, false));
-  return { rows: fuseById(lists, (r) => r.fragment_id, MAX_PASSAGES), variants };
+  // With the reverse questions, the piece cap of the search holds for the merged list too.
+  const perGroup = g.arms.includes("reverse_questions")
+    ? { group: (r: SearchRow) => r.document_id, cap: PIECE_CAP }
+    : undefined;
+  return { rows: fuseById(lists, (r) => r.fragment_id, MAX_PASSAGES, perGroup), variants };
 }
 
 /**
