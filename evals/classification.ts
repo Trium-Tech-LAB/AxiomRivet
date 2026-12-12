@@ -156,8 +156,13 @@ function plan(count: number, offset: number): Planned[] {
   const total = FAMILIES.reduce((s, f) => s + f.weight, 0);
   const out: Planned[] = [];
   for (let i = 0; i < count; i++) {
-    let at = random() * total;
-    const family = FAMILIES.find((f) => (at -= f.weight) < 0) ?? FAMILIES[0];
+    const at = random() * total;
+    let below = 0;
+    const family =
+      FAMILIES.find((f) => {
+        below += f.weight;
+        return at < below;
+      }) ?? FAMILIES[0];
     out.push(family?.make(offset + i) as Planned);
   }
   return out;
@@ -168,7 +173,8 @@ function plan(count: number, offset: number): Planned[] {
 type Line = { files: number; proposed: number; asProposed: number };
 type Tally = Record<string, Line>;
 const add = (tally: Tally, key: string, proposed: boolean, right: boolean) => {
-  const line = (tally[key] ??= { files: 0, proposed: 0, asProposed: 0 });
+  const line = tally[key] ?? { files: 0, proposed: 0, asProposed: 0 };
+  tally[key] = line;
   line.files += 1;
   if (proposed) line.proposed += 1;
   if (right) line.asProposed += 1;
