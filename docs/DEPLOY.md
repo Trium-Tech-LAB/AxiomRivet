@@ -109,6 +109,10 @@ specification that the search selected for it, plus the instructions of `src/lib
 Requirement extraction sends specification passages the same way. Nothing else of a document,
 no file, no account data, and no telemetry leaves the server.
 
+The one exception is the code-mode API, off by default: once you turn it on, what a person's
+token reads goes to whatever program that person runs and to its model provider (see
+[Code-mode API](#code-mode-api)).
+
 Other traffic, none of it carrying content:
 
 - Installation and upgrades download pinned software, about 1.5 GB the first time: Docker images
@@ -144,10 +148,15 @@ estimate. Nothing of the tender file is sent by any other task. Turning the sett
 the runs at their next call; a call already sent is not recalled. Read the provider's terms
 (next section) with those prices in mind before turning it on.
 
-**The search options of version 1.11 are off.** The search settings screen (deployment
-administrators) lists the options that help a search find a passage worded differently from the
-question; each is off after an install or an upgrade, each change is a row of the audit trail,
-and none is turned on by default until the measurement of 1.11 (R118) shows a gain. The trade
+**Two search options of version 1.11 are on by default.** The search settings screen
+(deployment administrators) lists the options that help a search find a passage worded differently
+from the question. After an install or an upgrade the trade glossary and the reformulated
+questions are on and the questions per passage are off: the measurement of 1.11 (R118) had left
+all three off, and the maintainer chose to turn the first two on for the questions they find
+(2026-12-12, `docs/MEASUREMENT-v3.md`). Each change on the screen is a row of the audit trail and
+stays in force over the default, either way. With the reformulated questions on, what a person
+types on the search screen reaches the model provider too, which it did not before 1.11: turn
+them off before the first search if it must not. The trade
 glossary (R115) makes no model call and sends nothing: it adds to a query the equivalents of its
 terms (an abbreviation and its words), from a list of generic trade terms the administrator edits.
 The questions per passage (R116) do send text to the model: once switched on, the server sends
@@ -574,6 +583,55 @@ token): a person whose access was withdrawn, or who does not read that entry, re
   `install.sh` then disables the timer. Events are still recorded meanwhile: turned back on within
   a day, the first run sends those of the last day, older ones expire. The project manager never receives an e-mail: the tool
   has no account for them.
+
+### Code-mode API
+
+An HTTP API under `/api/v1` (R119 to R124) lets a person's own program read what that person
+reads on the screens and ask for the same analyses, for example code that an outside model
+writes in "code mode". Its description, typed client and examples are in
+[API-GUIDE.md](API-GUIDE.md). **It is off until a deployment administrator turns it on**, on the screen
+*API tokens* (`/settings/api`), under a name; while it is off every path under `/api/v1`
+answers 404.
+
+- **What it means for your data.** Whatever a token reads leaves the server towards the
+  program that holds it and the model provider that program uses, which this deployment did
+  not choose and whose retention it does not control. Some code-mode runtimes keep what they
+  read: for example, the Claude API's programmatic tool calling is not eligible for zero data
+  retention. Turn the API on only if your organisation accepts that for its documents, and tell
+  your people.
+- **Tokens.** Each person creates their own on the same screen, right after confirming their
+  second factor (or signing in, where the second factor is off): a name, scope `read` or also
+  `analyse`, every project they read or a list of projects, at most 90 days. The token is shown
+  once; the server keeps only its SHA-256. Its owner or a deployment administrator revokes it;
+  a disabled account or a reset second factor ends every token created before, and so does
+  turning the API off: turning it on again revives none, so the switch is also the way to end
+  every token at once after a leak. A person changing their own password does not end their
+  tokens: they revoke them on the same screen. A token never creates, lists or revokes tokens.
+- **What a token reaches.** Exactly what its person reads, decided row by row by the same
+  row-level security as the screens, further limited to its projects and to the endpoints of
+  its scope. It never reads the tender file, even for the owner. The outside program never
+  writes a validated status, a decision or a sending; AxiomRivet runs no code it sends.
+- **The signer.** The application never holds the database's signing secret: a separate
+  container, `api-signer`, does. The application sends it a caller's token on the internal
+  network with a key the two share (`AXR_API_SIGNER_KEY` in `/etc/axiomrivet/stack.env`, added
+  by `axr up` on an older server); the signer asks the database whether the token is live and
+  signs a session of one minute for its person. Revoking a token or turning the API off stops
+  a session already signed at its next request to the database. Without the signer (key missing), calls answer 503.
+- **Limits.** A deployment administrator sets two on the same screen, under a name, recorded in
+  the audit trail: calls per minute for each token (120 by default, every call counts) and
+  analyses per day for each person (100 by default, over all of that person's tokens, counted
+  from midnight UTC: questions to the assistant, assessments, checks, and the searches that
+  called the model for their reformulations). Past them the API answers 429 with `Retry-After`;
+  a search past the day's cap still answers, without reformulations. The model cap of the
+  deployment (*Model settings*) applies on top, for the screens and the API together.
+- **The call log.** Each call is one row: the token, its person, the operation's name, the
+  project id of the path, when it started, its status, the number of items answered, of model
+  calls, the size of the answer and its duration. Never a search's words, a question, a passage
+  or an answer. A person reads their own calls on the screen, a deployment administrator every
+  call. The log is not part of the audit chain (a call changes nothing; the tokens and the limits
+  are in the chain), so `pnpm audit:verify` does not cover it, and nothing removes old rows: the
+  table grows by one row per call, refusals past ten a minute for a token left out. Its rows refuse
+  every change and deletion, like the audit trail's; this version has no way to clear them.
 
 ### Presentation video
 

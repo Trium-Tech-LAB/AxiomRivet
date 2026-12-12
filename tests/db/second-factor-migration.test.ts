@@ -238,6 +238,17 @@ describe("deny by default", () => {
       "claim_totp_code",
       // The operator's setting: a boolean, the same for everyone.
       "second_factor_required",
+      // R119: whether the API is on, a boolean the same for everyone (read without a session too),
+      // and the liveness of an API session's token, which require_aal2 itself calls.
+      "api_enabled",
+      "api_session_live",
+      // R120: whether an API session's token reaches a project, a boolean every policy of a
+      // project's table asks beside the second factor's own policy.
+      "api_reaches",
+      // R121: whether an API session's token holds the scope `analyse`, which require_aal2 calls.
+      "api_session_analyses",
+      // R123: the API's two limits, integers the same for everyone.
+      "api_limits",
     ];
     const guards = [
       "require_aal2",

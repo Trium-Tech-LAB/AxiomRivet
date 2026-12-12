@@ -10,6 +10,7 @@ import {
   FileText,
   FolderLock,
   FolderUp,
+  KeyRound,
   Landmark,
   type LucideIcon,
   Mail,
@@ -231,6 +232,7 @@ type GlobalPath =
   | "/settings/search"
   | "/settings/accounts"
   | "/settings/status"
+  | "/settings/api"
   | "/settings/appearance"
   | "/settings/notifications";
 
@@ -270,6 +272,7 @@ export function SettingsGroup({
       {link("/settings/search", "nav.searchSettings", TextSearch, deploymentAdmin)}
       {link("/settings/accounts", "nav.accounts", UserCog, deploymentAdmin)}
       {link("/settings/status", "nav.status", Stethoscope, deploymentAdmin)}
+      {link("/settings/api", "nav.apiSettings", KeyRound)}
       {link("/settings/appearance", "nav.appearance", Palette)}
       {link("/settings/notifications", "nav.notifications", Mail)}
     </NavGroup>

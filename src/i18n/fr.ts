@@ -609,6 +609,7 @@ export const fr: Messages = {
     accounts: "Comptes",
     referenceSettings: "Réglages des normes",
     searchSettings: "Réglages de la recherche",
+    apiSettings: "Jetons d’API",
     status: "État",
     appearance: "Apparence",
     notifications: "E-mails",
@@ -3163,10 +3164,131 @@ export const fr: Messages = {
     recovery:
       "Si des réglages enregistrés cessent de fonctionner et que personne ne peut se connecter, l’exploitant du serveur revient au fichier du serveur avec : sudo axr mail-settings environment",
   },
+  apiSettings: {
+    title: "Jetons d’API",
+    intro:
+      "Un jeton permet à un programme (par exemple du code écrit par un modèle extérieur) de lire, en votre nom, les projets que vous lisez, par l’API à l’adresse /api/v1. Tout ce que le programme lit part vers ce programme et vers son fournisseur de modèle. Un jeton dure 90 jours au plus : révoquez-le dès qu’il ne sert plus.",
+    switch: {
+      title: "Interrupteur",
+      intro:
+        "L’API est désactivée par défaut. Chaque changement est consigné avec votre nom dans la piste d’audit.",
+      enabled: "API activée",
+      operatorName: "Votre nom, pour la piste d’audit",
+      save: "Enregistrer",
+      saved: "Enregistré.",
+      noSigner:
+        "Ce serveur n’a pas de signataire configuré : chaque appel à l’API répondra « indisponible » tant qu’il n’y en a pas (voir docs/DEPLOY.md).",
+    },
+    off: "L’API est désactivée sur ce serveur : aucun jeton ne peut être créé. Les jetons que vous avez déjà sont listés ci-dessous.",
+    create: {
+      title: "Nouveau jeton",
+      name: "Nom",
+      analyse: "Analyser aussi",
+      analyseHelp:
+        "Permet au programme d’interroger l’assistant, d’évaluer une remarque et de lancer une vérification, avec le même code que les écrans. Il ne valide jamais rien.",
+      projects: "Projets",
+      allProjects: "Tous les projets que je lis",
+      onlyThese: "Seulement ces projets",
+      days: "Durée de validité en jours (1 à 90)",
+      code: "Code de votre application d’authentification",
+      submit: "Créer le jeton",
+    },
+    created: {
+      title: "Jeton créé",
+      once: "Copiez-le maintenant : il ne sera plus affiché.",
+      label: "Jeton",
+      copy: "Copier",
+      copied: "Copié.",
+      copyFailed: "La copie a échoué : sélectionnez le texte et copiez-le à la main.",
+    },
+    mine: {
+      title: "Mes jetons",
+      none: "Vous n’avez aucun jeton.",
+    },
+    all: {
+      title: "Tous les jetons de ce serveur",
+      none: "Aucun jeton sur ce serveur.",
+    },
+    columns: {
+      name: "Nom",
+      owner: "Titulaire",
+      prefix: "Début",
+      scopes: "Droits",
+      projects: "Projets",
+      created: "Créé le",
+      expires: "Expire le",
+      status: "État",
+      actions: "Actions",
+    },
+    prefixShown: "axr_{prefix}…",
+    scopes: { read: "Lecture", analyse: "Analyse" },
+    everyProject: "Tous les projets",
+    projectCount: { one: "{count} projet", other: "{count} projets" },
+    statuses: {
+      active: "Actif",
+      expired: "Expiré",
+      revoked: "Révoqué",
+      revokedByAdmin: "Révoqué par un administrateur",
+      ended: "Terminé : l'API a été coupée, ou une action a visé le compte, après sa création",
+    },
+    limits: {
+      title: "Limites",
+      intro:
+        "Au-delà d'une limite, l'API répond 429 avec le nombre de secondes à attendre. Chaque changement est enregistré à votre nom dans la piste d'audit.",
+      perMinute: "Appels par minute, par jeton",
+      perDay: "Analyses par jour, par personne",
+      perDayHelp:
+        "Questions à l'assistant, évaluations et vérifications, plus les recherches qui ont appelé le modèle, sur tous les jetons de la personne, comptées depuis minuit UTC. 0 n'en autorise aucune.",
+      save: "Enregistrer les limites",
+      saved: "Limites enregistrées.",
+    },
+    calls: {
+      intro:
+        "Les 100 derniers appels : quand, quel jeton, quelle opération, comment il s'est terminé et ce qu'il a compté. Jamais ce qui a été demandé ni répondu.",
+      mine: { title: "Mes appels", none: "Aucun appel avec vos jetons." },
+      all: { title: "Tous les appels de ce serveur", none: "Aucun appel sur ce serveur." },
+      columns: {
+        when: "Quand",
+        token: "Jeton",
+        operation: "Opération",
+        project: "Projet",
+        outcome: "Issue",
+        items: "Éléments",
+        modelCalls: "Appels au modèle",
+        duration: "Durée",
+      },
+      refused: {
+        rate: "Refusé : appels par minute",
+        daily: "Refusé : analyses du jour",
+      },
+      noEnd: "Non enregistrée",
+      unavailable:
+        "Le journal des appels n'a pas pu être lu pour l'instant. Les jetons ci-dessus sont à jour.",
+      projectId: "{id}…",
+      durationMs: "{ms} ms",
+    },
+    revoke: "Révoquer",
+    revokeLabel: "Révoquer le jeton {name}",
+    revokeConfirm: "Révoquer le jeton {name} ? Les programmes qui l’utilisent s’arrêtent aussitôt.",
+    revoked: "Jeton révoqué.",
+    errors: {
+      off: "L’API est désactivée sur ce serveur.",
+      signInAgain:
+        "Confirmez avec un nouveau code de votre application d’authentification, ou déconnectez-vous et reconnectez-vous, puis réessayez.",
+      project: "L’un des projets n’en est pas un que vous lisez.",
+      tooMany: "Vous avez trop de jetons actifs : révoquez-en un d’abord.",
+      alreadyRevoked: "Ce jeton est déjà révoqué.",
+      limits: "Une limite est hors de sa plage.",
+      forbidden: "Cette action n’est pas permise pour votre compte.",
+      invalidCode:
+        "Le code n’est pas valide. Vérifiez votre application d’authentification et réessayez.",
+      pickProjects: "Choisissez au moins un projet, ou choisissez tous les projets.",
+    },
+  },
   searchSettings: {
     title: "Recherche",
     intro:
-      "Comment les recherches trouvent les passages : les candidats d'une remarque, l'écran de recherche et l'assistant du projet. Chaque option ci-dessous reste coupée tant que la mesure de la version 1.11 n'a pas montré qu'elle trouve davantage sans répondre là où rien n'existe. Un passage trouvé grâce à une option est cité tel qu'il est ; rien ici n'ajoute de source.",
+      "Comment les recherches trouvent les passages : les candidats d'une remarque, l'écran de recherche et l'assistant du projet. Le glossaire métier et les questions reformulées sont actifs par défaut, les questions par passage coupées (décision du mainteneur après la mesure de la version 1.11). Un passage trouvé grâce à une option est cité tel qu'il est ; rien ici n'ajoute de source.",
     forbidden: "Seul un administrateur du déploiement règle les options de recherche.",
     arms: {
       title: "Options",
@@ -3200,6 +3322,7 @@ export const fr: Messages = {
     save: "Enregistrer les options",
     saved: "Options inscrites dans le journal d'audit.",
     lastChange: "Dernier changement par {name} le {date}.",
+    byDefault: "Réglage par défaut : personne ne l'a changé.",
     glossary: {
       title: "Glossaire",
       intro:

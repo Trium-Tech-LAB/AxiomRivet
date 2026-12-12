@@ -5,7 +5,7 @@ dependencies included), the crates of the rule engine, and the tools and model t
 The repository is under Apache-2.0 (`LICENSE`). A licence not known to be compatible is
 flagged below with its resolution; none is resolved by the script.
 
-Packages: 627. Flagged: 5. Unresolved: 0.
+Packages: 649. Flagged: 5. Unresolved: 0.
 
 ## Flagged
 
@@ -21,10 +21,10 @@ Packages: 627. Flagged: 5. Unresolved: 0.
 
 | Licence | Packages |
 |---|---|
-| MIT | 467 |
+| MIT | 485 |
 | MIT OR Apache-2.0 | 38 |
-| Apache-2.0 | 28 |
-| ISC | 26 |
+| Apache-2.0 | 29 |
+| ISC | 28 |
 | BSD-3-Clause | 22 |
 | BSD-2-Clause | 8 |
 | Apache-2.0 OR MIT | 6 |
@@ -46,6 +46,7 @@ Packages: 627. Flagged: 5. Unresolved: 0.
 | CC-BY-4.0 | 1 |
 | BSD | 1 |
 | (MIT OR GPL-3.0-or-later) | 1 |
+| MIT-0 | 1 |
 | (MIT AND Zlib) | 1 |
 | LGPL-2.0-or-later | 1 |
 | PostgreSQL | 1 |

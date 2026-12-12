@@ -587,6 +587,7 @@ export const en = {
     accounts: "Accounts",
     referenceSettings: "Standards settings",
     searchSettings: "Search settings",
+    apiSettings: "API tokens",
     status: "Status",
     appearance: "Appearance",
     notifications: "E-mails",
@@ -3109,10 +3110,129 @@ export const en = {
     recovery:
       "If saved settings stop working and nobody can sign in, the server's operator returns to the server's file with: sudo axr mail-settings environment",
   },
+  apiSettings: {
+    title: "API tokens",
+    intro:
+      "A token lets a program (for example code that an outside model writes) read the projects you read, as you, through the API at /api/v1. Whatever the program reads goes to that program and to its model provider. A token lasts 90 days at most: revoke it as soon as it is no longer needed.",
+    switch: {
+      title: "Switch",
+      intro:
+        "The API is off by default. Each change is recorded with your name in the audit trail.",
+      enabled: "API on",
+      operatorName: "Your name, for the audit trail",
+      save: "Save",
+      saved: "Saved.",
+      noSigner:
+        'This server has no signer configured: every call to the API will answer "unavailable" until one is (see docs/DEPLOY.md).',
+    },
+    off: "The API is off on this server: tokens cannot be created. The tokens you already have are listed below.",
+    create: {
+      title: "New token",
+      name: "Name",
+      analyse: "Also analyse",
+      analyseHelp:
+        "Lets the program ask the assistant, assess a remark and run a check, with the same code as the screens. It never validates anything.",
+      projects: "Projects",
+      allProjects: "Every project I read",
+      onlyThese: "Only these projects",
+      days: "Validity in days (1 to 90)",
+      code: "Code from your authenticator app",
+      submit: "Create the token",
+    },
+    created: {
+      title: "Token created",
+      once: "Copy it now: it will not be shown again.",
+      label: "Token",
+      copy: "Copy",
+      copied: "Copied.",
+      copyFailed: "The copy failed: select the text and copy it by hand.",
+    },
+    mine: {
+      title: "My tokens",
+      none: "You have no token.",
+    },
+    all: {
+      title: "Every token on this server",
+      none: "No token on this server.",
+    },
+    columns: {
+      name: "Name",
+      owner: "Owner",
+      prefix: "Beginning",
+      scopes: "Rights",
+      projects: "Projects",
+      created: "Created",
+      expires: "Expires",
+      status: "Status",
+      actions: "Actions",
+    },
+    prefixShown: "axr_{prefix}…",
+    scopes: { read: "Read", analyse: "Analyse" },
+    everyProject: "Every project",
+    projectCount: { one: "{count} project", other: "{count} projects" },
+    statuses: {
+      active: "Active",
+      expired: "Expired",
+      revoked: "Revoked",
+      revokedByAdmin: "Revoked by an administrator",
+      ended: "Ended: the API was turned off, or the account was acted on, after it was created",
+    },
+    limits: {
+      title: "Limits",
+      intro:
+        "Past a limit the API answers 429 with the seconds to wait. Each change is recorded with your name in the audit trail.",
+      perMinute: "Calls per minute, per token",
+      perDay: "Analyses per day, per person",
+      perDayHelp:
+        "Questions to the assistant, assessments and checks, plus the searches that called the model, over every token of the person, counted from midnight UTC. 0 allows none.",
+      save: "Save the limits",
+      saved: "Limits saved.",
+    },
+    calls: {
+      intro:
+        "The latest 100 calls: when, which token, which operation, how it ended and what it counted. Never what was asked or answered.",
+      mine: { title: "My calls", none: "No call with your tokens." },
+      all: { title: "Every call on this server", none: "No call on this server." },
+      columns: {
+        when: "When",
+        token: "Token",
+        operation: "Operation",
+        project: "Project",
+        outcome: "Outcome",
+        items: "Items",
+        modelCalls: "Model calls",
+        duration: "Duration",
+      },
+      refused: {
+        rate: "Refused: calls per minute",
+        daily: "Refused: analyses of the day",
+      },
+      noEnd: "Not recorded",
+      unavailable: "The call log could not be read just now. The tokens above are up to date.",
+      projectId: "{id}…",
+      durationMs: "{ms} ms",
+    },
+    revoke: "Revoke",
+    revokeLabel: "Revoke the token {name}",
+    revokeConfirm: "Revoke the token {name}? The programs that use it stop working at once.",
+    revoked: "Token revoked.",
+    errors: {
+      off: "The API is off on this server.",
+      signInAgain:
+        "Confirm with a fresh code from your authenticator app, or sign out and sign in again, then retry.",
+      project: "One of the projects is not one you read.",
+      tooMany: "You have too many active tokens: revoke one first.",
+      alreadyRevoked: "This token is already revoked.",
+      limits: "A limit is out of its range.",
+      forbidden: "This action is not allowed for your account.",
+      invalidCode: "The code is not valid. Check your authenticator app and retry.",
+      pickProjects: "Pick at least one project, or choose every project.",
+    },
+  },
   searchSettings: {
     title: "Search",
     intro:
-      "How the searches find passages: a remark's candidates, the search screen and the project assistant. Each option below is off until the measurement of version 1.11 shows that it finds more without answering where nothing exists. A passage found through an option is still cited as itself; nothing here adds a source.",
+      "How the searches find passages: a remark's candidates, the search screen and the project assistant. The trade glossary and the reformulated questions are on by default, the questions per passage off (maintainer's decision after the measurement of version 1.11). A passage found through an option is still cited as itself; nothing here adds a source.",
     forbidden: "Only a deployment administrator sets the search options.",
     arms: {
       title: "Options",
@@ -3146,6 +3266,7 @@ export const en = {
     save: "Save the options",
     saved: "Options recorded in the audit trail.",
     lastChange: "Last change by {name} on {date}.",
+    byDefault: "Default setting: nobody has changed it.",
     glossary: {
       title: "Glossary",
       intro:

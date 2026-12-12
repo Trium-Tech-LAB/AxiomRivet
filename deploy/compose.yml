@@ -220,6 +220,10 @@ services:
       QDRANT_DIR: /nonexistent
       # Links in e-mails start from it (R31); AXR_SMTP_URL and AXR_MAIL_FROM are in app.env.
       AXR_PUBLIC_URL: ${AXR_PUBLIC_URL}
+      # R119: the API's signer, reached on the internal network with the key the two share. The
+      # signing secret itself stays in the signer (docs/DEPLOY.md, "Code-mode API").
+      AXR_API_SIGNER_URL: http://api-signer:54330
+      AXR_API_SIGNER_KEY: ${AXR_API_SIGNER_KEY:-}
     ports:
       - 127.0.0.1:${AXR_APP_PORT:?}:3000
     healthcheck:
@@ -227,6 +231,38 @@ services:
       interval: 10s
       timeout: 5s
       retries: 30
+
+  # R119: signs the one-minute sessions of the API's tokens. The only long-running process that
+  # holds the database's signing secret besides Auth, PostgREST and Storage: the application asks
+  # it on the internal network, nothing else reaches it, and it answers only a live token
+  # (scripts/api-signer.ts). Off (exits at once) while AXR_API_SIGNER_KEY is not set.
+  api-signer:
+    image: axiomrivet-app:${AXR_REVISION:?}
+    command: ["pnpm", "-s", "api:signer"]
+    # Exits 0 while it is off: not restarted then, restarted if it fails.
+    restart: on-failure
+    networks: [api]
+    depends_on:
+      gateway:
+        condition: service_started
+    user: "${AXR_UID}:${AXR_GID}"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 64
+    init: true
+    cpus: 0.5
+    environment:
+      AXR_API_JWT_SECRET: ${JWT_SECRET:?}
+      AXR_API_SIGNER_KEY: ${AXR_API_SIGNER_KEY:-}
+      AXR_API_SIGNER_HOST: 0.0.0.0
+      AXR_API_SIGNER_PORT: 54330
+      SUPABASE_URL: http://gateway:8000
+      SUPABASE_PUBLISHABLE_KEY: ${ANON_KEY:?}
 
   # The only entry from the browser. Host network so that it reaches the application on the
   # loopback and listens exactly where AXR_HTTPS_BIND says, and nowhere else.
