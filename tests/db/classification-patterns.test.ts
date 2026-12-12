@@ -28,9 +28,10 @@ function corrected(name: string, proposed: string | null, confirmed: string) {
   ownerSql(`begin;
     select set_config('request.jwt.claims', '{"sub":"${owner.userId}"}', true);
     insert into public.document (project_id, type, file_name, sha256, storage_path, piece_kind,
-      phase, imported_at)
+      piece_kind_label, phase, imported_at)
     values ('${projectId}', 'specification', '${name}', '${sha}', '${projectId}/${sha}',
-      '${confirmed}', 'contract', now() - interval '30 minutes');
+      '${confirmed}', ${confirmed === "other" ? "'Photo'" : "null"}, 'contract',
+      now() - interval '30 minutes');
     commit;`);
 }
 
@@ -60,6 +61,10 @@ beforeAll(async () => {
   corrected(`${TOKEN}-0002 releve.pdf`, "drawing", "technical_note");
   corrected(`${TOKEN} 0003 releve.pdf`, null, "technical_note");
   corrected(`${TOKEN}_0004.pdf`, "technical_note", "technical_note");
+  // Files confirmed as `other` never become a suggestion, but count against one.
+  corrected(`${TOKEN}-0005 photo.pdf`, null, "other");
+  corrected(`${TOKEN}-0006 photo.pdf`, "technical_note", "other");
+  corrected(`${TOKEN}-0007 photo.pdf`, "drawing", "other");
 }, 120_000);
 
 afterAll(() => grant("revoke"));
@@ -87,7 +92,7 @@ describe("naming patterns", () => {
         kind: "technical_note",
         corrections: 3,
         agreeing: 4,
-        disagreeing: 0,
+        disagreeing: 3,
       },
     ]);
     const asOwner = await owner.db.rpc("classification_pattern_proposals");

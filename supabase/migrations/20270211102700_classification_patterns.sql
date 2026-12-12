@@ -119,7 +119,8 @@ grant execute on function public.classification_patterns() to authenticated;
  * The patterns the corrections suggest, for a deployment administrator: a token at a position
  * whose files people corrected to the same kind at least three times, neither in force nor
  * refused for that kind. `agreeing` and `disagreeing` count every file with that token at that
- * position a person confirmed: as that kind, or as another.
+ * position a person confirmed: as that kind, or as another, `other` included. Only a kind of its
+ * own is suggested, never `other`, but a file confirmed as `other` still counts against it.
  */
 create function public.classification_pattern_proposals()
 returns table ("position" smallint, token text, kind public.piece_kind, corrections integer,
@@ -143,8 +144,7 @@ begin
     select s.kind as proposed, d.piece_kind as confirmed, public.name_tokens(s.file_name) as t
     from staged s
     join public.document d on d.project_id = s.project_id and d.sha256 = s.sha256
-    where d.piece_kind in ('cctp', 'ccap', 'dpgf', 'drawing', 'schedule', 'equipment_schedule',
-      'technical_note', 'meeting_minutes', 'document_list')
+    where d.piece_kind is not null
   ), placed as (
     select x.proposed, x.confirmed, (p.n - 1)::smallint as pos, x.t[p.n] as token
     from decided x, generate_series(1, 3) p (n)
@@ -153,6 +153,8 @@ begin
     select pl.pos, pl.token, pl.confirmed as kind, count(*)::integer as corrections
     from placed pl
     where pl.proposed is distinct from pl.confirmed
+      and pl.confirmed in ('cctp', 'ccap', 'dpgf', 'drawing', 'schedule', 'equipment_schedule',
+        'technical_note', 'meeting_minutes', 'document_list')
     group by 1, 2, 3
     having count(*) >= 3
   )
