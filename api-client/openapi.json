@@ -23,6 +23,10 @@
     {
       "name": "analyse",
       "description": "Endpoints a token of scope `analyse` reaches."
+    },
+    {
+      "name": "upload",
+      "description": "Endpoints a token of scope `upload` reaches, while the deployment's administrator keeps uploads through the API on (R127)."
     }
   ],
   "paths": {
@@ -57,7 +61,8 @@
                             "type": "string",
                             "enum": [
                               "read",
-                              "analyse"
+                              "analyse",
+                              "upload"
                             ]
                           }
                         },
@@ -6035,6 +6040,886 @@
           }
         }
       }
+    },
+    "/projects/{projectId}/uploads": {
+      "post": {
+        "operationId": "openUpload",
+        "summary": "Opens a batch with its manifest, or resumes the person's open batch of the same one.",
+        "description": "The manifest lists each file once: its path, size and SHA-256, and optionally an untrusted hint. At most 3,000 files and 10 GB by default (the deployment's limits; `over_limits` beyond). Files the project already holds are answered `known` and are not sent; a file over 50 MB is answered `too_large`. Archives are not taken: a `.zip` is listed as unreadable. The same manifest opened again within 72 hours resumes the batch: `received` lists the parts already there. Nothing is confirmed: a person confirms the files on the import screen.\n\nScope: `upload`.",
+        "tags": [
+          "upload"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "files": {
+                    "minItems": 1,
+                    "maxItems": 3000,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 1000,
+                          "description": "The file's path in the folder sent, `/` between folders."
+                        },
+                        "size": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "sha256": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$"
+                        },
+                        "hint": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                          },
+                          "additionalProperties": {
+                            "type": "string",
+                            "maxLength": 200
+                          },
+                          "description": "What the caller suggests about the file (for example a piece kind or a work package). Untrusted: the server classifies by its own rules and model, and a person confirms."
+                        }
+                      },
+                      "required": [
+                        "path",
+                        "size",
+                        "sha256"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "files"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Opens a batch with its manifest, or resumes the person's open batch of the same one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "batch_id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "resumed": {
+                      "type": "boolean",
+                      "description": "The same manifest was already open: send only what is missing."
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ordinal": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "The file's place in the manifest, from 0."
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "size": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "sha256": {
+                            "type": "string"
+                          },
+                          "skip": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "known",
+                                  "too_large"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "`known`: the project already holds these bytes, nothing to send; `too_large`: over 50 MB, listed and never accepted."
+                          },
+                          "parts": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "description": "Parts of 8 MiB (8,388,608 bytes), the last one shorter."
+                          },
+                          "received": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "description": "The parts already received."
+                          },
+                          "ended": {
+                            "type": "boolean",
+                            "description": "Whether the file was closed (received or refused)."
+                          },
+                          "refusal": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "hash_mismatch",
+                                  "parts_missing"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "staged": {
+                            "type": "boolean",
+                            "description": "Whether it waits on the import screen for a person to confirm."
+                          }
+                        },
+                        "required": [
+                          "ordinal",
+                          "path",
+                          "size",
+                          "sha256",
+                          "skip",
+                          "parts",
+                          "received",
+                          "ended",
+                          "refusal",
+                          "staged"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "batch_id",
+                    "resumed",
+                    "files"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "410": {
+            "$ref": "#/components/responses/E410"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        }
+      }
+    },
+    "/projects/{projectId}/uploads/{batchId}/files/{ordinal}/parts/{part}": {
+      "put": {
+        "operationId": "putUploadPart",
+        "summary": "Sends one part of one file, as raw bytes (`application/octet-stream`).",
+        "description": "Part `n` holds the bytes from n × 8,388,608 of the file, 8,388,608 of them except in the last part (an empty file is one empty part). A part sent again replaces the same part. `unexpected`: no such part, the wrong size, or a file not to send.\n\nScope: `upload`.",
+        "tags": [
+          "upload"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "batchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "ordinal",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999999
+            }
+          },
+          {
+            "name": "part",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999999
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sends one part of one file, as raw bytes (`application/octet-stream`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "received": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "received"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "410": {
+            "$ref": "#/components/responses/E410"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        }
+      }
+    },
+    "/projects/{projectId}/uploads/{batchId}/files/{ordinal}/close": {
+      "post": {
+        "operationId": "closeUploadFile",
+        "summary": "Closes a file once every part is sent: the server recomputes its SHA-256.",
+        "description": "`parts_missing` (409) while a part is missing: send it, then close again. A file whose bytes do not have the declared SHA-256 is refused for good (`hash_mismatch`) and listed in the report; open a new batch to send it again. Closing again answers the same.\n\nScope: `upload`.",
+        "tags": [
+          "upload"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "batchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "ordinal",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 999999
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Closes a file once every part is sent: the server recomputes its SHA-256.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "refusal": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "hash_mismatch",
+                            "parts_missing"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "null: received, its SHA-256 recomputed and equal to the declared one."
+                    }
+                  },
+                  "required": [
+                    "refusal"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "410": {
+            "$ref": "#/components/responses/E410"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        }
+      }
+    },
+    "/projects/{projectId}/uploads/{batchId}/advance": {
+      "post": {
+        "operationId": "advanceUpload",
+        "summary": "Classifies and stages the next files received, at most 20 per call; answers the report.",
+        "description": "Runs the import screen's own classification (rules, then the deployment's model for some files, counted against the person's analyses of the day) and stages the files for a person to confirm on the import screen. Call it until `complete`. `busy` (409): another call is staging this batch; retry.\n\nScope: `upload`.",
+        "tags": [
+          "upload"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "batchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Classifies and stages the next files received, at most 20 per call; answers the report.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "batch_id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "declared_files": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "declared_bytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "known": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "too_large": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "received": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "hash_mismatch": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "parts_missing": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "not_received": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "repeated": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Declared files whose SHA-256 another declared file has."
+                    },
+                    "staged": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "intake_rows": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Rows waiting on the import screen (one per file)."
+                    },
+                    "unreadable": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "expires_at": {
+                      "type": "string",
+                      "description": "72 hours after opening: then the batch's bytes are removed."
+                    },
+                    "purged": {
+                      "type": "boolean"
+                    },
+                    "complete": {
+                      "type": "boolean",
+                      "description": "Every file staged or refused: a person may now confirm them on the import screen."
+                    },
+                    "gaps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ordinal": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "not_received",
+                              "hash_mismatch",
+                              "parts_missing",
+                              "too_large",
+                              "nothing_inside"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "ordinal",
+                          "path",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Every declared file that will not reach the import screen, and why."
+                    }
+                  },
+                  "required": [
+                    "batch_id",
+                    "declared_files",
+                    "declared_bytes",
+                    "known",
+                    "too_large",
+                    "received",
+                    "hash_mismatch",
+                    "parts_missing",
+                    "not_received",
+                    "repeated",
+                    "staged",
+                    "intake_rows",
+                    "unreadable",
+                    "created_at",
+                    "expires_at",
+                    "purged",
+                    "complete",
+                    "gaps"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "410": {
+            "$ref": "#/components/responses/E410"
+          },
+          "413": {
+            "$ref": "#/components/responses/E413"
+          },
+          "415": {
+            "$ref": "#/components/responses/E415"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        }
+      }
+    },
+    "/projects/{projectId}/uploads/{batchId}": {
+      "get": {
+        "operationId": "getUpload",
+        "summary": "The batch's report: received against declared, and every gap.",
+        "description": "Counts the declared, received, known, refused, staged and unreadable files, and lists every file that will not reach the import screen. The batch stays open 72 hours.\n\nScope: `upload`.",
+        "tags": [
+          "upload"
+        ],
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "batchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The batch's report: received against declared, and every gap.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "batch_id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "declared_files": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "declared_bytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "known": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "too_large": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "received": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "hash_mismatch": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "parts_missing": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "not_received": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "repeated": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Declared files whose SHA-256 another declared file has."
+                    },
+                    "staged": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "intake_rows": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Rows waiting on the import screen (one per file)."
+                    },
+                    "unreadable": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "created_at": {
+                      "type": "string"
+                    },
+                    "expires_at": {
+                      "type": "string",
+                      "description": "72 hours after opening: then the batch's bytes are removed."
+                    },
+                    "purged": {
+                      "type": "boolean"
+                    },
+                    "complete": {
+                      "type": "boolean",
+                      "description": "Every file staged or refused: a person may now confirm them on the import screen."
+                    },
+                    "gaps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ordinal": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "not_received",
+                              "hash_mismatch",
+                              "parts_missing",
+                              "too_large",
+                              "nothing_inside"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "ordinal",
+                          "path",
+                          "reason"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "Every declared file that will not reach the import screen, and why."
+                    }
+                  },
+                  "required": [
+                    "batch_id",
+                    "declared_files",
+                    "declared_bytes",
+                    "known",
+                    "too_large",
+                    "received",
+                    "hash_mismatch",
+                    "parts_missing",
+                    "not_received",
+                    "repeated",
+                    "staged",
+                    "intake_rows",
+                    "unreadable",
+                    "created_at",
+                    "expires_at",
+                    "purged",
+                    "complete",
+                    "gaps"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/E400"
+          },
+          "401": {
+            "$ref": "#/components/responses/E401"
+          },
+          "403": {
+            "$ref": "#/components/responses/E403"
+          },
+          "404": {
+            "$ref": "#/components/responses/E404"
+          },
+          "409": {
+            "$ref": "#/components/responses/E409"
+          },
+          "410": {
+            "$ref": "#/components/responses/E410"
+          },
+          "429": {
+            "$ref": "#/components/responses/E429"
+          },
+          "503": {
+            "$ref": "#/components/responses/E503"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -6056,7 +6941,12 @@
               "unauthorized",
               "forbidden",
               "not_found",
+              "unexpected",
+              "parts_missing",
+              "busy",
+              "closed",
               "too_large",
+              "over_limits",
               "unsupported_media_type",
               "rate_limited",
               "daily_cap_reached",
@@ -6115,8 +7005,28 @@
           }
         }
       },
+      "E409": {
+        "description": "An upload endpoint only (R127): a part or a file not expected (`unexpected`), a file closed while a part is missing (`parts_missing`), or another call staging the same batch (`busy`, retry). Codes: unexpected, parts_missing, busy.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "E410": {
+        "description": "An upload endpoint only (R127): the batch is past its 72 hours. Codes: closed.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
       "E413": {
-        "description": "A body over 16 KB. Codes: too_large.",
+        "description": "A body over the endpoint's size (16 KB for JSON, 4 MB for a manifest, 8 MiB for a part), or a manifest over the deployment's limits of a batch (`over_limits`). Codes: too_large, over_limits.",
         "content": {
           "application/json": {
             "schema": {
@@ -6126,7 +7036,7 @@
         }
       },
       "E415": {
-        "description": "A body that is not `application/json`. Codes: unsupported_media_type.",
+        "description": "A body that is not `application/json`, or for a part not `application/octet-stream`. Codes: unsupported_media_type.",
         "content": {
           "application/json": {
             "schema": {

@@ -14,6 +14,7 @@ import {
   revokeApiToken,
   setApiEnabled,
   setApiLimits,
+  setUploadApiEnabled,
 } from "@/lib/api/tokens";
 
 export const Route = createFileRoute("/_app/settings/api")({
@@ -30,6 +31,7 @@ type ErrorCode =
   | "tooMany"
   | "alreadyRevoked"
   | "limits"
+  | "uploadsOff"
   | "forbidden"
   | "invalidCode";
 
@@ -43,7 +45,8 @@ function ApiSettingsPage() {
         <h1 className="text-2xl font-semibold tracking-tight">{t("apiSettings.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("apiSettings.intro")}</p>
       </div>
-      {loaded.admin && <SwitchForm loaded={loaded} />}
+      {loaded.admin && <SwitchForm loaded={loaded} which="api" />}
+      {loaded.admin && <SwitchForm loaded={loaded} which="uploads" />}
       {loaded.admin && <LimitsForm loaded={loaded} />}
       {loaded.enabled ? (
         <NewToken loaded={loaded} />
@@ -100,11 +103,16 @@ function Status({ outcome }: { outcome: Outcome }) {
   );
 }
 
-function SwitchForm({ loaded }: { loaded: Loaded }) {
+/** The API's switch (R119), or the switch of uploads through it (R127). */
+function SwitchForm({ loaded, which }: { loaded: Loaded; which: "api" | "uploads" }) {
   const t = useT();
   const router = useRouter();
   const hydrated = useHydrated();
-  const save = useServerFn(setApiEnabled);
+  const saveApi = useServerFn(setApiEnabled);
+  const saveUploads = useServerFn(setUploadApiEnabled);
+  const save = which === "api" ? saveApi : saveUploads;
+  const on = which === "api" ? loaded.enabled : loaded.uploads;
+  const id = which === "api" ? "api" : "upload";
   const [pending, setPending] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>(null);
 
@@ -134,25 +142,27 @@ function SwitchForm({ loaded }: { loaded: Loaded }) {
   return (
     <form
       className="flex flex-col gap-4 rounded-md border p-4"
-      aria-labelledby="api-switch-title"
+      aria-labelledby={`${id}-switch-title`}
       onSubmit={onSubmit}
     >
-      <h2 id="api-switch-title" className="text-lg font-semibold">
-        {t("apiSettings.switch.title")}
+      <h2 id={`${id}-switch-title`} className="text-lg font-semibold">
+        {t(which === "api" ? "apiSettings.switch.title" : "apiSettings.uploadSwitch.title")}
       </h2>
-      <p className="text-sm text-muted-foreground">{t("apiSettings.switch.intro")}</p>
+      <p className="text-sm text-muted-foreground">
+        {t(which === "api" ? "apiSettings.switch.intro" : "apiSettings.uploadSwitch.intro")}
+      </p>
       <label className="flex items-center gap-2 text-sm font-medium">
-        <input type="checkbox" name="enabled" defaultChecked={loaded.enabled} />
-        {t("apiSettings.switch.enabled")}
+        <input type="checkbox" name="enabled" defaultChecked={on} />
+        {t(which === "api" ? "apiSettings.switch.enabled" : "apiSettings.uploadSwitch.enabled")}
       </label>
-      {loaded.enabled && !loaded.signer && (
+      {which === "api" && loaded.enabled && !loaded.signer && (
         <Alert variant="destructive" role="status">
           <AlertDescription>{t("apiSettings.switch.noSigner")}</AlertDescription>
         </Alert>
       )}
       <div className="flex flex-col gap-1">
-        <Label htmlFor="api-operator">{t("apiSettings.switch.operatorName")}</Label>
-        <Input id="api-operator" name="operatorName" required maxLength={200} />
+        <Label htmlFor={`${id}-operator`}>{t("apiSettings.switch.operatorName")}</Label>
+        <Input id={`${id}-operator`} name="operatorName" required maxLength={200} />
       </div>
       <Status outcome={outcome} />
       <div>
@@ -172,6 +182,8 @@ function NewToken({ loaded }: { loaded: Loaded }) {
   const [pending, setPending] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [onlyThese, setOnlyThese] = useState(false);
+  // R127: a token that uploads names its projects and lasts 30 days at most.
+  const [upload, setUpload] = useState(false);
   // The token's text lives in this state alone: never in the URL, never in storage.
   const [token, setToken] = useState<string | null>(null);
   const [copyOutcome, setCopyOutcome] = useState<Outcome>(null);
@@ -181,6 +193,10 @@ function NewToken({ loaded }: { loaded: Loaded }) {
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const picked = form.getAll("project").map(String);
+    if (upload && (!onlyThese || Number(form.get("days")) > 30)) {
+      setOutcome({ ok: false, text: t("apiSettings.errors.uploadDays") });
+      return;
+    }
     if (onlyThese && (picked.length < 1 || picked.length > 50)) {
       setOutcome({ ok: false, text: t("apiSettings.errors.pickProjects") });
       return;
@@ -195,6 +211,7 @@ function NewToken({ loaded }: { loaded: Loaded }) {
         data: {
           name: String(form.get("name") ?? "").trim(),
           analyse: form.get("analyse") === "on",
+          upload,
           projectIds: onlyThese ? picked : null,
           days: Number(form.get("days")),
           ...(loaded.hasFactor ? { code } : {}),
@@ -204,6 +221,7 @@ function NewToken({ loaded }: { loaded: Loaded }) {
         setToken(result.token);
         formElement.reset();
         setOnlyThese(false);
+        setUpload(false);
         await router.invalidate();
       } else {
         setOutcome({ ok: false, text: t(`apiSettings.errors.${result.error as ErrorCode}`) });
@@ -240,6 +258,23 @@ function NewToken({ loaded }: { loaded: Loaded }) {
           </label>
           <p className="text-sm text-muted-foreground">{t("apiSettings.create.analyseHelp")}</p>
         </div>
+        {loaded.uploads && (
+          <div className="flex flex-col gap-1">
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <input
+                type="checkbox"
+                name="upload"
+                checked={upload}
+                onChange={(event) => {
+                  setUpload(event.currentTarget.checked);
+                  if (event.currentTarget.checked) setOnlyThese(true);
+                }}
+              />
+              {t("apiSettings.create.upload")}
+            </label>
+            <p className="text-sm text-muted-foreground">{t("apiSettings.create.uploadHelp")}</p>
+          </div>
+        )}
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-medium">{t("apiSettings.create.projects")}</legend>
           <label className="flex items-center gap-2 text-sm">
@@ -247,6 +282,7 @@ function NewToken({ loaded }: { loaded: Loaded }) {
               type="radio"
               name="scope"
               checked={!onlyThese}
+              disabled={upload}
               onChange={() => setOnlyThese(false)}
             />
             {t("apiSettings.create.allProjects")}
@@ -280,7 +316,7 @@ function NewToken({ loaded }: { loaded: Loaded }) {
             name="days"
             type="number"
             min={1}
-            max={90}
+            max={upload ? 30 : 90}
             step={1}
             defaultValue={30}
             required

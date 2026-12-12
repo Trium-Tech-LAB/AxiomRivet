@@ -1,3 +1,4 @@
+import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import type { PieceKind } from "@/lib/contract/kinds";
 import { planIntake } from "@/lib/intake/classify";
@@ -15,7 +16,6 @@ import {
 import { PART_BYTES } from "@/lib/upload/limits";
 import { type SourceFile, sendBatch, sha256Hex, type Transport } from "@/lib/upload/sender";
 import { CCAP_DOCX } from "../fixtures/baseline";
-import { strToU8, zipSync } from "fflate";
 import { type Db, newUser, ownerSql, serviceClient } from "./helpers";
 import { dropZip, fixture, newProject, pdf, stagedRows } from "./intake-fixtures";
 

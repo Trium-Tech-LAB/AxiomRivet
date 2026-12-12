@@ -19,9 +19,17 @@ type BodyOf<O extends Op> = operations[O] extends {
   requestBody: { content: { "application/json": infer B } };
 }
   ? B
-  : never;
+  : operations[O] extends { requestBody: { content: { "application/octet-stream": unknown } } }
+    ? Bytes
+    : never;
 
-/** What one method takes: the path parameters and the query at the top level, a POST's `body`. */
+/** A part of a file sent by PUT (R127): its raw bytes. */
+export type Bytes = Uint8Array | ArrayBuffer | Blob;
+
+/**
+ * What one method takes: the path parameters and the query at the top level, a POST's JSON
+ * `body`, or a PUT's raw bytes as `body`.
+ */
 export type Input<O extends Op> = ([PathOf<O>] extends [never] ? unknown : PathOf<O>) &
   ([QueryOf<O>] extends [never] ? unknown : Partial<QueryOf<O>>) &
   ([BodyOf<O>] extends [never] ? unknown : { body: BodyOf<O> });
@@ -61,7 +69,12 @@ export const OPERATIONS = {
   askAssistant: ["POST", "/projects/{projectId}/assistant/questions"],
   assessRemark: ["POST", "/projects/{projectId}/remarks/{remarkId}/assessment"],
   runCheck: ["POST", "/projects/{projectId}/checks/{checkId}/run"],
-} as const satisfies Record<Op, readonly ["GET" | "POST", string]>;
+  openUpload: ["POST", "/projects/{projectId}/uploads"],
+  putUploadPart: ["PUT", "/projects/{projectId}/uploads/{batchId}/files/{ordinal}/parts/{part}"],
+  closeUploadFile: ["POST", "/projects/{projectId}/uploads/{batchId}/files/{ordinal}/close"],
+  advanceUpload: ["POST", "/projects/{projectId}/uploads/{batchId}/advance"],
+  getUpload: ["GET", "/projects/{projectId}/uploads/{batchId}"],
+} as const satisfies Record<Op, readonly ["GET" | "POST" | "PUT", string]>;
 
 export type Client = { [O in Op]: (input: Input<O>) => Promise<Output<O>> };
 
@@ -78,21 +91,27 @@ export function axiomrivet(options: {
     const path = pattern.replace(/\{(\w+)\}/g, (_, name: string) => {
       const value = rest[name];
       delete rest[name];
-      if (typeof value !== "string") throw new TypeError(`${operation}: ${name} is required`);
-      return encodeURIComponent(value);
+      if (typeof value !== "string" && typeof value !== "number")
+        throw new TypeError(`${operation}: ${name} is required`);
+      return encodeURIComponent(String(value));
     });
     const { body, ...query } = rest;
     const search = new URLSearchParams();
     for (const [key, value] of Object.entries(query))
       if (value !== undefined && value !== null) search.set(key, String(value));
     const url = `${options.baseUrl.replace(/\/$/, "")}${path}${search.size ? `?${search}` : ""}`;
+    const type: Record<string, string> = {
+      POST: "application/json",
+      PUT: "application/octet-stream",
+    };
     const response = await send(url, {
       method,
       headers: {
         authorization: `Bearer ${options.token}`,
-        ...(method === "POST" ? { "content-type": "application/json" } : {}),
+        ...(type[method] ? { "content-type": type[method] } : {}),
       },
       ...(method === "POST" ? { body: JSON.stringify(body ?? {}) } : {}),
+      ...(method === "PUT" ? { body: body as BodyInit } : {}),
     });
     const answer = (await response.json().catch(() => ({}))) as { error?: string };
     if (!response.ok) {

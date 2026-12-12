@@ -107,7 +107,10 @@ export const getApiSettings = createServerFn({ method: "GET" }).handler(async ()
     supabase.rpc("api_limits"),
     supabase.rpc("api_calls", { p_all: false, p_limit: CALLS_SHOWN }),
   ]);
-  for (const r of [enabled, own, projects, limits]) if (r.error) throw new Error(r.error.message);
+  // R127: uploads through the API, a switch of their own.
+  const uploads = await supabase.rpc("upload_api_enabled");
+  for (const r of [enabled, own, projects, limits, uploads])
+    if (r.error) throw new Error(r.error.message);
   // The log grows without end: should its list fail, the tokens and the switch still show.
   let callsFailed = calls.error !== null;
   let all: ApiTokenRow[] | null = null;
@@ -127,6 +130,7 @@ export const getApiSettings = createServerFn({ method: "GET" }).handler(async ()
   return {
     admin,
     enabled: enabled.data === true,
+    uploads: uploads.data === true,
     // Whether this server has its signer: without one, a call answers 503 even when turned on.
     signer: signerFromEnv() !== null,
     // Whether the account can confirm with a code before creating a token.
@@ -146,7 +150,7 @@ export const getApiSettings = createServerFn({ method: "GET" }).handler(async ()
 
 const ERRORS: Record<
   string,
-  "off" | "signInAgain" | "project" | "tooMany" | "alreadyRevoked" | "limits"
+  "off" | "signInAgain" | "project" | "tooMany" | "alreadyRevoked" | "limits" | "uploadsOff"
 > = {
   // A limit out of its range (the table's checks).
   "23514": "limits",
@@ -155,6 +159,7 @@ const ERRORS: Record<
   AR247: "project",
   AR248: "tooMany",
   AR249: "alreadyRevoked",
+  AR254: "uploadsOff",
 };
 type ApiError =
   | "off"
@@ -163,6 +168,7 @@ type ApiError =
   | "tooMany"
   | "alreadyRevoked"
   | "limits"
+  | "uploadsOff"
   | "forbidden"
   | "invalidCode";
 
@@ -180,6 +186,8 @@ export const createApiToken = createServerFn({ method: "POST" })
     z.object({
       name: z.string().trim().min(1).max(80),
       analyse: z.boolean(),
+      // R127: an upload token names its projects and lives 30 days at most (the database checks).
+      upload: z.boolean().default(false),
       projectIds: z.array(z.uuid()).min(1).max(50).nullable(),
       days: z.number().int().min(1).max(90),
       code: z
@@ -198,7 +206,11 @@ export const createApiToken = createServerFn({ method: "POST" })
     }
     const { data: made, error } = await supabase.rpc("create_api_token", {
       p_name: data.name,
-      p_scopes: data.analyse ? ["read", "analyse"] : ["read"],
+      p_scopes: [
+        "read",
+        ...(data.analyse ? (["analyse"] as const) : []),
+        ...(data.upload ? (["upload"] as const) : []),
+      ],
       p_project_ids: data.projectIds as string[],
       p_days: data.days,
     });
@@ -213,6 +225,18 @@ export const revokeApiToken = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
     const { error } = await supabase.rpc("revoke_api_token", { p_token_id: data.tokenId });
+    return error ? failure(error.code) : { ok: true as const };
+  });
+
+/** R127: a deployment administrator turns uploads through the API on or off, under a name. */
+export const setUploadApiEnabled = createServerFn({ method: "POST" })
+  .validator(z.object({ enabled: z.boolean(), operatorName: z.string().trim().min(1).max(200) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("set_upload_api_enabled", {
+      p_enabled: data.enabled,
+      p_operator_name: data.operatorName,
+    });
     return error ? failure(error.code) : { ok: true as const };
   });
 

@@ -13,8 +13,10 @@ export type ApiCall = {
   db: Db;
   params: Record<string, string>;
   query: URLSearchParams;
-  /** A POST's JSON body (R121), at most MAX_BODY bytes; null for a GET. */
+  /** A POST's JSON body (R121), at most the endpoint's `maxBody` bytes; null for a GET or a PUT. */
   body: unknown;
+  /** A PUT's raw bytes (R127, a part of an uploaded file); null otherwise. */
+  bytes: Uint8Array | null;
   /** The deployment's model for a task, as the screens resolve it: metered against the cap. */
   model: (task: ModelTask) => Promise<ModelClient>;
 };
@@ -25,8 +27,22 @@ export type TypedCall<Q, B> = ApiCall & { q: Q; b: B };
 /** A POST's body: a question and its filters fit well within it. */
 export const MAX_BODY = 16_384;
 
+/**
+ * An answer other than 200 that an endpoint's code chooses (R127: a batch closed, a part not
+ * expected), with the one error code it carries.
+ */
+export class ApiFailure extends Error {
+  constructor(
+    readonly status: 400 | 403 | 404 | 409 | 410 | 413,
+    readonly code: string,
+  ) {
+    super(code);
+  }
+}
+
 export type Endpoint = {
-  method: "GET" | "POST";
+  /** PUT only for a part of an uploaded file (R127), whose body is raw bytes. */
+  method: "GET" | "POST" | "PUT";
   /** Path below `/api/v1`, `{name}` for a parameter. */
   path: string;
   scope: ApiScope;
@@ -40,6 +56,13 @@ export type Endpoint = {
   query?: z.ZodObject;
   /** A POST's JSON body, read strictly by the router. */
   body?: z.ZodObject;
+  /** The largest body the endpoint takes, in bytes: MAX_BODY when not said. */
+  maxBody?: number;
+  /**
+   * R127: an upload endpoint, which answers as absent while uploads through the API are off,
+   * whatever the API's own switch.
+   */
+  uploads?: true;
   /** What a 200 answers; every endpoint's answers are tested against it. */
   response: z.ZodType;
   handle: (call: TypedCall<unknown, unknown>) => Promise<unknown>;

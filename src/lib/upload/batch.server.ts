@@ -1,7 +1,7 @@
 // R125-R126: upload batches on the server. The screen (and the API of R127) open a batch with
 // its manifest, send each file in parts, close it, then advance the classification in slices.
 // The database decides every right on the person's own session (migration
-// 20270211101200_upload_batches.sql); the server's own client only moves bytes in the private
+// 20270211102000_upload_batches.sql); the server's own client only moves bytes in the private
 // bucket `uploads`, under names the database answered, and into the project's documents through
 // R8's importer.
 

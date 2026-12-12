@@ -281,6 +281,16 @@ export function IntakePanel({
           </AlertDescription>
         </Alert>
       )}
+      {intake.sending && (
+        <Alert role="status" data-testid="intake-sending">
+          <AlertDescription>
+            {t("intake.upload.fromProgram", {
+              staged: intake.sending.staged,
+              files: intake.sending.files,
+            })}
+          </AlertDescription>
+        </Alert>
+      )}
       {gaps.length > 0 && (
         <Alert variant="destructive" role="status" data-testid="intake-gaps">
           <AlertDescription className="flex flex-col gap-1">

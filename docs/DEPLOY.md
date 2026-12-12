@@ -601,7 +601,8 @@ answers 404.
   your people.
 - **Tokens.** Each person creates their own on the same screen, right after confirming their
   second factor (or signing in, where the second factor is off): a name, scope `read` or also
-  `analyse`, every project they read or a list of projects, at most 90 days. The token is shown
+  `analyse` (and `upload` while uploads are on, see below), every project they read or a list of
+  projects, at most 90 days. The token is shown
   once; the server keeps only its SHA-256. Its owner or a deployment administrator revokes it;
   a disabled account or a reset second factor ends every token created before, and so does
   turning the API off: turning it on again revives none, so the switch is also the way to end
@@ -632,6 +633,32 @@ answers 404.
   are in the chain), so `pnpm audit:verify` does not cover it, and nothing removes old rows: the
   table grows by one row per call, refusals past ten a minute for a token left out. Its rows refuse
   every change and deletion, like the audit trail's; this version has no way to clear them.
+
+### Uploads through the API
+
+A token may also send files into a project's import (R127), for a program on the person's
+computer that pushes a large folder. **Uploads are off until a deployment administrator turns
+them on**, on the same screen, apart from the API's own switch: while they are off every upload
+path answers 404, even for a token that holds the right.
+
+- **What a token may do.** A token of scope `upload` names its projects (never "every project")
+  and lasts 30 days at most. It opens a batch with the list of its files (path, size, SHA-256),
+  sends each file in parts of 8 MiB, closes it (the server recomputes the SHA-256 and refuses a
+  file that differs), and stages the files for the import screen: the same classification as a
+  drop, the same 72 hours. The rights are the screen's: only an account that may import contract
+  pieces into the project opens a batch, so an external design office's token cannot. **A person
+  confirms every file on the import screen**; the API confirms nothing, and the database refuses
+  an API session every write beside the four of a batch. The API takes no archive (a `.zip` is
+  listed as unreadable) and never reaches the tender file.
+- **Where the files go first.** A program that pushes a folder runs on the person's computer.
+  If a model helps it (to write the list of files, or hints that the server treats as untrusted
+  proposals), that model reads what it is shown: **a model on the computer that calls a hosted
+  provider sends what it reads to that provider**, which this deployment did not choose and
+  whose retention it does not control. A local model sends nothing. Code-mode runtimes hosted
+  by a provider cannot read the person's disk at all, and may keep what passes through them:
+  they are not a way to push files.
+- **Size.** The proxy's limit on a request (64 MB by default, 100 MB behind Cloudflare's free
+  and pro plans) does not apply to a whole file: each request carries one part of 8 MiB at most.
 
 ### Presentation video
 

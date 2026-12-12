@@ -171,7 +171,9 @@ revoke all on sequence public.upload_limit_seq_seq, public.upload_batch_seq_seq
 -- A batch and what hangs from it are read by the person who opened it, in a project they still
 -- read.
 create policy upload_batch_select on public.upload_batch for select to authenticated
-  using (created_by = (select auth.uid()) and public.is_member(project_id));
+  using (created_by = (select auth.uid())
+    and (project_id in (select public.full_projects())
+      or project_id in (select public.limited_projects())));
 do $$
 declare
   v_table text;
@@ -181,7 +183,9 @@ begin
     execute format('create policy %I on public.%I for select to authenticated using (exists (
       select 1 from public.upload_batch b
       where b.id = batch_id and b.created_by = (select auth.uid())
-        and public.is_member(b.project_id)))', v_table || '_select', v_table);
+        and (b.project_id in (select public.full_projects())
+          or b.project_id in (select public.limited_projects()))))',
+      v_table || '_select', v_table);
   end loop;
 end;
 $$;

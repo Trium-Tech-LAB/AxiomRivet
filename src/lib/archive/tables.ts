@@ -1882,6 +1882,16 @@ export const LEFT_OUT: Record<string, LeftOutReason> = {
   tender_sampled_audit_verdict: "tender",
   totp_code_use: "deployment",
   upgrade_outcome: "deployment",
+  // R125-R127: how files travelled before they were staged (the staged rows are archived as
+  // `intake_file`), and the deployment's limits and switch of uploads.
+  upload_batch: "stagedPreview",
+  upload_batch_purge: "stagedPreview",
+  upload_file: "stagedPreview",
+  upload_file_end: "stagedPreview",
+  upload_file_staged: "stagedPreview",
+  upload_limit: "deployment",
+  upload_part: "stagedPreview",
+  upload_setting: "deployment",
   upgrade_request: "deployment",
   validation_decision: "deployment",
   validation_subject: "deployment",

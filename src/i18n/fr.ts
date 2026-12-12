@@ -2821,6 +2821,8 @@ export const fr: Messages = {
         "Un import n’est pas terminé : {received} fichiers reçus sur {files}, {staged} classés. Il reste ouvert 72 heures.",
       resumeHint:
         "Déposez de nouveau les mêmes fichiers : seul ce que le serveur n’a pas encore est envoyé.",
+      fromProgram:
+        "Des fichiers envoyés par un programme arrivent encore : {staged} classés sur {files}. Ils s’affichent ici pour confirmation une fois tous arrivés (le lot reste ouvert 72 heures).",
       resume: "Poursuivre le classement",
       stopped:
         "L’envoi s’est interrompu. Déposez de nouveau les mêmes fichiers pour le reprendre : ce que le serveur a déjà n’est pas renvoyé.",
@@ -3205,6 +3207,12 @@ export const fr: Messages = {
       noSigner:
         "Ce serveur n’a pas de signataire configuré : chaque appel à l’API répondra « indisponible » tant qu’il n’y en a pas (voir docs/DEPLOY.md).",
     },
+    uploadSwitch: {
+      title: "Envois par l’API",
+      intro:
+        "Désactivés par défaut, à part de l’API elle-même. Activés, ils permettent à un jeton qui a le droit d’envoyer de déposer des fichiers dans l’import d’un projet, où une personne les confirme sur l’écran d’import ; l’API ne confirme jamais rien. Chaque changement est consigné avec votre nom dans la piste d’audit.",
+      enabled: "Envois par l’API activés",
+    },
     off: "L’API est désactivée sur ce serveur : aucun jeton ne peut être créé. Les jetons que vous avez déjà sont listés ci-dessous.",
     create: {
       title: "Nouveau jeton",
@@ -3212,6 +3220,9 @@ export const fr: Messages = {
       analyse: "Analyser aussi",
       analyseHelp:
         "Permet au programme d’interroger l’assistant, d’évaluer une remarque et de lancer une vérification, avec le même code que les écrans. Il ne valide jamais rien.",
+      upload: "Envoyer aussi des fichiers",
+      uploadHelp:
+        "Permet au programme de déposer des fichiers dans l’écran d’import des projets choisis, où vous les confirmez. Un tel jeton nomme ses projets et dure 30 jours au plus.",
       projects: "Projets",
       allProjects: "Tous les projets que je lis",
       onlyThese: "Seulement ces projets",
@@ -3247,7 +3258,7 @@ export const fr: Messages = {
       actions: "Actions",
     },
     prefixShown: "axr_{prefix}…",
-    scopes: { read: "Lecture", analyse: "Analyse" },
+    scopes: { read: "Lecture", analyse: "Analyse", upload: "Envoi" },
     everyProject: "Tous les projets",
     projectCount: { one: "{count} projet", other: "{count} projets" },
     statuses: {
@@ -3309,6 +3320,8 @@ export const fr: Messages = {
       invalidCode:
         "Le code n’est pas valide. Vérifiez votre application d’authentification et réessayez.",
       pickProjects: "Choisissez au moins un projet, ou choisissez tous les projets.",
+      uploadsOff: "Les envois par l’API sont désactivés sur ce serveur.",
+      uploadDays: "Un jeton qui envoie dure 30 jours au plus et nomme ses projets.",
     },
   },
   searchSettings: {

@@ -251,6 +251,10 @@ describe("deny by default", () => {
       "api_limits",
       // R126: the two limits of an upload batch, numbers the same for everyone.
       "upload_limits",
+      // R127: whether uploads through the API are on (a boolean the same for everyone), and
+      // whether an API session's token holds the scope `upload`, which require_aal2 calls.
+      "upload_api_enabled",
+      "api_session_uploads",
     ];
     const guards = [
       "require_aal2",

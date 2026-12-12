@@ -410,6 +410,16 @@ function do1Expected(): Record<string, string[]> {
     "tender_sampled_audit_verdict",
     "thread_link",
     "totp_code_use",
+    // R125-R126: upload batches, read only by the person who opened them; an external account
+    // stages no contract piece (upload.test.ts).
+    "upload_batch",
+    "upload_batch_purge",
+    "upload_file",
+    "upload_file_end",
+    "upload_file_staged",
+    "upload_limit",
+    "upload_part",
+    "upload_setting",
     "validation_decision",
     "validation_subject",
     "validator_grant",

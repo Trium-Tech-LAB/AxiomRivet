@@ -320,7 +320,8 @@ describe("the catalog (design test 2)", () => {
         'set_api_enabled', 'create_api_token', 'revoke_api_token', 'api_tokens',
         'set_api_limits', 'api_call_begin', 'api_calls', 'set_upload_limits',
         'upload_batch_of_caller', 'open_upload_batch', 'upload_part_expected',
-        'record_upload_part', 'close_upload_file', 'stage_upload_slice'])
+        'record_upload_part', 'close_upload_file', 'stage_upload_slice',
+        'set_upload_api_enabled'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -872,6 +873,12 @@ describe("the catalog (design test 2)", () => {
         "upload_batch_files",
         "upload_limits",
         "upload_part_expected",
+        // R127: uploads through the API, a boolean the same for everyone set by a deployment
+        // administrator, and whether an API session's token holds the scope `upload`, which
+        // require_aal2 calls.
+        "api_session_uploads",
+        "set_upload_api_enabled",
+        "upload_api_enabled",
       ],
     };
     const exposed = sql(`select p.proname from pg_proc p join pg_namespace n

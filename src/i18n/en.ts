@@ -2779,6 +2779,8 @@ export const en = {
       unfinished:
         "An import is not finished: {received} of {files} files received, {staged} classified. It stays open 72 hours.",
       resumeHint: "Drop the same files again: only what the server does not hold is sent.",
+      fromProgram:
+        "Files sent by a program are still arriving: {staged} of {files} classified. They are shown here to confirm once all have arrived (the batch stays open 72 hours).",
       resume: "Continue classifying",
       stopped:
         "Sending stopped. Drop the same files again to resume: what the server already holds is not sent again.",
@@ -3150,6 +3152,12 @@ export const en = {
       noSigner:
         'This server has no signer configured: every call to the API will answer "unavailable" until one is (see docs/DEPLOY.md).',
     },
+    uploadSwitch: {
+      title: "Uploads through the API",
+      intro:
+        "Off by default, apart from the API itself. When on, a token with the right to upload can send files into a project's intake, where a person confirms them on the import screen; the API never confirms anything. Each change is recorded with your name in the audit trail.",
+      enabled: "Uploads through the API on",
+    },
     off: "The API is off on this server: tokens cannot be created. The tokens you already have are listed below.",
     create: {
       title: "New token",
@@ -3157,6 +3165,9 @@ export const en = {
       analyse: "Also analyse",
       analyseHelp:
         "Lets the program ask the assistant, assess a remark and run a check, with the same code as the screens. It never validates anything.",
+      upload: "Also upload files",
+      uploadHelp:
+        "Lets the program send files into the import screen of the projects you pick, where you confirm them. Such a token names its projects and lasts 30 days at most.",
       projects: "Projects",
       allProjects: "Every project I read",
       onlyThese: "Only these projects",
@@ -3192,7 +3203,7 @@ export const en = {
       actions: "Actions",
     },
     prefixShown: "axr_{prefix}…",
-    scopes: { read: "Read", analyse: "Analyse" },
+    scopes: { read: "Read", analyse: "Analyse", upload: "Upload" },
     everyProject: "Every project",
     projectCount: { one: "{count} project", other: "{count} projects" },
     statuses: {
@@ -3252,6 +3263,8 @@ export const en = {
       forbidden: "This action is not allowed for your account.",
       invalidCode: "The code is not valid. Check your authenticator app and retry.",
       pickProjects: "Pick at least one project, or choose every project.",
+      uploadsOff: "Uploads through the API are off on this server.",
+      uploadDays: "A token that uploads lasts 30 days at most and names its projects.",
     },
   },
   searchSettings: {

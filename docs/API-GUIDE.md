@@ -19,7 +19,9 @@ as it stands.
 - **It reads, and it asks for proposals.** The scope `read` covers the projects, the search, a
   passage, the remarks, the requirements, the checks, the register and the steering counts. The
   scope `analyse` adds three things: asking the project assistant, asking the deployment's model
-  for a proposal on a remark, and running a check with the rule engine.
+  for a proposal on a remark, and running a check with the rule engine. The scope `upload`
+  (R127), while the deployment's administrator keeps uploads on, sends files into a project's
+  import screen, where the person confirms them.
 - **It never validates, decides or sends.** No endpoint writes a validated status, a decision, a
   reply sent to anybody, or anything else a person decides on the screens. The database itself
   refuses any other write from an API session. What you produce is a proposal for a person to
@@ -69,6 +71,11 @@ read, as for one that does not exist.
 | `askAssistant` | `POST /projects/{projectId}/assistant/questions` | analyse | The project assistant: one model call, the answer with checked citations. |
 | `assessRemark` | `POST /projects/{projectId}/remarks/{remarkId}/assessment` | analyse | A model proposal on one remark, stored as a proposal. |
 | `runCheck` | `POST /projects/{projectId}/checks/{checkId}/run` | analyse | The rule engine and Lean on validated values; no model. |
+| `openUpload` | `POST /projects/{projectId}/uploads` | upload | Opens a batch with its manifest, or resumes the same one. |
+| `putUploadPart` | `PUT /projects/{projectId}/uploads/{batchId}/files/{ordinal}/parts/{part}` | upload | One part of one file, raw bytes. |
+| `closeUploadFile` | `POST /projects/{projectId}/uploads/{batchId}/files/{ordinal}/close` | upload | Closes a file; the server recomputes its SHA-256. |
+| `advanceUpload` | `POST /projects/{projectId}/uploads/{batchId}/advance` | upload | Classifies and stages the next files received; answers the report. |
+| `getUpload` | `GET /projects/{projectId}/uploads/{batchId}` | upload | The batch's report: received against declared, every gap. |
 
 The OpenAPI document describes each field. These points matter most:
 
@@ -89,6 +96,21 @@ The OpenAPI document describes each field. These points matter most:
 - **Running a check.** `ok: false` comes with a `reason`, for example `not_validated` when a
   requirement or an input is not validated. A fire safety rule that no practitioner validated
   shows possible gaps only, never a result that finds none.
+- **Uploading files (R127).** Only while the deployment's administrator keeps uploads on (every
+  upload path answers 404 otherwise), with a token of scope `upload`, which names its projects
+  and lasts 30 days at most, and for a person who may import contract pieces into the project.
+  The order is: open the batch with the manifest (each file's path, size and SHA-256, an optional
+  `hint`); send each part the answer does not list as `received` (part `n` holds the bytes from
+  `n × 8,388,608`, a body of `application/octet-stream`); close each file; call `advance` until
+  `complete`; read the `gaps`. A file answered `known` is already in the project and is not sent.
+  Opening the same manifest again resumes the batch. **Nothing is confirmed**: the files wait on
+  the import screen, where the person confirms them. A `hint` is a suggestion the server does not
+  trust: it classifies by its own rules and model. No archive (`.zip` is listed as unreadable), no
+  tender piece.
+- **Where the files go.** The bytes go from the person's computer to this server only. A model
+  that helps on the computer reads what it is shown: one that calls a hosted provider sends it
+  there; a local model sends nothing. A code-mode runtime hosted by a provider cannot read the
+  computer's disk: it cannot push files.
 
 ### Errors
 
@@ -100,7 +122,10 @@ Every error is `{ "error": code }` and never echoes the request or any data.
 | 401 | `unauthorized` | No token, or a revoked, expired or unknown one. |
 | 403 | `forbidden` | The token lacks the scope or the project, or the person may not do this. |
 | 404 | `not_found` | No such path, project or item for this person. The whole API answers 404 while it is off. |
-| 413 / 415 | `too_large` / `unsupported_media_type` | A body over 16 KB, or not JSON. |
+| 409 | `unexpected` / `parts_missing` / `busy` | Uploads only: a part or file not expected (wrong size, no such part, a `known` file), a file closed while a part is missing, or another call staging the batch (retry). |
+| 410 | `closed` | Uploads only: the batch is past its 72 hours. Open a new one. |
+| 413 | `too_large` / `over_limits` | A body over its size (16 KB for JSON, 4 MB for a manifest, 8 MiB for a part), or a manifest over the deployment's limits of a batch (3,000 files and 10 GB by default). |
+| 415 | `unsupported_media_type` | A body that is not JSON, or for a part not `application/octet-stream`. |
 | 429 | `rate_limited` | The token made too many calls this minute. Wait `Retry-After` seconds (at most 60). |
 | 429 | `daily_cap_reached` | The person's analyses of the day are used up (every token of theirs counts). `Retry-After` gives the seconds until midnight UTC. |
 | 429 | `model_cap_reached` | The deployment's model cap is reached. |

@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import type { Database } from "../database.types";
 import { requireUser } from "../supabase.server";
-import { openDropOf } from "../upload/batch.server";
+import { batchReport, openDropOf } from "../upload/batch.server";
 import { featureIndicative, validatedFeatures } from "../validation/features";
 import { type ConfirmInput, confirmIntake } from "./confirm.server";
 import { INTAKE_TTL_HOURS, type SheetRows } from "./stage.server";
@@ -26,7 +26,24 @@ export const getIntake = createServerFn({ method: "GET" })
       .maybeSingle();
     if (latest.error) throw new Error(latest.error.message);
     if (!latest.data || latest.data.batch_id === openDrop?.report.batchId)
-      return { batch: null, openDrop };
+      return { batch: null, openDrop, sending: null };
+    // R127: the caller's batch sent by a program through the API is confirmed once every file is
+    // staged: until then its counts show instead of its rows.
+    const upload = await supabase
+      .from("upload_batch")
+      .select("kind")
+      .eq("id", latest.data.batch_id)
+      .maybeSingle();
+    if (upload.error) throw new Error(upload.error.message);
+    if (upload.data?.kind === "batch") {
+      const report = await batchReport(supabase, latest.data.batch_id);
+      if (!report.complete && !report.purged)
+        return {
+          batch: null,
+          openDrop,
+          sending: { staged: report.staged, files: report.declaredFiles },
+        };
+    }
     // PostgREST answers at most 1000 rows per request: a batch of 3,000 files is read in pages.
     const list: IntakeRow[] = [];
     for (let from = 0; ; from += 1000) {
@@ -56,6 +73,7 @@ export const getIntake = createServerFn({ method: "GET" })
     const validated = await validatedFeatures(supabase);
     return {
       openDrop,
+      sending: null,
       batch: {
         batchId: latest.data.batch_id,
         rows: list.map((r) => {
