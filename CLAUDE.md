@@ -24,8 +24,9 @@ specification and a flag on requests that fall outside the contract. A human val
   update button for the server's administrator alone, and the bug reports an administrator
   reviewed and chose to send. Version 1.11, reverse questions in AxiomRivet's own search and then
   an API for an outside model in code mode (steps R115 to R124, section "Reverse questions and
-  the code-mode API" of ROADMAP.md), is approved too (2026-12-11). Nothing else beyond 1.9 is
-  approved.
+  the code-mode API" of ROADMAP.md), is approved too (2026-12-11), and so is version 1.12, bulk
+  upload through the screen and then the API (steps R125 to R130, section "Bulk upload through
+  the screen and the API" of ROADMAP.md, 2026-12-12). Nothing else beyond 1.9 is approved.
 - Earlier plans: [docs/PLAN.md](docs/PLAN.md) (v0) and [docs/PLAN-v1.md](docs/PLAN-v1.md) (v1) are delivered and
   measured in [docs/MEASUREMENT-v0.md](docs/MEASUREMENT-v0.md) and
   [docs/MEASUREMENT-v1.md](docs/MEASUREMENT-v1.md); steps 20 to 27 of v2 are delivered on fabricated
@@ -180,6 +181,18 @@ M-api measurement (R124). An outside model reaching the API through a person's t
 person's client: invariant 3 holds for AxiomRivet's own model, and the outside model never writes
 a validated status, a decision or a sending. AxiomRivet runs no code an outside model writes, and
 the API exposes no tender file.
+
+Version 1.12 adds exactly steps R125 to R130 of `docs/ROADMAP.md` (maintainer, 2026-12-12), the
+screen first: the import screen uploads file by file, in parts, under the proxy's request limits
+(R125); upload batches on the server, with a manifest, a hash checked on every file, 72 hours of
+staging and every gap between declared and received files listed (R126); an `upload` token
+scope behind its own switch, off by default, that only stages files a person then confirms on
+the screen, never into the contract baseline directly, a design office token staging only its
+own deliverables (R127); a push client for the user's computer, named apart from `axr`, that
+moves the bytes while a model on that computer may only write the list of files and hints the
+server treats as untrusted proposals (R128); upload limits and a log without file names (R129);
+and the M-upload measurement (R130). The server keeps classifying; the API takes no archive and
+no tender piece; nothing watches or syncs a folder.
 
 Rules for building them:
 

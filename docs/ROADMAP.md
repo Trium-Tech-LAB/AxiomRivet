@@ -2936,7 +2936,9 @@ through AxiomRivet's own functions rather than through raw passages.
 - **No agent and no code run by AxiomRivet.** The outside model's code runs on the caller's side;
   AxiomRivet exposes an API and ships no agent.
 - **No state changed from outside.** The API validates, decides, sends, deletes, imports and
-  changes rights nothing; the tender file stays out of it.
+  changes rights nothing; the tender file stays out of it. Version 1.12 (section "Bulk upload
+  through the screen and the API") lets it stage files for a person to confirm, and nothing
+  more.
 - **No default changed without a measure.** Each arm of part A stays an option, off, until R118
   shows a gain on the real sample and no regression on the fictional benches.
 
@@ -3109,6 +3111,162 @@ changes no state. Written in `docs/MEASUREMENT-v3.md`.
   configured model at 2026-12-11 prices, under a cent per reformulated question.
 - The model credit is not a limit on indexing: the maintainer adds credit as needed
   (2026-12-11).
+
+## Bulk upload through the screen and the API (1.12, maintainer, 2026-12-12)
+
+**Status.** Written on 2026-12-12 from a design study the maintainer reviewed in the project
+thread. The maintainer chose on 2026-12-12 to add bulk upload to the plan, "the screen first,
+then the API" (steps R125 to R130), among three options (the screen then the API; the screen
+only; nothing for now). Nothing of it is built when this section is written. Build it after
+version 1.11, in order; R125 serves the screen whatever happens to the rest.
+
+**Purpose.** A whole contract folder is often thousands of files and several gigabytes. The
+bulk intake of R8 already classifies, deduplicates and stages pieces; what fails is the
+transport. The screen sends a whole drop as one request, while the reference proxy refuses a
+request body above 64 MB (`deploy/caddy/proxy.Caddyfile`) and Cloudflare, in front of a
+deployment that chooses it, above 100 MB on its Free and Pro plans. The drop limits of R8
+(300 files, 250 MB) are therefore not reachable through the reference deployment (inferred
+from the configuration, not reproduced). Part of the demand is also to let a model on the
+user's own computer choose which files of a large folder to send.
+
+**What it is not.**
+
+- **No classification moved to the caller.** The server keeps classifying with R8's rules and
+  the deployment's model. What a caller sends beside a file (a proposed kind, work package,
+  index or date) is a hint: untrusted input, shown with its origin, never a decision, and
+  never ranked above R8's rules.
+- **No entry into the contract baseline without a person.** The API only stages. Confirmation
+  stays on R8's screen; the database refuses it to an API session.
+- **No archive, no folder watch, no connector.** The API takes files, not `.zip` archives (the
+  client unpacks locally, so that every hash serves deduplication). Nothing watches a folder or
+  syncs one: a person runs a push, and a second push sends only what is new. Document-management
+  connectors stay excluded.
+- **No agent shipped and no code run for a caller.** The client is a deterministic program.
+  A model that writes the list of files to send runs on the caller's side, as the caller's
+  client (as in R119).
+- **No tender file.** The API neither reads nor stages a tender piece.
+
+| R | Step | Depends on | Model call | Human gate |
+|---|---|---|---|---|
+| R125 | The import screen uploads file by file, in parts | R8 | no | no |
+| R126 | Upload batches on the server: manifest, parts, hash check, staging, received against declared | R125 | no | no |
+| R127 | `upload` scope, its own switch, upload endpoints under `/api/v1` | R126, R119 | no | no |
+| R128 | Push client, manifest, dry run, resume; guide for a model that writes the manifest | R127, R122 | no | no |
+| R129 | Upload limits, call log without file names, audit entries | R127, R123 | no | no |
+| R130 | Measurement M-upload | R125 to R129 | as R8 | no |
+
+### R125 — The import screen uploads file by file, in parts (new)
+
+The intake screen of R8 no longer sends a drop as one request. It declares the drop, then sends
+each file in parts of at most 8 MB, a few at a time, and closes each file; a drop cut off
+(network, closed tab within the staging time) resumes without sending again what the server
+holds. The server assembles the parts in Storage and stages the drop through R8's own code; the
+limits of R8 (files, total bytes, 50 MB per file) are unchanged and checked against the
+declaration before any byte is accepted. Progress and every refused file are shown, from the
+catalogs.
+
+**Done when**: a fabricated drop of about 300 MB in some forty files is staged through a proxy
+that refuses bodies above 64 MB (E2E); a drop interrupted halfway resumes and sends only the
+missing parts (test); the counts of R8's confirmation screen are unchanged (test).
+
+### R126 — Upload batches on the server (new)
+
+The transport of R125 as a server object both the screen and the API use: an upload batch per
+project and person, opened with its manifest (per file: relative path, size, SHA-256, and an
+optional hint), holding parts until each file is closed. On closing, the server computes the
+SHA-256 of the assembled bytes and refuses the file if it differs, dropping its parts. At
+opening, the server answers which hashes the project already holds, counted only among the
+documents the person can read in that project, so that the answer never tells whether a file
+exists elsewhere on the server. A batch is classified in bounded slices (R8's code, at most 20
+files per call), advanced by its caller as the review of R79 is, with no background worker. A
+batch reports declared, received, staged, duplicates, unreadable and refused files, and lists
+every gap (invariant 5). An unconfirmed batch is purged after 72 hours (R8's staging time,
+24 hours, is raised for batches); the report says so. Every row is inserted, never updated.
+`expert` review of the tables and their row-level security (CLAUDE.md case 1).
+
+**Done when**: a file whose bytes do not match its declared hash is refused (database test);
+every difference between declared and received files is listed with its count (test); the
+known-hash answer leaks nothing outside the person's project (database test); nothing enters
+the contract baseline before confirmation (database test).
+
+### R127 — Upload scope and endpoints (new)
+
+- A second deployment setting, **off by default**, turned on by a server administrator apart
+  from the API switch of R119.
+- A token scope `upload` beside `read` and `analyse`. A token holding it must list its projects
+  (the list is optional only for the other scopes) and expires within 30 days at most; created
+  after a recent sign-in as in R119.
+- Endpoints under `/api/v1`: open a batch with its manifest, send a part, close a file, advance
+  the classification, read the report. Rights are the screen's: row-level security decides who
+  may stage on which project. A design office token stages only its own deliverables on its
+  work packages (the deposit path of R12), never into the contract baseline intake.
+- An API session gains exactly one more write: inserting into the upload batch and staging
+  tables. Confirmation (R8) refuses any API session; every other write stays refused.
+- `docs/DEPLOY.md` and the guide of R122 say that a model on the caller's computer that calls a
+  hosted provider sends what it reads to that provider, which the deployment did not choose;
+  that a local model sends nothing; and that code-mode runtimes hosted by a provider cannot read
+  the caller's disk and may retain data.
+- `expert` review of the scope, the endpoints and the write refused to API sessions (CLAUDE.md
+  case 2).
+
+**Done when**: with the setting off, every upload endpoint answers as absent; a token without
+`upload`, without the project or past its expiry is refused; a design office token cannot stage
+into the contract baseline intake; an API session can neither confirm nor reach the tender file
+(tests).
+
+### R128 — Push client and guide (new)
+
+A command-line client for the user's computer, in the repository beside the typed client of
+R122, named apart from `axr` (the operator command on the server). It lists a folder or reads a
+manifest, skips system and temporary files only, computes the hashes, shows the count and the
+volume and sends nothing before the person agrees (or an explicit option for a script); then it
+opens a batch, sends the missing parts with retries, closes each file, advances the
+classification and prints the report, received against declared. The guide for models explains
+the split: a model (local, or an agent on the computer) writes the manifest, with hints if it
+wishes; the client moves the bytes. The token comes from the system keychain or an environment
+variable, never from the manifest.
+
+**Done when**: a fabricated folder is pushed, interrupted and resumed with nothing sent twice;
+the example of an agent writing a manifest then running the client works against the fabricated
+demonstration project (tests).
+
+### R129 — Upload limits, log and audit (new)
+
+Limits in the manner of R123: bytes and files per person per day, parts in flight per token,
+refused with `429` and `Retry-After`. The model calls of the classification count against the
+person's daily analysis cap. The call log stays without content: no file name, no path, no text;
+counts, sizes and durations only. The audit chain records a batch's opening (token, project,
+declared count and volume) and its closing (received, duplicates, refused); confirmation is
+already audited on the screen. An administrator sets the limits on the screen of R123.
+
+**Done when**: a push beyond a limit is refused and logged; no logged row holds a file name, a
+path or a passage (tests).
+
+### R130 — Measurement M-upload (new)
+
+On a generated fabricated folder of about 2,000 files: the duration of a push and of its
+classification, the share of files R8's rules classify alone, every gap between declared and
+received reported, a resumed push that sends nothing twice, and an instruction injected in a
+fabricated piece that changes no state. Written in `docs/MEASUREMENT-v3.md`.
+
+**Done when**: those figures are written from a run.
+
+### Decisions recorded for this section
+
+- The maintainer's choice of 2026-12-12, "yes, the screen first then the API", among three
+  options (the screen then the API; the screen only; nothing for now).
+- The study's recommendations are taken as this section's settings unless the maintainer
+  changes them in review: the model on the user's computer chooses what to send and may hint,
+  the server classifies; a model on the computer calling a hosted provider is allowed and said
+  plainly; the first target is the contract baseline intake (R8), other targets each by a later
+  decision; the tender file stays out; 50 MB per file, 72 hours of staging, `upload` tokens of
+  at most 30 days; no folder watch; the client is named apart from `axr`.
+- Code mode hosted by a provider (Claude API programmatic tool calling, a Cloudflare Code Mode
+  connector) is not a way to upload: it cannot read the caller's disk, and programmatic tool
+  calling keeps data up to 30 days and is not eligible for zero data retention.
+- Cost estimated by the study: under $2 of the configured model to classify 2,000 files at
+  2026-12-11 prices; the real cost is upload bandwidth and server disk.
+- A local MCP server wrapping the client is left for later, on demand.
 
 ## Lean feasibility
 
