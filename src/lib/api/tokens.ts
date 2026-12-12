@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { verifyCode } from "../account.server";
+import type { Database } from "../database.types";
 import { isDeploymentAdmin } from "../model-settings/settings.server";
 import { requireUser } from "../supabase.server";
 import type { API_SCOPES } from "./scopes";
@@ -55,22 +56,74 @@ const toRow = (r: Row): ApiTokenRow => ({
   live: r.live,
 });
 
+/** R123: one call of the log, counts and times only (its project as an id, see the screen). */
+export type ApiCallRow = {
+  seq: number;
+  startedAt: string;
+  owner: string | null;
+  tokenName: string;
+  tokenPrefix: string;
+  operation: string;
+  scope: (typeof API_SCOPES)[number];
+  projectId: string | null;
+  refused: "rate" | "daily" | null;
+  status: number | null;
+  items: number | null;
+  modelCalls: number | null;
+  responseBytes: number | null;
+  durationMs: number | null;
+};
+
+/** How many calls the screen shows: the latest ones. */
+const CALLS_SHOWN = 100;
+
+type CallRow = Database["public"]["Functions"]["api_calls"]["Returns"][number];
+
+const toCall = (r: CallRow): ApiCallRow => ({
+  seq: r.seq,
+  startedAt: r.started_at,
+  owner: r.owner_name,
+  tokenName: r.token_name,
+  tokenPrefix: r.token_prefix,
+  operation: r.operation,
+  scope: r.scope,
+  projectId: r.project_id,
+  refused: r.refused === "rate" || r.refused === "daily" ? r.refused : null,
+  status: r.status,
+  items: r.items,
+  modelCalls: r.model_calls,
+  responseBytes: r.response_bytes,
+  durationMs: r.duration_ms,
+});
+
 export const getApiSettings = createServerFn({ method: "GET" }).handler(async () => {
   const { supabase } = await requireUser();
-  const [admin, enabled, own, projects, factors] = await Promise.all([
+  const [admin, enabled, own, projects, factors, limits, calls] = await Promise.all([
     isDeploymentAdmin(supabase),
     supabase.rpc("api_enabled"),
     supabase.rpc("api_tokens", { p_all: false }),
     supabase.from("project").select("id, name").order("name").range(0, 999),
     supabase.auth.mfa.listFactors(),
+    supabase.rpc("api_limits"),
+    supabase.rpc("api_calls", { p_all: false, p_limit: CALLS_SHOWN }),
   ]);
-  for (const r of [enabled, own, projects]) if (r.error) throw new Error(r.error.message);
+  for (const r of [enabled, own, projects, limits]) if (r.error) throw new Error(r.error.message);
+  // The log grows without end: should its list fail, the tokens and the switch still show.
+  let callsFailed = calls.error !== null;
   let all: ApiTokenRow[] | null = null;
+  let allCalls: ApiCallRow[] | null = null;
   if (admin) {
-    const every = await supabase.rpc("api_tokens", { p_all: true });
+    const [every, everyCall] = await Promise.all([
+      supabase.rpc("api_tokens", { p_all: true }),
+      supabase.rpc("api_calls", { p_all: true, p_limit: CALLS_SHOWN }),
+    ]);
     if (every.error) throw new Error(every.error.message);
     all = (every.data as Row[]).map(toRow);
+    if (everyCall.error) callsFailed = true;
+    else allCalls = everyCall.data.map(toCall);
   }
+  // OUT parameters, not a set: PostgREST answers one object.
+  const limit = limits.data as { calls_per_minute: number; analyses_per_day: number } | null;
   return {
     admin,
     enabled: enabled.data === true,
@@ -81,10 +134,22 @@ export const getApiSettings = createServerFn({ method: "GET" }).handler(async ()
     tokens: (own.data as Row[]).map(toRow),
     all,
     projects: projects.data ?? [],
+    limits: {
+      callsPerMinute: limit?.calls_per_minute ?? 0,
+      analysesPerDay: limit?.analyses_per_day ?? 0,
+    },
+    calls: (calls.data ?? []).map(toCall),
+    allCalls,
+    callsFailed,
   };
 });
 
-const ERRORS: Record<string, "off" | "signInAgain" | "project" | "tooMany" | "alreadyRevoked"> = {
+const ERRORS: Record<
+  string,
+  "off" | "signInAgain" | "project" | "tooMany" | "alreadyRevoked" | "limits"
+> = {
+  // A limit out of its range (the table's checks).
+  "23514": "limits",
   AR245: "off",
   AR246: "signInAgain",
   AR247: "project",
@@ -97,6 +162,7 @@ type ApiError =
   | "project"
   | "tooMany"
   | "alreadyRevoked"
+  | "limits"
   | "forbidden"
   | "invalidCode";
 
@@ -156,6 +222,25 @@ export const setApiEnabled = createServerFn({ method: "POST" })
     const { supabase } = await requireUser();
     const { error } = await supabase.rpc("set_api_enabled", {
       p_enabled: data.enabled,
+      p_operator_name: data.operatorName,
+    });
+    return error ? failure(error.code) : { ok: true as const };
+  });
+
+/** R123: a deployment administrator sets the API's limits, under a name. */
+export const setApiLimits = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      callsPerMinute: z.number().int().min(1).max(10_000),
+      analysesPerDay: z.number().int().min(0).max(100_000),
+      operatorName: z.string().trim().min(1).max(200),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("set_api_limits", {
+      p_calls_per_minute: data.callsPerMinute,
+      p_analyses_per_day: data.analysesPerDay,
       p_operator_name: data.operatorName,
     });
     return error ? failure(error.code) : { ok: true as const };

@@ -6,6 +6,8 @@
       "**",
       "!src/routeTree.gen.ts",
       "!src/lib/database.types.ts",
+      "!api-client/openapi.json",
+      "!api-client/schema.d.ts",
       "!tests/fixtures",
       "!supabase/.temp",
       "!supabase/config.jsonc",

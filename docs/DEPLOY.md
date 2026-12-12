@@ -588,7 +588,8 @@ token): a person whose access was withdrawn, or who does not read that entry, re
 
 An HTTP API under `/api/v1` (R119 to R124) lets a person's own program read what that person
 reads on the screens and ask for the same analyses, for example code that an outside model
-writes in "code mode". **It is off until a deployment administrator turns it on**, on the screen
+writes in "code mode". Its description, typed client and examples are in
+[API-GUIDE.md](API-GUIDE.md). **It is off until a deployment administrator turns it on**, on the screen
 *API tokens* (`/settings/api`), under a name; while it is off every path under `/api/v1`
 answers 404.
 
@@ -616,6 +617,21 @@ answers 404.
   by `axr up` on an older server); the signer asks the database whether the token is live and
   signs a session of one minute for its person. Revoking a token or turning the API off stops
   a session already signed at its next request to the database. Without the signer (key missing), calls answer 503.
+- **Limits.** A deployment administrator sets two on the same screen, under a name, recorded in
+  the audit trail: calls per minute for each token (120 by default, every call counts) and
+  analyses per day for each person (100 by default, over all of that person's tokens, counted
+  from midnight UTC: questions to the assistant, assessments, checks, and the searches that
+  called the model for their reformulations). Past them the API answers 429 with `Retry-After`;
+  a search past the day's cap still answers, without reformulations. The model cap of the
+  deployment (*Model settings*) applies on top, for the screens and the API together.
+- **The call log.** Each call is one row: the token, its person, the operation's name, the
+  project id of the path, when it started, its status, the number of items answered, of model
+  calls, the size of the answer and its duration. Never a search's words, a question, a passage
+  or an answer. A person reads their own calls on the screen, a deployment administrator every
+  call. The log is not part of the audit chain (a call changes nothing; the tokens and the limits
+  are in the chain), so `pnpm audit:verify` does not cover it, and nothing removes old rows: the
+  table grows by one row per call, refusals past ten a minute for a token left out. Its rows refuse
+  every change and deletion, like the audit trail's; this version has no way to clear them.
 
 ### Presentation video
 

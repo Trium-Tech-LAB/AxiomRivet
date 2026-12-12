@@ -1,0 +1,73 @@
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import { translate } from "../../src/i18n";
+import { passSecondFactor } from "./second-factor";
+
+const DB_URL =
+  process.env.SUPABASE_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) =>
+  translate("en", key, vars);
+
+function sql(statement: string) {
+  return execFileSync("psql", [DB_URL, "-v", "ON_ERROR_STOP=1", "-Atc", statement]).toString();
+}
+
+/** The operator names a deployment administrator, or withdraws one, as the database owner. */
+function admin(email: string, action: "grant" | "revoke") {
+  if (!/^e2e-[0-9a-f-]{36}@example\.test$/.test(email)) throw new Error("unexpected e-mail");
+  sql(`insert into public.deployment_admin_grant (user_id, action, display_name, granted_by_name)
+     select id, '${action}', 'E2E Admin', 'E2E operator' from auth.users where email = '${email}'`);
+}
+
+// R123: a deployment administrator sets the API's limits on the API screen, and reads the call
+// log there: counts and times, never what a call asked.
+test("API screen: limits set by an administrator, the call log shown without content", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const email = `e2e-${randomUUID()}@example.test`;
+  await page.context().clearCookies();
+  await page.goto("/login");
+  await expect(page.getByLabel(t("language.label"))).toBeEnabled();
+  await page.getByLabel(t("auth.email")).fill(email);
+  await page.getByLabel(t("auth.password")).fill(`pw-${randomUUID()}`);
+  await page.getByRole("button", { name: t("auth.signUp") }).click();
+  await passSecondFactor(page, "en");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("projects.title"));
+
+  // A person who is not an administrator sees their calls, and no limits.
+  await page.goto("/settings/api");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("apiSettings.title"));
+  await expect(
+    page.getByRole("heading", { name: t("apiSettings.calls.mine.title") }),
+  ).toBeVisible();
+  await expect(page.getByText(t("apiSettings.calls.mine.none"))).toBeVisible();
+  await expect(page.getByRole("heading", { name: t("apiSettings.limits.title") })).toHaveCount(0);
+
+  admin(email, "grant");
+  try {
+    await page.reload();
+    await expect(page.getByLabel(t("language.label"))).toBeEnabled();
+    const limits = page.getByRole("form", { name: t("apiSettings.limits.title") });
+    await limits.getByLabel(t("apiSettings.limits.perMinute")).fill("90");
+    await limits.getByLabel(t("apiSettings.limits.perDay")).fill("40");
+    await limits.getByLabel(t("apiSettings.switch.operatorName")).fill("E2E Admin");
+    await limits.getByRole("button", { name: t("apiSettings.limits.save") }).click();
+    await expect(limits.getByText(t("apiSettings.limits.saved"))).toBeVisible();
+    await page.reload();
+    await expect(
+      page
+        .getByRole("form", { name: t("apiSettings.limits.title") })
+        .getByLabel(t("apiSettings.limits.perMinute")),
+    ).toHaveValue("90");
+    await expect(
+      page.getByRole("heading", { name: t("apiSettings.calls.all.title") }),
+    ).toBeVisible();
+  } finally {
+    // Back to the defaults, under the same administrator.
+    sql(`insert into public.api_limit (calls_per_minute, analyses_per_day, operator_name,
+      created_by) select 120, 100, 'E2E operator', id from auth.users where email = '${email}'`);
+    admin(email, "revoke");
+  }
+});

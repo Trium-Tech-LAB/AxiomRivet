@@ -247,6 +247,8 @@ describe("deny by default", () => {
       "api_reaches",
       // R121: whether an API session's token holds the scope `analyse`, which require_aal2 calls.
       "api_session_analyses",
+      // R123: the API's two limits, integers the same for everyone.
+      "api_limits",
     ];
     const guards = [
       "require_aal2",
