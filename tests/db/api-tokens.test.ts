@@ -227,6 +227,19 @@ describe("the API", () => {
     expect((await call("/me", made.token)).status).toBe(401);
   });
 
+  it("holds twenty live tokens per person, and a token ended by an account action frees its place", async () => {
+    const person = await newUser();
+    ownerSql(`insert into public.api_token (user_id, name, prefix, hash, scopes, created_aal,
+      expires_at) select '${person.userId}', 'T' || i, substr(md5(random()::text), 1, 8),
+      extensions.digest(gen_random_uuid()::text, 'sha256'), '{read}', 'aal2',
+      now() + interval '30 days' from generate_series(1, 20) i`);
+    await expect(createToken(person.db)).rejects.toMatchObject({ code: "AR248" });
+    ownerSql(`insert into public.account_action (user_id, action, actor_id)
+      values ('${person.userId}', 'reset_factor', '${admin.userId}')`);
+    const made = await createToken(person.db);
+    expect((await call("/me", made.token)).status).toBe(200);
+  });
+
   it("keeps a token to its projects and its scopes", async () => {
     const made = await createToken(owner.db, { projects: [p1] });
     const list = await call("/projects", made.token);

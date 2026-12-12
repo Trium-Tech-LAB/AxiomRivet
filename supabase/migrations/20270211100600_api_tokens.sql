@@ -297,9 +297,10 @@ begin
     select array_agg(distinct x) into p_project_ids from unnest(p_project_ids) x;
   end if;
   perform pg_advisory_xact_lock(726213, hashtext(v_user::text));
+  -- Counted with the full liveness rule: a token ended by the switch or an account action no
+  -- longer holds a place.
   if (select count(*) from public.api_token t
-      where t.user_id = v_user and now() < t.expires_at
-        and not exists (select 1 from public.api_token_revocation r where r.token_id = t.id)) >= 20
+      where t.user_id = v_user and public.api_token_live(t.id)) >= 20
   then
     raise exception 'twenty live tokens at most' using errcode = 'AR248';
   end if;
