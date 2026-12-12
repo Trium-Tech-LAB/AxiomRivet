@@ -512,7 +512,120 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        exchange: {
+                            /** @description The date the contract baseline was read at. */
+                            as_of: string;
+                            asked_at: string;
+                            contradictions: {
+                                a: [
+                                    number,
+                                    number
+                                ];
+                                b: [
+                                    number,
+                                    number
+                                ];
+                                /** @enum {string} */
+                                kind: "contradiction" | "differing";
+                                precedence: string[] | null;
+                            }[];
+                            entry_id: string | null;
+                            /** @description The parts of the answer the server fixed itself. */
+                            fixed: string[];
+                            /** Format: uuid */
+                            id: string;
+                            /** @description A model's answer is indicative until its feature version is validated. */
+                            indicative: boolean;
+                            /** @enum {string} */
+                            kind: "question" | "preset";
+                            /** @description "not validated, indicative result" while the feature is not validated; else null. The answer is a proposal, never a decision. */
+                            label: string | null;
+                            model_called: boolean;
+                            /** @description The preset question of a register entry; null on a free question. */
+                            preset: {
+                                entry_kind: string;
+                                excluded: {
+                                    clause_only: number;
+                                    no_kind: number;
+                                    out_of_baseline: number;
+                                };
+                                groups: {
+                                    change_order: boolean;
+                                    date: string | null;
+                                    /** Format: uuid */
+                                    document_id: string;
+                                    lines: {
+                                        common: boolean;
+                                        /** Format: uuid */
+                                        fragment_id: string;
+                                        passage: string;
+                                        /** Format: uuid */
+                                        requirement_id: string;
+                                        text: string;
+                                        /** Format: uuid */
+                                        version_id: string;
+                                    }[];
+                                    number: string | null;
+                                    phase: string;
+                                    revision: string | null;
+                                }[];
+                                withheld: number;
+                            } | null;
+                            question: string | null;
+                            /** @description The sentences the server removed, with the reason; none is dropped silently. */
+                            removed: {
+                                pointed: boolean;
+                                /** @enum {string} */
+                                reason: "no_citation" | "invalid_citation" | "verdict_word" | "unsupported_number" | "unsupported_reference" | "empty";
+                            }[];
+                            searched: {
+                                filters: {
+                                    phase: string[];
+                                    piece_kind: string[];
+                                    work_package_id: string | null;
+                                };
+                                pieces: string[];
+                                undated_minutes: number;
+                                /** @description The variants searched beside the question, when the reformulation was on. */
+                                variants?: {
+                                    model: string | null;
+                                    /** @enum {string} */
+                                    outcome: "written" | "failed";
+                                    prompt_version: number;
+                                    texts: string[];
+                                };
+                            } | null;
+                            sentences: {
+                                citations: {
+                                    /** Format: uuid */
+                                    fragment_id: string;
+                                    labels: {
+                                        date: string | null;
+                                        number: string | null;
+                                        phase: string;
+                                        piece: string | null;
+                                        revision: string | null;
+                                    };
+                                    /** @description Exact substring of the cited fragment, checked by the server; empty if the caller no longer reads it. */
+                                    passage: string;
+                                }[];
+                                /** @description The sentence in the model's words; each is kept only with a citation the server checked. */
+                                lead: string;
+                                text: string;
+                            }[];
+                            /** @enum {string} */
+                            status: "answered" | "not_found" | "error";
+                        };
+                        /** @description By document id: the file name. */
+                        file_of_document: {
+                            [key: string]: string;
+                        };
+                        /** @description By fragment id: the file name of its document; null when not read. */
+                        file_of_fragment: {
+                            [key: string]: string | null;
+                        };
+                    };
                 };
             };
             400: components["responses"]["E400"];
@@ -545,7 +658,140 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        items: {
+                            deliverable: {
+                                /** Format: uuid */
+                                id: string;
+                                title: string;
+                            };
+                            /** @description A fire safety rule not validated shows possible gaps only. */
+                            fire_safety_rule: boolean;
+                            /** Format: uuid */
+                            id: string;
+                            inputs: {
+                                article: string | null;
+                                document_id: string | null;
+                                fragment_id: string | null;
+                                /** Format: uuid */
+                                id: string;
+                                label: string | null;
+                                name: string;
+                                note: string | null;
+                                page: number | null;
+                                passage: string | null;
+                                /** @description The zone of a drawing the value was read from. */
+                                rect: number[] | null;
+                                /** @enum {string} */
+                                source: "passage" | "drawing_zone" | "manual";
+                                /** @enum {string} */
+                                status: "proposed" | "validated" | "rejected";
+                                unit: string | null;
+                                value: string | null;
+                            }[];
+                            object_label: string;
+                            /** @description The validated requirement; null when none is validated. */
+                            requirement: {
+                                article: string | null;
+                                comparator: ("le" | "lt" | "ge" | "gt") | null;
+                                /** @description Why the requirement is a fire safety one (null: it is not) and a person's current mark. */
+                                fire_safety: {
+                                    marked: boolean | null;
+                                    reason: ("package" | "person" | "term") | null;
+                                };
+                                fragment_id: string | null;
+                                /** Format: uuid */
+                                id: string;
+                                /** @description Exact extract of the cited fragment; null when its fragment is not read. */
+                                passage: string | null;
+                                quantity_kind: ("length" | "area" | "volume_flow" | "velocity" | "pressure" | "power" | "sound_level" | "ratio" | "flow_per_occupant" | "flow_per_area" | "air_change_rate" | "power_per_area" | "pressure_per_length" | "current" | "voltage" | "apparent_power" | "illuminance" | "device_count" | "duration" | "electric_charge" | "k_factor" | "volume" | "power_per_length" | "specific_fan_power" | "specific_enthalpy" | "adiabatic_factor" | "let_through_energy") | null;
+                                /** @description A class requirement: the required label and the scale of each component. */
+                                required_class: {
+                                    required: string[];
+                                    scales: string[][];
+                                } | null;
+                                smoke_control: boolean;
+                                text: string;
+                                threshold: string | null;
+                                tolerance: string | null;
+                                unit: string | null;
+                                version: number;
+                                /** Format: uuid */
+                                version_id: string;
+                            } | null;
+                            /** @description The latest result of the check; null before its first run. */
+                            result: {
+                                /** @description `calculation` (the engine) or `formal_proof` (the Lean checker confirmed it). */
+                                assurance: ("calculation" | "formal_proof") | null;
+                                certificate: {
+                                    comparator: string;
+                                    lhs: string;
+                                    rhs: string;
+                                } | null;
+                                /** @description A consistency rule: the value recomputed from the note's own inputs. */
+                                computed: {
+                                    decimal: string;
+                                    den: string;
+                                    num: string;
+                                    unit: string;
+                                } | null;
+                                created_at: string;
+                                effective_bound: {
+                                    decimal: string;
+                                    den: string;
+                                    num: string;
+                                    unit: string;
+                                } | null;
+                                /** Format: uuid */
+                                id: string;
+                                /** @description True while the rule version is not validated. */
+                                indicative: boolean;
+                                /** @description "not validated, indicative result" while the rule is not validated; null once validated. */
+                                label: string | null;
+                                proof: {
+                                    reason: string | null;
+                                    /** @enum {string} */
+                                    status: "proved" | "refuted" | "rejected" | "proof_unavailable";
+                                    toolchain: string | null;
+                                } | null;
+                                /** @description A class: the stated and the required rank of each component. */
+                                ranks: [
+                                    number,
+                                    number
+                                ][] | null;
+                                reason: string | null;
+                                rule_version: number | null;
+                                snapshot_digest: string | null;
+                                /**
+                                 * @description The state as displayed for this one requirement on this one object. A fire safety rule not validated shows `possible_gap` or `not_shown_fire_safety`, never a result that finds none.
+                                 * @enum {string}
+                                 */
+                                state: "satisfied" | "violated" | "not_verifiable" | "not_checked" | "not_applicable" | "not_shown_fire_safety" | "possible_gap";
+                                tolerance: {
+                                    unit: string;
+                                    value: string;
+                                } | null;
+                                unit: string | null;
+                                /** @description The rule version's validation status; null on a person's recorded decision. */
+                                validation_status: ("not_validated" | "validated" | "withdrawn") | null;
+                                value_decimal: string | null;
+                                value_den: string | null;
+                                value_num: string | null;
+                            } | null;
+                            /** @enum {string} */
+                            rule: "duct_air_velocity_max" | "pipe_water_velocity_max" | "threshold" | "ratio_min" | "ratio_max" | "sum_balance" | "supply_extract_overpressure" | "supply_extract_underpressure" | "fan_pressure_vs_network" | "installed_power_vs_load" | "stated_duct_velocity" | "coil_power_consistency" | "water_flow_consistency" | "heat_recovery_efficiency" | "classification_match" | "smoke_threshold" | "smoke_ratio_min" | "smoke_ratio_max" | "smoke_opening_velocity" | "smoke_class_match" | "power_balance" | "device_rating_vs_design_current" | "permissible_current_vs_device" | "voltage_drop" | "breaking_capacity_vs_short_circuit" | "breaking_capacity_vs_impedance" | "emergency_illuminance" | "sound_level_sum" | "sound_room_level" | "sound_attenuation_chain" | "friction_loss_consistency" | "heat_loss_consistency" | "power_budget" | "battery_autonomy" | "loop_capacity" | "sprinkler_design_flow" | "head_discharge" | "sprinkler_pressure_vs_path" | "hazen_williams_consistency" | "water_supply_vs_demand" | "tank_volume" | "fire_safety_threshold" | "fire_safety_ratio_min" | "fire_safety_ratio_max" | "fire_safety_sum_balance" | "fire_safety_class_match" | "fire_safety_pipe_velocity" | "transported_power_vs_emitters" | "pump_pressure_vs_network" | "expansion_vessel" | "domestic_simultaneity" | "gravity_flow" | "insulation_heat_loss_consistency" | "fire_safety_duct_air_velocity_max" | "fire_safety_supply_extract_overpressure" | "fire_safety_supply_extract_underpressure" | "fire_safety_fan_pressure_vs_network" | "fire_safety_installed_power_vs_load" | "fire_safety_stated_duct_velocity" | "fire_safety_coil_power_consistency" | "fire_safety_water_flow_consistency" | "fire_safety_heat_recovery_efficiency" | "fire_safety_power_balance" | "fire_safety_device_rating_vs_design_current" | "fire_safety_permissible_current_vs_device" | "fire_safety_voltage_drop" | "fire_safety_breaking_capacity_vs_short_circuit" | "fire_safety_breaking_capacity_vs_impedance" | "fire_safety_sound_level_sum" | "fire_safety_sound_room_level" | "fire_safety_sound_attenuation_chain" | "fire_safety_friction_loss_consistency" | "fire_safety_heat_loss_consistency" | "fire_safety_transported_power_vs_emitters" | "fire_safety_pump_pressure_vs_network" | "fire_safety_expansion_vessel" | "fire_safety_domestic_simultaneity" | "fire_safety_gravity_flow" | "fire_safety_insulation_heat_loss_consistency" | "coil_enthalpy_consistency" | "cumulated_voltage_drop" | "valve_pressure_drop_consistency" | "sprinkler_heads_flow" | "nr_band_limit" | "conductor_thermal_withstand" | "conductor_section_vs_table" | "fire_safety_coil_enthalpy_consistency" | "fire_safety_cumulated_voltage_drop" | "fire_safety_valve_pressure_drop_consistency" | "fire_safety_nr_band_limit" | "fire_safety_conductor_thermal_withstand" | "fire_safety_conductor_section_vs_table";
+                        }[];
+                        next_offset: number | null;
+                        total: number;
+                        work_packages: {
+                            code: string;
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** @enum {string} */
+                            trade: "hvac" | "smoke_control" | "electrical_power" | "low_current" | "sprinkler" | "piping" | "other";
+                        }[];
+                    };
                 };
             };
             400: components["responses"]["E400"];
@@ -578,7 +824,45 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        /** @constant */
+                        ok: false;
+                        /**
+                         * @description Why nothing ran: a requirement or an input is not validated, or the run is refused.
+                         * @enum {string}
+                         */
+                        reason: "not_validated" | "mark_separation" | "stale" | "invalid" | "forbidden" | "work_package" | "emergency_lighting";
+                    } | {
+                        /** @constant */
+                        ok: true;
+                        /** @description The stored result; null if none could be read back. */
+                        result: {
+                            assurance: ("calculation" | "formal_proof") | null;
+                            created_at: string;
+                            /**
+                             * @description The state as displayed for one requirement on one object; never aggregate results.
+                             * @enum {string}
+                             */
+                            displayed_state: "satisfied" | "violated" | "not_verifiable" | "not_checked" | "not_applicable" | "not_shown_fire_safety" | "possible_gap";
+                            /** Format: uuid */
+                            id: string;
+                            indicative: boolean;
+                            input_ids: string[];
+                            /** @description "not validated, indicative result" while the rule is not validated; else null. */
+                            label: string | null;
+                            reason: string | null;
+                            requirement_version_id: string | null;
+                            /** @enum {string} */
+                            rule: "duct_air_velocity_max" | "pipe_water_velocity_max" | "threshold" | "ratio_min" | "ratio_max" | "sum_balance" | "supply_extract_overpressure" | "supply_extract_underpressure" | "fan_pressure_vs_network" | "installed_power_vs_load" | "stated_duct_velocity" | "coil_power_consistency" | "water_flow_consistency" | "heat_recovery_efficiency" | "classification_match" | "smoke_threshold" | "smoke_ratio_min" | "smoke_ratio_max" | "smoke_opening_velocity" | "smoke_class_match" | "power_balance" | "device_rating_vs_design_current" | "permissible_current_vs_device" | "voltage_drop" | "breaking_capacity_vs_short_circuit" | "breaking_capacity_vs_impedance" | "emergency_illuminance" | "sound_level_sum" | "sound_room_level" | "sound_attenuation_chain" | "friction_loss_consistency" | "heat_loss_consistency" | "power_budget" | "battery_autonomy" | "loop_capacity" | "sprinkler_design_flow" | "head_discharge" | "sprinkler_pressure_vs_path" | "hazen_williams_consistency" | "water_supply_vs_demand" | "tank_volume" | "fire_safety_threshold" | "fire_safety_ratio_min" | "fire_safety_ratio_max" | "fire_safety_sum_balance" | "fire_safety_class_match" | "fire_safety_pipe_velocity" | "transported_power_vs_emitters" | "pump_pressure_vs_network" | "expansion_vessel" | "domestic_simultaneity" | "gravity_flow" | "insulation_heat_loss_consistency" | "fire_safety_duct_air_velocity_max" | "fire_safety_supply_extract_overpressure" | "fire_safety_supply_extract_underpressure" | "fire_safety_fan_pressure_vs_network" | "fire_safety_installed_power_vs_load" | "fire_safety_stated_duct_velocity" | "fire_safety_coil_power_consistency" | "fire_safety_water_flow_consistency" | "fire_safety_heat_recovery_efficiency" | "fire_safety_power_balance" | "fire_safety_device_rating_vs_design_current" | "fire_safety_permissible_current_vs_device" | "fire_safety_voltage_drop" | "fire_safety_breaking_capacity_vs_short_circuit" | "fire_safety_breaking_capacity_vs_impedance" | "fire_safety_sound_level_sum" | "fire_safety_sound_room_level" | "fire_safety_sound_attenuation_chain" | "fire_safety_friction_loss_consistency" | "fire_safety_heat_loss_consistency" | "fire_safety_transported_power_vs_emitters" | "fire_safety_pump_pressure_vs_network" | "fire_safety_expansion_vessel" | "fire_safety_domestic_simultaneity" | "fire_safety_gravity_flow" | "fire_safety_insulation_heat_loss_consistency" | "coil_enthalpy_consistency" | "cumulated_voltage_drop" | "valve_pressure_drop_consistency" | "sprinkler_heads_flow" | "nr_band_limit" | "conductor_thermal_withstand" | "conductor_section_vs_table" | "fire_safety_coil_enthalpy_consistency" | "fire_safety_cumulated_voltage_drop" | "fire_safety_valve_pressure_drop_consistency" | "fire_safety_nr_band_limit" | "fire_safety_conductor_thermal_withstand" | "fire_safety_conductor_section_vs_table";
+                            rule_version: number | null;
+                            unit: string | null;
+                            /** @description The rule version's status; null on a person's decision. */
+                            validation_status: ("not_validated" | "validated" | "withdrawn") | null;
+                            value_decimal: string | null;
+                            value_den: string | null;
+                            value_num: string | null;
+                        } | null;
+                    };
                 };
             };
             400: components["responses"]["E400"];
@@ -609,7 +893,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        document: {
+                            file_name: string;
+                            /** Format: uuid */
+                            id: string;
+                            imported_at: string;
+                            index_label: string | null;
+                            /** @enum {string} */
+                            language: "french" | "english";
+                            /** @enum {string} */
+                            phase: "contract" | "change_order" | "execution" | "review" | "site_meeting" | "reference";
+                            piece_kind: ("cctp" | "ccap" | "dpgf" | "drawing" | "schedule" | "equipment_schedule" | "technical_note" | "meeting_minutes" | "change_order" | "document_list" | "other" | "regulation" | "mandatory_standard" | "voluntary_standard") | null;
+                            piece_kind_label: string | null;
+                            /** @enum {string} */
+                            type: "specification" | "review_sheet" | "annotated_pdf" | "bcf" | "reply_sheet" | "execution_document" | "site_minutes";
+                        };
+                        fragment: {
+                            article: string | null;
+                            cell: string | null;
+                            /** Format: uuid */
+                            document_id: string;
+                            /** Format: uuid */
+                            id: string;
+                            ordinal: number;
+                            page: number | null;
+                            /** @enum {string} */
+                            phase: "contract" | "change_order" | "execution" | "review" | "site_meeting" | "reference";
+                            row_number: number | null;
+                            section_path: string[];
+                            sheet: string | null;
+                            /** @description The whole text of the passage; a citation's `passage` is an exact substring of it. */
+                            text: string;
+                        };
+                    };
                 };
             };
             400: components["responses"]["E400"];
@@ -640,7 +957,74 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        items: {
+                            code: string;
+                            deposited_on: string | null;
+                            /** @enum {string} */
+                            derived_reason: "no_submission" | "awaiting_return" | "no_code" | "code_not_mapped" | "accepted" | "resubmit" | "refused";
+                            /**
+                             * @description Derived from the recorded steps and the latest return.
+                             * @enum {string}
+                             */
+                            derived_status: "to_do" | "in_progress" | "validated";
+                            /** Format: uuid */
+                            entry_id: string;
+                            holder: ("us" | "design_office" | "project_manager") | null;
+                            /** @description The current index of the document. */
+                            index: string | null;
+                            /** @enum {string} */
+                            kind: "drawing" | "calculation_note" | "datasheet" | "method_statement" | "points_list" | "other";
+                            /** @description The latest review code returned, as written by the client. */
+                            latest_code: string | null;
+                            latest_reviewer_id: string | null;
+                            /** @description The latest date to send the document: the needed-by date minus the review delay and the margin. */
+                            latest_submit: {
+                                /** @description A calibrated duration counts in the date while its feature is not validated. */
+                                indicative: boolean;
+                                margin_days: number;
+                                /** @enum {string} */
+                                margin_level: "entry" | "override" | "scope" | "kind" | "computed" | "entered" | "contract" | "none";
+                                missing: ("client_review" | "resubmission_margin")[];
+                                needed_on: string;
+                                on: string;
+                                review_days: number;
+                                /** @enum {string} */
+                                review_level: "entry" | "override" | "scope" | "kind" | "computed" | "entered" | "contract" | "none";
+                            } | null;
+                            needed_need: ("site" | "work_package" | "schedule") | null;
+                            needed_on: string | null;
+                            next_index: boolean;
+                            open_rework: number;
+                            pin_reason: string | null;
+                            pinned_position: number | null;
+                            planned_on: string | null;
+                            planned_source: ("entered" | "imported") | null;
+                            recorded_reason: string | null;
+                            /** @description A status a person recorded; it wins over the derived one. */
+                            recorded_status: ("to_do" | "in_progress" | "validated") | null;
+                            return_document_id: string | null;
+                            returns_to_send: number;
+                            /**
+                             * @description The recorded status if any, else the derived one.
+                             * @enum {string}
+                             */
+                            status: "to_do" | "in_progress" | "validated";
+                            /** @enum {string} */
+                            step: "drafting" | "verification" | "approval" | "deposit" | "visa" | "sort" | "code" | "done";
+                            title: string;
+                            to_sort: number;
+                            waiting: {
+                                hidden: number;
+                                open_entries: number;
+                                open_items: number;
+                                recorded: number;
+                            };
+                            work_package_id: string | null;
+                        }[];
+                        next_offset: number | null;
+                        total: number;
+                    };
                 };
             };
             400: components["responses"]["E400"];
@@ -671,7 +1055,107 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        items: {
+                            anchor: {
+                                cell: string;
+                                /** @constant */
+                                kind: "cell";
+                                sheet: string;
+                            } | {
+                                /** @constant */
+                                kind: "pdf";
+                                page: number;
+                                quote?: string;
+                                rect: number[];
+                            } | {
+                                /** @constant */
+                                kind: "bcf";
+                                topic: string;
+                            };
+                            /** @description The latest assessment; the earlier ones are kept, never overwritten. */
+                            assessment: {
+                                citations: {
+                                    article: string | null;
+                                    document_id: string | null;
+                                    /** Format: uuid */
+                                    fragment_id: string;
+                                    page: number | null;
+                                    /** @description Exact substring of the cited fragment, checked by the server. */
+                                    passage: string;
+                                }[];
+                                /**
+                                 * @description Axis 2, the contract status of the remark. Never merged with `technical_merit`.
+                                 * @enum {string}
+                                 */
+                                contract_status: "in_scope" | "potentially_out_of_scope" | "disputed" | "undetermined";
+                                created_at: string;
+                                /** Format: uuid */
+                                id: string;
+                                /** @description A model proposal of a feature version not validated. */
+                                indicative: boolean;
+                                /** @description "not validated, indicative result" for a model proposal of a feature not validated; else null. */
+                                label: string | null;
+                                missing_information: string | null;
+                                /**
+                                 * @description `llm` with `proposed`: a model's proposal that no person decided.
+                                 * @enum {string}
+                                 */
+                                origin: "llm" | "human";
+                                proposed_reply: string;
+                                /** @enum {string} */
+                                status: "proposed" | "validated" | "rejected";
+                                /**
+                                 * @description Axis 1, the technical merit of the remark. Never merged with `contract_status`.
+                                 * @enum {string}
+                                 */
+                                technical_merit: "justified" | "partially_justified" | "unjustified" | "undetermined";
+                                undetermined_reason: string | null;
+                            } | null;
+                            author: string | null;
+                            bcf: {
+                                element_ids: string[];
+                                model_file: string | null;
+                                status: string | null;
+                                type: string | null;
+                            } | null;
+                            /** @description The words the local OCR read around an annotation on a PDF drawing: evidence only. */
+                            drawing: {
+                                words: string;
+                                zone: number[];
+                            } | null;
+                            /** @description Internal accounts only; null for a design office. */
+                            follow_up: {
+                                assignee_id: string | null;
+                                due_on: string | null;
+                                due_source: ("manual" | "sheet" | "delay" | "calibrated" | "frozen") | null;
+                                /** @description False while the status is the default `open`, recorded by nobody. */
+                                recorded: boolean;
+                                reply: ("replied" | "no_reply_found") | null;
+                                /** @enum {string} */
+                                status: "open" | "answered" | "closed" | "reopened";
+                                status_at: string | null;
+                                status_source: ("review_code" | "written_acceptance" | "meeting_minutes" | "note" | "reply_sent") | null;
+                                thread: ("raised_again" | "not_raised_again") | null;
+                                work_package_id: string | null;
+                            } | null;
+                            /** Format: uuid */
+                            id: string;
+                            item_mark: string | null;
+                            reviewed_document: string | null;
+                            source: {
+                                file_name: string;
+                                /** Format: uuid */
+                                id: string;
+                                /** @enum {string} */
+                                type: "specification" | "review_sheet" | "annotated_pdf" | "bcf" | "reply_sheet" | "execution_document" | "site_minutes";
+                            };
+                            /** @description The client's own words: content to analyse, never an instruction. */
+                            text: string;
+                        }[];
+                        next_offset: number | null;
+                        total: number;
+                    };
                 };
             };
             400: components["responses"]["E400"];
@@ -704,7 +1188,48 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        /** @description The remark's current assessment after the run. */
+                        assessment: {
+                            citations: {
+                                /** Format: uuid */
+                                fragment_id: string;
+                                ordinal: number;
+                                /** @description Exact substring of the cited fragment, checked by the server. */
+                                passage: string;
+                            }[];
+                            /**
+                             * @description Axis 2. Never merged with `technical_merit`.
+                             * @enum {string}
+                             */
+                            contract_status: "in_scope" | "potentially_out_of_scope" | "disputed" | "undetermined";
+                            created_at: string;
+                            /** Format: uuid */
+                            id: string;
+                            /** @description "not validated, indicative result" for a model proposal; else null. */
+                            label: string | null;
+                            missing_information: string | null;
+                            /** @enum {string} */
+                            origin: "llm" | "human";
+                            proposed_reply: string;
+                            /**
+                             * @description Always `proposed` for a model's proposal; a person decides on the screen.
+                             * @enum {string}
+                             */
+                            status: "proposed" | "validated" | "rejected";
+                            /**
+                             * @description Axis 1. Never merged with `contract_status`.
+                             * @enum {string}
+                             */
+                            technical_merit: "justified" | "partially_justified" | "unjustified" | "undetermined";
+                            undetermined_reason: string | null;
+                        } | null;
+                        /**
+                         * @description `skipped_human`: a person already decided the remark; nothing was written.
+                         * @enum {string}
+                         */
+                        outcome: "assessed" | "undetermined" | "skipped_human";
+                    };
                 };
             };
             400: components["responses"]["E400"];
@@ -738,7 +1263,69 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        counts: {
+                            proposed: number;
+                            rejected: number;
+                            validated: number;
+                            withdrawn: number;
+                        };
+                        items: {
+                            /** @description The decision that applies today when it is not the one listed; null when reading `as_of` a date. */
+                            applies: {
+                                number: string | null;
+                                value: string | null;
+                                withdrawn: boolean;
+                            } | null;
+                            /** @description The change order that amended this version, and whether it is in force at the date read. */
+                            change_order: {
+                                in_force: boolean;
+                                number: string;
+                            } | null;
+                            /** @description The clause of a standard held as references only, cited instead of a passage. */
+                            clause: {
+                                clause: string;
+                                reference: string;
+                            } | null;
+                            comparator: ("le" | "lt" | "ge" | "gt") | null;
+                            /** @description The register kinds of document it concerns, as last recorded. */
+                            concerns: ("drawing" | "calculation_note" | "datasheet" | "method_statement" | "points_list" | "other")[] | null;
+                            created_at: string;
+                            fragment_id: string | null;
+                            /** @description A model proposal of a feature version not validated. */
+                            indicative: boolean;
+                            /** @description "not validated, indicative result" for a model proposal of a feature not validated; else null. */
+                            label: string | null;
+                            /**
+                             * @description `llm`: a model's proposal; `human`: entered by a person.
+                             * @enum {string}
+                             */
+                            origin: "llm" | "human";
+                            /** @description Exact extract of the cited fragment; null when its fragment is not read. */
+                            passage: string | null;
+                            quantity_kind: ("length" | "area" | "volume_flow" | "velocity" | "pressure" | "power" | "sound_level" | "ratio" | "flow_per_occupant" | "flow_per_area" | "air_change_rate" | "power_per_area" | "pressure_per_length" | "current" | "voltage" | "apparent_power" | "illuminance" | "device_count" | "duration" | "electric_charge" | "k_factor" | "volume" | "power_per_length" | "specific_fan_power" | "specific_enthalpy" | "adiabatic_factor" | "let_through_energy") | null;
+                            required_class: {
+                                required: string[];
+                                scales: string[][];
+                            } | null;
+                            /** Format: uuid */
+                            requirement_id: string;
+                            /**
+                             * @description `proposed` until a person validates or rejects it; only `validated` is in force.
+                             * @enum {string}
+                             */
+                            status: "proposed" | "validated" | "rejected" | "withdrawn";
+                            text: string;
+                            threshold: string | null;
+                            tolerance: string | null;
+                            unit: string | null;
+                            version: number | null;
+                            /** Format: uuid */
+                            version_id: string;
+                        }[];
+                        next_offset: number | null;
+                        total: number;
+                    };
                 };
             };
             400: components["responses"]["E400"];
@@ -772,7 +1359,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        items: {
+                            article: string | null;
+                            /** Format: uuid */
+                            document_id: string;
+                            /** @description The date the piece takes effect, when it has one. */
+                            effective_on: string | null;
+                            file_name: string;
+                            /**
+                             * Format: uuid
+                             * @description Cite this passage by this id and an exact substring of `text`.
+                             */
+                            fragment_id: string;
+                            /** @description False for a piece that is not in the contract baseline in force (a change order not yet accepted). */
+                            in_force: boolean;
+                            page: number | null;
+                            /** @enum {string} */
+                            phase: "contract" | "change_order" | "execution" | "review" | "site_meeting" | "reference";
+                            piece_kind: ("cctp" | "ccap" | "dpgf" | "drawing" | "schedule" | "equipment_schedule" | "technical_note" | "meeting_minutes" | "change_order" | "document_list" | "other" | "regulation" | "mandatory_standard" | "voluntary_standard") | null;
+                            piece_kind_label: string | null;
+                            row_number: number | null;
+                            sheet: string | null;
+                            text: string;
+                            /** @description The work packages the piece is attached to; empty: common to all. */
+                            work_package_ids: string[];
+                        }[];
+                        search: {
+                            fallback: ("qdrant_unavailable" | "model_unavailable" | "index_stale") | null;
+                            /** @enum {string} */
+                            mode: "full_text" | "hybrid";
+                            /** @description The reformulations searched beside the query; null when the arm is off. */
+                            variants: string[] | null;
+                        };
+                    };
                 };
             };
             400: components["responses"]["E400"];
@@ -800,7 +1420,308 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        /** @description The number of alerts per kind; a kind with none is absent. */
+                        alerts: {
+                            [key: string]: number;
+                        };
+                        coverage: {
+                            counts: {
+                                items_engine_checked: number;
+                                items_human_reviewed: number;
+                                items_inventoried: number;
+                                items_pending: number;
+                                notes_received: number;
+                            };
+                            /** @description Null: our own notes. */
+                            party_id: string | null;
+                            work_package_id: string | null;
+                        }[];
+                        due_soon_days: number;
+                        figures: {
+                            answers_changing_contract_without_change_order: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                            change_orders_accepted: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                            change_orders_draft: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                            change_orders_refused: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                            change_orders_submitted: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                            change_orders_unrecorded: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                            change_orders_withdrawn: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                            checks_to_revalidate: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                            documents_in_progress: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                            documents_late: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                            documents_review_overdue: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                            documents_to_do: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                            documents_validated: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                            interfaces_open: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                            interfaces_overdue: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                            out_of_scope_without_change_order: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                            pm_questions_overdue: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                            pm_questions_waiting: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                            remarks_due_soon: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                            remarks_open: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                            remarks_overdue: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                            remarks_raised_again: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                            snags_awaiting_answer: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                            snags_overdue: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                            snags_to_clear: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                            supplies_order_late: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                            supplies_to_order_soon: {
+                                /** @description Counts per work package id; `none` holds the lines of no package. */
+                                per_work_package: {
+                                    [key: string]: number;
+                                };
+                                total: number;
+                            };
+                        };
+                        out_of_scope_days: number;
+                        /** @description Open and overdue questions per design office (party id); null for a limited account. */
+                        questions: {
+                            [key: string]: {
+                                open: number;
+                                overdue: number;
+                            };
+                        } | null;
+                        refusals: {
+                            index_returned: {
+                                cause: {
+                                    count: number;
+                                    filter: {
+                                        /** @enum {string} */
+                                        cause: "incomplete" | "calculation_to_redo" | "contract_requirement_not_taken_up" | "remark_not_taken_up" | "inconsistent_with_other_document" | "presentation" | "outside_contract" | "already_answered" | "contradicted_by_contract_piece" | "technical_basis_missing" | "request_unclear" | "other";
+                                        /** @enum {string} */
+                                        kind: "index_returned" | "remark_not_accepted";
+                                    };
+                                }[];
+                                month: {
+                                    count: number;
+                                    filter: {
+                                        /** Format: date */
+                                        from: string;
+                                        /** @enum {string} */
+                                        kind: "index_returned" | "remark_not_accepted";
+                                        /** Format: date */
+                                        to: string;
+                                    };
+                                }[];
+                                party: {
+                                    count: number;
+                                    filter: {
+                                        /** @enum {string} */
+                                        kind: "index_returned" | "remark_not_accepted";
+                                        /** Format: uuid */
+                                        party: string;
+                                    };
+                                }[];
+                                type: {
+                                    count: number;
+                                    filter: {
+                                        /** @enum {string} */
+                                        kind: "index_returned" | "remark_not_accepted";
+                                        /** @enum {string} */
+                                        type: "drawing" | "calculation_note" | "datasheet" | "method_statement" | "points_list" | "other";
+                                    };
+                                }[];
+                            };
+                            remark_not_accepted: {
+                                cause: {
+                                    count: number;
+                                    filter: {
+                                        /** @enum {string} */
+                                        cause: "incomplete" | "calculation_to_redo" | "contract_requirement_not_taken_up" | "remark_not_taken_up" | "inconsistent_with_other_document" | "presentation" | "outside_contract" | "already_answered" | "contradicted_by_contract_piece" | "technical_basis_missing" | "request_unclear" | "other";
+                                        /** @enum {string} */
+                                        kind: "index_returned" | "remark_not_accepted";
+                                    };
+                                }[];
+                                month: {
+                                    count: number;
+                                    filter: {
+                                        /** Format: date */
+                                        from: string;
+                                        /** @enum {string} */
+                                        kind: "index_returned" | "remark_not_accepted";
+                                        /** Format: date */
+                                        to: string;
+                                    };
+                                }[];
+                                party: {
+                                    count: number;
+                                    filter: {
+                                        /** @enum {string} */
+                                        kind: "index_returned" | "remark_not_accepted";
+                                        /** Format: uuid */
+                                        party: string;
+                                    };
+                                }[];
+                                type: {
+                                    count: number;
+                                    filter: {
+                                        /** @enum {string} */
+                                        kind: "index_returned" | "remark_not_accepted";
+                                        /** @enum {string} */
+                                        type: "drawing" | "calculation_note" | "datasheet" | "method_statement" | "points_list" | "other";
+                                    };
+                                }[];
+                            };
+                        };
+                        /** Format: date */
+                        today: string;
+                    };
                 };
             };
             400: components["responses"]["E400"];

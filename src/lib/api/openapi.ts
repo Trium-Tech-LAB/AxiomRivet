@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Endpoint } from "./router.server";
+import type { Endpoint } from "./endpoint";
 
 /**
  * R122: the OpenAPI 3.1 document of the API, built from the endpoints' own Zod schemas (query,

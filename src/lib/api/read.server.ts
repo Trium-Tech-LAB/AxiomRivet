@@ -11,10 +11,10 @@ import { searchSchema } from "../search/screen";
 import { searchProjectWith } from "../search/screen.server";
 import { NO_PACKAGE } from "../steering/build";
 import { readSteering } from "../steering/steering.server";
+import { type ApiCall, type Endpoint, endpoint } from "./endpoint";
 import type { Allowlist } from "./guard";
 import { notFound, page, paging } from "./query";
 import * as R from "./responses";
-import { type ApiCall, type Endpoint, endpoint } from "./router.server";
 
 /**
  * R120: the API's read endpoints. Each runs the code of the matching screen, or reads the same
@@ -312,6 +312,13 @@ export const READ_ENDPOINTS: Endpoint[] = [
           inputs: c.inputs,
           result: c.result && {
             ...c.result,
+            // The proof's outcome only: the statement Lean ran, its data, its output and its
+            // digests stay on the checks screen.
+            proof: c.result.proof && {
+              status: c.result.proof.status,
+              reason: c.result.proof.reason,
+              toolchain: c.result.proof.toolchain,
+            },
             label: c.result.validationStatus === "validated" ? null : INDICATIVE,
           },
         })),

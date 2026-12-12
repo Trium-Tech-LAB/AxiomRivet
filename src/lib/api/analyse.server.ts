@@ -9,11 +9,11 @@ import { checkRefusal } from "../checks/checks";
 import { runCheck } from "../checks/run.server";
 import { searchArmsInForce } from "../search/arms.server";
 import { serviceClient } from "../service.server";
+import { type ApiCall, type Endpoint, endpoint } from "./endpoint";
 import type { Allowlist } from "./guard";
 import { badRequest, notFound } from "./query";
 import { snakeKeys } from "./read.server";
 import * as R from "./responses";
-import { type ApiCall, type Endpoint, endpoint } from "./router.server";
 
 /**
  * R121: the API's analysis endpoints. Each runs the screen's own server code with the token's
@@ -24,6 +24,9 @@ import { type ApiCall, type Endpoint, endpoint } from "./router.server";
  */
 
 const project = (call: ApiCall) => call.params.projectId ?? "";
+
+/** A code-level value as the API names its identifiers: `skippedHuman` becomes `skipped_human`. */
+const snake = (value: string) => value.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
 
 const forbidden = () => Object.assign(new Error("forbidden"), { code: "42501" });
 
@@ -183,7 +186,7 @@ export const ANALYSIS_ENDPOINTS: Endpoint[] = [
         .maybeSingle();
       if (failed) throw failed;
       return snakeKeys({
-        outcome,
+        outcome: snake(outcome),
         assessment: current && {
           ...current,
           citation: undefined,
@@ -218,7 +221,7 @@ export const ANALYSIS_ENDPOINTS: Endpoint[] = [
       if (error) throw error;
       if (!check) throw notFound();
       const run = await runCheck(call.db, serviceClient(), call.session.userId, checkId);
-      if (!run.ok) return { ok: false, reason: checkRefusal(run.code) ?? "invalid" };
+      if (!run.ok) return { ok: false, reason: snake(checkRefusal(run.code) ?? "invalid") };
       const { data: result, error: failed } = await call.db
         .from("displayed_check_result")
         .select(

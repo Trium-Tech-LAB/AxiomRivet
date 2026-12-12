@@ -44,7 +44,7 @@ export const deps: ApiDeps = { enabled, signer };
  * R122: every answer 200 of a test is read through its endpoint's response schema, so the OpenAPI
  * document and the typed client state what the endpoints really answer.
  */
-async function checked(path: string, method: string, response: Response): Promise<Response> {
+export async function checked(path: string, method: string, response: Response): Promise<Response> {
   if (response.status !== 200) return response;
   const url = new URL(`http://app/api/v1${path}`);
   if (url.pathname === "/api/v1/openapi.json") return response;
