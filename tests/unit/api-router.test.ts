@@ -118,6 +118,47 @@ describe("the API's router", () => {
     expect(failureKind({ message: "TypeError: fetch failed" })).toBeNull();
   });
 
+  it("cuts a chunked body off at 16 KB instead of buffering it whole", async () => {
+    let sent = 0;
+    let cancelled = false;
+    // A body with no length that would never end: the router must stop reading it.
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        sent += 4096;
+        controller.enqueue(new Uint8Array(4096).fill(32));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const r = await handleApi(
+      new Request("http://app/api/v1/things", {
+        method: "POST",
+        headers: { authorization: "Bearer x", "content-type": "application/json" },
+        body: endless,
+        duplex: "half",
+      } as RequestInit),
+      {
+        enabled: async () => true,
+        signer: async () => session(null),
+        db: () => projectRows as never,
+      },
+      [
+        {
+          method: "POST",
+          path: "/things",
+          scope: "read",
+          allow: NONE,
+          ...DOC,
+          handle: async () => ({}),
+        },
+      ],
+    );
+    expect(r.status).toBe(413);
+    expect(cancelled).toBe(true);
+    expect(sent).toBeLessThanOrEqual(16_384 + 2 * 4096);
+  });
+
   it("never returns the session's JWT", async () => {
     const r = await call(`/things/${P1}`, null, async () => ({ ok: true }));
     expect(await r.text()).not.toContain("eyJ");

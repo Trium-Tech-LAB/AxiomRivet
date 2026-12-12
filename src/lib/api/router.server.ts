@@ -164,6 +164,34 @@ export function findEndpoint(method: string, path: string, endpoints: Endpoint[]
   return null;
 }
 
+/**
+ * A body read as it arrives, at most MAX_BODY bytes: a chunked body without a length is cut off
+ * at the limit, never buffered whole. null beyond the limit.
+ */
+async function readBody(request: Request): Promise<string | null> {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_BODY) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 export async function handleApi(
   request: Request,
   deps: ApiDeps,
@@ -224,8 +252,8 @@ export async function handleApi(
       return error(413, "too_large");
     if (!/^application\/json(;|$)/i.test(request.headers.get("content-type") ?? ""))
       return error(415, "unsupported_media_type");
-    const text = await request.text();
-    if (new TextEncoder().encode(text).length > MAX_BODY) return error(413, "too_large");
+    const text = await readBody(request);
+    if (text === null) return error(413, "too_large");
     try {
       body = text === "" ? {} : JSON.parse(text);
     } catch {
