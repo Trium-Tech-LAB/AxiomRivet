@@ -8,7 +8,7 @@ import { RULES } from "./rules";
 import { runCheck } from "./run.server";
 
 /** Maps a database refusal to a code the screen translates. */
-function refusal(code: string | undefined) {
+export function checkRefusal(code: string | undefined) {
   if (code === "AR001") return "notValidated" as const;
   if (code === "AR002") return "markSeparation" as const;
   if (code === "AR003") return "stale" as const;
@@ -42,7 +42,7 @@ export const createDeliverable = createServerFn({ method: "POST" })
       ...(data.workPackageId && { p_work_package_id: data.workPackageId }),
     });
     return error
-      ? { ok: false as const, error: refusal(error.code) ?? "invalid" }
+      ? { ok: false as const, error: checkRefusal(error.code) ?? "invalid" }
       : { ok: true as const };
   });
 
@@ -64,7 +64,7 @@ export const createCheck = createServerFn({ method: "POST" })
       p_object_label: data.objectLabel,
     });
     return error
-      ? { ok: false as const, error: refusal(error.code) ?? "invalid" }
+      ? { ok: false as const, error: checkRefusal(error.code) ?? "invalid" }
       : { ok: true as const };
   });
 
@@ -100,7 +100,7 @@ export const enterInput = createServerFn({ method: "POST" })
       ...(data.note && { p_note: data.note }),
     });
     return error
-      ? { ok: false as const, error: refusal(error.code) ?? "invalid" }
+      ? { ok: false as const, error: checkRefusal(error.code) ?? "invalid" }
       : { ok: true as const };
   });
 
@@ -131,7 +131,7 @@ export const enterLabel = createServerFn({ method: "POST" })
       ...(data.note && { p_note: data.note }),
     });
     return error
-      ? { ok: false as const, error: refusal(error.code) ?? "invalid" }
+      ? { ok: false as const, error: checkRefusal(error.code) ?? "invalid" }
       : { ok: true as const };
   });
 
@@ -144,7 +144,7 @@ export const decideInput = createServerFn({ method: "POST" })
       p_status: data.status,
     });
     return error
-      ? { ok: false as const, error: refusal(error.code) ?? "invalid" }
+      ? { ok: false as const, error: checkRefusal(error.code) ?? "invalid" }
       : { ok: true as const };
   });
 
@@ -155,7 +155,7 @@ export const runCheckFn = createServerFn({ method: "POST" })
     const run = await runCheck(supabase, serviceClient(), user.id, data.checkId);
     return run.ok
       ? { ok: true as const }
-      : { ok: false as const, error: refusal(run.code) ?? "invalid" };
+      : { ok: false as const, error: checkRefusal(run.code) ?? "invalid" };
   });
 
 export const decideNotApplicable = createServerFn({ method: "POST" })
@@ -167,7 +167,7 @@ export const decideNotApplicable = createServerFn({ method: "POST" })
       p_reason: data.reason,
     });
     return error
-      ? { ok: false as const, error: refusal(error.code) ?? "invalid" }
+      ? { ok: false as const, error: checkRefusal(error.code) ?? "invalid" }
       : { ok: true as const };
   });
 
@@ -193,7 +193,7 @@ export const markRequirementFireSafety = createServerFn({ method: "POST" })
       p_reason: data.reason || undefined,
     });
     return error
-      ? { ok: false as const, error: refusal(error.code) ?? "invalid" }
+      ? { ok: false as const, error: checkRefusal(error.code) ?? "invalid" }
       : { ok: true as const };
   });
 

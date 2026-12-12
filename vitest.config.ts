@@ -21,6 +21,7 @@ const SETTING = [
   // R119: the API's switch, the same way.
   "tests/db/api-tokens.test.ts",
   "tests/db/api-read.test.ts",
+  "tests/db/api-analyse.test.ts",
 ];
 
 export default defineConfig({

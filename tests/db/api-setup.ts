@@ -2,6 +2,8 @@ import { randomBytes } from "node:crypto";
 import { type ApiDeps, handleApi } from "@/lib/api/router.server";
 import type { Signer } from "@/lib/api/session.server";
 import { type ApiSession, resolveToken, signerHandler } from "@/lib/api/signer";
+import { type ModelClient, SimulatedModel } from "@/lib/llm";
+import type { ModelTask } from "@/lib/model-settings/tasks";
 import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase-config";
 import { anonClient, type Db, newUser, ownerSql } from "./helpers";
 
@@ -46,6 +48,22 @@ export const call = (path: string, token: string | null, method = "GET") =>
       headers: token ? { authorization: `Bearer ${token}` } : {},
     }),
     deps,
+  );
+
+/** A POST with a JSON body, the deployment's model replaced by `model` (R121). */
+export const post = (
+  path: string,
+  token: string,
+  body: unknown,
+  model: (task: ModelTask) => Promise<ModelClient> = async () => new SimulatedModel(),
+) =>
+  handleApi(
+    new Request(`http://app/api/v1${path}`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+    { ...deps, model },
   );
 
 /** The body of a call that must answer 200. */

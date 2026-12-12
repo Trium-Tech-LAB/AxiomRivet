@@ -1,3 +1,7 @@
+import { CallCapError, type ModelClient, NoProviderError } from "../llm";
+import { resolveModel } from "../model-settings/settings.server";
+import type { ModelTask } from "../model-settings/tasks";
+import { ANALYSIS_ENDPOINTS } from "./analyse.server";
 import { type Allowlist, failureKind } from "./guard";
 import { paging, parse } from "./query";
 import { READ_ENDPOINTS } from "./read.server";
@@ -20,6 +24,8 @@ export type ApiDeps = {
   signer: Signer | null;
   /** The client of one call (tests inject their own). */
   db?: (session: ApiSession, token: string, sign: Signer, allow: Allowlist) => Db;
+  /** The deployment's model for a task, metered against its cap (tests inject their own). */
+  model?: (task: ModelTask) => Promise<ModelClient>;
 };
 
 export type ApiCall = {
@@ -27,7 +33,14 @@ export type ApiCall = {
   db: Db;
   params: Record<string, string>;
   query: URLSearchParams;
+  /** A POST's JSON body (R121), at most MAX_BODY bytes; null for a GET. */
+  body: unknown;
+  /** The deployment's model for a task, as the screens resolve it: metered against the cap. */
+  model: (task: ModelTask) => Promise<ModelClient>;
 };
+
+/** A POST's body: a question and its filters fit well within it. */
+export const MAX_BODY = 16_384;
 
 export type Endpoint = {
   method: "GET" | "POST";
@@ -105,6 +118,7 @@ export const ENDPOINTS: Endpoint[] = [
     },
   },
   ...READ_ENDPOINTS,
+  ...ANALYSIS_ENDPOINTS,
 ];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -172,6 +186,20 @@ export async function handleApi(
   if (!session.scopes.includes(endpoint.scope)) return error(403, "forbidden");
   const project = pathProject(path);
   if (project !== null && !reachesProject(session, project)) return error(403, "forbidden");
+  let body: unknown = null;
+  if (request.method === "POST") {
+    if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY)
+      return error(413, "too_large");
+    if (!/^application\/json(;|$)/i.test(request.headers.get("content-type") ?? ""))
+      return error(415, "unsupported_media_type");
+    const text = await request.text();
+    if (new TextEncoder().encode(text).length > MAX_BODY) return error(413, "too_large");
+    try {
+      body = text === "" ? {} : JSON.parse(text);
+    } catch {
+      return error(400, "bad_request");
+    }
+  }
   const db = (deps.db ?? sessionDb)(session, token, sign, endpoint.allow);
   try {
     // A project the person does not read answers as one that does not exist, on every endpoint
@@ -186,10 +214,23 @@ export async function handleApi(
       if (failed) throw failed;
       if (!data) return error(404, "not_found");
     }
-    return json(200, await endpoint.handle({ session, db, params, query: url.searchParams }));
+    return json(
+      200,
+      await endpoint.handle({
+        session,
+        db,
+        params,
+        query: url.searchParams,
+        body,
+        model: deps.model ?? ((task) => resolveModel(task)),
+      }),
+    );
   } catch (failure) {
     // A database refusal (a token revoked within its minute, a policy) reads as forbidden; nothing
     // of the request, the token or the data is echoed.
+    // R121: the deployment's model cap (shared by the screens and the API) or no model configured.
+    if (failure instanceof CallCapError) return error(429, "model_cap_reached");
+    if (failure instanceof NoProviderError) return error(503, "no_model");
     const kind = failureKind(failure);
     // A token revoked or expired while the call ran: the same answer as a dead token.
     if (kind === "ended") return error(401, "unauthorized");
