@@ -3,6 +3,7 @@
 // owner write an object, so the server writes the bytes itself, and only through an `Importer`,
 // which exists only once `may_import` answered yes for the caller's own session.
 
+import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
 import { serviceClient } from "../service.server";
@@ -51,6 +52,9 @@ export async function importerOf(
   return {
     async store(name, bytes, contentType) {
       if (!NAME.test(name)) throw new Error("an imported object is named by its digest");
+      // A bare digest names exactly these bytes: no caller stores other bytes under it.
+      if (/^[0-9a-f]{64}$/.test(name) && createHash("sha256").update(bytes).digest("hex") !== name)
+        throw new Error("an imported object's bytes are not its digest");
       const stored = await serviceClient()
         .storage.from("documents")
         .upload(`${projectId}/${name}`, bytes, { contentType });

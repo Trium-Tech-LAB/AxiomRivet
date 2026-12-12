@@ -249,6 +249,8 @@ describe("deny by default", () => {
       "api_session_analyses",
       // R123: the API's two limits, integers the same for everyone.
       "api_limits",
+      // R126: the two limits of an upload batch, numbers the same for everyone.
+      "upload_limits",
     ];
     const guards = [
       "require_aal2",

@@ -734,8 +734,13 @@ several more; each upgrade builds a new image beside the earlier ones, which
 `docker image rm axiomrivet-app:<old commit>` removes once the new one passes `sudo axr selftest`
 (never `docker system prune` on a shared server: it removes other services' images too).
 
-**Size of an Excel or Word file.** The upload itself is capped at 50 MB (the application, Storage
-and the HTTPS proxy's 64 MB). What decides whether a workbook or a document can be read is the size
+**Size of an upload.** The import screen sends a drop file by file, in parts of 8 MB (R125): no
+request comes near the HTTPS proxy's 64 MB or the 100 MB a Cloudflare Free or Pro plan accepts, and
+a drop of up to 300 files and 250 MB passes either. A drop cut off resumes when the same files are
+dropped again within 72 hours; the parts wait in the private Storage bucket `uploads`, which no
+client reads, and are removed 72 hours after the drop was declared.
+
+**Size of an Excel or Word file.** One file is capped at 50 MB (the application and Storage). What decides whether a workbook or a document can be read is the size
 its parts expand to once unzipped, since it is read whole into memory: measured with exceljs, a
 workbook takes 8 to 15 bytes of memory per byte of its expanded sheets, as long as it is read.
 The cap on that expanded size therefore follows the memory the application has: the lower of

@@ -318,7 +318,9 @@ describe("the catalog (design test 2)", () => {
         'copy_project_settings', 'administers_project', 'search_arms', 'set_search_arm',
         'add_search_glossary_term', 'retire_search_glossary_term', 'reverse_question_coverage',
         'set_api_enabled', 'create_api_token', 'revoke_api_token', 'api_tokens',
-        'set_api_limits', 'api_call_begin', 'api_calls'])
+        'set_api_limits', 'api_call_begin', 'api_calls', 'set_upload_limits',
+        'upload_batch_of_caller', 'open_upload_batch', 'upload_part_expected',
+        'record_upload_part', 'close_upload_file', 'stage_upload_slice'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -858,6 +860,18 @@ describe("the catalog (design test 2)", () => {
         "api_calls",
         "api_limits",
         "set_api_limits",
+        // R125-R126: upload batches. The limits of a batch (two numbers, the same for everyone),
+        // set by a deployment administrator; opening, parts, closing and slices under the
+        // importer's role (require_importer) on the caller's own batch; a batch's files, read by
+        // the person who opened it.
+        "close_upload_file",
+        "open_upload_batch",
+        "record_upload_part",
+        "set_upload_limits",
+        "stage_upload_slice",
+        "upload_batch_files",
+        "upload_limits",
+        "upload_part_expected",
       ],
     };
     const exposed = sql(`select p.proname from pg_proc p join pg_namespace n

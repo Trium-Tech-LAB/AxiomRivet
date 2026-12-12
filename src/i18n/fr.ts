@@ -856,6 +856,7 @@ export const fr: Messages = {
       officeFileTooLarge:
         "Ce fichier Excel ou Word est trop volumineux pour ce serveur une fois décompressé. Retirez les onglets ou les lignes inutiles, ou découpez-le en plusieurs fichiers. L'administrateur du serveur peut relever cette limite en donnant plus de mémoire à l'application.",
       archiveTooDeep: "Archive refusée : ses dossiers sont imbriqués trop profondément.",
+      notReceived: "Non reçu : déposez de nouveau le fichier.",
       dropTooLarge: "Refusé : 300 fichiers et 250 Mo au plus par dépôt.",
       missingFile: "Choisissez un fichier à importer.",
       forbidden:
@@ -2812,6 +2813,31 @@ export const fr: Messages = {
     interrupted: "Non terminé : confirmez de nouveau ce fichier.",
     interruptedFile:
       "{file} n’a pas été terminé. S’il figure sur l’écran Contrat, rattachez-y ses lots ; sinon, déposez-le de nouveau.",
+    upload: {
+      reading: "Lecture de {done} fichiers sur {files}\u2026",
+      sending: "Envoi de {sent} Mo sur {total}\u2026",
+      classifying: "Classement de {staged} fichiers sur {files}\u2026",
+      unfinished:
+        "Un import n’est pas terminé : {received} fichiers reçus sur {files}, {staged} classés. Il reste ouvert 72 heures.",
+      resumeHint:
+        "Déposez de nouveau les mêmes fichiers : seul ce que le serveur n’a pas encore est envoyé.",
+      resume: "Poursuivre le classement",
+      stopped:
+        "L’envoi s’est interrompu. Déposez de nouveau les mêmes fichiers pour le reprendre : ce que le serveur a déjà n’est pas renvoyé.",
+      closed: "Cet import est clos (plus de 72 heures) : déposez de nouveau les fichiers.",
+      gaps: { one: "{count} fichier non déposé :", other: "{count} fichiers non déposés :" },
+      gap: {
+        notReceived: "non reçu",
+        hashMismatch: "les octets reçus ne sont pas ceux du fichier déclaré",
+        partsMissing: "morceaux manquants",
+        tooLarge: "plus de 50 Mo, non envoyé",
+        nothingInside: "une archive sans rien à importer",
+      },
+      pages: "Pages des fichiers déposés",
+      page: "Page {page} sur {pages}",
+      previousPage: "Page précédente",
+      nextPage: "Page suivante",
+    },
   },
   pieceKinds: {
     cctp: "CCTP",

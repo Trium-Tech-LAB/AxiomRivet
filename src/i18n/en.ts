@@ -849,6 +849,7 @@ export const en = {
       officeFileTooLarge:
         "This Excel or Word file is too large for this server once unzipped. Remove the sheets or rows you do not need, or split it into several files. The server's administrator can raise this limit by giving the application more memory.",
       archiveTooDeep: "This archive was refused: its folders are nested too deep.",
+      notReceived: "Not received: drop the file again.",
       dropTooLarge: "Refused: at most 300 files and 250 MB in one drop.",
       missingFile: "Choose a file to import.",
       forbidden:
@@ -2771,6 +2772,30 @@ export const en = {
     interrupted: "Not finished: confirm this file again.",
     interruptedFile:
       "{file} was not finished. If the contract screen lists it, link its work packages there; otherwise drop it again.",
+    upload: {
+      reading: "Reading {done} of {files} files\u2026",
+      sending: "Sending {sent} of {total} MB\u2026",
+      classifying: "Classifying {staged} of {files} files\u2026",
+      unfinished:
+        "An import is not finished: {received} of {files} files received, {staged} classified. It stays open 72 hours.",
+      resumeHint: "Drop the same files again: only what the server does not hold is sent.",
+      resume: "Continue classifying",
+      stopped:
+        "Sending stopped. Drop the same files again to resume: what the server already holds is not sent again.",
+      closed: "This import is closed (more than 72 hours old): drop the files again.",
+      gaps: { one: "{count} file not staged:", other: "{count} files not staged:" },
+      gap: {
+        notReceived: "not received",
+        hashMismatch: "the bytes received are not the file declared",
+        partsMissing: "parts missing",
+        tooLarge: "over 50 MB, not sent",
+        nothingInside: "an archive with nothing to import inside",
+      },
+      pages: "Pages of the files dropped",
+      page: "Page {page} of {pages}",
+      previousPage: "Previous page",
+      nextPage: "Next page",
+    },
   },
   pieceKinds: {
     cctp: "CCTP",

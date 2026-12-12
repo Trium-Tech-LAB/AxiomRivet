@@ -11,10 +11,13 @@ import { Label } from "@/components/ui/label";
 import { type MessageKey, useT } from "@/i18n";
 import { type PieceKind as Kind, PIECE_KINDS } from "@/lib/contract/kinds";
 import { planIntake, type RowState } from "@/lib/intake/classify";
-import { confirmIntakeFn, type getIntake, stageIntake } from "@/lib/intake/intake";
+import { confirmIntakeFn, type getIntake } from "@/lib/intake/intake";
+import type { BatchReport } from "@/lib/upload/limits";
+import { type Progress, sendBatch, sha256Hex, type Transport } from "@/lib/upload/sender";
+import { advanceUploadFn, closeFileFn, openDropFn, putPartFn } from "@/lib/upload/upload";
 import { COLUMNS } from "./SpecificationPanel";
 
-type Intake = NonNullable<Awaited<ReturnType<typeof getIntake>>>;
+type Intake = NonNullable<Awaited<ReturnType<typeof getIntake>>["batch"]>;
 type Row = Intake["rows"][number];
 type Outcomes = Awaited<ReturnType<typeof confirmIntakeFn>>;
 type Draft = {
@@ -82,6 +85,35 @@ function confirmable(row: Row, draft: Draft, state: RowState | undefined) {
   );
 }
 
+/** Rows of the confirmation table shown at once; a batch of thousands is read in pages. */
+const PAGE_ROWS = 100;
+/** Files confirmed per call (R8's confirmation takes 300 at most). */
+const CONFIRM_CHUNK = 300;
+
+class Refused extends Error {
+  constructor(readonly code: string) {
+    super(code);
+  }
+}
+
+/** Unwraps a server function's answer, turning a refusal into an error the panel names. */
+function ok<T extends { ok: boolean }>(answer: T): Extract<T, { ok: true }> {
+  if (!answer.ok) throw new Refused((answer as unknown as { error: string }).error);
+  return answer as Extract<T, { ok: true }>;
+}
+
+const megabytes = (bytes: number) => Math.round(bytes / (1024 * 1024));
+
+/** The message of a refused or stopped drop. */
+function dropError(error: unknown): MessageKey {
+  if (error instanceof Refused) {
+    if (error.code === "overLimits") return "import.errors.dropTooLarge";
+    if (error.code === "forbidden") return "import.errors.forbidden";
+    if (error.code === "closed") return "intake.upload.closed";
+  }
+  return "intake.upload.stopped";
+}
+
 /** The drop zone: several files, a folder or a .zip, staged as soon as they are chosen. */
 export function IntakePanel({
   projectId,
@@ -95,29 +127,85 @@ export function IntakePanel({
   const t = useT();
   const id = useId();
   const router = useRouter();
-  const stage = useServerFn(stageIntake);
+  const open = useServerFn(openDropFn);
+  const put = useServerFn(putPartFn);
+  const close = useServerFn(closeFileFn);
+  const advance = useServerFn(advanceUploadFn);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);
+  const [progress, setProgress] = useState<
+    Progress | { stage: "reading"; done: number; files: number } | null
+  >(null);
+  const [report, setReport] = useState<BatchReport | null>(null);
 
-  const drop = async (files: File[]) => {
-    if (files.length === 0) return;
-    const data = new FormData();
-    data.set("projectId", projectId);
-    for (const file of files) {
-      data.append("file", file);
-      data.append("path", file.webkitRelativePath || file.name);
-    }
+  // R125: the drop is declared, then sent file by file in parts of 8 MiB, under the proxy's
+  // request limit; the server classifies it in slices.
+  const transport: Transport = {
+    open: async (files) => ok(await open({ data: { projectId, files } })),
+    put: async (batchId, ordinal, partNo, bytes) => {
+      const data = new FormData();
+      data.set("batchId", batchId);
+      data.set("ordinal", String(ordinal));
+      data.set("partNo", String(partNo));
+      data.set(
+        "part",
+        bytes instanceof Blob ? bytes : new Blob([bytes as Uint8Array<ArrayBuffer>]),
+      );
+      ok(await put({ data }));
+    },
+    close: async (batchId, ordinal) => ok(await close({ data: { batchId, ordinal } })).refusal,
+    advance: async (batchId) => ok(await advance({ data: { batchId } })).report,
+  };
+
+  const run = async (work: () => Promise<BatchReport>) => {
     setPending(true);
     setError(null);
+    setReport(null);
     try {
-      const result = await stage({ data });
-      if (!result.ok) setError(`import.errors.${result.error}`);
-      await router.invalidate();
+      setReport(await work());
+    } catch (failure) {
+      setError(dropError(failure));
     } finally {
+      setProgress(null);
       setPending(false);
+      await router.invalidate();
     }
   };
 
+  const drop = async (files: File[]) => {
+    if (files.length === 0) return;
+    await run(async () => {
+      const sources = [];
+      for (const [i, file] of files.entries()) {
+        setProgress({ stage: "reading", done: i, files: files.length });
+        sources.push({
+          path: file.webkitRelativePath || file.name,
+          size: file.size,
+          sha256: await sha256Hex(await file.arrayBuffer()),
+          read: async (start: number, end: number) => file.slice(start, end),
+        });
+      }
+      return sendBatch(sources, transport, setProgress);
+    });
+  };
+
+  /** Every file of an open drop is received: only its classification is left. */
+  const resume = async (batchId: string) => {
+    await run(async () => {
+      let last = await transport.advance(batchId);
+      setProgress({ stage: "classifying", staged: last.staged, files: last.declaredFiles });
+      while (!last.complete) {
+        const next = await transport.advance(batchId);
+        setProgress({ stage: "classifying", staged: next.staged, files: next.declaredFiles });
+        if (next.staged === last.staged) break;
+        last = next;
+      }
+      return last;
+    });
+  };
+
+  const openDrop = intake.openDrop;
+  const gaps = report?.gaps ?? [];
   return (
     <div className="flex flex-col gap-3">
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the inputs inside are the accessible path; dropping is a shortcut. */}
@@ -151,8 +239,21 @@ export function IntakePanel({
           />
         </div>
         {pending && (
-          <span role="status" className="h-9 text-sm text-muted-foreground">
-            {t("intake.reading")}
+          <span
+            role="status"
+            className="h-9 text-sm text-muted-foreground"
+            data-testid="intake-progress"
+          >
+            {progress?.stage === "sending"
+              ? t("intake.upload.sending", {
+                  sent: megabytes(progress.sentBytes),
+                  total: megabytes(progress.totalBytes),
+                })
+              : progress?.stage === "classifying"
+                ? t("intake.upload.classifying", { staged: progress.staged, files: progress.files })
+                : progress?.stage === "reading"
+                  ? t("intake.upload.reading", { done: progress.done, files: progress.files })
+                  : t("intake.reading")}
           </span>
         )}
       </div>
@@ -161,11 +262,44 @@ export function IntakePanel({
           <AlertDescription>{t(error)}</AlertDescription>
         </Alert>
       )}
-      {intake && (
+      {openDrop && !pending && (
+        <Alert role="status" data-testid="intake-open-drop">
+          <AlertDescription className="flex flex-wrap items-center gap-3">
+            <span>
+              {t("intake.upload.unfinished", {
+                received: openDrop.report.received + openDrop.report.known,
+                files: openDrop.report.declaredFiles,
+                staged: openDrop.report.staged,
+              })}{" "}
+              {openDrop.report.notReceived > 0 ? t("intake.upload.resumeHint") : null}
+            </span>
+            {openDrop.report.notReceived === 0 && (
+              <Button type="button" size="sm" onClick={() => void resume(openDrop.report.batchId)}>
+                {t("intake.upload.resume")}
+              </Button>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
+      {gaps.length > 0 && (
+        <Alert variant="destructive" role="status" data-testid="intake-gaps">
+          <AlertDescription className="flex flex-col gap-1">
+            <span>{t.plural("intake.upload.gaps", gaps.length)}</span>
+            <ul className="list-disc pl-5">
+              {gaps.map((gap) => (
+                <li key={gap.ordinal} className="break-all">
+                  {gap.path} — {t(`intake.upload.gap.${gap.reason}`)}
+                </li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      )}
+      {intake.batch && (
         <Confirmation
-          key={intake.batchId}
+          key={intake.batch.batchId}
           projectId={projectId}
-          intake={intake}
+          intake={intake.batch}
           workPackages={workPackages}
         />
       )}
@@ -173,6 +307,7 @@ export function IntakePanel({
   );
 }
 
+/** The confirmation table of R8, in pages, confirmed in chunks. */
 function Confirmation({
   projectId,
   intake,
@@ -210,6 +345,7 @@ function Confirmation({
   const [effectiveOn, setEffectiveOn] = useState("");
   const [outcomes, setOutcomes] = useState<Outcomes | null>(null);
   const [pending, setPending] = useState(false);
+  const [page, setPage] = useState(0);
   const states = plan(rows, drafts);
   const draftOf = (row: Row) => drafts.get(row.id) as Draft;
   const update = (row: Row, change: Partial<Draft>) =>
@@ -228,45 +364,56 @@ function Confirmation({
   );
   const outcomeOf = new Map((outcomes ?? []).map((o) => [o.id, o]));
 
+  const pages = Math.max(1, Math.ceil(ordered.length / PAGE_ROWS));
+  const shown = ordered.slice(page * PAGE_ROWS, (page + 1) * PAGE_ROWS);
+
   const submit = async () => {
     const sent = new Set(selected.map((r) => r.id));
+    const items = selected.map((row) => {
+      const draft = draftOf(row);
+      const header =
+        row.sheets?.find((s) => s.name === draft.sheet)?.rows[draft.headerRow - 1] ?? [];
+      const find = (column: "unit" | "quantity") => {
+        const at = header.findIndex((c) => COLUMNS[column].test(c));
+        return at >= 0 ? letter(at) : null;
+      };
+      const later = states.get(row.id)?.supersededBy;
+      return {
+        id: row.id,
+        kind: draft.kind as Kind,
+        kindLabel: draft.kind === "other" ? draft.kindLabel : null,
+        workPackageIds: draft.workPackageIds,
+        supersededBy: later && sent.has(later) ? later : null,
+        dpgf:
+          draft.kind === "dpgf" && row.sheets
+            ? {
+                sheet: draft.sheet,
+                headerRow: draft.headerRow,
+                mapping: {
+                  designation: draft.designation,
+                  unit: find("unit"),
+                  quantity: find("quantity"),
+                },
+              }
+            : null,
+      };
+    });
+    // In pages of 300 (R126): the pieces in force first, so that an earlier index finds the later
+    // one it is superseded by already imported.
+    items.sort((a, b) => Number(Boolean(a.supersededBy)) - Number(Boolean(b.supersededBy)));
     setPending(true);
     try {
-      const result = await confirm({
-        data: {
-          projectId,
-          effectiveOn: effectiveOn || null,
-          items: selected.map((row) => {
-            const draft = draftOf(row);
-            const header =
-              row.sheets?.find((s) => s.name === draft.sheet)?.rows[draft.headerRow - 1] ?? [];
-            const find = (column: "unit" | "quantity") => {
-              const at = header.findIndex((c) => COLUMNS[column].test(c));
-              return at >= 0 ? letter(at) : null;
-            };
-            const later = states.get(row.id)?.supersededBy;
-            return {
-              id: row.id,
-              kind: draft.kind as Kind,
-              kindLabel: draft.kind === "other" ? draft.kindLabel : null,
-              workPackageIds: draft.workPackageIds,
-              supersededBy: later && sent.has(later) ? later : null,
-              dpgf:
-                draft.kind === "dpgf" && row.sheets
-                  ? {
-                      sheet: draft.sheet,
-                      headerRow: draft.headerRow,
-                      mapping: {
-                        designation: draft.designation,
-                        unit: find("unit"),
-                        quantity: find("quantity"),
-                      },
-                    }
-                  : null,
-            };
-          }),
-        },
-      });
+      const result: Outcomes = [];
+      for (let i = 0; i < items.length; i += CONFIRM_CHUNK)
+        result.push(
+          ...(await confirm({
+            data: {
+              projectId,
+              effectiveOn: effectiveOn || null,
+              items: items.slice(i, i + CONFIRM_CHUNK),
+            },
+          })),
+        );
       setOutcomes(result);
       await router.invalidate();
     } finally {
@@ -303,7 +450,7 @@ function Confirmation({
             </tr>
           </thead>
           <tbody>
-            {ordered.map((row) => {
+            {shown.map((row) => {
               const draft = draftOf(row);
               const state = states.get(row.id) as RowState;
               const ok = confirmable(row, draft, state);
@@ -489,6 +636,31 @@ function Confirmation({
           </tbody>
         </table>
       </div>
+      {pages > 1 && (
+        <nav className="flex items-center gap-3 text-sm" aria-label={t("intake.upload.pages")}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={page === 0}
+            onClick={() => setPage(page - 1)}
+          >
+            {t("intake.upload.previousPage")}
+          </Button>
+          <span data-testid="intake-page">
+            {t("intake.upload.page", { page: page + 1, pages })}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={page >= pages - 1}
+            onClick={() => setPage(page + 1)}
+          >
+            {t("intake.upload.nextPage")}
+          </Button>
+        </nav>
+      )}
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-2">
           <Label htmlFor="intake-on">{t("specification.effectiveOn")}</Label>
