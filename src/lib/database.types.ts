@@ -7559,6 +7559,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"upload_batch_end": {
+                  Row: {
+                    "batch_id": string,"created_at": string,"declared_files": number,"id": string | null,"intake_rows": number,"known": number,"project_id": string,"received": number,"refused": number,"repeated": number,"staged": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "batch_id": string,"created_at"?: string,"declared_files": number,"id"?: never,"intake_rows": number,"known": number,"project_id": string,"received": number,"refused": number,"repeated": number,"staged": number
+                  }
+                  Update: {
+                    "batch_id"?: string,"created_at"?: string,"declared_files"?: number,"id"?: never,"intake_rows"?: number,"known"?: number,"project_id"?: string,"received"?: number,"refused"?: number,"repeated"?: number,"staged"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "upload_batch_end_batch_id_fkey"
+      columns: ["batch_id"]
+isOneToOne: true
+      referencedRelation: "upload_batch"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "upload_batch_end_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"upload_batch_purge": {
                   Row: {
                     "batch_id": string,"project_id": string,"purged_at": string
@@ -7690,6 +7716,20 @@ isOneToOne: false
       referencedRelation: "upload_batch"
       referencedColumns: ["id","project_id"]
     }
+                  ]
+                },"upload_person_limit": {
+                  Row: {
+                    "bytes_per_day": number,"created_at": string,"created_by": string,"files_per_day": number,"id": string,"operator_name": string,"parts_in_flight": number,"seq": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "bytes_per_day": number,"created_at"?: string,"created_by": string,"files_per_day": number,"id"?: string,"operator_name": string,"parts_in_flight": number,"seq"?: never
+                  }
+                  Update: {
+                    "bytes_per_day"?: number,"created_at"?: string,"created_by"?: string,"files_per_day"?: number,"id"?: string,"operator_name"?: string,"parts_in_flight"?: number,"seq"?: never
+                  }
+                  Relationships: [
+                    
                   ]
                 },"upload_setting": {
                   Row: {
@@ -10401,6 +10441,9 @@ isOneToOne: false
 "set_upload_limits":
 { Args: { "p_max_bytes": number,"p_max_files": number,"p_operator_name": string }; Returns: string
                            },
+"set_upload_person_limits":
+{ Args: { "p_bytes_per_day": number,"p_files_per_day": number,"p_operator_name": string,"p_parts_in_flight": number }; Returns: string
+                           },
 "set_work_package":
 { Args: { "p_row_id": string,"p_table": string,"p_work_package_id": string }; Returns: undefined
                            },
@@ -10763,6 +10806,9 @@ isOneToOne: false
                            },
 "upload_part_size":
 { Args: { "p_byte_size": number,"p_part_bytes": number,"p_part_no": number }; Returns: number
+                           },
+"upload_person_limits":
+{ Args: Record<PropertyKey, never>; Returns: Record<string, unknown>
                            },
 "upload_ttl":
 { Args: Record<PropertyKey, never>; Returns: string

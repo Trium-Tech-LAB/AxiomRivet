@@ -492,3 +492,194 @@ describe("the tender file", () => {
     expect(opened.files[0]?.skip).toBeNull();
   });
 });
+
+// R129 (Done when): a push beyond a limit is refused with 429 and the seconds to wait, and logged;
+// no log row and no audit row holds a file name or path; a batch's opening and end are in the
+// audit chain.
+describe("the limits of uploads", () => {
+  /** The files the owner's batches declared since midnight UTC, as the database counts them. */
+  const usedToday = () =>
+    Number(
+      ownerSql(`select coalesce(sum(declared_files), 0) from public.upload_batch
+        where created_by = '${t.owner.userId}' and kind = 'batch'
+          and created_at >= date_trunc('day', now() at time zone 'utc') at time zone 'utc'`),
+    );
+  async function setPerson(files: number, parts: number) {
+    const { error } = await admin.db.rpc("set_upload_person_limits", {
+      p_files_per_day: files,
+      p_bytes_per_day: 21474836480,
+      p_parts_in_flight: parts,
+      p_operator_name: "Upload test",
+    });
+    if (error) throw error;
+  }
+  const defaults = () => setPerson(5000, 8);
+  const manifest = (n: number, seed: string) => ({
+    files: Array.from({ length: n }, (_, i) => ({
+      path: `Limite/${seed}-${i}.pdf`,
+      size: 10,
+      sha256: createHash("sha256").update(`${seed}${i}`).digest("hex"),
+    })),
+  });
+
+  it("are set only by a deployment administrator, never from an API session", async () => {
+    const byOwner = await t.owner.db.rpc("set_upload_person_limits", {
+      p_files_per_day: 1,
+      p_bytes_per_day: 1,
+      p_parts_in_flight: 1,
+      p_operator_name: "Owner",
+    });
+    expect(byOwner.error?.code).toBe("42501");
+    const token = await createToken(admin.db, { scopes: ["read"] });
+    const fromApi = await (await sessionOf(token)).rpc("set_upload_person_limits", {
+      p_files_per_day: 1,
+      p_bytes_per_day: 1,
+      p_parts_in_flight: 1,
+      p_operator_name: "API",
+    });
+    expect(fromApi.error?.code).toBe("42501");
+  });
+
+  it("refuse a push past the person's files of the day with 429, the wait, and a log row", async () => {
+    const token = await createToken(t.owner.db, {
+      scopes: ["read", "upload"],
+      projects: [t.projectId],
+    });
+    await setPerson(usedToday() + 2, 8);
+    try {
+      const base = `/projects/${t.projectId}/uploads`;
+      expect((await api("POST", base, token, manifest(2, "jour-a"))).status).toBe(200);
+      // Resuming the same manifest counts nothing again.
+      expect((await api("POST", base, token, manifest(2, "jour-a"))).status).toBe(200);
+      const over = await api("POST", base, token, manifest(1, "jour-b"));
+      expect(over.status).toBe(429);
+      expect(await over.json()).toMatchObject({ error: "daily_upload_cap_reached" });
+      const wait = Number(over.headers.get("retry-after"));
+      expect(wait).toBeGreaterThan(0);
+      expect(wait).toBeLessThanOrEqual(86_400);
+      expect(
+        ownerSql(`select e.status from public.api_call c
+          join public.api_call_end e on e.call_id = c.id
+          join public.api_token k on k.id = c.token_id
+          where k.user_id = '${t.owner.userId}' and c.scope = 'upload'
+          order by c.started_at desc, c.seq desc limit 1`),
+      ).toBe("429");
+      // The screen's own drops keep R8's limits and are not counted in the day.
+      const drop = await t.owner.db.rpc("open_upload_batch", {
+        p_project_id: t.projectId,
+        p_kind: "drop",
+        p_files: manifest(3, "jour-c").files,
+      });
+      expect(drop.error).toBeNull();
+    } finally {
+      await defaults();
+    }
+  });
+
+  it("answer 429 to the parts a token sends at once beyond its limit", async () => {
+    const token = await createToken(t.owner.db, {
+      scopes: ["read", "upload"],
+      projects: [t.projectId],
+    });
+    const files = [0, 1].map((i) => {
+      const bytes = randomBytes(PART_BYTES + 100);
+      return { path: `Parallele/${i}.bin`, bytes: new Uint8Array(bytes) };
+    });
+    const base = `/projects/${t.projectId}/uploads`;
+    const opened = await json<Opened>(
+      api("POST", base, token, {
+        files: files.map((f) => ({ path: f.path, size: f.bytes.length, sha256: sha(f.bytes) })),
+      }),
+    );
+    await setPerson(5000, 1);
+    try {
+      const sends = opened.files.flatMap((f) =>
+        [0, 1].map((n) => {
+          const bytes = files[f.ordinal]?.bytes ?? new Uint8Array();
+          const { start, end } = partRange(bytes.length, n);
+          return api(
+            "PUT",
+            `${base}/${opened.batch_id}/files/${f.ordinal}/parts/${n}`,
+            token,
+            bytes.subarray(start, end),
+          );
+        }),
+      );
+      const statuses = (await Promise.all(sends)).map((r) => r.status);
+      expect(statuses.every((s) => s === 200 || s === 429)).toBe(true);
+      expect(statuses.filter((s) => s === 429).length).toBeGreaterThan(0);
+      expect(statuses.filter((s) => s === 200).length).toBeGreaterThan(0);
+    } finally {
+      await defaults();
+    }
+  }, 120_000);
+
+  it("leave the calls of uploads out of the calls per minute", async () => {
+    const limits = await admin.db.rpc("api_limits");
+    if (limits.error) throw limits.error;
+    const before = limits.data as { calls_per_minute: number; analyses_per_day: number };
+    const setApi = async (perMinute: number) => {
+      const { error } = await admin.db.rpc("set_api_limits", {
+        p_calls_per_minute: perMinute,
+        p_analyses_per_day: before.analyses_per_day,
+        p_operator_name: "Upload test",
+      });
+      if (error) throw error;
+    };
+    const token = await createToken(t.owner.db, {
+      scopes: ["read", "upload"],
+      projects: [t.projectId],
+    });
+    const opened = await json<Opened>(
+      api("POST", `/projects/${t.projectId}/uploads`, token, manifest(1, "minute")),
+    );
+    await setApi(2);
+    try {
+      for (let i = 0; i < 5; i++)
+        expect(
+          (await api("GET", `/projects/${t.projectId}/uploads/${opened.batch_id}`, token)).status,
+        ).toBe(200);
+      // A read of the same token still counts.
+      const reads = [];
+      for (let i = 0; i < 3; i++) reads.push((await api("GET", "/me", token)).status);
+      expect(reads).toContain(429);
+    } finally {
+      await setApi(before.calls_per_minute);
+    }
+  });
+
+  it("log no file name or path, and audit the batch's opening and end", async () => {
+    const CANARY = "Canari-R129-7Kq2";
+    const token = await createToken(t.owner.db, {
+      scopes: ["read", "upload"],
+      projects: [t.projectId],
+    });
+    const files = [
+      { path: `${CANARY}/Note ${CANARY}.pdf`, bytes: await pdf([`Note fabriquee ${CANARY}.`]) },
+      { path: `${CANARY}/Plan.pdf`, bytes: await pdf(["Plan fabrique R129."]) },
+    ];
+    const { batchId } = await push(token, t.projectId, files);
+    const stored = ownerSql(`select count(*) from (
+        select to_jsonb(c)::text as v from public.api_call c
+        union all select to_jsonb(e)::text from public.api_call_end e
+        union all select to_jsonb(b)::text from public.upload_batch_end b
+        union all select to_jsonb(a)::text from public.audit_event a) x
+      where x.v ilike '%${CANARY}%'`);
+    expect(stored).toBe("0");
+    expect(
+      ownerSql(`select string_agg(table_name, ',' order by table_name) from public.audit_event
+        where row_id = '${batchId}'`),
+    ).toBe("upload_batch,upload_batch_end");
+    expect(
+      ownerSql(`select concat_ws(',', declared_files, received, known, repeated, refused, staged,
+          intake_rows)
+        from public.upload_batch_end where batch_id = '${batchId}'`),
+    ).toBe("2,2,0,0,0,2,2");
+    // The person who sent it reads its end; nobody else of the project does.
+    const own = await t.owner.db
+      .from("upload_batch_end")
+      .select("batch_id")
+      .eq("batch_id", batchId);
+    expect(own.data).toHaveLength(1);
+  }, 120_000);
+});

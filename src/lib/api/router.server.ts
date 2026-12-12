@@ -427,7 +427,14 @@ async function serve(
     );
   } catch (failure) {
     // R127: an answer the endpoint chose (a batch closed, a part not expected).
-    if (failure instanceof ApiFailure) return error(failure.status, failure.code);
+    if (failure instanceof ApiFailure)
+      return failure.retryAfter === null
+        ? error(failure.status, failure.code)
+        : json(
+            failure.status,
+            { error: failure.code },
+            { "retry-after": String(failure.retryAfter) },
+          );
     // A database refusal (a token revoked within its minute, a policy) reads as forbidden; nothing
     // of the request, the token or the data is echoed.
     // R121: the deployment's model cap (shared by the screens and the API) or no model configured.

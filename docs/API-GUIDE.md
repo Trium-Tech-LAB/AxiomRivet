@@ -126,7 +126,8 @@ Every error is `{ "error": code }` and never echoes the request or any data.
 | 410 | `closed` | Uploads only: the batch is past its 72 hours. Open a new one. |
 | 413 | `too_large` / `over_limits` | A body over its size (16 KB for JSON, 4 MB for a manifest, 8 MiB for a part), or a manifest over the deployment's limits of a batch (3,000 files and 10 GB by default). |
 | 415 | `unsupported_media_type` | A body that is not JSON, or for a part not `application/octet-stream`. |
-| 429 | `rate_limited` | The token made too many calls this minute. Wait `Retry-After` seconds (at most 60). |
+| 429 | `rate_limited` | The token made too many calls this minute, or (uploads) is sending more parts at once than the deployment allows. Wait `Retry-After` seconds (at most 60). |
+| 429 | `daily_upload_cap_reached` | Uploads only: a new batch would take the person past their files or volume of the day (every token of theirs counts). `Retry-After` gives the seconds until midnight UTC. |
 | 429 | `daily_cap_reached` | The person's analyses of the day are used up (every token of theirs counts). `Retry-After` gives the seconds until midnight UTC. |
 | 429 | `model_cap_reached` | The deployment's model cap is reached. |
 | 503 | `unavailable` / `no_model` | The API cannot be reached now, or no model is configured. |
@@ -220,6 +221,20 @@ The administrator sets two limits on the same screen:
   without its reformulations (`search.variants.outcome` is `failed`).
 
 The deployment's monthly model cap, shared with the screens, applies on top of both.
+
+Uploads (scope `upload`, R129) have limits of their own, on the same screen while uploads are on:
+
+- **A batch's files and volume** (3,000 files and 10 GiB by default): a larger manifest answers
+  413 `over_limits`.
+- **Files and volume per day, per person** (5,000 files and 20 GiB by default): what every batch
+  the person's tokens open declares, counted from midnight UTC whatever the project; resuming a
+  batch counts nothing again. Past it, opening answers 429 `daily_upload_cap_reached`.
+- **Parts sent at once, per token** (8 by default): a part beyond it answers 429 `rate_limited`
+  with `Retry-After: 1`. The push client sends three at a time.
+
+The calls of uploads do not count in the calls per minute, so that a folder of many small files
+does not crawl; they stay in the log, which holds no file name or path. Their classification's
+model calls count in the person's analyses of the day.
 
 ## What the API keeps out
 

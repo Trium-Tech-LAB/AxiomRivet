@@ -3215,6 +3215,19 @@ export const en = {
       revokedByAdmin: "Revoked by an administrator",
       ended: "Ended: the API was turned off, or the account was acted on, after it was created",
     },
+    uploadLimits: {
+      title: "Upload limits",
+      intro:
+        "For uploads through the API. Past a limit the API answers 413 for a batch too large, or 429 with the seconds to wait. Each change is recorded with your name in the audit trail.",
+      filesPerBatch: "Files per batch",
+      gibPerBatch: "Volume per batch (GiB)",
+      filesPerDay: "Files per day, per person",
+      gibPerDay: "Volume per day, per person (GiB)",
+      partsInFlight: "Parts sent at once, per token",
+      help: "A person's day counts the files and volume declared by every batch their tokens open, from midnight UTC, whatever the project. 0 allows none. The import screen keeps its own limits.",
+      save: "Save the upload limits",
+      saved: "Upload limits saved.",
+    },
     limits: {
       title: "Limits",
       intro:

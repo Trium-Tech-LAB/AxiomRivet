@@ -33,8 +33,10 @@ export const MAX_BODY = 16_384;
  */
 export class ApiFailure extends Error {
   constructor(
-    readonly status: 400 | 403 | 404 | 409 | 410 | 413,
+    readonly status: 400 | 403 | 404 | 409 | 410 | 413 | 429,
     readonly code: string,
+    /** Seconds to wait, sent as `Retry-After` (R129: a 429). */
+    readonly retryAfter: number | null = null,
   ) {
     super(code);
   }

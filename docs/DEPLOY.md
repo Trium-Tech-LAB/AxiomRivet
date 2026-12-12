@@ -659,11 +659,19 @@ path answers 404, even for a token that holds the right.
   they are not a way to push files.
 - **Size.** The proxy's limit on a request (64 MB by default, 100 MB behind Cloudflare's free
   and pro plans) does not apply to a whole file: each request carries one part of 8 MiB at most.
-- **No byte limit per person yet.** In this version a batch holds up to the deployment's limits
-  of a batch (3,000 files and 10 GB by default, *Upload limits*), but nothing yet limits how many
-  batches a person opens or how many bytes they send in a day: the parts of a batch stay on the
-  server up to 72 hours. Limits per person and per day come with step R129. Until then, turn
-  uploads on only for people you trust with the server's disk, and watch its free space.
+- **Limits.** While uploads are on, *Upload limits* on the same screen sets a batch's files and
+  volume (3,000 files and 10 GiB by default), a person's files and volume a day (5,000 files and
+  20 GiB, counted at a batch's opening from midnight UTC, every token of theirs and every
+  project), and the parts a token sends at once (8). The parts of a batch stay on the server up to
+  72 hours, so the disk must hold a day's volume of every person who uploads, three times over.
+  Each change of a limit is recorded with your name in the audit trail. The calls of uploads leave
+  the API's calls per minute; their classification's model calls count in the person's analyses
+  of the day.
+- **What is recorded.** The call log holds the operation, the counts and the times, never a file
+  name or path. The audit trail records each batch's opening (project, person, token) and its end
+  once every file is staged or refused (table `upload_batch_end`: declared, received, already
+  held, repeated, refused and staged counts); a batch that never completes has no end row and is
+  purged after 72 hours.
 
 ### Presentation video
 

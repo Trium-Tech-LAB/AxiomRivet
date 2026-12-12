@@ -3270,6 +3270,19 @@ export const fr: Messages = {
       revokedByAdmin: "Révoqué par un administrateur",
       ended: "Terminé : l'API a été coupée, ou une action a visé le compte, après sa création",
     },
+    uploadLimits: {
+      title: "Limites d'envoi",
+      intro:
+        "Pour les envois par l'API. Au-delà d'une limite, l'API répond 413 pour un lot trop gros, ou 429 avec le nombre de secondes à attendre. Chaque changement est enregistré à votre nom dans la piste d'audit.",
+      filesPerBatch: "Fichiers par lot",
+      gibPerBatch: "Volume par lot (Gio)",
+      filesPerDay: "Fichiers par jour, par personne",
+      gibPerDay: "Volume par jour, par personne (Gio)",
+      partsInFlight: "Parties envoyées en même temps, par jeton",
+      help: "La journée d'une personne compte les fichiers et le volume déclarés par tous les lots que ses jetons ouvrent, depuis minuit UTC, quel que soit le projet. 0 n'en autorise aucun. L'écran d'import garde ses propres limites.",
+      save: "Enregistrer les limites d'envoi",
+      saved: "Limites d'envoi enregistrées.",
+    },
     limits: {
       title: "Limites",
       intro:

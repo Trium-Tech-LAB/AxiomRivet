@@ -42,7 +42,8 @@ export type UploadError =
   | "closed"
   | "unexpected"
   | "partsMissing"
-  | "busy";
+  | "busy"
+  | "dailyCap";
 
 /** A refusal of the database, as the caller is told it; anything else is a fault. */
 export class UploadRefused extends Error {
@@ -57,6 +58,8 @@ const CODES: Record<string, UploadError> = {
   AR251: "closed",
   AR252: "unexpected",
   AR253: "partsMissing",
+  // R129: the person's files or bytes of the day (batches through the API only).
+  AR255: "dailyCap",
   // Two slices of one batch at once: the second waits for the next call.
   "23505": "busy",
 };

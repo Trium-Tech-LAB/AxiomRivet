@@ -321,7 +321,8 @@ describe("the catalog (design test 2)", () => {
         'set_api_limits', 'api_call_begin', 'api_calls', 'set_upload_limits',
         'upload_batch_of_caller', 'open_upload_batch', 'upload_part_expected',
         'record_upload_part', 'close_upload_file', 'stage_upload_slice',
-        'set_upload_api_enabled', 'upload_batch_summary', 'upload_batch_open'])
+        'set_upload_api_enabled', 'upload_batch_summary', 'upload_batch_open',
+        'set_upload_person_limits'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -883,6 +884,10 @@ describe("the catalog (design test 2)", () => {
         // (as the staged rows); and whether the caller may still act on their own batch.
         "upload_batch_open",
         "upload_batch_summary",
+        // R129: a person's upload limits a day and a token's parts at once, numbers the same for
+        // everyone, set by a deployment administrator.
+        "set_upload_person_limits",
+        "upload_person_limits",
       ],
     };
     const exposed = sql(`select p.proname from pg_proc p join pg_namespace n

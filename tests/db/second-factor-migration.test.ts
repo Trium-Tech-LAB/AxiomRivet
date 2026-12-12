@@ -255,6 +255,8 @@ describe("deny by default", () => {
       // whether an API session's token holds the scope `upload`, which require_aal2 calls.
       "upload_api_enabled",
       "api_session_uploads",
+      // R129: a person's upload limits, numbers the same for everyone.
+      "upload_person_limits",
     ];
     const guards = [
       "require_aal2",

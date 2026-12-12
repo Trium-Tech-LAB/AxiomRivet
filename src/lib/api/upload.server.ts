@@ -46,6 +46,7 @@ const UPLOAD: Allowlist = {
     "stage_upload_slice",
     "may_import",
     "upload_batch_open",
+    "upload_person_limits",
   ]),
 };
 
@@ -80,13 +81,22 @@ const manifest = z.object({
     .max(3000),
 });
 
-const REFUSED: Record<UploadRefused["code"], ApiFailure> = {
-  forbidden: new ApiFailure(403, "forbidden"),
-  overLimits: new ApiFailure(413, "over_limits"),
-  closed: new ApiFailure(410, "closed"),
-  unexpected: new ApiFailure(409, "unexpected"),
-  partsMissing: new ApiFailure(409, "parts_missing"),
-  busy: new ApiFailure(409, "busy"),
+/** Seconds until the next UTC midnight, when the person's day of uploads starts again. */
+const untilMidnight = () => {
+  const now = new Date();
+  const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+  return Math.max(1, Math.ceil((next - now.getTime()) / 1000));
+};
+
+const REFUSED: Record<UploadRefused["code"], () => ApiFailure> = {
+  forbidden: () => new ApiFailure(403, "forbidden"),
+  overLimits: () => new ApiFailure(413, "over_limits"),
+  closed: () => new ApiFailure(410, "closed"),
+  unexpected: () => new ApiFailure(409, "unexpected"),
+  partsMissing: () => new ApiFailure(409, "parts_missing"),
+  busy: () => new ApiFailure(409, "busy"),
+  // R129: the person's files or bytes of the day.
+  dailyCap: () => new ApiFailure(429, "daily_upload_cap_reached", untilMidnight()),
 };
 
 /** The code of an upload, its refusals answered with their own status and code. */
@@ -94,8 +104,30 @@ async function refusing<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run();
   } catch (failure) {
-    if (failure instanceof UploadRefused) throw REFUSED[failure.code];
+    if (failure instanceof UploadRefused) throw REFUSED[failure.code]();
     throw failure;
+  }
+}
+
+/**
+ * R129: the parts each token is sending at once, in this server's process (one application
+ * process serves a deployment). Past the deployment's limit a part answers 429 at once.
+ */
+const inFlight = new Map<string, number>();
+async function onePart<T>(call: ApiCall, run: () => Promise<T>): Promise<T> {
+  const { data, error } = await call.db.rpc("upload_person_limits");
+  if (error) throw error;
+  const limit = (data as { parts_in_flight: number } | null)?.parts_in_flight ?? 1;
+  const token = call.session.tokenId;
+  const now = inFlight.get(token) ?? 0;
+  if (now >= limit) throw new ApiFailure(429, "rate_limited", 1);
+  inFlight.set(token, now + 1);
+  try {
+    return await run();
+  } finally {
+    const left = (inFlight.get(token) ?? 1) - 1;
+    if (left > 0) inFlight.set(token, left);
+    else inFlight.delete(token);
   }
 }
 
@@ -200,17 +232,19 @@ export const UPLOAD_ENDPOINTS: Endpoint[] = [
       "Part `n` holds the bytes from n × 8,388,608 of the file, 8,388,608 of them except in the last part (an empty file is one empty part). A part sent again replaces the same part. `unexpected`: no such part, the wrong size, or a file not to send.",
     response: R.uploadPart,
     handle: (call) =>
-      refusing(async () => {
-        const batch = await batchOf(call);
-        await putPart(
-          call.db,
-          batch,
-          ordinal(call),
-          Number(call.params.part),
-          call.bytes ?? new Uint8Array(),
-        );
-        return { received: true as const };
-      }),
+      onePart(call, () =>
+        refusing(async () => {
+          const batch = await batchOf(call);
+          await putPart(
+            call.db,
+            batch,
+            ordinal(call),
+            Number(call.params.part),
+            call.bytes ?? new Uint8Array(),
+          );
+          return { received: true as const };
+        }),
+      ),
   }),
   endpoint({
     method: "POST",

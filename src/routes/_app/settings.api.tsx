@@ -15,6 +15,7 @@ import {
   setApiEnabled,
   setApiLimits,
   setUploadApiEnabled,
+  setUploadLimits,
 } from "@/lib/api/tokens";
 
 export const Route = createFileRoute("/_app/settings/api")({
@@ -48,6 +49,7 @@ function ApiSettingsPage() {
       {loaded.admin && <SwitchForm loaded={loaded} which="api" />}
       {loaded.admin && <SwitchForm loaded={loaded} which="uploads" />}
       {loaded.admin && <LimitsForm loaded={loaded} />}
+      {loaded.admin && loaded.uploads && <UploadLimitsForm loaded={loaded} />}
       {loaded.enabled ? (
         <NewToken loaded={loaded} />
       ) : (
@@ -565,6 +567,141 @@ function LimitsForm({ loaded }: { loaded: Loaded }) {
       <div>
         <Button type="submit" disabled={pending || !hydrated}>
           {t("apiSettings.limits.save")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+const GIB = 1024 ** 3;
+
+/** R129: the upload limits, set by a deployment administrator; volumes in GiB on the screen. */
+function UploadLimitsForm({ loaded }: { loaded: Loaded }) {
+  const t = useT();
+  const router = useRouter();
+  const hydrated = useHydrated();
+  const save = useServerFn(setUploadLimits);
+  const [pending, setPending] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome>(null);
+  const limits = loaded.uploadLimits;
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const gib = (name: string) => Math.round(Number(form.get(name)) * GIB);
+    setPending(true);
+    setOutcome(null);
+    try {
+      const result = await save({
+        data: {
+          filesPerBatch: Number(form.get("filesPerBatch")),
+          bytesPerBatch: gib("gibPerBatch"),
+          filesPerDay: Number(form.get("filesPerDay")),
+          bytesPerDay: gib("gibPerDay"),
+          partsInFlight: Number(form.get("partsInFlight")),
+          operatorName: String(form.get("operatorName") ?? "").trim(),
+        },
+      });
+      setOutcome(
+        result.ok
+          ? { ok: true, text: t("apiSettings.uploadLimits.saved") }
+          : { ok: false, text: t(`apiSettings.errors.${result.error as ErrorCode}`) },
+      );
+      if (result.ok) await router.invalidate();
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const field = (
+    id: string,
+    name: string,
+    label: string,
+    value: number,
+    min: number,
+    max: number,
+    step: number | "any",
+  ) => (
+    <div className="flex flex-col gap-1">
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        name={name}
+        type="number"
+        min={min}
+        max={max}
+        step={step}
+        defaultValue={value}
+        required
+        className="w-32"
+      />
+    </div>
+  );
+
+  return (
+    <form
+      className="flex flex-col gap-4 rounded-md border p-4"
+      aria-labelledby="upload-limits-title"
+      onSubmit={onSubmit}
+    >
+      <h2 id="upload-limits-title" className="text-lg font-semibold">
+        {t("apiSettings.uploadLimits.title")}
+      </h2>
+      <p className="text-sm text-muted-foreground">{t("apiSettings.uploadLimits.intro")}</p>
+      {field(
+        "upload-files-batch",
+        "filesPerBatch",
+        t("apiSettings.uploadLimits.filesPerBatch"),
+        limits.filesPerBatch,
+        1,
+        100_000,
+        1,
+      )}
+      {field(
+        "upload-gib-batch",
+        "gibPerBatch",
+        t("apiSettings.uploadLimits.gibPerBatch"),
+        Number((limits.bytesPerBatch / GIB).toFixed(3)),
+        0.001,
+        1024,
+        "any",
+      )}
+      {field(
+        "upload-files-day",
+        "filesPerDay",
+        t("apiSettings.uploadLimits.filesPerDay"),
+        limits.filesPerDay,
+        0,
+        1_000_000,
+        1,
+      )}
+      {field(
+        "upload-gib-day",
+        "gibPerDay",
+        t("apiSettings.uploadLimits.gibPerDay"),
+        Number((limits.bytesPerDay / GIB).toFixed(3)),
+        0,
+        10_240,
+        "any",
+      )}
+      {field(
+        "upload-parts",
+        "partsInFlight",
+        t("apiSettings.uploadLimits.partsInFlight"),
+        limits.partsInFlight,
+        1,
+        64,
+        1,
+      )}
+      <p className="text-sm text-muted-foreground">{t("apiSettings.uploadLimits.help")}</p>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="upload-limits-operator">{t("apiSettings.switch.operatorName")}</Label>
+        <Input id="upload-limits-operator" name="operatorName" required maxLength={200} />
+      </div>
+      <Status outcome={outcome} />
+      <div>
+        <Button type="submit" disabled={pending || !hydrated}>
+          {t("apiSettings.uploadLimits.save")}
         </Button>
       </div>
     </form>

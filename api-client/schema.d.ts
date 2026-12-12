@@ -403,7 +403,7 @@ export interface components {
     schemas: {
         Error: {
             /** @enum {string} */
-            error: "bad_request" | "unauthorized" | "forbidden" | "not_found" | "unexpected" | "parts_missing" | "busy" | "closed" | "too_large" | "over_limits" | "unsupported_media_type" | "rate_limited" | "daily_cap_reached" | "model_cap_reached" | "unavailable" | "no_model" | "method_not_allowed" | "internal";
+            error: "bad_request" | "unauthorized" | "forbidden" | "not_found" | "unexpected" | "parts_missing" | "busy" | "closed" | "too_large" | "over_limits" | "unsupported_media_type" | "rate_limited" | "daily_cap_reached" | "daily_upload_cap_reached" | "model_cap_reached" | "unavailable" | "no_model" | "method_not_allowed" | "internal";
         };
     };
     responses: {
@@ -479,10 +479,10 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description A limit is reached: the token's calls per minute (`rate_limited`), the person's analyses of the day (`daily_cap_reached`, an analysis endpoint), or the deployment's model cap (`model_cap_reached`, an analysis endpoint, or a search while the reformulation is on). Codes: rate_limited, daily_cap_reached, model_cap_reached. */
+        /** @description A limit is reached: the token's calls per minute, or for a part the token's parts at once (`rate_limited`), the person's analyses of the day (`daily_cap_reached`, an analysis endpoint), the person's files or bytes of the day (`daily_upload_cap_reached`, opening an upload), or the deployment's model cap (`model_cap_reached`, an analysis endpoint, or a search while the reformulation is on). Codes: rate_limited, daily_cap_reached, daily_upload_cap_reached, model_cap_reached. */
         E429: {
             headers: {
-                /** @description Seconds to wait before calling again, with `rate_limited` (at most 60) and `daily_cap_reached` (until midnight UTC). */
+                /** @description Seconds to wait before calling again, with `rate_limited` (at most 60) and `daily_cap_reached` or `daily_upload_cap_reached` (until midnight UTC). */
                 "Retry-After"?: number;
                 [name: string]: unknown;
             };
