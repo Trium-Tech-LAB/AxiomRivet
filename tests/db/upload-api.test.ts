@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { handleApi } from "@/lib/api/router.server";
+import { hintBytes } from "@/lib/api/upload.server";
 import type { Database } from "@/lib/database.types";
 import { confirmIntake } from "@/lib/intake/confirm.server";
 import { SimulatedModel } from "@/lib/llm";
@@ -147,6 +148,29 @@ afterAll(async () => {
   await off();
   ownerSql(`insert into public.deployment_admin_grant (user_id, action, display_name,
     granted_by_name) values ('${admin.userId}', 'revoke', 'Upload Admin', 'Upload test')`);
+});
+
+describe("a file's hint", () => {
+  it("is measured as the database measures it", () => {
+    const hints: Record<string, string>[] = [
+      {},
+      { kind: "cctp" },
+      {
+        a: "x".repeat(200),
+        b: "y".repeat(200),
+        c: "z".repeat(200),
+        d: "w".repeat(200),
+        e: "v".repeat(160),
+      },
+      { lot: 'CVC é "quoted" \n line', work_package: "\u0001" },
+    ];
+    for (const h of hints) {
+      const json = JSON.stringify(h).replaceAll("'", "''");
+      expect(hintBytes(h)).toBe(Number(ownerSql(`select octet_length('${json}'::jsonb::text)`)));
+    }
+    // Codex's example: 996 bytes as JSON.stringify writes it, 1,005 in the database.
+    expect(hintBytes(hints[2] ?? {})).toBe(1005);
+  });
 });
 
 describe("the upload switch", () => {

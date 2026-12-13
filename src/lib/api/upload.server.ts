@@ -60,11 +60,22 @@ const UPLOAD: Allowlist = {
  */
 const MANIFEST_BYTES = 32 * 1024 * 1024;
 
+/**
+ * The bytes of a hint as the database measures it, `octet_length(hint::text)`: jsonb's text puts
+ * a space after each `:` and `,`, where JSON.stringify puts none.
+ */
+export const hintBytes = (h: Record<string, string>) =>
+  Buffer.byteLength(
+    `{${Object.entries(h)
+      .map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`)
+      .join(", ")}}`,
+  );
+
 const hint = z
   .record(z.string().regex(/^[a-z][a-z0-9_]{0,39}$/), z.string().max(200))
   .refine((h) => Object.keys(h).length <= 8, "eight keys at most")
-  // The database keeps a hint to 1,000 bytes of JSON.
-  .refine((h) => Buffer.byteLength(JSON.stringify(h)) <= 1000, "1,000 bytes at most")
+  // The database keeps a hint to 1,000 bytes of its JSON text.
+  .refine((h) => hintBytes(h) <= 1000, "1,000 bytes at most")
   .describe(
     "What the caller suggests about the file (for example a piece kind or a work package). Untrusted: the server classifies by its own rules and model, and a person confirms.",
   );
