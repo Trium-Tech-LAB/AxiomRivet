@@ -164,7 +164,7 @@ const en: ApiContent = {
           ["Limit", "Default", "Past it"],
           ["Calls per minute, per token", "120", "429 `rate_limited`, with Retry-After"],
           [
-            "Analyses per day, per member (every token of theirs; searches that called the model count)",
+            "Analyses per day, per member (every token of theirs; searches that called the model count; none for a server administrator)",
             "100",
             "429 `daily_cap_reached` until midnight UTC; a search still answers, without reformulations",
           ],
@@ -319,7 +319,7 @@ const fr: ApiContent = {
           ["Limite", "Par défaut", "Au-delà"],
           ["Appels par minute, par jeton", "120", "429 `rate_limited`, avec Retry-After"],
           [
-            "Analyses par jour, par membre (tous ses jetons ; les recherches qui ont appelé le modèle comptent)",
+            "Analyses par jour, par membre (tous ses jetons ; les recherches qui ont appelé le modèle comptent ; aucune limite pour un administrateur du serveur)",
             "100",
             "429 `daily_cap_reached` jusqu'à minuit UTC ; une recherche répond encore, sans reformulations",
           ],
