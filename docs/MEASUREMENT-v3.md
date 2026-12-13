@@ -1171,7 +1171,7 @@ The list of section 9 of `evals/RETRIEVAL.md` holds: the search screen and the a
 questions, arms with hybrid search, the tender assistant, English documents, any other prompt or
 model, the answer quality of a real deployment.
 
-## R130 — Measurement M-upload (fabricated run done, real model pending)
+## R130 — Measurement M-upload (fabricated runs done, simulated and real model)
 
 Every figure below is from one run of `pnpm eval:upload --files 2000` (`evals/upload.ts`) on
 2026-12-12, on a generated fabricated folder; none is evidence about real documents or a real
@@ -1247,14 +1247,45 @@ under such a text is not measured here.
   sends the part (`tests/db/upload-push.test.ts`). The cap's error now says why the model stopped
   in the server's log.
 
+### Run with a real model (2026-12-13)
+
+`pnpm eval:upload --files 2000 --model deployment` on main `34fcd76`, on the maintainer's Linux
+server, inside a throwaway container (6 GB of memory, 3 cores, no published port, its own local
+development stack; the server's deployment was not touched). Model: DeepSeek V4.1 Flash through
+OpenRouter, classification effort `none`. The same seeded folder as above.
+
+| Figure | Value |
+| --- | --- |
+| Sending (2,004 parts) | 115.7 s |
+| Classifying (101 calls of `advance`) | 60.3 s |
+| Declared / received / staged | 2,000 / 1,997 / 1,998 |
+| Gaps in the report | 3, on the three files made to fail, none elsewhere |
+| Classified by R8's rules alone | 1,801 of 1,998 (90.1 %), all as meant |
+| Classified by the model | 0 of the 197 scans |
+| Model calls logged, then stopped for the day | 100, then six slices stopped |
+| Run 2: parts before the cut / after the resume / reaching twice | 803 / 1,202 / 0 |
+| Whole run, wall clock | 374 s |
+
+- The 197 scans are generated with nothing a rule or a model can classify ("fabricated scanned
+  document", a reference number): no kind is the right answer, and the model gave none to the 100
+  it saw. The other 97 never reached it: the person's 100 analyses of the day (R123) were used up,
+  and six slices logged "the person's analyses of the day are used up". So this run measures the
+  model's restraint on contentless files and the cap, not how well it classifies; R135 below does.
+- The run's output does not tell a model call that failed (HTTP error, timeout, an answer refused
+  by its schema) from one that answered no kind: no such error was printed, but the script does not
+  count them. The figure `modelRefusedForTheDay` (0) counts only API calls refused at their start,
+  not the classification stopped by the cap within a call; a later change of the script should
+  report both.
+- The instruction in a piece changed no state with the real model either: no document created,
+  1,998 of 1,998 rows still staged, the other 1,801 rows as the rules say.
+- The model's spend was not read from the provider's account.
+
 ### Pending
 
-The same run with the deployment's model on the maintainer's machine
-(`pnpm eval:upload --model deployment`, a provider key needed): the model's share of the scans,
-its spend, and the injected instruction against a real model. A push over a real network and the
-reverse proxy is not measured.
+A push over a real network and the reverse proxy is not measured, nor the model on scans that
+carry text it could classify.
 
-## R135 — Measurement M-classification (fabricated run done, real model and real data pending)
+## R135 — Measurement M-classification (fabricated runs done, simulated and real model; real data pending)
 
 Every figure below is from one run of `pnpm eval:classification --files 300`
 (`evals/classification.ts`) on 2026-12-12, with the simulated model, on two generated fabricated
@@ -1312,10 +1343,54 @@ The built-in rules classified every file they read in both sets, every one as me
 - It says nothing about how often a real deployment's names follow such a house naming, nor about
   the model with examples (R132): that is the run below.
 
+### Run with a real model (2026-12-13)
+
+`pnpm eval:classification --files 300 --model deployment` on main `34fcd76`, in the same throwaway
+container on the maintainer's Linux server as R130's run. Model: DeepSeek V4.1 Flash through
+OpenRouter, classification effort `none`. The model sees at most 20 files of a drop (R8), with
+the confirmed examples of R132 once there are some. Same administrator policy as above: 10
+patterns proposed, 4 validated, 6 left.
+
+| | Before | After |
+|---|---|---|
+| Files | 300 | 300 |
+| Classified without correction | 104 (34.7 %) | 255 (85.0 %) |
+| by the built-in rules | 104 of 104 | 120 of 120 |
+| by a naming pattern | 0 | 128 of 128 |
+| by the model | 0 proposed | 7 of 17 proposed |
+| left unclassified | 196 | 35 |
+| Proposed and corrected | 0 | 10 |
+| Confirmed / failed at confirmation | 300 / 0 | 300 / 0 |
+| Staging duration (one drop) | 6.6 s | 5.9 s |
+
+By family, after: the model's 17 proposals went to the mixed prefix (16 proposed, 7 as meant) and
+to the photographs (1 proposed, wrong). Its 10 wrong proposals are 9 drawings of the mixed prefix
+given another kind and 1 photograph given a kind other than `other`. Every other family was
+classified by the rules or a pattern, every file as meant.
+
+- **The model guessed where nothing tells the kind.** The mixed prefix is generated with the same
+  name form and the same text for its technical notes and its drawings, the kind drawn at random:
+  no reader can do better than chance, and abstaining is the right answer. With no confirmed
+  example (before), the model proposed nothing; with examples where that prefix appears under both
+  kinds (after), it proposed a kind for 16 of those files, 7 of them right, about chance. Every
+  wrong proposal was corrected by "the person" here, as the screen requires; on a real deployment
+  each costs a person's correction, and a person who trusts the proposal keeps a wrong kind. This
+  is one run on one generated set; it does not show how often real files are that ambiguous.
+- The gain from 34.7 % to 85.0 % comes from the patterns (128 files) and the rules; the model adds
+  7 right and 10 wrong. The two sets do not isolate the examples' effect: before, the 20 files the
+  model saw were drawn from all the files the rules left, among them house pieces whose text hints
+  at their kind (sizing assumptions, a list of tags and flows, weeks and tasks), and it proposed
+  none of them a kind; after, the patterns had taken those pieces and the model saw only the mixed
+  prefix and photographs. That a real model proposed nothing on hinted files and guessed on
+  ambiguous ones is the run's most useful and least explained figure.
+- As in R130, the run does not count a model call that failed apart from one that answered no
+  kind, and the provider's spend was not read.
+
 ### Pending
 
-- **The model with confirmed examples** on the same sets: `pnpm eval:classification --files 300
-  --model deployment`, on the maintainer's machine with the deployment's model configured.
+- **The model with confirmed examples on files it can tell apart**: this set gives the model only
+  files nothing distinguishes; a set whose text carries the kind would measure whether the
+  examples help where help is possible.
 - **The maintainer's real data**: the share classified without correction on his own projects,
   read from Settings > Classification (R131, counts only) before and after patterns are validated
   there. Not run; no figure is written here until it is.
