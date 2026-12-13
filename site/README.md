@@ -10,10 +10,20 @@ The site does three things:
 | Path | What |
 | --- | --- |
 | `/`, `/en/` | The landing page, French and English (`src/content.ts`, `src/page.ts`, `public/styles.css`): white, CSS-only motion that stops under `prefers-reduced-motion`. No script, no cookie, no analytics, nothing loaded from another site. |
+| `/docs/`, `/en/docs/` | The documentation: what the tool does and how to use and administer it (`src/docs-content.ts`, `src/docs.ts`), added at the maintainer's request on 2026-12-13. |
+| `/docs/api/`, `/en/docs/api/` | The API page (`src/api-content.ts`, `src/api-page.ts`): what the API is, how to turn it on, its limits, then a reference **generated from `api-client/openapi.json`** at build time, every operation with its parameters, body and answer fields. French summaries of the operations and errors are written by hand, keyed by operationId and status; a test fails when the document gains an operation or an error without its French line. |
+| `/docs/openapi.json` | The OpenAPI document of the commit the site was deployed from, for a reader or a model to download. |
 | `/media/*` | From the R2 bucket `axiomrivet-site-media` (binaries stay out of git): the presentation video and its poster, two screenshots of the application on its demonstration project (`app-today-fr.webp`, `app-comments-fr.webp`, taken from `pnpm demo:load` with the simulated model) and the Geist font (`geist.woff2`, SIL Open Font License, from `@fontsource-variable/geist`). Byte ranges are served. |
 | `GET /api/v1/releases/latest` | The update channel: the latest published release of the public repository, read from GitHub and cached 15 minutes. |
 | `POST /api/v1/reports` | Bug reports a server sends after its administrator reviewed them; stored in the D1 database `axiomrivet-reports`. |
 | `POST /api/v1/classification-reports` | Anonymised classification reports (R136) a server sends after its administrator read them; same database, table `learning_report`. |
+
+Paths written without their final slash (`/docs`, `/api`, `/en/docs/api`) are redirected.
+
+The documentation and API pages describe the code of the commit the site is deployed from.
+Deploy the site again after a change to the API (`pnpm api:client` rewrites `api-client/`), so
+that the reference follows; the version note at the top of each page says which release carries
+what, and is updated with each release.
 
 ## The update channel is a hint, never a trust anchor
 

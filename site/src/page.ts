@@ -2,29 +2,16 @@
 // script, no cookie, nothing loaded from another site (the font and the pictures come from the
 // site's own R2 bucket, under /media/).
 import { CONTENT, type Content, type Locale } from "./content.ts";
+import { escapeHtml, LOGO, PATHS, POSTER, REPOSITORY, SECURITY } from "./layout.ts";
 
-export const REPOSITORY = "https://github.com/Trium-Tech-LAB/AxiomRivet";
+export { escapeHtml, POSTER, REPOSITORY };
 export const INSTALL_GUIDE = `${REPOSITORY}/blob/main/docs/DEPLOY.md#install`;
-const SECURITY = `${REPOSITORY}/blob/main/SECURITY.md`;
 const ISSUES = `${REPOSITORY}/issues/new`;
 export const VIDEO = "/media/presentation-fr.mp4";
-export const POSTER = "/media/presentation-fr.jpg";
 export const SCREEN_TODAY = "/media/app-today-fr.webp";
 export const SCREEN_COMMENTS = "/media/app-comments-fr.webp";
 
-/** Escapes text for an HTML text node or a double-quoted attribute. */
-export function escapeHtml(text: string): string {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
-
 const e = escapeHtml;
-
-const LOGO = `<svg class="logo" viewBox="0 0 100 90" aria-hidden="true"><path d="M50 8 L91 80 H70 L50 44 L30 80 H9 Z" fill="#0a0a0a"/><path d="M50 44 L72 57 L72 68 L28 68 L28 57 Z" fill="#38bdf8"/><circle cx="50" cy="59" r="6" fill="#0a0a0a"/></svg>`;
 
 /** Small line icons, drawn for this site. */
 const ICON = {
@@ -126,6 +113,8 @@ export function renderPage(locale: Locale, origin: string): string {
       <a href="#bugs">${e(nav.bugs)}</a>
     </nav>
     <div class="top-actions">
+      <a class="page-link" href="${PATHS[locale].docs}">${e(nav.docs)}</a>
+      <a class="page-link" href="${PATHS[locale].api}">${e(nav.api)}</a>
       <a href="${other.path}" hreflang="${other.lang}" lang="${other.lang}" aria-label="${e(nav.languageLabel)}" class="lang">${e(nav.language)}</a>
       <a class="button dark small" href="${REPOSITORY}">${e(nav.source)}</a>
     </div>
@@ -220,7 +209,7 @@ ${split(
 </main>
 <footer class="bottom">
   ${brand}
-  <p><a href="${REPOSITORY}">${e(c.footer.source)}</a> · <a href="${REPOSITORY}/blob/main/LICENSE">${e(c.footer.licence)}</a> · <a href="${SECURITY}">${e(c.footer.security)}</a></p>
+  <p><a href="${PATHS[locale].docs}">${e(nav.docs)}</a> · <a href="${PATHS[locale].api}">${e(nav.api)}</a> · <a href="${REPOSITORY}">${e(c.footer.source)}</a> · <a href="${REPOSITORY}/blob/main/LICENSE">${e(c.footer.licence)}</a> · <a href="${SECURITY}">${e(c.footer.security)}</a></p>
   <p class="small">${e(c.footer.privacy)}</p>
 </footer>
 </body>

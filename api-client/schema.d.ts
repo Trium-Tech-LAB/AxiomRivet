@@ -252,7 +252,7 @@ export interface paths {
         };
         /**
          * Searches the project's pieces as the search screen does; at most 50 passages.
-         * @description Full text by default; the trade glossary, the questions written at indexing and the reformulation apply only where the deployment's administrator turned them on (`search.variants` lists the reformulations used). Each item is a passage (`fragment_id`) with its document, article and page: cite it by `fragment_id` and an exact substring of `text`. A change order not yet in force is marked `in_force: false`. Reads only: stores nothing, decides nothing.
+         * @description Full text, with the trade glossary and the reformulation unless the deployment's administrator turned them off (both on by default), and the questions written at indexing only where the administrator turned them on (`search.variants` lists the reformulations used). Each item is a passage (`fragment_id`) with its document, article and page: cite it by `fragment_id` and an exact substring of `text`. A change order not yet in force is marked `in_force: false`. Reads only: stores nothing, decides nothing.
          *
          *     Scope: `read`.
          */
