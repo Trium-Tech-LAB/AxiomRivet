@@ -1131,7 +1131,9 @@ F1 b 1, c 0 (S11); F2 b 1, c 1 (T15): net under 2, the layer is not inconclusive
 
 Each of the three **falls on rule 4**: F2 below the 39/41 floor while `none` is at it. No config
 reaches a net loss of 2 (rule 3). `none` sits exactly on the floor, so one question decides; the
-A/A' line shows one flip each way between two identical blocks. The rule is kept as frozen.
+A/A' line shows one flip each way between two identical blocks. The rule is kept as frozen. The
+maintainer chose to revise it for a next measurement only (2026-12-12): section 10 of
+`evals/RETRIEVAL.md`.
 
 Gap set, live: no-answer items answered "not found", changed 37 of 40, A/A' b 2, c 2 (G107,
 G117); glossary b 1, c 0 (G117); reformulation b 0, c 2; glossary + reformulation b 2, c 1 (G107,
