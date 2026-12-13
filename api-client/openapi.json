@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "AxiomRivet API",
-    "version": "1.10.1",
+    "version": "1.12.0",
     "description": "A person's own client to their AxiomRivet deployment (R119 to R124): it reads what that person reads on the screens and asks for model proposals; it never validates, decides or sends. See docs/API-GUIDE.md."
   },
   "servers": [
