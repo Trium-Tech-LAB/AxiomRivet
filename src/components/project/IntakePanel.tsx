@@ -383,10 +383,13 @@ function Confirmation({
   const missing = rows.filter((r) => !stored.has(r.id));
   let drafts = missing.length > 0 ? new Map([...stored, ...draftsFor(missing)]) : stored;
   // R134: a file nothing classified takes the kind proposed again as its draft, left unticked: a
-  // person ticks it to confirm it. A kind the person already chose stays.
+  // person ticks it to confirm it. A later proposal replaces a draft taken from an earlier one
+  // that nobody ticked or edited; a kind the person chose or ticked stays.
   const proposedAgain = rows.filter((r) => {
     const d = drafts.get(r.id);
-    return r.again?.kind && d && d.kind === "" && d.from !== r.again.id;
+    return (
+      r.again?.kind && d && d.from !== r.again.id && (d.kind === "" || (d.from !== null && !d.keep))
+    );
   });
   if (proposedAgain.length > 0) {
     drafts = new Map(drafts);
@@ -408,8 +411,15 @@ function Confirmation({
   const [page, setPage] = useState(0);
   const states = plan(rows, drafts);
   const draftOf = (row: Row) => drafts.get(row.id) as Draft;
+  // A kind or label a person edits is theirs: it no longer comes from a proposal made again.
   const update = (row: Row, change: Partial<Draft>) =>
-    setDrafts(new Map(drafts).set(row.id, { ...draftOf(row), ...change }));
+    setDrafts(
+      new Map(drafts).set(row.id, {
+        ...draftOf(row),
+        ...change,
+        ...("kind" in change || "kindLabel" in change ? { from: null } : {}),
+      }),
+    );
 
   // Two indices of one piece are shown together: the earlier ones right after the latest.
   const ordered = rows.flatMap((row) =>
