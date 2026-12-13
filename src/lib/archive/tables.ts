@@ -681,6 +681,24 @@ export const ARCHIVED: Record<string, readonly string[]> = {
     "prompt_version",
     "created_by",
     "created_at",
+    // R133: the naming pattern a proposal came from (the patterns are the deployment's).
+    "pattern_id",
+  ],
+  // R134: the proposals made again for a staged file or a piece confirmed as `other`.
+  classification_reproposal: [
+    "id",
+    "seq",
+    "project_id",
+    "intake_file_id",
+    "document_id",
+    "kind",
+    "kind_label",
+    "origin",
+    "pattern_id",
+    "model",
+    "prompt_version",
+    "created_by",
+    "created_at",
   ],
   interface_citation: [
     "id",
@@ -1803,6 +1821,7 @@ export const LEFT_OUT: Record<string, LeftOutReason> = {
   account_action: "deployment",
   account_domain_change: "deployment",
   // R119: the API's switch and a person's tokens belong to the deployment, not to a project.
+  api_member_setting: "deployment",
   api_setting: "deployment",
   api_token: "deployment",
   api_token_revocation: "deployment",
@@ -1882,6 +1901,25 @@ export const LEFT_OUT: Record<string, LeftOutReason> = {
   tender_sampled_audit_verdict: "tender",
   totp_code_use: "deployment",
   upgrade_outcome: "deployment",
+  // R125-R129: how files travelled before they were staged (the staged rows are archived as
+  // `intake_file`), and the deployment's limits and switch of uploads.
+  // R133: the deployment's naming patterns and the decisions on them.
+  classification_pattern: "deployment",
+  classification_pattern_refusal: "deployment",
+  classification_pattern_withdrawal: "deployment",
+  // R136: the reports this server sent to the project, of the whole deployment.
+  classification_report_send_outcome: "deployment",
+  classification_report_sent: "deployment",
+  upload_batch: "stagedPreview",
+  upload_batch_end: "stagedPreview",
+  upload_batch_purge: "stagedPreview",
+  upload_file: "stagedPreview",
+  upload_file_end: "stagedPreview",
+  upload_file_staged: "stagedPreview",
+  upload_limit: "deployment",
+  upload_part: "stagedPreview",
+  upload_person_limit: "deployment",
+  upload_setting: "deployment",
   upgrade_request: "deployment",
   validation_decision: "deployment",
   validation_subject: "deployment",

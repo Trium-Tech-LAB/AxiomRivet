@@ -193,6 +193,18 @@ describe("the limits", () => {
     expect(rows(second)).toEqual(["daily:429:0", "-:200:0"]);
   });
 
+  it("never binds a deployment administrator to the day's analyses or model calls", async () => {
+    await setLimits(120, 0);
+    const analyses = await createToken(admin.db, { scopes: ["read", "analyse"] });
+    for (let i = 0; i < 3; i++) expect((await tryIt(analyses)).status).toBe(200);
+    expect(await (await peek(analyses)).json()).toEqual({ called: 1 });
+    // A member is still bound: 0 allows none.
+    const person = await newUser();
+    const theirs = await createToken(person.db, { scopes: ["read", "analyse"] });
+    expect((await tryIt(theirs)).status).toBe(429);
+    expect(await (await peek(theirs)).json()).toEqual({ refused: "DailyModelCapReached" });
+  });
+
   it("counts a read's model calls, and the search's reformulation among them", async () => {
     await setLimits(120, 100);
     const token = await createToken(t.owner.db);

@@ -107,7 +107,16 @@ export const getApiSettings = createServerFn({ method: "GET" }).handler(async ()
     supabase.rpc("api_limits"),
     supabase.rpc("api_calls", { p_all: false, p_limit: CALLS_SHOWN }),
   ]);
-  for (const r of [enabled, own, projects, limits]) if (r.error) throw new Error(r.error.message);
+  // R127: uploads through the API, a switch of their own; R129: their limits.
+  const [uploads, batchLimits, personLimits, members] = await Promise.all([
+    supabase.rpc("upload_api_enabled"),
+    supabase.rpc("upload_limits"),
+    supabase.rpc("upload_person_limits"),
+    // Whether the members, and not only the administrators, may hold tokens.
+    supabase.rpc("api_members_allowed"),
+  ]);
+  for (const r of [enabled, own, projects, limits, uploads, batchLimits, personLimits, members])
+    if (r.error) throw new Error(r.error.message);
   // The log grows without end: should its list fail, the tokens and the switch still show.
   let callsFailed = calls.error !== null;
   let all: ApiTokenRow[] | null = null;
@@ -124,9 +133,17 @@ export const getApiSettings = createServerFn({ method: "GET" }).handler(async ()
   }
   // OUT parameters, not a set: PostgREST answers one object.
   const limit = limits.data as { calls_per_minute: number; analyses_per_day: number } | null;
+  const batch = batchLimits.data as { max_files: number; max_bytes: number } | null;
+  const person = personLimits.data as {
+    files_per_day: number;
+    bytes_per_day: number;
+    parts_in_flight: number;
+  } | null;
   return {
     admin,
     enabled: enabled.data === true,
+    uploads: uploads.data === true,
+    membersAllowed: members.data === true,
     // Whether this server has its signer: without one, a call answers 503 even when turned on.
     signer: signerFromEnv() !== null,
     // Whether the account can confirm with a code before creating a token.
@@ -138,6 +155,13 @@ export const getApiSettings = createServerFn({ method: "GET" }).handler(async ()
       callsPerMinute: limit?.calls_per_minute ?? 0,
       analysesPerDay: limit?.analyses_per_day ?? 0,
     },
+    uploadLimits: {
+      filesPerBatch: batch?.max_files ?? 0,
+      bytesPerBatch: Number(batch?.max_bytes ?? 0),
+      filesPerDay: person?.files_per_day ?? 0,
+      bytesPerDay: Number(person?.bytes_per_day ?? 0),
+      partsInFlight: person?.parts_in_flight ?? 0,
+    },
     calls: (calls.data ?? []).map(toCall),
     allCalls,
     callsFailed,
@@ -146,7 +170,14 @@ export const getApiSettings = createServerFn({ method: "GET" }).handler(async ()
 
 const ERRORS: Record<
   string,
-  "off" | "signInAgain" | "project" | "tooMany" | "alreadyRevoked" | "limits"
+  | "off"
+  | "signInAgain"
+  | "project"
+  | "tooMany"
+  | "alreadyRevoked"
+  | "limits"
+  | "uploadsOff"
+  | "adminsOnly"
 > = {
   // A limit out of its range (the table's checks).
   "23514": "limits",
@@ -155,6 +186,8 @@ const ERRORS: Record<
   AR247: "project",
   AR248: "tooMany",
   AR249: "alreadyRevoked",
+  AR254: "uploadsOff",
+  AR258: "adminsOnly",
 };
 type ApiError =
   | "off"
@@ -163,6 +196,8 @@ type ApiError =
   | "tooMany"
   | "alreadyRevoked"
   | "limits"
+  | "uploadsOff"
+  | "adminsOnly"
   | "forbidden"
   | "invalidCode";
 
@@ -180,6 +215,8 @@ export const createApiToken = createServerFn({ method: "POST" })
     z.object({
       name: z.string().trim().min(1).max(80),
       analyse: z.boolean(),
+      // R127: an upload token names its projects and lives 30 days at most (the database checks).
+      upload: z.boolean().default(false),
       projectIds: z.array(z.uuid()).min(1).max(50).nullable(),
       days: z.number().int().min(1).max(90),
       code: z
@@ -198,7 +235,11 @@ export const createApiToken = createServerFn({ method: "POST" })
     }
     const { data: made, error } = await supabase.rpc("create_api_token", {
       p_name: data.name,
-      p_scopes: data.analyse ? ["read", "analyse"] : ["read"],
+      p_scopes: [
+        "read",
+        ...(data.analyse ? (["analyse"] as const) : []),
+        ...(data.upload ? (["upload"] as const) : []),
+      ],
       p_project_ids: data.projectIds as string[],
       p_days: data.days,
     });
@@ -213,6 +254,30 @@ export const revokeApiToken = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
     const { error } = await supabase.rpc("revoke_api_token", { p_token_id: data.tokenId });
+    return error ? failure(error.code) : { ok: true as const };
+  });
+
+/** R127: a deployment administrator turns uploads through the API on or off, under a name. */
+export const setUploadApiEnabled = createServerFn({ method: "POST" })
+  .validator(z.object({ enabled: z.boolean(), operatorName: z.string().trim().min(1).max(200) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("set_upload_api_enabled", {
+      p_enabled: data.enabled,
+      p_operator_name: data.operatorName,
+    });
+    return error ? failure(error.code) : { ok: true as const };
+  });
+
+/** A deployment administrator opens the API to the members or keeps it to administrators. */
+export const setApiMembersAllowed = createServerFn({ method: "POST" })
+  .validator(z.object({ allowed: z.boolean(), operatorName: z.string().trim().min(1).max(200) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("set_api_members_allowed", {
+      p_allowed: data.allowed,
+      p_operator_name: data.operatorName,
+    });
     return error ? failure(error.code) : { ok: true as const };
   });
 
@@ -244,4 +309,47 @@ export const setApiLimits = createServerFn({ method: "POST" })
       p_operator_name: data.operatorName,
     });
     return error ? failure(error.code) : { ok: true as const };
+  });
+
+const GIB = 1024 ** 3;
+
+/**
+ * R129: a deployment administrator sets the upload limits, under a name: a batch's files and
+ * bytes (R126), and a person's files and bytes a day and a token's parts at once. Two rows, each
+ * in the audit trail; should the second be refused, the first stays in force and the screen says so.
+ */
+export const setUploadLimits = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      filesPerBatch: z.number().int().min(1).max(100_000),
+      bytesPerBatch: z
+        .number()
+        .int()
+        .min(1)
+        .max(1024 * GIB),
+      filesPerDay: z.number().int().min(0).max(1_000_000),
+      bytesPerDay: z
+        .number()
+        .int()
+        .min(0)
+        .max(10 * 1024 * GIB),
+      partsInFlight: z.number().int().min(1).max(64),
+      operatorName: z.string().trim().min(1).max(200),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const batch = await supabase.rpc("set_upload_limits", {
+      p_max_files: data.filesPerBatch,
+      p_max_bytes: data.bytesPerBatch,
+      p_operator_name: data.operatorName,
+    });
+    if (batch.error) return failure(batch.error.code);
+    const person = await supabase.rpc("set_upload_person_limits", {
+      p_files_per_day: data.filesPerDay,
+      p_bytes_per_day: data.bytesPerDay,
+      p_parts_in_flight: data.partsInFlight,
+      p_operator_name: data.operatorName,
+    });
+    return person.error ? failure(person.error.code) : { ok: true as const };
   });

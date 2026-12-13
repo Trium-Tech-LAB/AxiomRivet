@@ -4,7 +4,7 @@ import { CallCapError, type ModelClient, NoProviderError } from "../llm";
 import { resolveModel } from "../model-settings/settings.server";
 import type { ModelTask } from "../model-settings/tasks";
 import { ANALYSIS_ENDPOINTS } from "./analyse.server";
-import { type Endpoint, endpoint, MAX_BODY } from "./endpoint";
+import { ApiFailure, type Endpoint, endpoint, MAX_BODY } from "./endpoint";
 import { type Allowlist, failureKind } from "./guard";
 import {
   type CallLog,
@@ -15,11 +15,13 @@ import {
   databaseLog,
 } from "./log.server";
 import { openApiDocument } from "./openapi";
+import { INTEGER_PARAMS } from "./params";
 import { badRequest, paging, parse } from "./query";
 import { READ_ENDPOINTS } from "./read.server";
 import * as R from "./responses";
 import { type Db, type Signer, sessionDb } from "./session.server";
 import type { ApiSession } from "./signer";
+import { UPLOAD_ENDPOINTS } from "./upload.server";
 
 /**
  * R119: the API under `/api/v1`. Off unless a deployment administrator turned it on: then every
@@ -33,6 +35,11 @@ import type { ApiSession } from "./signer";
 export type ApiDeps = {
   /** Whether the deployment's switch is on (read with the anonymous key). */
   enabled: () => Promise<boolean>;
+  /**
+   * R127: whether uploads through the API are on, a switch of their own. Off when not given: the
+   * upload endpoints then answer as absent.
+   */
+  uploadsEnabled?: () => Promise<boolean>;
   /** null when no signer is configured: the API answers 503. */
   signer: Signer | null;
   /** The client of one call (tests inject their own). */
@@ -50,7 +57,7 @@ const NOTHING = z.object({});
 /** The query and the body of a call through its endpoint's schemas; a refusal answers 400. */
 function inputs(endpoint: Endpoint, query: URLSearchParams, body: unknown) {
   const q = parse((endpoint.query ?? NOTHING).strict(), query);
-  if (endpoint.method === "GET") return { q, b: null };
+  if (endpoint.method !== "POST") return { q, b: null };
   const parsed = (endpoint.body ?? NOTHING).strict().safeParse(body);
   if (!parsed.success) throw badRequest();
   return { q, b: parsed.data };
@@ -140,9 +147,12 @@ export const ENDPOINTS: Endpoint[] = [
   }),
   ...READ_ENDPOINTS,
   ...ANALYSIS_ENDPOINTS,
+  ...UPLOAD_ENDPOINTS,
 ];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+const INTEGER = /^(0|[1-9][0-9]{0,5})$/;
 
 /** The project a path stands under (`/projects/{id}/...`), or null. */
 export function pathProject(path: string): string | null {
@@ -158,8 +168,9 @@ function match(path: string, pattern: string): Record<string, string> | null {
   for (const [i, part] of want.entries()) {
     const value = got[i] ?? "";
     if (part.startsWith("{")) {
-      if (!UUID.test(value)) return null;
-      params[part.slice(1, -1)] = value;
+      const name = part.slice(1, -1);
+      if (!(INTEGER_PARAMS.has(name) ? INTEGER : UUID).test(value)) return null;
+      params[name] = value;
     } else if (part !== value) return null;
   }
   return params;
@@ -175,11 +186,11 @@ export function findEndpoint(method: string, path: string, endpoints: Endpoint[]
 }
 
 /**
- * A body read as it arrives, at most MAX_BODY bytes: a chunked body without a length is cut off
- * at the limit, never buffered whole. null beyond the limit.
+ * A body read as it arrives, at most `max` bytes: a chunked body without a length is cut off at
+ * the limit, never buffered whole. null beyond the limit.
  */
-async function readBody(request: Request): Promise<string | null> {
-  if (!request.body) return "";
+async function readBody(request: Request, max: number): Promise<Uint8Array | null> {
+  if (!request.body) return new Uint8Array();
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -187,7 +198,7 @@ async function readBody(request: Request): Promise<string | null> {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > MAX_BODY) {
+    if (size > max) {
       await reader.cancel();
       return null;
     }
@@ -199,7 +210,7 @@ async function readBody(request: Request): Promise<string | null> {
     bytes.set(chunk, at);
     at += chunk.byteLength;
   }
-  return new TextDecoder().decode(bytes);
+  return bytes;
 }
 
 /** What a call targets: an endpoint, or the API's own description (R122). */
@@ -222,6 +233,14 @@ export async function handleApi(
   }
   if (!on) return error(404, "not_found");
   if (!deps.signer) return error(503, "unavailable");
+  // R127: the upload endpoints exist only while uploads through the API are on.
+  let uploadsOn: boolean;
+  try {
+    uploadsOn = endpoints.some((e) => e.uploads) && (await (deps.uploadsEnabled?.() ?? false));
+  } catch {
+    return error(503, "unavailable");
+  }
+  endpoints = uploadsOn ? endpoints : endpoints.filter((e) => !e.uploads);
   let target: Target;
   if (path === "/openapi.json") {
     if (request.method !== "GET")
@@ -296,12 +315,13 @@ export async function handleApi(
   const model = async (task: ModelTask) => {
     // Past the person's daily cap a read makes no model call (a search runs without variants);
     // an analysis past it was refused above.
-    if (!start.modelAllowed && what.scope === "read") throw new DailyModelCapReached();
+    // An upload's classification is counted as a read's model call (R127).
+    if (!start.modelAllowed && what.scope !== "analyse") throw new DailyModelCapReached();
     const id = start.id;
     return counted(await resolve(task), async () => {
       // A read's model call is recorded within the person's day before it is made; an analysis
       // was counted at its start.
-      if (what.scope === "read" && !(await log.spend(id))) throw new DailyModelCapReached();
+      if (what.scope !== "analyse" && !(await log.spend(id))) throw new DailyModelCapReached();
       modelCalls++;
     });
   };
@@ -356,17 +376,24 @@ async function serve(
   const project = pathProject(path);
   if (project !== null && !reachesProject(session, project)) return error(403, "forbidden");
   let body: unknown = null;
-  if (request.method === "POST") {
-    if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY)
-      return error(413, "too_large");
-    if (!/^application\/json(;|$)/i.test(request.headers.get("content-type") ?? ""))
-      return error(415, "unsupported_media_type");
-    const text = await readBody(request);
-    if (text === null) return error(413, "too_large");
-    try {
-      body = text === "" ? {} : JSON.parse(text);
-    } catch {
-      return error(400, "bad_request");
+  let bytes: Uint8Array | null = null;
+  if (request.method === "POST" || request.method === "PUT") {
+    const max = endpoint.maxBody ?? MAX_BODY;
+    if (Number(request.headers.get("content-length") ?? 0) > max) return error(413, "too_large");
+    // A POST takes JSON; a PUT (R127, a part of a file) raw bytes.
+    const type = request.method === "POST" ? "application/json" : "application/octet-stream";
+    const given = (request.headers.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase();
+    if (given !== type) return error(415, "unsupported_media_type");
+    const read = await readBody(request, max);
+    if (read === null) return error(413, "too_large");
+    if (request.method === "PUT") bytes = read;
+    else {
+      const text = new TextDecoder().decode(read);
+      try {
+        body = text === "" ? {} : JSON.parse(text);
+      } catch {
+        return error(400, "bad_request");
+      }
     }
   }
   const db = (deps.db ?? sessionDb)(session, token, sign, endpoint.allow);
@@ -386,9 +413,28 @@ async function serve(
     const { q, b } = inputs(endpoint, url.searchParams, body);
     return json(
       200,
-      await endpoint.handle({ session, db, params, query: url.searchParams, body, q, b, model }),
+      await endpoint.handle({
+        session,
+        db,
+        params,
+        query: url.searchParams,
+        body,
+        bytes,
+        q,
+        b,
+        model,
+      }),
     );
   } catch (failure) {
+    // R127: an answer the endpoint chose (a batch closed, a part not expected).
+    if (failure instanceof ApiFailure)
+      return failure.retryAfter === null
+        ? error(failure.status, failure.code)
+        : json(
+            failure.status,
+            { error: failure.code },
+            { "retry-after": String(failure.retryAfter) },
+          );
     // A database refusal (a token revoked within its minute, a policy) reads as forbidden; nothing
     // of the request, the token or the data is echoed.
     // R121: the deployment's model cap (shared by the screens and the API) or no model configured.

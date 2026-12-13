@@ -586,6 +586,7 @@ export const en = {
     mailSettings: "Mail server",
     accounts: "Accounts",
     referenceSettings: "Standards settings",
+    classificationSettings: "Classification",
     searchSettings: "Search settings",
     apiSettings: "API tokens",
     status: "Status",
@@ -849,6 +850,9 @@ export const en = {
       officeFileTooLarge:
         "This Excel or Word file is too large for this server once unzipped. Remove the sheets or rows you do not need, or split it into several files. The server's administrator can raise this limit by giving the application more memory.",
       archiveTooDeep: "This archive was refused: its folders are nested too deep.",
+      archivePathTooLong:
+        "This archive was refused: its path is too long to name the files inside. Move it to a shorter folder or rename it, then drop it again.",
+      notReceived: "Not received: drop the file again.",
       dropTooLarge: "Refused: at most 300 files and 250 MB in one drop.",
       missingFile: "Choose a file to import.",
       forbidden:
@@ -2497,6 +2501,7 @@ export const en = {
       kindHint:
         "The kind decides which readings run on the piece and whether a design office reads it. What was already read stays.",
       kindLabel: "Name of the kind",
+      againUse: "Use this kind",
       kindSubmit: "Correct the kind",
       kindExposure: "{parties} will read this piece once it has this kind.",
       kindExposureConfirm: "Correct and give access",
@@ -2732,6 +2737,16 @@ export const en = {
     },
   },
   intake: {
+    patternOrigin: "Proposed by the naming pattern {token} (word {position} of the name)",
+    again: {
+      staged: "Propose the unclassified files again",
+      other: "Propose the pieces classified as other again",
+      busy: "Proposing again\u2026",
+      done: "Proposed again: {proposed} \u00b7 given a kind: {classified} \u00b7 not read: {unread} \u00b7 not yet proposed again: {left}. Nothing changes until a person confirms.",
+      forbidden: "Only a person who may import the contract pieces proposes them again.",
+      origin: "Proposed again by: {origin}",
+      nothing: "Proposed again: no kind found",
+    },
     files: "Files or .zip",
     folder: "Folder",
     reading: "Reading\u2026",
@@ -2771,6 +2786,34 @@ export const en = {
     interrupted: "Not finished: confirm this file again.",
     interruptedFile:
       "{file} was not finished. If the contract screen lists it, link its work packages there; otherwise drop it again.",
+    upload: {
+      reading: "Reading {done} of {files} files\u2026",
+      sending: "Sending {sent} of {total} MB\u2026",
+      classifying: "Classifying {staged} of {files} files\u2026",
+      unfinished:
+        "An import is not finished: {received} of {files} files received, {staged} classified. It stays open 72 hours.",
+      resumeHint: "Drop the same files again: only what the server does not hold is sent.",
+      fromProgram:
+        "Files sent by a program are still arriving: {staged} of {files} classified so far. Those below may be confirmed now; the others appear here as they arrive (the batch stays open 72 hours).",
+      throughApi:
+        "Sent through the API with the token \u201c{token}\u201d: the paths and any hints are as the program declared them.",
+      resume: "Continue classifying",
+      stopped:
+        "Sending stopped. Drop the same files again to resume: what the server already holds is not sent again.",
+      closed: "This import is closed (more than 72 hours old): drop the files again.",
+      gaps: { one: "{count} file not staged:", other: "{count} files not staged:" },
+      gap: {
+        notReceived: "not received",
+        hashMismatch: "the bytes received are not the file declared",
+        partsMissing: "parts missing",
+        tooLarge: "over 50 MB, not sent",
+        nothingInside: "an archive with nothing to import inside",
+      },
+      pages: "Pages of the files dropped",
+      page: "Page {page} of {pages}",
+      previousPage: "Previous page",
+      nextPage: "Next page",
+    },
   },
   pieceKinds: {
     cctp: "CCTP",
@@ -3125,13 +3168,30 @@ export const en = {
       noSigner:
         'This server has no signer configured: every call to the API will answer "unavailable" until one is (see docs/DEPLOY.md).',
     },
+    uploadSwitch: {
+      title: "Uploads through the API",
+      intro:
+        "Off by default, apart from the API itself. When on, a token with the right to upload can send files into a project's intake, where a person confirms them on the import screen; the API never confirms anything. Each change is recorded with your name in the audit trail.",
+      enabled: "Uploads through the API on",
+    },
+    membersSwitch: {
+      title: "Who may hold a token",
+      intro:
+        "By default only the server's administrators create API tokens, and the daily limit below does not bind them. Opening the API to the members lets every member create tokens, bound by the daily limit; closing it again ends their tokens for good. Each change is recorded with your name in the audit trail.",
+      enabled: "Members may also create tokens",
+    },
     off: "The API is off on this server: tokens cannot be created. The tokens you already have are listed below.",
+    adminsOnly:
+      "On this server, only its administrators create API tokens. The tokens you already have are listed below.",
     create: {
       title: "New token",
       name: "Name",
       analyse: "Also analyse",
       analyseHelp:
         "Lets the program ask the assistant, assess a remark and run a check, with the same code as the screens. It never validates anything.",
+      upload: "Also upload files",
+      uploadHelp:
+        "Lets the program send files into the import screen of the projects you pick, where you confirm them. Such a token names its projects and lasts 30 days at most.",
       projects: "Projects",
       allProjects: "Every project I read",
       onlyThese: "Only these projects",
@@ -3167,7 +3227,7 @@ export const en = {
       actions: "Actions",
     },
     prefixShown: "axr_{prefix}…",
-    scopes: { read: "Read", analyse: "Analyse" },
+    scopes: { read: "Read", analyse: "Analyse", upload: "Upload" },
     everyProject: "Every project",
     projectCount: { one: "{count} project", other: "{count} projects" },
     statuses: {
@@ -3177,6 +3237,19 @@ export const en = {
       revokedByAdmin: "Revoked by an administrator",
       ended: "Ended: the API was turned off, or the account was acted on, after it was created",
     },
+    uploadLimits: {
+      title: "Upload limits",
+      intro:
+        "For uploads through the API. Past a limit the API answers 413 for a batch too large, or 429 with the seconds to wait. Each change is recorded with your name in the audit trail.",
+      filesPerBatch: "Files per batch",
+      gibPerBatch: "Volume per batch (GiB)",
+      filesPerDay: "Files per day, per person",
+      gibPerDay: "Volume per day, per person (GiB)",
+      partsInFlight: "Parts sent at once, per token",
+      help: "A person's day counts the files and volume declared by every batch their tokens open, from midnight UTC, whatever the project. 0 allows none. The import screen keeps its own limits.",
+      save: "Save the upload limits",
+      saved: "Upload limits saved.",
+    },
     limits: {
       title: "Limits",
       intro:
@@ -3184,7 +3257,7 @@ export const en = {
       perMinute: "Calls per minute, per token",
       perDay: "Analyses per day, per person",
       perDayHelp:
-        "Questions to the assistant, assessments and checks, plus the searches that called the model, over every token of the person, counted from midnight UTC. 0 allows none.",
+        "Questions to the assistant, assessments and checks, plus the searches that called the model, over every token of the person, counted from midnight UTC. 0 allows none. It does not bind the server's administrators.",
       save: "Save the limits",
       saved: "Limits saved.",
     },
@@ -3227,6 +3300,93 @@ export const en = {
       forbidden: "This action is not allowed for your account.",
       invalidCode: "The code is not valid. Check your authenticator app and retry.",
       pickProjects: "Pick at least one project, or choose every project.",
+      uploadsOff: "Uploads through the API are off on this server.",
+      adminsOnly: "On this server, only its administrators create API tokens.",
+      uploadDays: "A token that uploads lasts 30 days at most and names its projects.",
+    },
+  },
+  classificationSettings: {
+    title: "Classification",
+    intro:
+      "How the import screen proposes a kind for each file dropped or sent, and what people confirmed. Counts over every project of this server: no file name or path is shown.",
+    forbidden: "Only a deployment administrator reads the classification counts.",
+    origins: {
+      rule: "Built-in rule",
+      pattern: "Naming pattern",
+      model: "Model",
+    },
+    patterns: {
+      title: "Naming patterns",
+      intro:
+        "When people correct the kind proposed for files whose names share a word at the same place, a pattern is proposed here. A pattern you validate applies to the next files staged, after the built-in rules and before the model, and the import screen names it as the origin of its proposal; a person still confirms every file. A pattern classifies pieces only: it is never a check. Each decision is recorded with your name in the audit trail.",
+      operatorName: "Your name, for the audit trail",
+      nameFirst: "Write your name first.",
+      saved: "Saved.",
+      errors: {
+        exists: "A pattern is already in force for this word at this place: withdraw it first.",
+        forbidden: "Only a deployment administrator decides on patterns.",
+      },
+      proposedTitle: "Proposed",
+      noneProposed:
+        "No pattern is proposed: three corrections of the same word at the same place to the same kind are needed.",
+      proposal:
+        "Word {token} in position {position} of the name: {kind}. Corrected {corrections} times to this kind; of the files with this word there that people confirmed, {agreeing} are this kind and {disagreeing} another.",
+      kind: "Kind",
+      validate: "Validate",
+      refuse: "Refuse",
+      inForceTitle: "In force",
+      noneInForce: "No pattern is in force.",
+      inForce: "Word {token} in position {position}: {kind}. Validated by {name} on {date}.",
+      withdraw: "Withdraw",
+    },
+    report: {
+      title: "Report to the project",
+      intro:
+        "An anonymised report of what this server learned to classify, sent to the project's site only when you choose: the counts above by kind, origin, prompt version and model, the patterns in force and the labels of \u201cother\u201d, each reduced to a public trade vocabulary (any other word becomes <word>, any number <n>). Never a file name, a path, a passage, a person or a project. The site keeps it twelve months at most. What you send is recorded here before it leaves.",
+      off: "Off: the operator has not set the report's address (AXR_CLASSIFICATION_REPORT_URL, docs/DEPLOY.md).",
+      prepare: "Prepare the report",
+      send: "Send this report to the project",
+      received: "Received by the project (receipt {receipt}).",
+      sentLine: "{date}: {state}",
+      states: {
+        received: "received",
+        refused: "refused by the site",
+        unknown: "no answer, the site may hold it",
+        pending: "being sent",
+      },
+      errors: {
+        off: "The report's address is not set.",
+        forbidden: "Only a deployment administrator sends the report.",
+        invalid: "The report holds something the site refuses: prepare it again.",
+        in_flight: "A report is being sent: wait a few minutes.",
+        refused: "The site refused the report.",
+        unknown: "The site did not answer: it may hold the report.",
+      },
+    },
+    otherLabels: {
+      title: "Labels of the kind \u201cother\u201d",
+      intro:
+        "The names people gave to pieces they confirmed as \u201cother\u201d, grouped when they differ only by accents, case or punctuation. A label that comes back often is evidence for a new kind of piece: adding one is the maintainer's decision, in the code.",
+      none: "No piece has been confirmed as \u201cother\u201d with a label.",
+      label: "Label",
+      pieces: "Pieces",
+      projects: "Projects",
+    },
+    agreement: {
+      title: "Proposals and confirmations",
+      intro:
+        "One proposal per file of a project: the latest before it was confirmed. Confirmed: the kind proposed is the kind confirmed. Corrected: a person chose another kind. Not confirmed: still on the import screen, or left there.",
+      totals:
+        "{confirmed} confirmed as proposed, {corrected} corrected, {unclassified} unclassified then confirmed, {unconfirmed} not confirmed.",
+      none: "No file has been staged on this server yet.",
+      unclassified: "Unclassified",
+      noOrigin: "None",
+      proposed: "Kind proposed",
+      origin: "Origin",
+      confirmed: "Confirmed",
+      corrected: "Corrected",
+      correctedTo: "Corrected to",
+      unconfirmed: "Not confirmed",
     },
   },
   searchSettings: {

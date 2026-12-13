@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { latestAgain } from "../intake/reproposal";
 import { DOCUMENT_LANGUAGES } from "../specification/language";
 import { requireUser } from "../supabase.server";
 import { all } from "../tags/tags.server";
@@ -113,6 +114,12 @@ export const getContract = createServerFn({ method: "GET" })
     for (const r of [roles, workPackages, pieces, current, atDate, external])
       if (r.error) throw new Error(r.error.message);
     const effective = new Map((current.data ?? []).map((r) => [r.document_id, r.effective_on]));
+    // R134: the latest proposal made again for a piece confirmed as `other`.
+    const again = await latestAgain(
+      supabase,
+      "document_id",
+      (pieces.data ?? []).filter((d) => d.piece_kind === "other").map((d) => d.id),
+    );
     const inForce = new Set((atDate.data ?? []).map((r) => r.document_id));
     return {
       canEdit: (roles.data ?? []).some((r) => r === "administrator" || r === "change_manager"),
@@ -125,6 +132,7 @@ export const getContract = createServerFn({ method: "GET" })
         fileName: d.file_name,
         kind: d.piece_kind,
         kindLabel: d.piece_kind_label,
+        again: d.piece_kind === "other" ? (again.get(d.id) ?? null) : null,
         language: d.language,
         // A change order's effective date comes from its acceptance, not from the baseline.
         changeOrder: d.phase === "change_order",

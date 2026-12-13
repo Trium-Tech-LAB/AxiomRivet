@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CONTENT, LOCALES } from "../src/content.ts";
+import { parseLearningReport } from "../src/learning.ts";
 import { mediaKey, parseRange } from "../src/media.ts";
 import { escapeHtml, renderPage } from "../src/page.ts";
 import { toRelease } from "../src/releases.ts";
@@ -197,5 +198,54 @@ describe("release fetch", () => {
         headers: { location: "https://evil.example/releases/tag/v9.9.9" },
       })) as unknown as typeof fetch;
     expect(await fetchLatestRelease(elsewhere)).toBeNull();
+  });
+});
+
+describe("classification reports (R136)", () => {
+  const report = {
+    schema: 1,
+    app_version: "1.12.0",
+    agreement: [
+      {
+        proposed_kind: "drawing",
+        origin: "pattern",
+        model: null,
+        prompt_version: null,
+        outcome: "confirmed",
+        confirmed_kind: "drawing",
+        files: 35,
+      },
+    ],
+    patterns: [{ position: 0, token: "PLN", kind: "drawing" }],
+    labels: [{ label: "RAPPORT <word> <n>", pieces: 3 }],
+  };
+
+  it("accepts counts and words of the trade vocabulary", () => {
+    expect(parseLearningReport(report)).toEqual(report);
+  });
+
+  it("refuses any word outside the vocabulary, an extra field or a free model name", () => {
+    expect(
+      parseLearningReport({ ...report, labels: [{ label: "RAPPORT DUPONT", pieces: 1 }] }),
+    ).toEqual({ error: "invalid", field: "labels" });
+    expect(
+      parseLearningReport({ ...report, labels: [{ label: "<word> <n>", pieces: 1 }] }),
+    ).toEqual({ error: "invalid", field: "labels" });
+    expect(
+      parseLearningReport({
+        ...report,
+        patterns: [{ position: 0, token: "ACME", kind: "drawing" }],
+      }),
+    ).toEqual({ error: "invalid", field: "patterns" });
+    expect(parseLearningReport({ ...report, project: "x" })).toEqual({
+      error: "invalid",
+      field: "body",
+    });
+    expect(
+      parseLearningReport({
+        ...report,
+        agreement: [{ ...report.agreement[0], model: "a model by Dupont" }],
+      }),
+    ).toEqual({ error: "invalid", field: "agreement" });
   });
 });

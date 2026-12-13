@@ -98,7 +98,11 @@ export async function read<T>(path: string, token: string): Promise<T> {
 
 export async function createToken(
   who: Db,
-  options: { scopes?: ("read" | "analyse")[]; projects?: string[] | null; days?: number } = {},
+  options: {
+    scopes?: ("read" | "analyse" | "upload")[];
+    projects?: string[] | null;
+    days?: number;
+  } = {},
 ) {
   const { data, error } = await who.rpc("create_api_token", {
     p_name: "Test token",
@@ -124,8 +128,18 @@ export async function apiOn(): Promise<() => Promise<void>> {
     });
     if (error) throw error;
   };
+  // The API is reserved to administrators by default; these tests hold members' tokens.
+  const members = async (allowed: boolean) => {
+    const { error } = await admin.db.rpc("set_api_members_allowed", {
+      p_allowed: allowed,
+      p_operator_name: "API test",
+    });
+    if (error) throw error;
+  };
   await set(true);
+  await members(true);
   return async () => {
+    await members(false);
     await set(false);
     ownerSql(`insert into public.deployment_admin_grant (user_id, action, display_name,
       granted_by_name) values ('${admin.userId}', 'revoke', 'API Admin', 'API test')`);

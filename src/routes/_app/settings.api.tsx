@@ -14,6 +14,9 @@ import {
   revokeApiToken,
   setApiEnabled,
   setApiLimits,
+  setApiMembersAllowed,
+  setUploadApiEnabled,
+  setUploadLimits,
 } from "@/lib/api/tokens";
 
 export const Route = createFileRoute("/_app/settings/api")({
@@ -30,6 +33,8 @@ type ErrorCode =
   | "tooMany"
   | "alreadyRevoked"
   | "limits"
+  | "uploadsOff"
+  | "adminsOnly"
   | "forbidden"
   | "invalidCode";
 
@@ -43,13 +48,20 @@ function ApiSettingsPage() {
         <h1 className="text-2xl font-semibold tracking-tight">{t("apiSettings.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("apiSettings.intro")}</p>
       </div>
-      {loaded.admin && <SwitchForm loaded={loaded} />}
+      {loaded.admin && <SwitchForm loaded={loaded} which="api" />}
+      {loaded.admin && <SwitchForm loaded={loaded} which="members" />}
+      {loaded.admin && <SwitchForm loaded={loaded} which="uploads" />}
       {loaded.admin && <LimitsForm loaded={loaded} />}
-      {loaded.enabled ? (
+      {loaded.admin && loaded.uploads && <UploadLimitsForm loaded={loaded} />}
+      {!loaded.enabled ? (
+        <Alert role="status">
+          <AlertDescription>{t("apiSettings.off")}</AlertDescription>
+        </Alert>
+      ) : loaded.admin || loaded.membersAllowed ? (
         <NewToken loaded={loaded} />
       ) : (
         <Alert role="status">
-          <AlertDescription>{t("apiSettings.off")}</AlertDescription>
+          <AlertDescription>{t("apiSettings.adminsOnly")}</AlertDescription>
         </Alert>
       )}
       <TokenTable
@@ -100,11 +112,28 @@ function Status({ outcome }: { outcome: Outcome }) {
   );
 }
 
-function SwitchForm({ loaded }: { loaded: Loaded }) {
+/** The API's switch (R119), or the switch of uploads through it (R127). */
+function SwitchForm({ loaded, which }: { loaded: Loaded; which: "api" | "members" | "uploads" }) {
   const t = useT();
   const router = useRouter();
   const hydrated = useHydrated();
-  const save = useServerFn(setApiEnabled);
+  const saveApi = useServerFn(setApiEnabled);
+  const saveUploads = useServerFn(setUploadApiEnabled);
+  const saveMembers = useServerFn(setApiMembersAllowed);
+  const on =
+    which === "api" ? loaded.enabled : which === "members" ? loaded.membersAllowed : loaded.uploads;
+  const id = which === "api" ? "api" : which === "members" ? "members" : "upload";
+  const keys = {
+    api: "apiSettings.switch",
+    members: "apiSettings.membersSwitch",
+    uploads: "apiSettings.uploadSwitch",
+  } as const;
+  const save = ({ data }: { data: { enabled: boolean; operatorName: string } }) =>
+    which === "api"
+      ? saveApi({ data })
+      : which === "members"
+        ? saveMembers({ data: { allowed: data.enabled, operatorName: data.operatorName } })
+        : saveUploads({ data });
   const [pending, setPending] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>(null);
 
@@ -134,25 +163,25 @@ function SwitchForm({ loaded }: { loaded: Loaded }) {
   return (
     <form
       className="flex flex-col gap-4 rounded-md border p-4"
-      aria-labelledby="api-switch-title"
+      aria-labelledby={`${id}-switch-title`}
       onSubmit={onSubmit}
     >
-      <h2 id="api-switch-title" className="text-lg font-semibold">
-        {t("apiSettings.switch.title")}
+      <h2 id={`${id}-switch-title`} className="text-lg font-semibold">
+        {t(`${keys[which]}.title`)}
       </h2>
-      <p className="text-sm text-muted-foreground">{t("apiSettings.switch.intro")}</p>
+      <p className="text-sm text-muted-foreground">{t(`${keys[which]}.intro`)}</p>
       <label className="flex items-center gap-2 text-sm font-medium">
-        <input type="checkbox" name="enabled" defaultChecked={loaded.enabled} />
-        {t("apiSettings.switch.enabled")}
+        <input type="checkbox" name="enabled" defaultChecked={on} />
+        {t(`${keys[which]}.enabled`)}
       </label>
-      {loaded.enabled && !loaded.signer && (
+      {which === "api" && loaded.enabled && !loaded.signer && (
         <Alert variant="destructive" role="status">
           <AlertDescription>{t("apiSettings.switch.noSigner")}</AlertDescription>
         </Alert>
       )}
       <div className="flex flex-col gap-1">
-        <Label htmlFor="api-operator">{t("apiSettings.switch.operatorName")}</Label>
-        <Input id="api-operator" name="operatorName" required maxLength={200} />
+        <Label htmlFor={`${id}-operator`}>{t("apiSettings.switch.operatorName")}</Label>
+        <Input id={`${id}-operator`} name="operatorName" required maxLength={200} />
       </div>
       <Status outcome={outcome} />
       <div>
@@ -172,6 +201,8 @@ function NewToken({ loaded }: { loaded: Loaded }) {
   const [pending, setPending] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [onlyThese, setOnlyThese] = useState(false);
+  // R127: a token that uploads names its projects and lasts 30 days at most.
+  const [upload, setUpload] = useState(false);
   // The token's text lives in this state alone: never in the URL, never in storage.
   const [token, setToken] = useState<string | null>(null);
   const [copyOutcome, setCopyOutcome] = useState<Outcome>(null);
@@ -181,6 +212,10 @@ function NewToken({ loaded }: { loaded: Loaded }) {
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const picked = form.getAll("project").map(String);
+    if (upload && (!onlyThese || Number(form.get("days")) > 30)) {
+      setOutcome({ ok: false, text: t("apiSettings.errors.uploadDays") });
+      return;
+    }
     if (onlyThese && (picked.length < 1 || picked.length > 50)) {
       setOutcome({ ok: false, text: t("apiSettings.errors.pickProjects") });
       return;
@@ -195,6 +230,7 @@ function NewToken({ loaded }: { loaded: Loaded }) {
         data: {
           name: String(form.get("name") ?? "").trim(),
           analyse: form.get("analyse") === "on",
+          upload,
           projectIds: onlyThese ? picked : null,
           days: Number(form.get("days")),
           ...(loaded.hasFactor ? { code } : {}),
@@ -204,6 +240,7 @@ function NewToken({ loaded }: { loaded: Loaded }) {
         setToken(result.token);
         formElement.reset();
         setOnlyThese(false);
+        setUpload(false);
         await router.invalidate();
       } else {
         setOutcome({ ok: false, text: t(`apiSettings.errors.${result.error as ErrorCode}`) });
@@ -240,6 +277,23 @@ function NewToken({ loaded }: { loaded: Loaded }) {
           </label>
           <p className="text-sm text-muted-foreground">{t("apiSettings.create.analyseHelp")}</p>
         </div>
+        {loaded.uploads && (
+          <div className="flex flex-col gap-1">
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <input
+                type="checkbox"
+                name="upload"
+                checked={upload}
+                onChange={(event) => {
+                  setUpload(event.currentTarget.checked);
+                  if (event.currentTarget.checked) setOnlyThese(true);
+                }}
+              />
+              {t("apiSettings.create.upload")}
+            </label>
+            <p className="text-sm text-muted-foreground">{t("apiSettings.create.uploadHelp")}</p>
+          </div>
+        )}
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-medium">{t("apiSettings.create.projects")}</legend>
           <label className="flex items-center gap-2 text-sm">
@@ -247,6 +301,7 @@ function NewToken({ loaded }: { loaded: Loaded }) {
               type="radio"
               name="scope"
               checked={!onlyThese}
+              disabled={upload}
               onChange={() => setOnlyThese(false)}
             />
             {t("apiSettings.create.allProjects")}
@@ -280,7 +335,7 @@ function NewToken({ loaded }: { loaded: Loaded }) {
             name="days"
             type="number"
             min={1}
-            max={90}
+            max={upload ? 30 : 90}
             step={1}
             defaultValue={30}
             required
@@ -529,6 +584,141 @@ function LimitsForm({ loaded }: { loaded: Loaded }) {
       <div>
         <Button type="submit" disabled={pending || !hydrated}>
           {t("apiSettings.limits.save")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+const GIB = 1024 ** 3;
+
+/** R129: the upload limits, set by a deployment administrator; volumes in GiB on the screen. */
+function UploadLimitsForm({ loaded }: { loaded: Loaded }) {
+  const t = useT();
+  const router = useRouter();
+  const hydrated = useHydrated();
+  const save = useServerFn(setUploadLimits);
+  const [pending, setPending] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome>(null);
+  const limits = loaded.uploadLimits;
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const gib = (name: string) => Math.round(Number(form.get(name)) * GIB);
+    setPending(true);
+    setOutcome(null);
+    try {
+      const result = await save({
+        data: {
+          filesPerBatch: Number(form.get("filesPerBatch")),
+          bytesPerBatch: gib("gibPerBatch"),
+          filesPerDay: Number(form.get("filesPerDay")),
+          bytesPerDay: gib("gibPerDay"),
+          partsInFlight: Number(form.get("partsInFlight")),
+          operatorName: String(form.get("operatorName") ?? "").trim(),
+        },
+      });
+      setOutcome(
+        result.ok
+          ? { ok: true, text: t("apiSettings.uploadLimits.saved") }
+          : { ok: false, text: t(`apiSettings.errors.${result.error as ErrorCode}`) },
+      );
+      if (result.ok) await router.invalidate();
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const field = (
+    id: string,
+    name: string,
+    label: string,
+    value: number,
+    min: number,
+    max: number,
+    step: number | "any",
+  ) => (
+    <div className="flex flex-col gap-1">
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        name={name}
+        type="number"
+        min={min}
+        max={max}
+        step={step}
+        defaultValue={value}
+        required
+        className="w-32"
+      />
+    </div>
+  );
+
+  return (
+    <form
+      className="flex flex-col gap-4 rounded-md border p-4"
+      aria-labelledby="upload-limits-title"
+      onSubmit={onSubmit}
+    >
+      <h2 id="upload-limits-title" className="text-lg font-semibold">
+        {t("apiSettings.uploadLimits.title")}
+      </h2>
+      <p className="text-sm text-muted-foreground">{t("apiSettings.uploadLimits.intro")}</p>
+      {field(
+        "upload-files-batch",
+        "filesPerBatch",
+        t("apiSettings.uploadLimits.filesPerBatch"),
+        limits.filesPerBatch,
+        1,
+        100_000,
+        1,
+      )}
+      {field(
+        "upload-gib-batch",
+        "gibPerBatch",
+        t("apiSettings.uploadLimits.gibPerBatch"),
+        Number((limits.bytesPerBatch / GIB).toFixed(3)),
+        0.001,
+        1024,
+        "any",
+      )}
+      {field(
+        "upload-files-day",
+        "filesPerDay",
+        t("apiSettings.uploadLimits.filesPerDay"),
+        limits.filesPerDay,
+        0,
+        1_000_000,
+        1,
+      )}
+      {field(
+        "upload-gib-day",
+        "gibPerDay",
+        t("apiSettings.uploadLimits.gibPerDay"),
+        Number((limits.bytesPerDay / GIB).toFixed(3)),
+        0,
+        10_240,
+        "any",
+      )}
+      {field(
+        "upload-parts",
+        "partsInFlight",
+        t("apiSettings.uploadLimits.partsInFlight"),
+        limits.partsInFlight,
+        1,
+        64,
+        1,
+      )}
+      <p className="text-sm text-muted-foreground">{t("apiSettings.uploadLimits.help")}</p>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor="upload-limits-operator">{t("apiSettings.switch.operatorName")}</Label>
+        <Input id="upload-limits-operator" name="operatorName" required maxLength={200} />
+      </div>
+      <Status outcome={outcome} />
+      <div>
+        <Button type="submit" disabled={pending || !hydrated}>
+          {t("apiSettings.uploadLimits.save")}
         </Button>
       </div>
     </form>

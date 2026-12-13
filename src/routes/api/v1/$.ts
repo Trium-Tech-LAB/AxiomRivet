@@ -11,6 +11,11 @@ const handle = async ({ request }: { request: Request }) =>
       if (error) throw error;
       return data === true;
     },
+    uploadsEnabled: async () => {
+      const { data, error } = await anonDb().rpc("upload_api_enabled");
+      if (error) throw error;
+      return data === true;
+    },
     signer: signerFromEnv(),
   });
 
