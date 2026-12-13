@@ -237,4 +237,25 @@ describe("files proposed again", () => {
     expect(latest.get(a as string)?.kind).toBe("technical_note");
     expect(latest.get(b as string)?.kind).toBe("drawing");
   }, 120_000);
+  it("go past files whose bytes are gone to the readable ones", async () => {
+    const { projectId: gone } = await newProject(owner.db);
+    for (let i = 0; i < 25; i++) otherPiece(gone, `Releve ${i}`);
+    const name = `${TOKEN}-0901.pdf`;
+    const staged = await stageIntakeFiles(owner.db, null, gone, [
+      { path: name, bytes: await pdf([`Piece fabriquee sans mot cle ${digest()}.`]) },
+    ]);
+    if (!staged.ok) throw new Error(staged.error);
+    const row = (await stagedRows(owner.db, gone)).find((r) => r.path === name);
+    const [confirmed] = await confirmIntake(owner.db, {
+      projectId: gone,
+      items: [{ id: row?.id as string, kind: "other", kindLabel: "Releve" }],
+    });
+    expect(confirmed?.ok).toBe(true);
+    // The 25 pieces without bytes come first and are counted; the readable one is still reached.
+    expect(await proposeAgain(owner.db, null, gone, { kind: "other" })).toMatchObject({
+      ok: true,
+      proposed: 1,
+      unread: 25,
+    });
+  }, 120_000);
 });

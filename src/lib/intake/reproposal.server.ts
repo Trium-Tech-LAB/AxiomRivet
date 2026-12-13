@@ -17,6 +17,12 @@ type Client = SupabaseClient<Database>;
 
 /** Files proposed again per request: as many as a drop sends to the model. */
 export const PROPOSE_AGAIN_FILES = MAX_MODEL_FILES;
+/**
+ * Files whose bytes one request tries to read, at most: past unreadable files it goes on to the
+ * next ones until PROPOSE_AGAIN_FILES are read, so files whose bytes are gone do not hold back
+ * the rest of the project, within a bounded request.
+ */
+export const PROPOSE_AGAIN_READS = 10 * PROPOSE_AGAIN_FILES;
 
 /**
  * What to propose again (R134): the unclassified files of a batch on the import screen, or the
@@ -146,15 +152,18 @@ export async function proposeAgain(
     target,
     candidates.map((c) => c.id),
   );
-  const chosen = [...candidates]
-    .sort((a, b) => (last.get(a.id) ?? "").localeCompare(last.get(b.id) ?? ""))
-    .slice(0, PROPOSE_AGAIN_FILES);
+  const ordered = [...candidates].sort((a, b) =>
+    (last.get(a.id) ?? "").localeCompare(last.get(b.id) ?? ""),
+  );
   const none = { ok: true as const, proposed: 0, classified: 0, unread: 0, left: 0 };
-  if (chosen.length === 0) return none;
+  if (ordered.length === 0) return none;
 
   const items: (StageItem & { id: string })[] = [];
+  const chosen: Candidate[] = [];
   let unread = 0;
-  for (const c of chosen) {
+  for (const c of ordered) {
+    if (items.length >= PROPOSE_AGAIN_FILES || chosen.length >= PROPOSE_AGAIN_READS) break;
+    chosen.push(c);
     const stored = await supabase.storage.from("documents").download(c.storagePath);
     const bytes = stored.error ? null : new Uint8Array(await stored.data.arrayBuffer());
     // Bytes gone (a staged file past its window) or not the staged ones: nothing to propose.
