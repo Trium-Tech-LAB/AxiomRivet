@@ -142,8 +142,9 @@ passages, remarks, requirements, checks, register, steering counts), asks for th
 (the assistant, a model proposal on a remark, a check run by the rule engine) and, with its own
 switch, sends a large folder into a project's import. It never validates, decides or sends:
 the database refuses any other write from an API session, and the tender file is never
-reachable. A server administrator turns it on, on the screen *API tokens*; every call is logged
-without content and bounded per minute and per day.
+reachable. A server administrator turns it on, on the screen *API tokens*. Only administrators
+make tokens unless an administrator opens them to the members; every call is logged without
+content and bounded per minute, and a member's analyses per day.
 
 - [docs/API-GUIDE.md](docs/API-GUIDE.md): the guide, written for a model that writes code against
   the API, with what to tell it.
