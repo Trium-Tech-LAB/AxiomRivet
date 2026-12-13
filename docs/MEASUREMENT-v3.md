@@ -1319,3 +1319,35 @@ The built-in rules classified every file they read in both sets, every one as me
 - **The maintainer's real data**: the share classified without correction on his own projects,
   read from Settings > Classification (R131, counts only) before and after patterns are validated
   there. Not run; no figure is written here until it is.
+
+## Contradictions under reverse questions (section 11 of `evals/RETRIEVAL.md`)
+
+The per-piece cap under reverse questions (#78), measured on its blind contradiction set under the
+rule of section 11, written and frozen before any generation
+(`evals/retrieval/contradictions/FROZEN.sha256`). Questions of the set's corpus and variants of its
+52 questions written once by `deepseek/deepseek-v4.1-flash` on 2026-12-13, in a test database of
+its own on the maintainer's Linux server (81 passages, 358 questions; variants for 51 questions,
+one failed and counts as a question with no variant), then replayed with no model call
+(`pnpm eval:contradictions search`, files in `evals/retrieval/contradictions/generated/`).
+
+Both sides sent, per stratum (minute /14, change order /14, CCAP /4; one piece /10, control /10),
+and the pairing with `none` over the 32 contradiction items and the 20 other items:
+
+| Config | Minute | Change order | CCAP | One piece | Control | Contradictions b / c | Others b / c | Rule |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| none | 10 | 7 | 4 | 5 | 10 | | | |
+| glossary | 10 | 7 | 4 | 4 | 10 | 0 / 0 | 1 / 0 | |
+| reverse_questions | 10 | 13 | 4 | 5 | 10 | 0 / 6 | 0 / 0 | holds |
+| reformulation | 9 | 8 | 4 | 4 | 10 | 1 / 1 | 1 / 0 | |
+| glossary+reverse_questions | 11 | 13 | 4 | 4 | 10 | 0 / 7 | 1 / 0 | holds |
+| glossary+reformulation | 8 | 9 | 4 | 4 | 10 | 2 / 2 | 1 / 0 | |
+| reverse_questions+reformulation | 11 | 12 | 4 | 5 | 10 | 0 / 6 | 0 / 0 | holds |
+| all three | 11 | 12 | 4 | 4 | 10 | 0 / 6 | 1 / 0 | holds |
+
+**Reading.** No config with reverse questions falls: with the cap they lose no contradiction
+against the plain search and send both sides of six or seven more, mostly change orders (7/14 →
+12 or 13/14). The rule only decides that the cap does not make reverse questions lose
+contradictions; it says nothing for or against switching reverse questions on, which stays the
+maintainer's decision after R118. The glossary costs one one-piece item (K042) wherever it is on.
+Not measured: the live reader (whether the assistant states the contradiction once both sides are
+sent), real documents.

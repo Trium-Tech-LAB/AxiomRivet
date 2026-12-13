@@ -1,0 +1,324 @@
+{
+  "header": {
+    "freeze_commit": "02277bb15cca92f9360ed3924c53fbc09586517f",
+    "freeze_digest": "1e6c44b7bf646dedeb7d179685f0d242921c037ebb7813a188b44c12d16dc810",
+    "prompt_version": 1,
+    "model": "deepseek/deepseek-v4.1-flash",
+    "date": "2026-12-13",
+    "counts": {
+      "asked": 52,
+      "written": 51,
+      "none": 0,
+      "failed": 1
+    }
+  },
+  "variants": {
+    "ee1a6c2fd4a71956e3bd6e5b08078bc04771df4e723f2f3d154b719365b33115": [
+      "Quelle classification de filtration finale pour la CTA de la salle de lecture ?",
+      "Quelle classe de filtration finale pour la centrale de traitement d'air de la salle de lecture ?",
+      "Quelle classe de filtration pour le filtre final de la centrale de la salle de lecture ?",
+      "What final filtration class for the air handling unit of the reading room?"
+    ],
+    "1f53d61e52eff808dddee7ddf8fc76f19c672857d4538b659a3ded3f3e545d58": [
+      "Quel asservissement équipe les CCF de la salle de lecture ?",
+      "Quel est le mode de déclenchement des clapets coupe-feu de la salle de lecture ?",
+      "Par quel dispositif les registres coupe-feu de la salle de lecture sont-ils actionnés ?",
+      "What type of activation is provided for the fire dampers in the reading room?"
+    ],
+    "de18aca8a245f0bdfbc4398cb11f488e4e01bd9b32518799384457dccf2419e0": [
+      "Quel matériau est utilisé pour les conduits d'extraction en toiture ?",
+      "En quelle matière sont constituées les gaines de rejet en terrasse ?",
+      "Quel matériau est prévu pour les gaines d'évacuation d'air en couverture ?",
+      "What material are the roof exhaust ducts made of?"
+    ],
+    "227065834e299bc6d33dd850649ed52d16894a9a1eb0f8b99a0893e7d8ee109c": [
+      "Où est installé le caisson DF CD-01 ?",
+      "Quel est l'emplacement du caisson de désenfumage CD-01 ?",
+      "Dans quel local se trouve le caisson d'extraction de fumée CD-01 ?",
+      "Where is smoke exhaust fan CD-01 installed?"
+    ],
+    "45dc6cc1cef89abc310f597c4a90308480de76667210d5c07ad324db82c9d5d9": [
+      "Quelle est la périodicité des essais de désenfumage pendant la période de garantie ?",
+      "À quelle fréquence renouvelle-t-on les essais fonctionnels du système de désenfumage durant la garantie ?",
+      "Quel est l'intervalle entre les vérifications du DF au cours de la GPA ?",
+      "How often are smoke extraction tests repeated during the warranty period?"
+    ],
+    "b8a3859f9f784e29c58852e37acc7156c3e09c0648748ea70503db770a6c7ae2": [
+      "Quel est le débit d'air neuf de la CTA de l'espace jeunesse ?",
+      "Quel est le débit de renouvellement d'air de la centrale de traitement d'air de l'espace jeunesse ?",
+      "Quel est le débit d'air extérieur de la CTA du local jeunesse ?",
+      "What is the outdoor air flow rate of the air handling unit for the youth area?"
+    ],
+    "e680981a026c8d7a92b37ba0a1756d632baa7e10f0edc304ab5d75ccada40eb5": [
+      "Quelle épaisseur d'isolation thermique pour les conduits d'air neuf en plafond suspendu ?",
+      "Quelle ép. de calo. pour les gaines d'AN en FP ?",
+      "Quelle épaisseur de calorifugeage pour les gaines d'air neuf en plénum ?",
+      "What thickness of thermal insulation for fresh air ducts in a suspended ceiling?"
+    ],
+    "0fc7d2232ed772d7b4fcf9a778f26e38fb69d93fcfa743ba1f7bad0f2b1b6e56": [
+      "Comment sont commandées les bouches de soufflage de la salle d'exposition ?",
+      "Comment sont régulées les grilles de soufflage du hall d'exposition ?",
+      "Comment sont asservis les diffuseurs de soufflage du local d'exposition ?",
+      "How are the supply air diffusers in the exhibition room controlled?"
+    ],
+    "37ed3add47ade33104e0789ddc4fc56d0007073f0db8256809e1dd04a49518e1": [
+      "Quel niveau sonore maximal (dB(A)) est admis dans l'auditorium ?",
+      "Quelle est la limite de pression acoustique (Lp max) dans la salle de spectacle ?",
+      "Quel niveau acoustique maximal est exigé dans l'amphithéâtre ?",
+      "What is the maximum sound pressure level (SPL) in the auditorium?"
+    ],
+    "7c70af0f9424c99609c1753a33c563cfc99528339631c2477854b4a7b052553d": [
+      "Où se trouve le coffret de commande de l'extraction de fumées ?",
+      "Où se trouve le coffret de commande DF ?",
+      "Où se situe l'armoire de commande du désenfumage ?",
+      "Where is the smoke extraction control panel located?"
+    ],
+    "861cae0a51488912445caac6e2a3a2e012738de1557dd978ba302d3a25acccbf": [
+      "Quelle est la vitesse maximale de l'air dans les conduits principaux ?",
+      "Quelle vitesse max. de l'air dans les gaines principales ?",
+      "Quelle V max. de l'air dans les gaines primaires ?",
+      "What is the maximum air velocity in main ducts?"
+    ],
+    "3851c698dc212516c5b16b850e9b78f082ee85964ebf490c849093560ac7ed37": [
+      "Combien d'exutoires de désenfumage sont prévus dans le hall d'accueil ?",
+      "Combien de dispositifs d'évacuation naturelle de fumée et de chaleur (DENFC) équipent le hall d'accueil ?",
+      "Quel est le nombre d'exutoires de fumée assurant l'évacuation des fumées du hall d'entrée ?",
+      "How many smoke exhaust vents ensure the smoke extraction of the reception hall?"
+    ],
+    "9ad3e1dca594891dce2183645c62ddf3fdf6f1e11c919904b735a63ebd0ac2e3": [
+      "Quelle température de consigne hivernale pour les locaux administratifs ?",
+      "Quelle consigne de température de chauffage en période hivernale pour les bureaux administratifs ?",
+      "Quelle T° de consigne en mode hiver pour les zones administratives ?",
+      "What is the winter setpoint temperature for administrative offices?"
+    ],
+    "395da2457918f67fb52f550428d340f39ada072ff658451591c7a368dc777fa0": [
+      "Quel type d'échangeur de chaleur équipe la CTA de la salle de lecture ?",
+      "Quel type de récupérateur équipe l'installation de traitement d'air de la salle de lecture ?",
+      "Quel type de récupérateur de chaleur est installé dans la centrale de traitement d'air de la salle de lecture ?",
+      "What type of heat recovery unit is installed in the AHU serving the reading room?"
+    ],
+    "4ffc5ad1cc622fdf59c382505beeada93b72227f4227a7a85dd7bcb627e87e17": [
+      "Quel matériau est utilisé pour les gaines de désenfumage collectives ?",
+      "En quel matériau sont réalisés les conduits collectifs d'évacuation des fumées ?",
+      "Quels sont les matériaux constitutifs des conduits de désenfumage collectifs ?",
+      "What material are the collective smoke exhaust ducts made of?"
+    ],
+    "2e9c7c3b35090971d77053052f7c3a0c3aa8cb90807d106efbb10e75c9c64326": [
+      "Quel régime d'eau alimente les batteries chaudes de la centrale de traitement d'air 03 ?",
+      "Quel circuit d'eau alimente les batteries de chauffage de la CTA-03 ?",
+      "What water system supplies the heating coils of AHU-03?",
+      "Quel régime hydraulique alimente les échangeurs de chauffage de la centrale d'air 03 ?"
+    ],
+    "70ad659b5b2db7c561af209d98744b78ae707f8ba6a72a96362856dbb3c87365": [
+      "Quel débit d'air extrait pour le local de reprographie ?",
+      "Quel débit d'extraction d'air pour la salle de reproduction ?",
+      "Quel Qext pour le local repro ?",
+      "What is the exhaust air flow rate for the copy room?"
+    ],
+    "417b943b9b8fdfa414bb3e352d3e9f479f87acee8669fa8e3ce241f334c56959": [
+      "Quelle longueur de silencieux au soufflage de la centrale de traitement d'air 02 ?",
+      "What is the length of the silencer on the supply air of AHU-02?",
+      "Quelle longueur de piège à son au refoulement de la CTA-02 ?",
+      "Longueur du silencieux acoustique en soufflage de la CTA 02 ?"
+    ],
+    "6cbefbafb162876606ae4eaa7a471ad31363679fc350755805ffdebb779d0a3b": [
+      "Quel espacement maximal entre les suspentes d'un conduit circulaire ?",
+      "Quel entraxe maximal entre supports de gaine ronde ?",
+      "Quelle distance maximale entre deux points de fixation d'un conduit circulaire ?",
+      "What is the maximum spacing between supports of circular ductwork?"
+    ],
+    "2c9c97587aaca95e89a05f8d3b0d9f9618e69acbca5fa931df836bbca7a146aa": [
+      "Quel dispositif et quel matériau protègent l'entrée d'air neuf de la CTA-01 ?",
+      "Quel équipement et quel matériau protègent la prise d'air extérieur de la CTA-01 ?",
+      "Quel dispositif et quel matériau protègent l'amenée d'air neuf de la centrale de traitement d'air 01 ?",
+      "What device and what material protect the fresh air intake of AHU-01?"
+    ],
+    "a395baee47b8644e55abbb7e18b01b95b602bb77da83a081c8c428d73579cd7e": [
+      "Quelle section libre pour l'amenée d'air neuf de l'escalier ouest en désenfumage ?",
+      "Quelle section de passage libre pour l'amenée d'air de l'escalier ouest en désenfumage ?",
+      "Quelle SL pour l'amenée d'air de l'escalier O en désenf. ?",
+      "What free area for the air supply of the west staircase in smoke extraction?"
+    ],
+    "9ae0ecbb1a2a8c02b593ae3181a8aa5ed2bef2d43bbe25481559eec0aebcc619": [
+      "Où se situe la Centrale de traitement d'air n°04 du bâtiment administratif ?",
+      "Quel est l'emplacement de l'AHU-04 de la zone administrative ?",
+      "Où est implantée l'unité de traitement d'air 04 des locaux administratifs ?",
+      "Where is AHU-04 for the administrative area located?"
+    ],
+    "4869a9a5240cbfe3e0f8d1521bf8ff1fb710de806ab879952c13eba5967137b9": [
+      "À quelle fréquence l'entretien préventif des filtres est-il effectué pendant l'année de parfait achèvement ?",
+      "Quelle périodicité de maintenance préventive des filtres durant la garantie de parfait achèvement ?",
+      "Quelle fréquence de maintenance préventive des filtres pendant la GPA ?",
+      "What is the preventive maintenance frequency for filters during the perfect completion year?"
+    ],
+    "9b3634ca02c6a6a4685c0603e5637f82a4a62822fb71ec60171871b72449a5cb": [
+      "Quels moteurs équipent les ventilateurs de la centrale de traitement d’air n° 02 ?",
+      "Quels moteurs actionnent les ventilateurs de la CTA 02 ?",
+      "Quels moteurs sont installés sur les ventilateurs de l’AHU-02 ?",
+      "What motors are fitted to the fans of AHU-02?"
+    ],
+    "31dbdc59979b791569a49ba69810943e1b815ba03e7dfc7d3121ba5e3588504c": [
+      "Quelle est la vitesse maximale de l'air traversant les grilles de transfert d'air des bureaux ?",
+      "Quelle vitesse d'air maximale est admise dans les grilles de transit des locaux de bureaux ?",
+      "Quelle est la vitesse aéraulique maximale pour les grilles de transfert des locaux administratifs ?",
+      "What is the maximum air velocity in transfer grilles for offices?"
+    ],
+    "dcd9c764bb3f1465daa77ca893f4181fc8db228aa46df6b60c17d1823634ae1b": [
+      "Quel protocole de communication raccorde les régulateurs à la gestion technique du bâtiment ?",
+      "Quel bus de terrain relie les automates programmables de régulation à la GTB ?",
+      "Quel protocole connecte les contrôleurs de régulation à la GTC ?",
+      "What protocol connects the regulation controllers to the BMS?"
+    ],
+    "23900fe0c84d52baf26122e50e275d5d01ce214249e89be307b2cd886d088146": [
+      "Quelle résistance au feu pour les clapets coupe-feu de la centrale de traitement d'air 04 ?",
+      "Quel classement de résistance au feu pour les registres coupe-feu de la CTA-04 ?",
+      "Quel degré de résistance au feu des clapets CF de la CTA-04 ?",
+      "What is the fire resistance rating for the fire dampers on AHU-04?"
+    ],
+    "30b7de2c22fd64e1d63f2c0a28cb960b3dd78c84c3bd449ad758e16ae152780c": [
+      "Quel pourcentage du réseau de gaines est concerné par l'essai d'étanchéité à l'air ?",
+      "Sur quelle part du réseau aéraulique l'essai d'étanchéité (EEA) est-il réalisé ?",
+      "Quelle fraction des conduits de ventilation fait l'objet du test d'étanchéité ?",
+      "What proportion of the ductwork is subject to the air leakage test?"
+    ],
+    "f7887b1a985ce9205c60b3ab4a4a2dd418d2214f503d61a6aee686973fb6944c": [
+      "Combien d'exemplaires papier du DOE faut-il remettre ?",
+      "Quel nombre de copies papier du dossier des ouvrages exécutés est demandé ?",
+      "Combien d'exemplaires papier du dossier de récolement sont à fournir ?",
+      "How many paper copies of the as-built documentation are required?"
+    ],
+    "c1fc9fda0bc7018a10176e4b47ea296d4d16939c5f20b6eca8cf538abd1c4ec3": [
+      "Quel délai pour soumettre les fiches techniques de matériel à l'approbation ?",
+      "Dans quel délai remettre les FT (fiches techniques) des matériels pour approbation ?",
+      "Quel délai pour la remise des soumissions de matériel (fiches techniques) pour approbation ?",
+      "What is the deadline for submitting material data sheets for approval?"
+    ],
+    "5817e62d609a6bb8d845658c10dae637e74b25998e564b265e81a63e7e66c9bb": [
+      "Quel délai de prévenance doit être respecté avant les essais de réception ?",
+      "Quel préavis est exigé avant les épreuves de réception ?",
+      "Quel délai de convocation avant les opérations préalables à la réception (OPR) ?",
+      "What notice period is required before acceptance tests?"
+    ],
+    "2d73fd1b5362a61cfb99133f836a0f714d5cce04b3467aaa38fdc7e3ac40ebc8": [
+      "Quel délai pour la remise des plans conformes à l'exécution (as-built) ?",
+      "Quel est le délai de fourniture des plans de recolement (DOE) ?",
+      "What is the deadline for handing over as-built drawings?",
+      "Quel délai pour la transmission des plans tels que construits en fin de chantier ?"
+    ],
+    "8dc76e0e7fa29becef155bd6459c4d3f3d45bf8a699e226f10d37c8de64b2989": [
+      "Quels sont le débit d'air, le type de filtre et l'emplacement de la centrale de traitement d'air 05 ?",
+      "Quelles sont la valeur de débit, la filtration et l'implantation de la CTA-05 ?",
+      "Quel est le débit de soufflage, la classe de filtration et le local de la CTA 05 ?",
+      "What are the airflow rate, filter type, and location of AHU-05?"
+    ],
+    "1ac37f09440e10ef402803e11c36a278ea3712cd02fdb0a8eca8694faa04061f": [
+      "Quelles sont les plages de fonctionnement des CTA, exceptions incluses ?",
+      "Quelles sont les plages d'utilisation des centrales de traitement d'air, cas particuliers compris ?",
+      "Quelles sont les limites de fonctionnement des centrales, y compris les cas d'exception ?",
+      "What are the operating ranges of the central plants, including exceptions?"
+    ],
+    "5a120f85a8bf88c9e5a830949336c883f21c991b511339219a77c0241614fbc4": [
+      "Quels matériaux et finitions pour les conduits circulaires apparents, y compris la cafétéria et l'espace jeunesse ?",
+      "Quels matériaux et finitions pour les gaines circulaires en apparent, dont la cafétéria et l'espace jeunes ?",
+      "What materials and finishes for exposed circular ducts, including the cafeteria and youth space?",
+      "Quelles matières et finitions pour les tuyaux circulaires apparents, dont le restaurant et la salle des jeunes ?"
+    ],
+    "4cdd5c79821caa36d32afe14720aee01222c9c67ffe4a2c48a696e63d8ca65b5": [
+      "Quel est le débit d'air, la localisation et le refoulement du ventilateur VED-01 ?",
+      "Quels sont le débit volumique, la position et l'exutoire de l'extracteur VED-01 ?",
+      "What are the airflow rate, location and discharge of fan VED-01?",
+      "Quel est le débit, l'emplacement et l'évacuation du ventilateur d'extraction VED-01 ?"
+    ],
+    "d7ef8789dc1ac6758d5a7bd4338a25f60b141c1aa09cd931e2da147a69660cdb": [
+      "Qu'advient-il des centrales d'alarme incendie, avec leurs exceptions ?",
+      "Que deviennent les panneaux de contrôle d'alarme incendie, avec leurs exceptions ?",
+      "Que deviennent les CAI, avec leurs exceptions ?",
+      "What happens to fire alarm control units, with their exceptions?"
+    ],
+    "a4f2a0dc601890d4364414eec501ab54a7b8c88701d40d7fd0faf1fb57402f12": null,
+    "30e008cad1b22a2b7db35edf4f73306ec18f3183d40232b7aaece1224472ad87": [
+      "Quel régime de température, quel calorifuge et quel circulateur pour le réseau d'eau glacée ?",
+      "Quelles températures aller et retour, quelle isolation thermique et quelle pompe pour le circuit d'eau glacée ?",
+      "Quel ΔT, quel isolant thermique et quelle pompe pour la boucle d'eau glacée ?",
+      "What temperature regime, what insulation and what pump for the chilled water network?"
+    ],
+    "228fcb393bd720a283f4d9de24a86ed9f6a6a2c3e12993e763655162c29e3840": [
+      "Quel est le système de désenfumage du local archives : caisson, débit et commande manuelle ?",
+      "Quel exutoire de fumée, quel débit et quelle commande manuelle pour le local archives ?",
+      "Comment est assuré le désenfumage du local d'archives : caisson d'extraction, débit nominal et déclenchement manuel ?",
+      "How is smoke extraction from the archives room achieved: fan unit, airflow rate and manual override?"
+    ],
+    "410f38e56d96227991c2a565ebc9bf91895388091e88ff422a85c7d77950c23b": [
+      "Quelles prescriptions pour le mesurage des débits d'air aux bouches lors de la réception, et quelles dérogations ?",
+      "Quelles modalités de contrôle des débits aux diffuseurs et grilles en phase de réception, avec cas particuliers ?",
+      "Quelles règles CVC pour la mesure des débits aux bouches de soufflage et d'extraction lors des OPR, et exceptions ?",
+      "What requirements for measuring airflow rates at air outlets during acceptance, including exceptions?"
+    ],
+    "fabad2fae842b55d0412760aac59fe5f1659729223493ca087d1d007c2db9a85": [
+      "Quelles données la Gestion Technique du Bâtiment (GTB) conserve-t-elle et quelles alarmes remonte-t-elle ?",
+      "Quelles informations la GTB stocke-t-elle et quels défauts signale-t-elle ?",
+      "Quelles données la Gestion Technique Centralisée (GTC) enregistre-t-elle et quelles alertes transmet-elle ?",
+      "What data does the Building Management System (BMS) store and what alarms does it report?"
+    ],
+    "488845407996568a19ba9e01981aaaf3a1d917a24ff344095e8534acb74c556b": [
+      "Quelle puissance frigorifique nominale par groupe de production de froid ?",
+      "Quelle puissance unitaire des groupes frigorifiques ?",
+      "Quelle puissance par groupe froid / chiller ?",
+      "What is the unit cooling capacity of the refrigeration production units?"
+    ],
+    "bc46245cdf21471920e428d5da6d17f941e7cf69984a44acd03c6e605286c72d": [
+      "À quelle échelle les plans EXE des LT sont-ils établis ?",
+      "Quelle échelle est appliquée aux plans de détail des salles techniques ?",
+      "At what scale are the shop drawings for technical rooms prepared?",
+      "À quelle échelle sont dessinés les plans de fabrication des locaux d'équipements ?"
+    ],
+    "5aa6109a5c6ca8bf92f1b0ba8baded2466f81058ad90d8c9ff10001cc005aff0": [
+      "Comment sont mises en œuvre les pénalités de retard ?",
+      "Comment sont appliquées les pénalités pour dépassement de délai ?",
+      "Comment sont appliquées les astreintes de retard ?",
+      "How are liquidated damages (LDs) for delay applied?"
+    ],
+    "0fc4b6b55001c020b890e456d2f7fa68b7cf289cab1dd09b125720bc4af85d6b": [
+      "Quel document prévaut en cas de contradiction entre le cahier des clauses administratives particulières (CCAP) et le cahier des clauses techniques particulières (CCTP) ?",
+      "Quelle pièce contractuelle prime en cas de divergence entre le CCAP et le CCTP ?",
+      "Quel cahier des charges a la priorité en cas de conflit entre le CCAP et le CCTP ?",
+      "Which document prevails in the event of a contradiction between the CCAP and the CCTP?"
+    ],
+    "ba32e66c7241b17b321362b669b5406659d950b86809cc8476e6dc61bc83ed1f": [
+      "À quelle date a lieu le démontage de la grue à tour ?",
+      "À quelle date la grue à tour est-elle déposée ?",
+      "À quelle date la GAT est-elle démontée ?",
+      "On what date is the tower crane dismantled?"
+    ],
+    "30db1710a69df0312f1d9c61625d844b525e42ef9402a0a7cfa7f32efe260879": [
+      "Quel horaire est réservé pour l'accès au monte-charge lors de la livraison des centrales de traitement d'air ?",
+      "Quelle plage horaire est prévue pour l'utilisation de l'ascenseur de service pour la réception des CTA ?",
+      "Quand le monte-charge est-il disponible pour la livraison des centrales d'air ?",
+      "What time slot is scheduled for freight elevator access for the delivery of air handling units?"
+    ],
+    "379368b11eb33f7201461e127d539fe898793521f6a496a51fbf2010be2beb6c": [
+      "Qu'est-ce qui est ajouté sur le départ d'eau chaude de la centrale de traitement d'air CTA-04 ?",
+      "Qu'est-ce qui est rajouté sur l'aller d'eau chaude de la CTA-04 ?",
+      "Qu'est-ce qui est installé sur le départ d'eau chaude de la CTA 04 ?",
+      "What is added on the hot water supply of AHU-04?"
+    ],
+    "405c66dd312dc8f8e44ad9992948f57eaf56aa0846e7380c308252402c14c225": [
+      "Où sont situées les sondes de température extérieure ?",
+      "Où sont installés les capteurs de température extérieure ?",
+      "Où se trouvent les STE ?",
+      "Where are the outdoor air temperature sensors located?"
+    ],
+    "505581ac7e889db02e8d9a666b7a02bed0562d7fffa82154bf615127c711eac4": [
+      "Comment sont identifiés les registres d'équilibrage ?",
+      "Comment sont marqués les volets d'équilibrage ?",
+      "Comment sont repérés les REG de réglage ?",
+      "How are balancing dampers identified?"
+    ],
+    "570d4de407abd12ad57c36489690591172649b32b79dc0708164620f2338d9e3": [
+      "De combien est prolongé le délai de livraison de la centrale de traitement d'air 06 ?",
+      "Quelle est la prolongation du délai de livraison de la CTA n°06 ?",
+      "De combien est allongé le délai de livraison de l'unité de traitement d'air 06 ?",
+      "By how much is the delivery lead time of AHU-06 extended?"
+    ]
+  }
+}
