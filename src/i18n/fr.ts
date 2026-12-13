@@ -857,6 +857,8 @@ export const fr: Messages = {
       officeFileTooLarge:
         "Ce fichier Excel ou Word est trop volumineux pour ce serveur une fois décompressé. Retirez les onglets ou les lignes inutiles, ou découpez-le en plusieurs fichiers. L'administrateur du serveur peut relever cette limite en donnant plus de mémoire à l'application.",
       archiveTooDeep: "Archive refusée : ses dossiers sont imbriqués trop profondément.",
+      archivePathTooLong:
+        "Archive refusée : son chemin est trop long pour nommer les fichiers qu'elle contient. Déplacez-la dans un dossier plus court ou renommez-la, puis déposez-la à nouveau.",
       notReceived: "Non reçu : déposez de nouveau le fichier.",
       dropTooLarge: "Refusé : 300 fichiers et 250 Mo au plus par dépôt.",
       missingFile: "Choisissez un fichier à importer.",

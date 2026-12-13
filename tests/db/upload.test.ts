@@ -460,6 +460,20 @@ describe("upload batches", () => {
     expect(rows.find((r) => r.path === "marche.zip")?.read_error).toBe("dropTooLarge");
   });
 
+  it("lists an archive whose path leaves no room for its files' names instead of stalling", async () => {
+    const { db } = await newUser();
+    const { projectId } = await newProject(db);
+    const zip = zipSync({ "note.txt": strToU8("fabricated note") });
+    const long = `${"d".repeat(994)}/m.zip`;
+    expect(long).toHaveLength(1000);
+    const { t } = transport(db, projectId);
+    const report = await sendBatch([await source(long, zip)], t);
+    expect(report).toMatchObject({ declaredFiles: 1, staged: 1, intakeRows: 1, complete: true });
+    const rows = await stagedRows(db, projectId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ path: long, read_error: "archivePathTooLong" });
+  });
+
   it("lists a received archive with nothing to import inside", async () => {
     const { db } = await newUser();
     const { projectId } = await newProject(db);

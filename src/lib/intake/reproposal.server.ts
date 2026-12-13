@@ -105,12 +105,16 @@ async function lastProposed(supabase: Client, target: ProposeAgainTarget, ids: s
   const column = target.kind === "staged" ? "intake_file_id" : "document_id";
   const last = new Map<string, string>();
   for (let i = 0; i < ids.length; i += 200) {
-    const rows = await supabase
-      .from("classification_reproposal")
-      .select("intake_file_id, document_id, created_at")
-      .in(column, ids.slice(i, i + 200));
-    if (rows.error) throw new Error(rows.error.message);
-    for (const r of rows.data ?? []) {
+    // A group of files may hold more than the 1000 rows PostgREST answers at once: read in pages.
+    const rows = await paged((from, to) =>
+      supabase
+        .from("classification_reproposal")
+        .select("intake_file_id, document_id, created_at")
+        .in(column, ids.slice(i, i + 200))
+        .order("seq")
+        .range(from, to),
+    );
+    for (const r of rows) {
       const id = (r.intake_file_id ?? r.document_id) as string;
       if ((last.get(id) ?? "") < r.created_at) last.set(id, r.created_at);
     }

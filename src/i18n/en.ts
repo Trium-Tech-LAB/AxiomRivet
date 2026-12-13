@@ -850,6 +850,8 @@ export const en = {
       officeFileTooLarge:
         "This Excel or Word file is too large for this server once unzipped. Remove the sheets or rows you do not need, or split it into several files. The server's administrator can raise this limit by giving the application more memory.",
       archiveTooDeep: "This archive was refused: its folders are nested too deep.",
+      archivePathTooLong:
+        "This archive was refused: its path is too long to name the files inside. Move it to a shorter folder or rename it, then drop it again.",
       notReceived: "Not received: drop the file again.",
       dropTooLarge: "Refused: at most 300 files and 250 MB in one drop.",
       missingFile: "Choose a file to import.",

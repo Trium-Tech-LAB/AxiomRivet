@@ -409,6 +409,10 @@ async function advanceOne(supabase: Client, model: ClassificationModel | null, b
       }
       try {
         const entries = unpackZip(f.path, content, budgetFor(f));
+        // A file of the archive keeps "<archive>/" in front of its path, as stage_upload_slice
+        // checks: an archive whose path leaves no room for it is listed as one unreadable file.
+        if (entries.length > 0 && f.path.length + 2 > 1000)
+          throw new ImportError("archivePathTooLong");
         for (const entry of entries) {
           items.push({
             path: entry.path.slice(0, 1000),
