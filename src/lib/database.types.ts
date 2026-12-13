@@ -107,6 +107,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"api_member_setting": {
+                  Row: {
+                    "created_at": string,"created_by": string,"id": string,"members_allowed": boolean,"operator_name": string,"seq": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by": string,"id"?: string,"members_allowed": boolean,"operator_name": string,"seq"?: never
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string,"id"?: string,"members_allowed"?: boolean,"operator_name"?: string,"seq"?: never
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"api_setting": {
                   Row: {
                     "created_at": string,"created_by": string,"enabled": boolean,"id": string,"operator_name": string,"seq": number
@@ -8782,6 +8796,9 @@ isOneToOne: false
 "api_limits":
 { Args: Record<PropertyKey, never>; Returns: Record<string, unknown>
                            },
+"api_members_allowed":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "api_reaches":
 { Args: { "p_project_id": string }; Returns: boolean
                            },
@@ -9203,6 +9220,9 @@ isOneToOne: false
                            },
 "deliverable_digest":
 { Args: { "p_deliverable_id": string }; Returns: string
+                           },
+"deployment_admin_of":
+{ Args: { "p_user": string }; Returns: boolean
                            },
 "deposit_index_file":
 { Args: { "p_byte_size": number,"p_declared_hours"?: number,"p_entry_id": string,"p_file_name": string,"p_index": string,"p_sha256": string }; Returns: string
@@ -10551,6 +10571,9 @@ isOneToOne: false
                            },
 "set_api_limits":
 { Args: { "p_analyses_per_day": number,"p_calls_per_minute": number,"p_operator_name": string }; Returns: string
+                           },
+"set_api_members_allowed":
+{ Args: { "p_allowed": boolean,"p_operator_name": string }; Returns: string
                            },
 "set_calibration_setting":
 { Args: { "p_minimum_m": number,"p_project_id": string,"p_window_k": number }; Returns: string

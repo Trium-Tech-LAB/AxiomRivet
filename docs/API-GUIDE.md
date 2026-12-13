@@ -12,7 +12,9 @@ as it stands.
 
 ## What the API is
 
-- **It is a person's own client.** A token belongs to one person, and every read goes through
+- **It is a person's own client.** A token belongs to one person, by default one of the
+  server's administrators (the only ones who may create tokens until an administrator opens the
+  API to the members), and every read goes through
   the same row-level security as that person's screens. You see what they see: no more, and
   sometimes less, because a token may be limited to some projects. A design office's token reads
   only its work packages. The tender file is never reachable.
@@ -128,7 +130,7 @@ Every error is `{ "error": code }` and never echoes the request or any data.
 | 415 | `unsupported_media_type` | A body that is not JSON, or for a part not `application/octet-stream`. |
 | 429 | `rate_limited` | The token made too many calls this minute, or (uploads) is sending more parts at once than the deployment allows. Wait `Retry-After` seconds (at most 60). |
 | 429 | `daily_upload_cap_reached` | Uploads only: a new batch would take the person past their files or volume of the day (every token of theirs counts). `Retry-After` gives the seconds until midnight UTC. |
-| 429 | `daily_cap_reached` | The person's analyses of the day are used up (every token of theirs counts). `Retry-After` gives the seconds until midnight UTC. |
+| 429 | `daily_cap_reached` | The person's analyses of the day are used up (every token of theirs counts; never for a server administrator). `Retry-After` gives the seconds until midnight UTC. |
 | 429 | `model_cap_reached` | The deployment's model cap is reached. |
 | 503 | `unavailable` / `no_model` | The API cannot be reached now, or no model is configured. |
 

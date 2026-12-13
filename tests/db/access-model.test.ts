@@ -80,6 +80,7 @@ function do1Expected(): Record<string, string[]> {
     "account_domain",
     "account_domain_change",
     // R119: the API's switch and tokens, read through no policy, only by their functions.
+    "api_member_setting",
     "api_setting",
     "api_token",
     "api_token_revocation",

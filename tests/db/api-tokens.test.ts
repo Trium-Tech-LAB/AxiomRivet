@@ -100,6 +100,15 @@ async function setApi(on: boolean) {
   if (error) throw error;
 }
 
+/** Opens the API to the members, or keeps it to the deployment's administrators (the default). */
+async function setMembers(allowed: boolean) {
+  const { error } = await admin.db.rpc("set_api_members_allowed", {
+    p_allowed: allowed,
+    p_operator_name: "API test",
+  });
+  if (error) throw error;
+}
+
 let admin: User;
 let owner: User;
 let p1: string;
@@ -118,9 +127,11 @@ beforeAll(async () => {
   );
   [p1, p2] = made as [string, string];
   await setApi(true);
+  await setMembers(true);
 }, 120_000);
 
 afterAll(async () => {
+  await setMembers(false);
   await setApi(false);
   ownerSql(`insert into public.deployment_admin_grant (user_id, action, display_name,
     granted_by_name) values ('${admin.userId}', 'revoke', 'API Admin', 'API test')`);
@@ -309,6 +320,55 @@ describe("the API", () => {
     // Turning the API on again revives no token created before it was turned off.
     expect((await call("/me", made.token)).status).toBe(401);
     expect((await call("/me", (await createToken(owner.db)).token)).status).toBe(200);
+  });
+});
+
+describe("the API reserved to the deployment's administrators", () => {
+  it("is the default: only an administrator creates a token, and only theirs answers", async () => {
+    const member = await createToken(owner.db);
+    expect((await call("/me", member.token)).status).toBe(200);
+    await setMembers(false);
+    try {
+      expect(await owner.db.rpc("api_members_allowed")).toMatchObject({ data: false });
+      await expect(createToken(owner.db)).rejects.toMatchObject({ code: "AR258" });
+      // A member's token made while the members were allowed stops answering.
+      expect((await call("/me", member.token)).status).toBe(401);
+      const own = await createToken(admin.db);
+      expect((await call("/me", own.token)).status).toBe(200);
+      // An administrator who no longer is: their token stops while the API is reserved.
+      const former = await newUser();
+      const grant = (action: string) =>
+        ownerSql(`insert into public.deployment_admin_grant (user_id, action, display_name,
+          granted_by_name) values ('${former.userId}', '${action}', 'Former', 'API test')`);
+      grant("grant");
+      const theirs = await createToken(former.db);
+      expect((await call("/me", theirs.token)).status).toBe(200);
+      grant("revoke");
+      expect((await call("/me", theirs.token)).status).toBe(401);
+    } finally {
+      await setMembers(true);
+    }
+    // Opening the API to the members again revives no member's token from before it closed.
+    expect((await call("/me", member.token)).status).toBe(401);
+    expect((await call("/me", (await createToken(owner.db)).token)).status).toBe(200);
+  });
+
+  it("is opened to the members by a deployment administrator only, never from an API session", async () => {
+    const asMember = await owner.db.rpc("set_api_members_allowed", {
+      p_allowed: true,
+      p_operator_name: "x",
+    });
+    expect(asMember.error?.code).toBe("42501");
+    const session = await signer((await createToken(admin.db)).token);
+    if (!session) throw new Error("no session");
+    const fromApi = await raw(session.jwt).rpc("set_api_members_allowed", {
+      p_allowed: true,
+      p_operator_name: "x",
+    });
+    expect(fromApi.error).not.toBeNull();
+    expect(
+      ownerSql(`select count(*) from public.audit_event where table_name = 'api_member_setting'`),
+    ).not.toBe("0");
   });
 });
 

@@ -604,7 +604,13 @@ answers 404.
   read: for example, the Claude API's programmatic tool calling is not eligible for zero data
   retention. Turn the API on only if your organisation accepts that for its documents, and tell
   your people.
-- **Tokens.** Each person creates their own on the same screen, right after confirming their
+- **Who holds a token.** By default only the deployment's administrators create tokens
+  (maintainer, 2026-12-13): a member sees on the screen that the API is reserved to them, and the
+  token of a person who stops being an administrator stops answering. An administrator may open
+  the API to the members on the same screen (*Who may hold a token*, recorded under a name in
+  the audit trail); closing it again ends the members' tokens for good. The daily cap of
+  analyses never binds an administrator: it is the cap set for the members.
+- **Tokens.** Each person allowed creates their own on the same screen, right after confirming their
   second factor (or signing in, where the second factor is off): a name, scope `read` or also
   `analyse` (and `upload` while uploads are on, see below), every project they read or a list of
   projects, at most 90 days. The token is shown

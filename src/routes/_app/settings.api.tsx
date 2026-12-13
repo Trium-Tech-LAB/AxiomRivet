@@ -14,6 +14,7 @@ import {
   revokeApiToken,
   setApiEnabled,
   setApiLimits,
+  setApiMembersAllowed,
   setUploadApiEnabled,
   setUploadLimits,
 } from "@/lib/api/tokens";
@@ -33,6 +34,7 @@ type ErrorCode =
   | "alreadyRevoked"
   | "limits"
   | "uploadsOff"
+  | "adminsOnly"
   | "forbidden"
   | "invalidCode";
 
@@ -47,14 +49,19 @@ function ApiSettingsPage() {
         <p className="text-sm text-muted-foreground">{t("apiSettings.intro")}</p>
       </div>
       {loaded.admin && <SwitchForm loaded={loaded} which="api" />}
+      {loaded.admin && <SwitchForm loaded={loaded} which="members" />}
       {loaded.admin && <SwitchForm loaded={loaded} which="uploads" />}
       {loaded.admin && <LimitsForm loaded={loaded} />}
       {loaded.admin && loaded.uploads && <UploadLimitsForm loaded={loaded} />}
-      {loaded.enabled ? (
+      {!loaded.enabled ? (
+        <Alert role="status">
+          <AlertDescription>{t("apiSettings.off")}</AlertDescription>
+        </Alert>
+      ) : loaded.admin || loaded.membersAllowed ? (
         <NewToken loaded={loaded} />
       ) : (
         <Alert role="status">
-          <AlertDescription>{t("apiSettings.off")}</AlertDescription>
+          <AlertDescription>{t("apiSettings.adminsOnly")}</AlertDescription>
         </Alert>
       )}
       <TokenTable
@@ -106,15 +113,27 @@ function Status({ outcome }: { outcome: Outcome }) {
 }
 
 /** The API's switch (R119), or the switch of uploads through it (R127). */
-function SwitchForm({ loaded, which }: { loaded: Loaded; which: "api" | "uploads" }) {
+function SwitchForm({ loaded, which }: { loaded: Loaded; which: "api" | "members" | "uploads" }) {
   const t = useT();
   const router = useRouter();
   const hydrated = useHydrated();
   const saveApi = useServerFn(setApiEnabled);
   const saveUploads = useServerFn(setUploadApiEnabled);
-  const save = which === "api" ? saveApi : saveUploads;
-  const on = which === "api" ? loaded.enabled : loaded.uploads;
-  const id = which === "api" ? "api" : "upload";
+  const saveMembers = useServerFn(setApiMembersAllowed);
+  const on =
+    which === "api" ? loaded.enabled : which === "members" ? loaded.membersAllowed : loaded.uploads;
+  const id = which === "api" ? "api" : which === "members" ? "members" : "upload";
+  const keys = {
+    api: "apiSettings.switch",
+    members: "apiSettings.membersSwitch",
+    uploads: "apiSettings.uploadSwitch",
+  } as const;
+  const save = ({ data }: { data: { enabled: boolean; operatorName: string } }) =>
+    which === "api"
+      ? saveApi({ data })
+      : which === "members"
+        ? saveMembers({ data: { allowed: data.enabled, operatorName: data.operatorName } })
+        : saveUploads({ data });
   const [pending, setPending] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>(null);
 
@@ -148,14 +167,12 @@ function SwitchForm({ loaded, which }: { loaded: Loaded; which: "api" | "uploads
       onSubmit={onSubmit}
     >
       <h2 id={`${id}-switch-title`} className="text-lg font-semibold">
-        {t(which === "api" ? "apiSettings.switch.title" : "apiSettings.uploadSwitch.title")}
+        {t(`${keys[which]}.title`)}
       </h2>
-      <p className="text-sm text-muted-foreground">
-        {t(which === "api" ? "apiSettings.switch.intro" : "apiSettings.uploadSwitch.intro")}
-      </p>
+      <p className="text-sm text-muted-foreground">{t(`${keys[which]}.intro`)}</p>
       <label className="flex items-center gap-2 text-sm font-medium">
         <input type="checkbox" name="enabled" defaultChecked={on} />
-        {t(which === "api" ? "apiSettings.switch.enabled" : "apiSettings.uploadSwitch.enabled")}
+        {t(`${keys[which]}.enabled`)}
       </label>
       {which === "api" && loaded.enabled && !loaded.signer && (
         <Alert variant="destructive" role="status">
