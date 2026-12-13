@@ -1276,14 +1276,19 @@ OpenRouter, classification effort `none`. The same seeded folder as above.
   count them. The figure `modelRefusedForTheDay` (0) counts only API calls refused at their start,
   not the classification stopped by the cap within a call; a later change of the script should
   report both.
-- The instruction in a piece changed no state with the real model either: no document created,
-  1,998 of 1,998 rows still staged, the other 1,801 rows as the rules say.
+- The instruction in a piece changed no state: no document created, 1,998 of 1,998 rows still
+  staged, the other 1,801 rows as the rules say. But the real model never read it: the piece's
+  name ("Notice ...") is classified by R8's rules, and only files the rules leave without a kind
+  go to the model (`proposeWithModel` in `src/lib/intake/stage.server.ts`). This run shows the
+  server's side again, not a real model under an injected instruction.
 - The model's spend was not read from the provider's account.
 
 ### Pending
 
-A push over a real network and the reverse proxy is not measured, nor the model on scans that
-carry text it could classify.
+- An instruction injected in a piece that the rules leave to the model, read by a real model: the
+  run's injected piece needs a name no rule reads.
+- A push over a real network and the reverse proxy, and the model on scans that carry text it
+  could classify.
 
 ## R135 — Measurement M-classification (fabricated runs done, simulated and real model; real data pending)
 
