@@ -364,8 +364,10 @@ Section "M-retrieval (R118)":
 ## 10. Rule 4 for the next measurement
 
 The maintainer chose (2026-12-12), after the first complete run, to revise rule 4 of section 3.1
-for a **next** measurement, not for this one. The 1.11 decision stands as `docs/MEASUREMENT-v3.md`
-writes it: no arm is on by default. Nothing below may be applied to the figures already written.
+for a **next** measurement, not for this one. Nothing below may be applied to the figures already
+written. Under this measurement's rules no arm became the default; the maintainer then decided
+(2026-12-12) to turn the glossary and the reformulation on by default anyway, and the reverse
+questions stay off (`docs/MEASUREMENT-v3.md`, "Maintainer's decision, 2026-12-12").
 
 **What the first run showed.** `none` sat exactly on the F2 floor (39/41). Glossary,
 reformulation and the two together each gave 38/41 and fell on rule 4 by one question, while
