@@ -327,6 +327,11 @@ describe("the API reserved to the deployment's administrators", () => {
   it("is the default: only an administrator creates a token, and only theirs answers", async () => {
     const member = await createToken(owner.db);
     expect((await call("/me", member.token)).status).toBe(200);
+    const former = await newUser();
+    const grant = (action: string) =>
+      ownerSql(`insert into public.deployment_admin_grant (user_id, action, display_name,
+        granted_by_name) values ('${former.userId}', '${action}', 'Former', 'API test')`);
+    let theirs: { token: string } | undefined;
     await setMembers(false);
     try {
       expect(await owner.db.rpc("api_members_allowed")).toMatchObject({ data: false });
@@ -335,22 +340,44 @@ describe("the API reserved to the deployment's administrators", () => {
       expect((await call("/me", member.token)).status).toBe(401);
       const own = await createToken(admin.db);
       expect((await call("/me", own.token)).status).toBe(200);
-      // An administrator who no longer is: their token stops while the API is reserved.
-      const former = await newUser();
-      const grant = (action: string) =>
-        ownerSql(`insert into public.deployment_admin_grant (user_id, action, display_name,
-          granted_by_name) values ('${former.userId}', '${action}', 'Former', 'API test')`);
+      // An administrator who no longer is: their token stops, a session already signed with it
+      // too, within its minute.
       grant("grant");
-      const theirs = await createToken(former.db);
+      theirs = await createToken(former.db);
       expect((await call("/me", theirs.token)).status).toBe(200);
+      const session = await signer(theirs.token);
+      if (!session) throw new Error("no session");
       grant("revoke");
       expect((await call("/me", theirs.token)).status).toBe(401);
+      expect((await raw(session.jwt).from("project").select("id")).error?.code).toBe("42501");
     } finally {
       await setMembers(true);
     }
-    // Opening the API to the members again revives no member's token from before it closed.
+    // Opening the API to the members again revives no member's token from before it closed, nor
+    // the token of the administrator withdrawn; granting them again does not either.
     expect((await call("/me", member.token)).status).toBe(401);
+    expect((await call("/me", (theirs as { token: string }).token)).status).toBe(401);
+    grant("grant");
+    expect((await call("/me", (theirs as { token: string }).token)).status).toBe(401);
+    grant("revoke");
     expect((await call("/me", (await createToken(owner.db)).token)).status).toBe(200);
+  });
+
+  it("ends a member's token made before the members were allowed, even once they are", async () => {
+    // A member's token made while the API was reserved (a creation racing the closing, or one
+    // from before this setting existed): no closing came after it, the members are allowed now,
+    // and still it never answers.
+    const token = `axr_${randomBytes(32).toString("base64url")}`;
+    ownerSql(`insert into public.api_token (user_id, name, prefix, hash, scopes, created_aal,
+      expires_at, created_at)
+      select '${owner.userId}', 'Made while closed', '${token.slice(4, 12)}',
+        extensions.digest('${token}', 'sha256'), '{read}', 'aal2', now() + interval '1 day',
+        closed + (opened - closed) / 2
+      from (select
+        (select max(created_at) from public.api_member_setting where not members_allowed) closed,
+        (select max(created_at) from public.api_member_setting where members_allowed) opened) x`);
+    expect(await owner.db.rpc("api_members_allowed")).toMatchObject({ data: true });
+    expect((await call("/me", token)).status).toBe(401);
   });
 
   it("is opened to the members by a deployment administrator only, never from an API session", async () => {
@@ -365,7 +392,7 @@ describe("the API reserved to the deployment's administrators", () => {
       p_allowed: true,
       p_operator_name: "x",
     });
-    expect(fromApi.error).not.toBeNull();
+    expect(fromApi.error?.code).toBe("42501");
     expect(
       ownerSql(`select count(*) from public.audit_event where table_name = 'api_member_setting'`),
     ).not.toBe("0");

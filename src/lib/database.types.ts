@@ -137,14 +137,14 @@ isOneToOne: false
                   ]
                 },"api_token": {
                   Row: {
-                    "created_aal": string,"created_at": string,"expires_at": string,"hash": string,"id": string,"name": string,"prefix": string,"project_ids": (string)[] | null,"scopes": (Database["public"]['Enums']["api_scope"])[],"seq": number,"user_id": string
+                    "created_aal": string,"created_at": string,"expires_at": string,"hash": string,"id": string,"made_by_admin": boolean,"name": string,"prefix": string,"project_ids": (string)[] | null,"scopes": (Database["public"]['Enums']["api_scope"])[],"seq": number,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_aal": string,"created_at"?: string,"expires_at": string,"hash": string,"id"?: string,"name": string,"prefix": string,"project_ids"?: (string)[] | null,"scopes": (Database["public"]['Enums']["api_scope"])[],"seq"?: never,"user_id": string
+                    "created_aal": string,"created_at"?: string,"expires_at": string,"hash": string,"id"?: string,"made_by_admin"?: boolean,"name": string,"prefix": string,"project_ids"?: (string)[] | null,"scopes": (Database["public"]['Enums']["api_scope"])[],"seq"?: never,"user_id": string
                   }
                   Update: {
-                    "created_aal"?: string,"created_at"?: string,"expires_at"?: string,"hash"?: string,"id"?: string,"name"?: string,"prefix"?: string,"project_ids"?: (string)[] | null,"scopes"?: (Database["public"]['Enums']["api_scope"])[],"seq"?: never,"user_id"?: string
+                    "created_aal"?: string,"created_at"?: string,"expires_at"?: string,"hash"?: string,"id"?: string,"made_by_admin"?: boolean,"name"?: string,"prefix"?: string,"project_ids"?: (string)[] | null,"scopes"?: (Database["public"]['Enums']["api_scope"])[],"seq"?: never,"user_id"?: string
                   }
                   Relationships: [
                     

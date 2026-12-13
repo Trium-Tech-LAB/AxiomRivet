@@ -3,9 +3,13 @@
 -- A third deployment setting beside the API's switch (R119) and the switch of uploads (R127):
 -- whether the members of the deployment, and not only its administrators, may hold API tokens.
 -- Off by default: until an administrator opens the API to the members, only a deployment
--- administrator creates a token, and only an administrator's token lives. A member's token lives
--- only while the members are allowed and if they have been without a break since it was made:
--- closing the API to the members ends their tokens for good, as turning the API off does.
+-- administrator creates a token, and only an administrator's token lives. A token records whether
+-- an administrator made it. An administrator's token lives while its person is one and has not
+-- been withdrawn since it was made; a member's token lives while the members are allowed, if they
+-- were when it was made and have been without a break since. A token that stopped never answers
+-- again: closing the API to the members ends their tokens for good, as turning the API off does,
+-- and withdrawing an administrator ends theirs, whatever is granted or opened afterwards. AR258:
+-- the API is reserved to the server's administrators.
 --
 -- The daily cap of R123 (analyses and reads' model calls) no longer binds a deployment
 -- administrator, who sets it for the others; the cap per minute and the upload limits of R129
@@ -93,6 +97,10 @@ revoke execute on function public.deployment_admin_of(uuid)
 
 -- 2. Who holds a token ---------------------------------------------------------------------------------
 
+-- Whether a deployment administrator made the token; tokens made before this migration were made
+-- under no reservation and count as members' tokens, which no setting allowed: they stop for good.
+alter table public.api_token add column made_by_admin boolean not null default false;
+
 drop function if exists pg_temp.patch(text, text, text);
 create function pg_temp.patch(p_signature text, p_old text, p_new text)
 returns void language plpgsql as $$
@@ -116,16 +124,36 @@ select pg_temp.patch(
   if not public.api_members_allowed() and not public.is_deployment_admin() then
     raise exception 'the API is reserved to the server administrators' using errcode = 'AR258';
   end if;$n$);
+select pg_temp.patch(
+  'public.create_api_token(text, public.api_scope[], uuid[], integer)',
+  $o$  insert into public.api_token (user_id, name, prefix, hash, scopes, project_ids, created_aal,
+    expires_at)
+  values (v_user, btrim(p_name), v_prefix, extensions.digest(v_token, 'sha256'),
+    p_scopes, p_project_ids, coalesce((select auth.jwt()) ->> 'aal', 'aal1'), v_expires)$o$,
+  $n$  insert into public.api_token (user_id, name, prefix, hash, scopes, project_ids, created_aal,
+    expires_at, made_by_admin)
+  values (v_user, btrim(p_name), v_prefix, extensions.digest(v_token, 'sha256'),
+    p_scopes, p_project_ids, coalesce((select auth.jwt()) ->> 'aal', 'aal1'), v_expires,
+    public.is_deployment_admin())$n$);
 
 select pg_temp.patch(
   'public.api_token_live(uuid)',
   $o$      and (not public.second_factor_required() or ($o$,
-  $n$      -- An administrator's token; or a member's, while the members are allowed and if they
-      -- have been since the token was made.
-      and (public.deployment_admin_of(t.user_id) or (public.api_members_allowed()
-        and not exists (
-          select 1 from public.api_member_setting m
-          where not m.members_allowed and m.created_at >= t.created_at)))
+  $n$      -- An administrator's token, while its person is one and was not withdrawn since; a
+      -- member's, while the members are allowed, if they were when it was made and have been
+      -- since. A row of the same instant as the token counts against it (fails closed).
+      and (
+        (t.made_by_admin and public.deployment_admin_of(t.user_id)
+          and not exists (
+            select 1 from public.deployment_admin_grant g
+            where g.user_id = t.user_id and g.action = 'revoke' and g.created_at >= t.created_at))
+        or (not t.made_by_admin and public.api_members_allowed()
+          and coalesce((
+            select m.members_allowed from public.api_member_setting m
+            where m.created_at < t.created_at order by m.seq desc limit 1), false)
+          and not exists (
+            select 1 from public.api_member_setting m
+            where not m.members_allowed and m.created_at >= t.created_at)))
       and (not public.second_factor_required() or ($n$);
 
 -- 3. The daily cap binds the members only ---------------------------------------------------------------

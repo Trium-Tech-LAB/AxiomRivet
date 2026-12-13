@@ -608,8 +608,12 @@ answers 404.
   (maintainer, 2026-12-13): a member sees on the screen that the API is reserved to them, and the
   token of a person who stops being an administrator stops answering. An administrator may open
   the API to the members on the same screen (*Who may hold a token*, recorded under a name in
-  the audit trail); closing it again ends the members' tokens for good. The daily cap of
-  analyses never binds an administrator: it is the cap set for the members.
+  the audit trail); closing it again ends the members' tokens for good, and a token that stopped
+  never answers again, whatever is granted or opened afterwards. Tokens made before this setting
+  existed stop at the upgrade: their people create new ones. The daily cap of analyses never
+  binds an administrator: it is the cap set for the members. An administrator's token is then
+  bound only by the calls per minute and by the model provider's own spending cap, so a leaked
+  one can spend a lot in a day: revoke it, or turn the API off, at once.
 - **Tokens.** Each person allowed creates their own on the same screen, right after confirming their
   second factor (or signing in, where the second factor is off): a name, scope `read` or also
   `analyse` (and `upload` while uploads are on, see below), every project they read or a list of
