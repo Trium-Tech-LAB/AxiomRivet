@@ -1,0 +1,598 @@
+{
+  "header": {
+    "freeze_commit": "9297572395b1a9b92845d6b5587bebb9f74f4026",
+    "freeze_digest": "a7925b50836a62b7e451e21d42b31c9412c1218054fad1fbc4d0401d3902ddf7",
+    "prompt_version": 1,
+    "model": "deepseek/deepseek-v4.1-flash",
+    "date": "2026-12-13",
+    "counts": {
+      "passages": 92,
+      "questions": 397,
+      "empty": 0,
+      "failed": 0
+    }
+  },
+  "passages": {
+    "efb0777652912a631a082ccc96b934526297efe33978258b373cb8c8fd8a63d2": [
+      "Quel débit d'extraction est retenu par cabinet de sanitaires ?",
+      "Comment l'extraction des sanitaires est-elle organisée ?",
+      "L'extraction des sanitaires est-elle regroupée par aile ?",
+      "Quel débit d'extraction prévoir pour un bloc sanitaire ?"
+    ],
+    "5ccc3ae4b9f4c2ef1ec517d7b4d5b6a2ae65997c5d296aa1d3b1e8b29a274583": [
+      "Quelles sont les limites de prestation entre les lots ?",
+      "Quel lot prend en charge la maçonnerie et le rebouchage des réservations ?",
+      "Qui réalise le raccordement électrique des armoires de commande ?",
+      "Quel lot fournit les schémas électriques des armoires au lot électricité ?",
+      "Jusqu'où le lot plomberie amène-t-il l'eau chaude pour les batteries ?"
+    ],
+    "be08fe2d9cd07b0f1120792d1ef0bfc16ab46b3b44d9025eb63aaafe1169e394": [
+      "Comment sont commandés les clapets coupe-feu des gaines de la cuisine ?",
+      "Quelle est la dimension des trappes de visite permettant d'accéder aux clapets coupe-feu ?",
+      "Y a-t-il des clapets coupe-feu sur le réseau de soufflage du gymnase ?",
+      "Par quel dispositif les clapets coupe-feu de la cuisine sont-ils déclenchés ?",
+      "Comment se fait l'accès aux clapets coupe-feu pour la maintenance ?"
+    ],
+    "cacdd2569b4663e35636482f882a3918280474a494cba1b5ada95869bbff7532": [
+      "Quel service la CTA-04 dessert-elle ?",
+      "Où la CTA-04 est-elle installée ?",
+      "Dans quel bâtiment se trouvent les combles accueillant la CTA-04 ?",
+      "La CTA-04 est-elle à simple ou à double flux ?",
+      "Le débit de la CTA-04 est-il constant ou variable ?"
+    ],
+    "eb41224d1344c1bf5cf6806ed2b4750cdd5b732cd952a81d6c9a0c178b9888f8": [
+      "Quel équipement la CTA-03 dessert-elle ?",
+      "Dans quel bâtiment se trouve le gymnase desservi par la CTA-03 ?",
+      "Où est installée la CTA-03 ?",
+      "Quelle est la position du local technique de la CTA-03 par rapport au gymnase ?",
+      "Quelle centrale dessert le gymnase du bâtiment B ?"
+    ],
+    "8453cc79903df5c9ab01b0af1e75e9f89d92921c13de8a10c97b4194a72a5c37": [
+      "Les bouches de soufflage et de reprise des salles d'enseignement sont-elles à débit réglable ?",
+      "Comment la hotte de chaque laboratoire de sciences est-elle raccordée ?",
+      "La hotte de laboratoire dispose-t-elle d'un conduit dédié ?",
+      "Quels locaux sont équipés de bouches à débit réglable ?"
+    ],
+    "4480f76e3424abe4e52d6e404d268c4f99af407fc42eee014a9b95464c7e914b": [
+      "Comment est asservie la ventilation des salles de classe ?",
+      "Quel seuil de CO2 pilote la régulation de la ventilation des salles de classe ?",
+      "Par quoi les diffuseurs du gymnase sont-ils remplacés ?",
+      "Quel matériau est utilisé pour les buses à longue portée du gymnase ?",
+      "Quel local est équipé de buses à longue portée en aluminium ?"
+    ],
+    "bfadc06993b2ebc3f11f4c9fa36dd71f70af0d53e377046b84dc2722238d8cd2": [
+      "Quelle est la durée de la garantie complémentaire sur les ventilateurs de CTA ?",
+      "Que couvre la garantie, fourniture et main-d'œuvre ?"
+    ],
+    "1ec593419272ddedd43bdfe815d04f40a353d9808f126cbf18c87ae2e756dc93": [
+      "Quel débit traite la CTA-01 ?",
+      "Quel débit traite la CTA-02 ?",
+      "Quel débit traite la CTA-03 du gymnase ?",
+      "Quel débit d'air neuf traite la CTA-04 ?"
+    ],
+    "d7e57dc83cf7d08727889122a71b6ebb175746a6d814ceade8c6d073c3a1d0c2": [
+      "Quel document prévaut en cas de contradiction entre le CCAP et le CCTP ?",
+      "Comment sont hiérarchisées les pièces en cas de contradiction ?",
+      "Quel est le rang des plans par rapport au CCTP ?",
+      "Les plans sont-ils prioritaires sur le CCTP ?"
+    ],
+    "4d31c15ef01c4d82ffdc67d8b6a9d0746174bd595d62b5ed46949cb3e005e9f4": [
+      "Où en est l'avancement des travaux de pose dans le bâtiment A ?",
+      "Les travaux de pose sont-ils achevés dans le bâtiment A ?",
+      "Quel bâtiment a fait l'objet de la fin des travaux de pose ?",
+      "La pose est-elle terminée ou en cours ?"
+    ],
+    "1fb0df8242225ca2f113c06828fa65feb36184f3ee207137463c692d8a9ffa19": [
+      "Quelles sont les caractéristiques des ventilateurs (roue, entraînement, variation de vitesse) ?",
+      "Comment sont constitués les caissons des centrales (parois, isolation) ?",
+      "Où sont implantés le caisson VED-02 et l'extracteur VE-05 ?",
+      "Quel dispositif de secours équipe le caisson d'extraction des laboratoires ?",
+      "Sur quel support sont posés les caissons d'extraction de la cuisine ?"
+    ],
+    "6c9514021e691bf7775ccdcb3987a92eb68f0cdbb5ce747d2a67dc9a1b717e50": [
+      "Quelle surface utile est retenue pour l'exutoire de la cage d'escalier A ?",
+      "L'exutoire de désenfumage de la cage A est-il modifié et à quelle surface ?",
+      "Quelle est la surface de l'exutoire de la cage d'escalier A ?",
+      "Le dimensionnement de l'exutoire de la cage d'escalier A évolue-t-il ?"
+    ],
+    "de76a9ae4f2f22ffcdc908f0e5d47bf5bb99fc183b0a6dc68f52c732a4104cc5": [
+      "Quel est l'objet de l'avenant ?",
+      "Quel est le motif de l'avenant ?",
+      "Qui a exprimé les contraintes d'exploitation à l'origine de l'avenant ?",
+      "Quel établissement est concerné par les contraintes d'exploitation ?"
+    ],
+    "8a7628f5d480a3072610deed67c00b2fa7312765af5c0d0f311a3b10c73a9d4b": [
+      "Comment le sens de circulation de l'air est-il repéré sur les réseaux ?",
+      "Comment sont repérés les regards de nettoyage ?",
+      "Quel type d'étiquette est apposé sur les gaines pour le repérage ?",
+      "Où l'étiquette de repérage des regards est-elle fixée ?"
+    ],
+    "d05d3d9967e24f24e87e43d27772dd39daf9c649f808a224110a5372aa1d0e0f": [
+      "Quel est l'objet du lot CVC dans ce CCTP ?",
+      "Quelles prestations de ventilation, de traitement d'air et de désenfumage sont incluses dans le lot ?",
+      "Que comprend la fourniture, la pose, le raccordement et la mise en service des équipements ?",
+      "Quels locaux sont situés dans le bâtiment A ?",
+      "Quels locaux ou équipements se trouvent dans le bâtiment B ?"
+    ],
+    "8594b47d60feddfb7ea0cd1bd180220e1eeee65c21556094aab5f9f6ca45716c": [
+      "Quel débit extrait le ventilateur de désenfumage VED-01 du restaurant ?",
+      "Quelles sont les caractéristiques de fonctionnement du ventilateur VED-02 ?",
+      "À quelle température et pendant combien de temps le VED-02 doit-il fonctionner ?",
+      "Quel ventilateur de désenfumage dessert le restaurant et avec quel débit ?",
+      "Quel est le débit d'extraction du VED-02 à 400 °C ?"
+    ],
+    "bd5e1388ec52cd4db23cb4bbcfa2fe9f30ebf65b665990c9698247545c328bcc": [
+      "À compter de quand court la garantie de parfait achèvement ?",
+      "Quelle garantie débute à la date de réception ?",
+      "La garantie de parfait achèvement est-elle déclenchée par la réception ?",
+      "Quelle est la date de départ de la garantie de parfait achèvement ?"
+    ],
+    "f39eafc67ec864d7cfa0bdfec20bbcfb1e8767468d752625a03cb00ea2dbd51f": [
+      "Quel local la CTA-02 dessert-elle ?",
+      "Où la CTA-02 est-elle implantée ?",
+      "Dans quel niveau se situe le local technique de la CTA-02 ?",
+      "Quel est le mode de fonctionnement de la CTA-02 pendant les services ?",
+      "Quand la CTA-02 fonctionne-t-elle en tout air neuf ?"
+    ],
+    "678ff097bcb4bf324b5cf4882573e85c07b0bbd5b6682f068fff847e65399442": [
+      "Quel type de diffuseurs équipe le gymnase ?",
+      "En quel matériau sont les diffuseurs du gymnase ?",
+      "Quel type de diffuseurs est prévu au restaurant scolaire ?"
+    ],
+    "ab71b022adf7a3f6667d1be39dd7105da5e077a98e4b8fce07e7620ebb1c49a0": [
+      "Où sont posés les clapets coupe-feu ?",
+      "Un clapet coupe-feu est-il prévu à chaque traversée de paroi de compartimentage ?",
+      "Les clapets coupe-feu sont-ils posés dans l'épaisseur de la paroi traversée ?",
+      "Quelle est la position des clapets coupe-feu par rapport à la paroi ?",
+      "À chaque traversée de cloison de compartimentage, faut-il installer un clapet coupe-feu ?"
+    ],
+    "51d8737dae6dfb951577eddb775e527869503d05e01d9d1ccebf6d8fe3cd389a": [
+      "Quel lot prévoit l'achèvement des gaines du bâtiment A ?",
+      "À quelle échéance les gaines du bâtiment A seront-elles terminées ?",
+      "Qui réalise les gaines du bâtiment A ?",
+      "Quel bâtiment est concerné par l'achèvement des gaines ?",
+      "Quel type d'ouvrage du lot CVC est concerné par l'achèvement ?"
+    ],
+    "a5a35b86624adc1a8a037e97f49dc465d3de097fd0f9b3d291a9779dd1c7fe0e": [
+      "Quelle température de soufflage hivernale est retenue pour la centrale de l'administration ?",
+      "Quelle centrale de traitement d'air voit sa consigne de soufflage modifiée ?",
+      "Quel bâtiment ou local est concerné par la centrale de l'administration ?",
+      "La consigne de soufflage hivernale de la centrale de l'administration a-t-elle été modifiée ?",
+      "À quelle saison s'applique la nouvelle consigne de soufflage de la centrale ?"
+    ],
+    "777571a27023000b3a9372062f51ca2ef0c45fa67abbb793a4123e47c8fc5aa5": [
+      "Qui demande la mise à jour du plan d'évacuation du bâtiment B ?",
+      "Quel document doit être mis à jour pour le bâtiment B ?",
+      "Quel bâtiment est concerné par la mise à jour du plan d'évacuation ?",
+      "Que demande le bureau de contrôle concernant le plan d'évacuation du bâtiment B ?",
+      "Le plan d'évacuation du bâtiment B doit-il être mis à jour ?"
+    ],
+    "6becabe3f5a8b9c5b645c8b3d7bc4a1e12866c1cd454e188821e7bd4f0f80377": [
+      "Quelles sont les pièces contractuelles du lot ?",
+      "Quel document prévaut en cas de contradiction entre le CCAP et le CCTP ?",
+      "Quelles sont les conditions pour proposer des variantes ?",
+      "Qui délivre l'accord écrit pour les variantes ?",
+      "Où trouver les plans du dossier de consultation ?"
+    ],
+    "cf4b763ac8f53c65f6481767ac798553f19e6e7f62a8a1495f90db60eccca091": [
+      "Quelle est la nouvelle efficacité des filtres fins de CTA-01 ?",
+      "Quel débit de ventilation est retenu pour la salle de sport ?",
+      "Quelle longueur ont les silencieux de CTA-01 après modification ?",
+      "Quel type de motorisation est prévu pour les clapets de la cuisine ?",
+      "Quel régime d'eau est retenu pour la batterie chaude de CTA-02 ?"
+    ],
+    "3a981675fb2049d19149ce5e74ca44fdc33e3d8c375e472d4f4b993f8e2c76e8": [
+      "Quelle est la durée de la garantie complémentaire sur les ventilateurs de CTA ?",
+      "Quel est le taux minimal de récupération de chaleur de la CTA-02 ?",
+      "Comment sont posés les caissons d'extraction de la cuisine ?",
+      "Quel type de suspension est prévu pour les caissons d'extraction de cuisine ?",
+      "Sur quels équipements porte la garantie complémentaire ?"
+    ],
+    "5095821f5cf4df07c18552ffd7c07ac6212cd02a57f1abe854d3ff8580d88a1b": [
+      "Quelle tolérance est admise sur les débits mesurés ?",
+      "Quand sont programmés les essais de désenfumage ?",
+      "Quelle est la date prévue pour les essais de désenfumage ?",
+      "De combien peut-on s'écarter des débits mesurés lors des essais ?",
+      "Les essais de désenfumage ont-ils une date planifiée ?"
+    ],
+    "a06f818880f4be30a729793419a911d53e30730ad102dc95ed4949574bab2f56": [
+      "À quelle perte de charge faut-il remplacer les filtres de la cuisine ?",
+      "Où sont installés les filtres à graisse démontables ?",
+      "Les filtres des hottes de cuisine sont-ils démontables ?",
+      "Quel type de filtre équipe les hottes de la cuisine ?"
+    ],
+    "5857d852b5af73fd5ceb5fc057a442d7e0e677926c246cca94ba43e25c21db9a": [
+      "Quel est l'espacement maximal entre les supports de gaines rectangulaires ?",
+      "Comment les supports de gaines sont-ils fixés au gros œuvre ?",
+      "Quel type de chevilles est utilisé pour la fixation des supports ?",
+      "Les supports concernent-ils les gaines rectangulaires ?"
+    ],
+    "ab4894782d655225560a01b5823bb723ba9516d6d34fc8e9d1b76a2fa4b0e3b7": [
+      "Quelles sont les obligations de l'entreprise en matière de coordination ?",
+      "L'entreprise participe-t-elle aux réunions de chantier ?",
+      "Comment les réservations sont-elles définies et transmises au lot gros œuvre ?",
+      "Dans quel délai les plans d'exécution sont-ils soumis au visa du maître d'œuvre ?",
+      "À partir de quand court le délai de visa des plans d'exécution ?"
+    ],
+    "be75a2ad2a26f8eabcd86d9dd640bfdc8a4e210a00690dee06aa0c20717e1a57": [
+      "Tous les combien de mètres un regard de nettoyage est-il prévu sur les conduits ?",
+      "Quels conduits comportent des regards de nettoyage ?",
+      "De quoi sont équipés les piquages ?",
+      "Les registres de réglage des piquages sont-ils à commande manuelle ?"
+    ],
+    "e2cdb8817e37a5349050d2d699c79ca08f9e741d2e42141186f90a68b066523c": [
+      "Quel est l'objet de cet avenant ?",
+      "Quelles demandes du bureau de contrôle sont reprises dans l'avenant ?",
+      "L'avenant fait suite à quel examen des plans ?",
+      "Qu'est-ce qui motive la rédaction de l'avenant ?"
+    ],
+    "d55a78ae71537de017cdfb1693e623cedd8c16ee77aaa4b07927ab9634c095fe": [
+      "Les modifications ont-elles une incidence sur le délai du lot ?",
+      "Le délai d'exécution du lot est-il modifié par l'avenant ?"
+    ],
+    "9125bc64d0b11957e0b9e617829a4f4b5d74e26d2d1fd434e7936cbf3658807f": [
+      "Comment est désenfumé l'escalier principal A ?",
+      "Quelle est la surface géométrique de l'ouvrant de désenfumage de l'escalier A ?",
+      "Par quel dispositif l'escalier secondaire est-il désenfumé ?",
+      "La commande du lanterneau de l'escalier secondaire est-elle manuelle ?",
+      "Quel est le mode de désenfumage de l'escalier principal ?"
+    ],
+    "3b9a05992500b0807022ac6b3298461e096041b14a5fd181c15697ed915431a7": [
+      "Quelle épaisseur d'isolation est prévue pour les gaines de soufflage en combles ?",
+      "Quel matériau isolant sera mis en œuvre sur les gaines de soufflage traversant les combles ?",
+      "Quelles gaines doivent être isolées dans les combles ?",
+      "Quel équipement remplace l'échangeur existant sur la CTA-01 ?",
+      "Sur quelle centrale de traitement d'air une roue hygroscopique est-elle installée ?"
+    ],
+    "8402b5d97b9a44a8da1dd44426743167679f1dc2bb4726329b56fec1a7be4e6b": [
+      "Comment est fixé le délai d'exécution du lot ?",
+      "Quel document déclenche le délai d'exécution ?",
+      "Où sont inscrits les délais partiels ?",
+      "Les délais partiels figurent-ils au planning contractuel d'exécution ?"
+    ],
+    "85595d372df6a2fee1a19e2370d8e1ab01d46b4111e62bc6cfc255330dd2a79e": [
+      "Quelle température intérieure de base est retenue pour les salles d'enseignement en hiver ?",
+      "Quelle température de base est prévue pour le gymnase en hiver ?",
+      "Quelle est la consigne de température du restaurant scolaire en hiver ?",
+      "Un rafraîchissement est-il prévu dans les salles d'enseignement ?",
+      "Quelles sont les températures intérieures de base par local ?"
+    ],
+    "b49e1cb23f3e7ec04d7dca23942dbb83546b2e3643e09872d1285b85dee5f29d": [
+      "Quelles zones sont concernées par les essais de désenfumage ?",
+      "Qui assiste aux essais de désenfumage ?",
+      "Quel délai de prévenance l'entreprise doit-elle respecter avant les essais ?",
+      "À qui l'entreprise adresse-t-elle la convocation pour les essais ?",
+      "Sur quoi les vitesses de passage sont-elles mesurées ?"
+    ],
+    "1c38c1521481367a4ebad5734c0b3cd584edccad6412d39b341d3d78b0428e4f": [
+      "Pourquoi cet avenant a-t-il été établi ?",
+      "Quel est l'objet de l'avenant ?",
+      "Combien de points du CCTP sont modifiés ?",
+      "Quels lots sont concernés par l'avenant ?",
+      "À la demande de qui l'avenant a-t-il été rédigé ?"
+    ],
+    "db2b527958dd8cf75b2f946cfd0502383af7c585c9158e12096c5d6a2c53013e": [
+      "Où la CTA-02 sera-t-elle finalement implantée ?",
+      "Comment la CTA-02 sera-t-elle posée en toiture-terrasse ?",
+      "Quel débit est retenu pour VED-01 ?",
+      "Sur quelle base le débit de VED-01 a-t-il été modifié ?",
+      "Quel intervenant a produit la note de calcul à l'origine de la modification du débit de VED-01 ?"
+    ],
+    "382c2f906d3e6e81e67082bdac8845df7a4dcc15e92a8dc708d629e9cbe64403": [
+      "En quelle langue les notices de maintenance sont-elles rédigées ?",
+      "Que doivent préciser les notices au sujet des pièces d'usure ?",
+      "La fréquence de remplacement des pièces d'usure figure-t-elle dans les notices ?"
+    ],
+    "b0395fa6ea55b5632a48128477e87fb55ff387b385b85f94404eb8239392123f": [
+      "Quel est le débit d'extraction de la cuisine en pleine production ?",
+      "À quelle fréquence les regards de nettoyage sont-ils prévus sur les conduits d'extraction de la cuisine ?",
+      "Par quel équipement la compensation de l'extraction de la cuisine est-elle assurée ?",
+      "Comment est assurée la compensation d'air de la cuisine ?",
+      "Quel débit d'air neuf faut-il prévoir en compensation de l'extraction de cuisine ?"
+    ],
+    "1fcb2ef68bc39cc19ae2b53c639dd26b5447f27f5029cf22313f110a38914d91": [
+      "Comment se fait l'amenée d'air du désenfumage du restaurant ?",
+      "Le désenfumage du restaurant scolaire est-il naturel ou mécanique ?",
+      "Par quel type d'ouvrants l'amenée d'air du restaurant est-elle réalisée ?",
+      "Où sont situés les ouvrants d'amenée d'air du désenfumage du restaurant ?",
+      "Le restaurant scolaire est-il désenfumé par extraction mécanique ?"
+    ],
+    "3e4f5f762e6cd9d879bd4d6eb17eab8b0d6606d4f1950445b3aac515f69b4afc": [
+      "Quelle est la fréquence des visites de maintenance pendant la garantie ?",
+      "Pendant quelle période la fréquence des visites de maintenance est-elle modifiée ?",
+      "La fréquence des visites de maintenance est-elle modifiée ?"
+    ],
+    "b400960ac8df84f89b24f5954ec43d2744ebc3e9334a16474a466c09c211ae18": [
+      "Comment est déclenché le désenfumage des couloirs ?",
+      "Les détecteurs de désenfumage sont-ils maintenus ?",
+      "Qu'est-ce qui complète le repérage des clapets coupe-feu ?",
+      "Où est affiché le schéma de repérage des clapets coupe-feu ?",
+      "Le déclenchement du désenfumage des couloirs est-il automatique ou manuel ?"
+    ],
+    "1a7ba5f60915cfc6a47931aec24d27d797e1c29809308f6c5e7ac8238970b7a7": [
+      "Quel lot a achevé les voiles du bâtiment B ?",
+      "Quels éléments du bâtiment B le lot gros œuvre a-t-il terminés ?",
+      "Quelles réservations du voile du bâtiment B sont à reprendre ?",
+      "Avant quel coulage les réservations du voile du bâtiment B doivent-elles être reprises ?",
+      "Quel ouvrage du bâtiment B est concerné par une reprise des réservations ?"
+    ],
+    "40828cc43b262d479c51e4adebd814bda2ee2a48f2449741794a606f52c9bc01": [
+      "En combien d'exemplaires papier le dossier des ouvrages exécutés est-il remis ?",
+      "Sous quel format la copie numérique du DOE est-elle fournie ?",
+      "Quels formats sont exigés pour les plans de recollement ?",
+      "Que doit contenir le dossier des ouvrages exécutés ?"
+    ],
+    "d3ee898d68f1d38ab847ed00fc3506a26e846a3953c9df7c5aa5e5105fb06101": [
+      "Quelle est la longueur des silencieux de CTA-01 ?",
+      "Où sont placés les silencieux sur chaque centrale ?",
+      "Les silencieux sont-ils installés en soufflage et en reprise ?",
+      "Pour quelle flèche statique les plots antivibratiles sont-ils dimensionnés ?",
+      "Quel type de support antivibratile est prévu pour les centrales ?"
+    ],
+    "274cc74b840fed4e62c830d786587c8a540ceed73fb315ba3016d3842f4db899": [
+      "Qui doit être prévenu avant la réalisation des essais ?",
+      "Quel délai de prévenance s'applique pour les essais ?",
+      "Le délai de prévenance est-il exprimé en jours ouvrés ?",
+      "L'entreprise doit-elle informer le maître d'œuvre avant les essais ?"
+    ],
+    "ae53762da45b32db09b2fa81ac4b7c8a6f66293000e42524be380e19a100f6b9": [
+      "À quelle fréquence l'entreprise effectue-t-elle les visites de maintenance pendant l'année de garantie ?",
+      "Quand les filtres sont-ils remplacés pendant l'année de garantie ?",
+      "Le remplacement des filtres dépend-il de leur perte de charge ?",
+      "À qui le compte rendu de chaque visite est-il remis ?"
+    ],
+    "220552b148f780fe5e5b70f86a872964013ec78d35f6ab228ca60c201dafd7a9": [
+      "Quels moyens de désenfumage sont mis en œuvre dans le bâtiment A ?",
+      "Le désenfumage du bâtiment B est-il naturel ou mécanique ?",
+      "Comment est assuré le désenfumage du bâtiment B ?",
+      "Le bâtiment A dispose-t-il d'un désenfumage mécanique ?",
+      "Quels types de désenfumage équipent respectivement les bâtiments A et B ?"
+    ],
+    "fb7e9290cb1b781ac4605591be9303167bd09b722b3992c8419cf6388b53a528": [
+      "Quel niveau de pression acoustique est retenu en salle de classe ?",
+      "Quelle valeur de niveau acoustique retient-on pour les salles de classe ?",
+      "Le niveau retenu en salle de classe est-il exprimé en dB(A) ?",
+      "Quelle performance acoustique est visée en salle de classe ?"
+    ],
+    "17d6f29443b13d7b89843beb222d9b00f1a7263fa584c5640832a738e639622e": [
+      "Quelle est la consigne de soufflage hivernale de la centrale de l'administration ?",
+      "Où les consignes de température peuvent-elles être modifiées ?",
+      "Les consignes sont-elles modifiables depuis le poste de supervision ?",
+      "La centrale de l'administration a-t-elle une consigne de soufflage hivernale ?"
+    ],
+    "7515d2d167da580e33987f72d16e517c635073f884d66afce252e5759dde6684": [
+      "Quel est l'objet du présent CCAP ?",
+      "À quel lot le CCAP s'applique-t-il ?",
+      "Quelles clauses le CCAP fixe-t-il ?",
+      "Sur quel projet porte le CCAP ?"
+    ],
+    "d5076738a5bed579ebf5e35c380f273ebfaf7064401702a0a6b2603f37c59dd1": [
+      "Quelle classe d'étanchéité est exigée pour les réseaux de soufflage ?",
+      "Comment l'étanchéité des réseaux est-elle vérifiée ?",
+      "Sur quelle proportion du linéaire l'essai en pression est-il réalisé ?"
+    ],
+    "767f495083b479c9c297837e71e77ed69fb02ac5e221ab9a9b7943e22501d934": [
+      "À quelle température se déclenche le thermostat antigel de chaque batterie chaude ?",
+      "Sur quelle consigne de CO2 est asservi le débit de CTA-01 ?",
+      "Où se trouve la sonde de température de soufflage ?",
+      "Chaque gaine de soufflage est-elle équipée d'une sonde de température ?",
+      "Quel dispositif protège les batteries chaudes contre le gel ?"
+    ],
+    "b29adf0ad7a3c3c9f7fed827ee98a257637047c091e252951e28831036e12f9e": [
+      "Quel débit de ventilation est prévu pour chaque laboratoire de sciences ?",
+      "Les laboratoires sont-ils maintenus en dépression par rapport aux circulations ?",
+      "Comment les laboratoires sont-ils mis en dépression vis-à-vis des circulations ?"
+    ],
+    "eee776222951f256d02f2707f4dcbf07bda9dad7e9e80e37cc67513f42167961": [
+      "En quel matériau sont réalisés les conduits de soufflage et de reprise ?",
+      "Quel matériau et quelle épaisseur sont retenus pour les conduits d'extraction de la cuisine ?",
+      "Les conduits d'extraction de la cuisine sont-ils en acier galvanisé ?"
+    ],
+    "82b1e5870bad13b856a7c6a72c5ec65ec4f434b941e8fbcf1e857c9fcebb4295": [
+      "Quel lot demande l'accès au local technique du sous-sol ?",
+      "Quand le lot peinture souhaite-t-il accéder au local technique du sous-sol ?",
+      "Quel local le lot peinture demande-t-il à pouvoir accéder ?",
+      "Le lot peinture a-t-il besoin d'un accès au local technique du sous-sol et pour quand ?"
+    ],
+    "445562003e3d5a5ac0f3886aacdc612740b3e4813779562c30c403559085b8b1": [
+      "Où est installé l'automate de régulation ?",
+      "Par quel type de réseau l'automate est-il raccordé à la GTB ?",
+      "Que se passe-t-il sur le ventilateur de soufflage au déclenchement de l'antigel ?",
+      "Le registre d'air neuf est-il fermé en cas d'antigel ?",
+      "L'automate de régulation est-il relié à la gestion technique du bâtiment ?"
+    ],
+    "bf0dcd064647ac61bcf7478a2fb71bd089e1674fd118427461beac1c2dde2953": [
+      "Quel espacement maximal est exigé entre les supports de gaines rectangulaires ?",
+      "Quel article de la spécification concerne les supports de gaines rectangulaires ?",
+      "Où le caisson d'évacuation des WC de l'aile nord est-il déplacé ?",
+      "Quels équipements de l'aile nord sont remplacés dans le cadre de l'avenant ?",
+      "Par quel type de registres les piquages de l'aile nord sont-ils désormais équipés ?"
+    ],
+    "fae6c5b103bf37fd7498bb173ee960b269836bb24b8ad1f555b5615ef1bc4dae": [
+      "Qui prononce la réception ?",
+      "Sur proposition de quelle entité la réception est-elle prononcée ?",
+      "Dans quel délai les réserves sont-elles levées ?",
+      "Où est fixé le délai de levée des réserves ?"
+    ],
+    "c1bb95d06748f27db51e2e0c1e7c0705649edd826c27818960317d8ff83451a5": [
+      "Quels plans sont soumis au visa du maître d'œuvre ?",
+      "Dans quel délai après l'ordre de service les plans d'exécution sont-ils soumis au visa ?",
+      "En combien d'exemplaires papier le dossier des ouvrages exécutés est-il remis ?",
+      "Comment les documents sont-ils transmis à la maîtrise d'œuvre ?",
+      "Qui assure le visa des plans d'exécution ?"
+    ],
+    "d8234b0fbd4c8c543d34e735b67db7698c07d083005e1d451b8d1c95968b640c": [
+      "Quelle est l'épaisseur de l'isolation des gaines de soufflage traversant les combles ?",
+      "Quel type d'isolant est mis en œuvre sur les gaines de soufflage en combles ?",
+      "Les gaines d'air neuf sont-elles calorifugées sur toute leur longueur ?",
+      "Pourquoi les gaines d'air neuf sont-elles isolées ?",
+      "Par quel revêtement l'isolant est-il protégé en extérieur ?"
+    ],
+    "44f0335ededa518387ceefb672cc12ae123936551b56822c270b654a2d5e15ed": [
+      "Quelle classe d'étanchéité est exigée pour les gaines de distribution d'air ?",
+      "Les gaines d'air sont-elles réalisées en classe d'étanchéité C ?",
+      "Quelle classe d'étanchéité s'applique aux réseaux de distribution d'air ?"
+    ],
+    "7bb08a0c1c745c5b4cd527be64aae236ce521d8ba30c1e7afd316cb914d5007d": [
+      "Quel débit d'air neuf est prévu par convive au restaurant scolaire ?",
+      "Quel débit d'air neuf par élève est retenu pour les salles d'enseignement ?",
+      "Quel débit d'air neuf par occupant est prévu pour les bureaux de l'administration ?",
+      "Quels sont les débits d'air neuf par occupant selon les locaux ?",
+      "Quel taux de renouvellement d'air neuf est appliqué aux bureaux administratifs ?"
+    ],
+    "2d4fb7fe0d105d7e2d740c1fbb119119bec2f2aba828f94672a42ac425237e99": [
+      "Quels débits sont mesurés lors des essais aérauliques ?",
+      "Quelle tolérance est admise sur les débits mesurés ?",
+      "Où les résultats des mesures sont-ils consignés ?",
+      "Les bouches des salles d'enseignement font-elles l'objet d'un mesurage de débit ?",
+      "Les essais aérauliques donnent-ils lieu à des fiches par local ?"
+    ],
+    "c781087a6a6f7e0d48413166363e81bdf8611830d7e48373713b6de6c0420fde": [
+      "Quel niveau sonore maximal est admis dans les salles d'enseignement ?",
+      "Quel niveau sonore maximal est admis dans le restaurant scolaire ?",
+      "Quel niveau sonore maximal est admis dans le gymnase ?",
+      "Des limites de niveau sonore sont-elles fixées pour le gymnase ?"
+    ],
+    "48f8b0669cbb877bb2224deedb5db4bd2560c3b8d8f24e88605c41ca1e5587f5": [
+      "Quel type de filtres équipe la CTA-01 ?",
+      "Quelle est l'efficacité des filtres de la CTA-04 ?",
+      "À quelle perte de charge les filtres doivent-ils être remplacés ?",
+      "Comment la perte de charge des filtres est-elle contrôlée ?",
+      "Chaque étage de filtration est-il équipé d'un manomètre différentiel ?"
+    ],
+    "6d24e1c33641153daf11738638443f2e5a7b776f53f4d81e0214b8a0e2e68adc": [
+      "Quel matériau est prescrit pour les grilles de prise d'air ?",
+      "Quelle finition est prévue pour les grilles de prise d'air ?",
+      "Quelles grilles de ventilation sont concernées par cette prescription ?",
+      "Les grilles de prise d'air font-elles l'objet d'une prescription de matériau et de finition ?"
+    ],
+    "814fcc4ab1f3d059213d22bcb093c5aee344ffce945c9837f8ef2dd82e15d4d0": [
+      "Comment sont appliquées les pénalités de retard ?",
+      "À partir de quelle date les pénalités de retard courent-elles ?",
+      "Où figure le taux des pénalités ?",
+      "Les pénalités sont-elles calculées par jour calendaire ?"
+    ],
+    "26f84f2ef4b9c81ef8acfa1b7a4dd5669f4cfc8d47431f3ab64265f8e0e77a46": [
+      "Quelles dimensions retenir pour les trappes de visite des clapets coupe-feu ?",
+      "Les trappes d'accès aux clapets coupe-feu sont-elles modifiées et à quelle taille ?",
+      "Quelle est la taille des trappes de visite des CCF ?",
+      "La dimension des trappes de visite des clapets coupe-feu a-t-elle changé ?"
+    ],
+    "6449ba93baa601cbeb30533899f421c15074b0b9b2fef527782c03b9747342a2": [
+      "Quels sont les horaires de fonctionnement de la ventilation des salles d'enseignement ?",
+      "La programmation horaire de la ventilation des salles de cours est-elle modifiée et sur quel créneau ?",
+      "De quelle heure à quelle heure la ventilation des salles d'enseignement fonctionne-t-elle ?",
+      "Quelle plage horaire retenir pour la ventilation des salles de classe ?"
+    ],
+    "43a9a01f615055b28cc4f96e5ca1398d36f6512dd10384f9eddb3f6380dc6c90": [
+      "Quel lot réorganise l'évacuation des déchets du chantier ?",
+      "Qui prend en charge la réorganisation de l'évacuation des déchets ?",
+      "L'évacuation des déchets du chantier fait-elle l'objet d'une réorganisation ?",
+      "Quel lot est concerné par la nouvelle organisation de l'évacuation des déchets ?"
+    ],
+    "587cf3e852f2b145e983d21d2e00a3ac363b41f04ac01f5721761b5e6480422b": [
+      "En quel matériau sont les grilles de prise d'air neuf ?",
+      "Quelle distance minimale sépare les grilles de rejet des prises d'air neuf ?",
+      "Les prises d'air neuf sont-elles équipées de grilles ?"
+    ],
+    "f91bc499882d482e430f99d4a88e6309a7a084d880bad752dc5fb7567dd081f9": [
+      "Quel ventilateur assure le désenfumage des circulations du rez-de-chaussée du bâtiment A ?",
+      "Qu'est-ce qui déclenche le désenfumage des circulations ?",
+      "Le désenfumage des circulations est-il asservi aux détecteurs automatiques d'incendie ?",
+      "Quelle zone est désenfumée par le ventilateur VED-02 ?",
+      "Comment est commandé le désenfumage des circulations du bâtiment A ?"
+    ],
+    "cef4089a8f4b0df717b65e4f8fb491743d2d02e325136b6df29f322e352098ed": [
+      "Le planning général fait-il l'objet d'une modification ?",
+      "Qui a rappelé une information sur le planning général ?",
+      "Quel planning est concerné par le rappel du maître d'œuvre ?",
+      "Quelle information le maître d'œuvre rappelle-t-il au sujet du planning général ?"
+    ],
+    "85531227e3fb6ae29c8e3dcd46daafe6d2f6017d0c0efae3f393a39bd7b8b0f4": [
+      "Où est installé le tableau de commande du désenfumage ?",
+      "Y a-t-il des clapets coupe-feu motorisés sur le trajet des conduits de désenfumage ?",
+      "Comment chaque zone de désenfumage est-elle commandée ?",
+      "Existe-t-il une commande manuelle locale pour les zones de désenfumage ?",
+      "Le désenfumage peut-il être commandé depuis le hall du bâtiment A ?"
+    ],
+    "b7300949974edb5cdae5d00fa18d28d808da4203dea19203851bdfa9fcdef9e6": [
+      "Quelle est la capacité d'accueil du restaurant scolaire par service ?",
+      "Combien d'élèves au maximum occupent les salles d'enseignement ?",
+      "Pour combien de personnes le gymnase est-il dimensionné ?",
+      "Quels effectifs sont retenus pour le dimensionnement des locaux ?",
+      "Quelle occupation est prise en compte pour le restaurant scolaire ?"
+    ],
+    "52faef747dd5b281fb4dab3b3cbd32413ea039f433e4452c632e451a3d056a48": [
+      "Quel type d'échangeur assure la récupération d'énergie de la CTA-01 ?",
+      "Quel rendement est exigé pour l'échangeur de CTA-02 ?",
+      "De quel équipement chaque échangeur dispose-t-il pour le fonctionnement en mi-saison ?",
+      "À quoi sert le by-pass motorisé des échangeurs ?"
+    ],
+    "2f1abab803cb5c3c1ccfc8f58e4b302d7c5dcf91ccb831626d426e79486303eb": [
+      "En quel matériau sont réalisés les conduits d'extraction des laboratoires de sciences ?",
+      "Comment les conduits des laboratoires sont-ils repérés ?",
+      "Les conduits de laboratoire sont-ils repérés par une bande de couleur ?"
+    ],
+    "40c5862745a00192dd9b521eb25e58eda2cc306c7f7b9a15aab2e92d07b7847e": [
+      "Comment les débits sont-ils contrôlés dans les sanitaires lors de l'équilibrage ?",
+      "Quel dispositif permet l'équilibrage de chaque branche ?",
+      "À qui le rapport d'équilibrage est-il remis et à quel moment ?",
+      "Quel est le taux de sondage des bouches pour le contrôle des débits dans les sanitaires ?"
+    ],
+    "7cfc3109376094311d249052b2d1c7eeb622d90d4cda5c23386aac3d8065680d": [
+      "Quels sont les horaires de ventilation des salles d'enseignement ?",
+      "Le restaurant scolaire est-il ventilé en grande vitesse pendant les services ?",
+      "À quelle vitesse le restaurant scolaire est-il ventilé pendant les repas ?",
+      "La ventilation des salles d'enseignement est-elle programmée sur une plage horaire ?",
+      "Le restaurant scolaire a-t-il un mode de ventilation spécifique pendant les services ?"
+    ],
+    "7a3b5a0786f9ec63cbb5be2a134e6be4ffa80e754778945ac06cfdca28ca175c": [
+      "En quel matériau sont réalisés les conduits d'extraction des sanitaires ?",
+      "Comment les raccordements des cabinets sont-ils réalisés ?",
+      "Les conduits d'extraction des sanitaires sont-ils en PVC rigide ?"
+    ],
+    "0237472395a9b61ab26252a71ba8e2e8a04fd6f00eabe961ed823399ec1ffd2f": [
+      "Quelle est la température extérieure de base en hiver ?",
+      "Quelle est la température extérieure de base en été ?",
+      "Quelle humidité relative extérieure est retenue pour le calcul d'été ?",
+      "Quelle est l'altitude du site ?",
+      "Quelles conditions climatiques extérieures servent de base aux calculs ?"
+    ],
+    "ef2275a0adfa22a49e4cd3df3471f4e52b33106e0901e3d9855784071471cc59": [
+      "Quand la mise sous air des centrales est-elle programmée ?",
+      "À quelle semaine la mise en air des CTA est-elle prévue ?",
+      "Quelle est l'échéance de mise sous air des centrales de traitement d'air ?",
+      "La mise sous air des centrales est-elle planifiée et pour quelle semaine ?"
+    ],
+    "22e0ef130b3cfefb7dec9c747a0fb0b02447e52e21bc155e3cc74fac548ca0be": [
+      "Sur combien de bouches les débits sont-ils mesurés dans le restaurant scolaire ?",
+      "La mise en service est-elle réalisée avant ou après le réglage des débits ?",
+      "Qui signe le procès-verbal de mise en service ?",
+      "Comment la mise en service est-elle organisée par zone ?"
+    ],
+    "b8de31e80dc86de8213dc11cfc0357c38da047d69917ce7a5fccbf6fd1d151a1": [
+      "Quel régime d'eau est prévu pour la batterie chaude de CTA-02 ?",
+      "Que se passe-t-il pour la vanne de chaque batterie chaude en cas de risque de gel ?",
+      "Quel type de vanne équipe les batteries de chauffage ?",
+      "Comment sont commandées les vannes trois voies des batteries ?",
+      "Quelles batteries sont concernées par la protection antigel ?"
+    ],
+    "036e03958833ade359cdf87239a2d08b82dc24397e49b59fb5a6dc82adccff3c": [
+      "Comment est amené l'air de compensation du restaurant en cas d'incendie ?",
+      "Quel local est concerné par l'amenée d'air de compensation par gaine dédiée ?",
+      "Dans quel cadre l'air de compensation du restaurant est-il acheminé par une gaine dédiée ?"
+    ],
+    "4d345dc1570db40ca982a0326e250af25cd88e620155e3a50d66736e5b875bb8": [
+      "Quel matériau est prévu pour les conduits d'extraction de la cuisine ?",
+      "Qui est à l'origine de la prescription sur le matériau des conduits d'extraction de la cuisine ?",
+      "Quels conduits de la cuisine sont concernés par la prescription de matériau ?",
+      "La prescription du maître d'œuvre porte-t-elle sur les conduits d'extraction de la cuisine ?"
+    ],
+    "4dc3603a925d65e1c340b0f8330bab63e705cf3be35ff2cd5e69290be4dcd95a": [
+      "Quels locaux la CTA-01 dessert-elle ?",
+      "Dans quel bâtiment se trouvent ces locaux ?",
+      "La CTA-01 est-elle à simple ou à double flux ?",
+      "Où la CTA-01 est-elle installée ?"
+    ]
+  }
+}

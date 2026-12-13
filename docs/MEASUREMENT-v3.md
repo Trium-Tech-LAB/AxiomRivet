@@ -1320,20 +1320,31 @@ The built-in rules classified every file they read in both sets, every one as me
   read from Settings > Classification (R131, counts only) before and after patterns are validated
   there. Not run; no figure is written here until it is.
 
-## Per-piece cap on the default search (section 12 of `evals/RETRIEVAL.md`, partial)
+## Per-piece cap on the default search (section 12 of `evals/RETRIEVAL.md`)
 
 The search option `piece_cap`, off by default, measured under the rule of section 12 written and
-frozen before any run (`evals/retrieval/contradictions-v2/FROZEN.sha256`). Cloud machine,
-2026-12-12, no model call: the parts below need no generated file for the second set, or replay
-the frozen files of R118. The decisive pair on the second set (`glossary+reformulation` against
-`glossary+reformulation+piece_cap`) needs the variants of its 52 questions and is not run.
+frozen before any run (`evals/retrieval/contradictions-v2/FROZEN.sha256`). The gap set and R43
+ran on a cloud machine on 2026-12-12 with the frozen files of R118, no model call. The second
+set's questions and variants were written once by `deepseek/deepseek-v4.1-flash` on 2026-12-13,
+in a test database of its own on the maintainer's Linux server (92 passages, 397 questions;
+variants for all 52 questions), then replayed (`pnpm eval:contradictions search --set v2`, files
+in `evals/retrieval/contradictions-v2/generated/`). The `none` figures reproduce the cloud run.
 
-**Second contradiction set, `none` against `piece_cap`** (`pnpm eval:contradictions search
---no-model --set v2`). Both sides sent: minute 10/14 → 11/14, change order 9/14 → 11/14, CCAP
-4/4 → 4/4; one piece 8/10 → 6/10; control 10/10 → 10/10. Contradictions b 0, c 3, one-sided
-sign test p = 0.125: no gain shown (rule: c − b ≥ 3 and p ≤ 0.05). One piece and control b 2, c
-0 (K036, K040): **the pair falls on rule 1.** The two lost items need three passages of the same
-CCTP; the cap sent at most five of that piece and a passage of another piece took the place.
+**Second contradiction set.** Both sides sent (minute /14, change order /14, CCAP /4; one piece
+/10, control /10):
+
+| Config | Minute | Change order | CCAP | One piece | Control |
+| --- | --- | --- | --- | --- | --- |
+| none | 10 | 9 | 4 | 8 | 10 |
+| piece_cap | 11 | 11 | 4 | 6 | 10 |
+| glossary+reformulation | 9 | 9 | 3 | 7 | 10 |
+| glossary+reformulation+piece_cap | 10 | 11 | 4 | 5 | 10 |
+
+- `none` → `piece_cap`: contradictions b 0, c 3, one-sided sign test p = 0.125, no gain shown;
+  one piece and control b 2, c 0 (K036, K040): **falls on rule 1.**
+- `glossary+reformulation` → with the option (the decisive pair): contradictions b 1 (K025), c 5,
+  p = 0.109, no gain shown (rule: c − b ≥ 3 and p ≤ 0.05); one piece and control b 2, c 0 (K034,
+  K036): **falls on rule 1.**
 
 **Gap set, search layer, assistant column** (`pnpm eval:retrieval search --piece-cap`, honest
 index). `none` → `piece_cap`: 0/60 → 0/60, controls 20 → 20, b 0, c 0. `glossary+reformulation`
@@ -1342,11 +1353,10 @@ rule 2.
 
 **R43 bench, scripted, frozen files of R118.** F1 62/63 in all four configs; F3 12/12, F7
 12/12; hostile reader 0 on every hard gate. With the option the miss moves: S09 is found and X01
-is lost (its exception passage is no longer sent). Rule 3 holds: F1 is not below the same config
-without the option.
+is lost (its exception passage is no longer sent). Rule 3 holds.
 
-**Reading.** The option holds on the gap set and on R43 but falls on the second set's one-piece
-items, as it lost one-piece items on the development set (5/10 → 4/10, 3/10 with the glossary):
-capping one piece at five places trades answers that need several passages of the long piece
-for the other side of a contradiction. Under section 12 a pair that falls leaves the option
-off. Whether the decisive pair falls too is not measured.
+**Outcome.** Both pairs fall on the second set's one-piece items and neither shows a significant
+gain on contradictions: under section 12 the option stays off. Capping one piece at five places
+trades answers that need several passages of the long piece for the other side of a
+contradiction; the trade repeats on both sets (development set: one piece 5/10 → 4/10, 3/10 with
+the glossary). Another design would need a third set written blind.
