@@ -142,8 +142,9 @@ passages, remarks, requirements, checks, register, steering counts), asks for th
 (the assistant, a model proposal on a remark, a check run by the rule engine) and, with its own
 switch, sends a large folder into a project's import. It never validates, decides or sends:
 the database refuses any other write from an API session, and the tender file is never
-reachable. A server administrator turns it on, on the screen *API tokens*; every call is logged
-without content and bounded per minute and per day.
+reachable. A server administrator turns it on, on the screen *API tokens*. Only administrators
+make tokens unless an administrator opens them to the members; every call is logged without
+content and bounded per minute, and a member's analyses per day.
 
 - [docs/API-GUIDE.md](docs/API-GUIDE.md): the guide, written for a model that writes code against
   the API, with what to tell it.
@@ -154,8 +155,7 @@ without content and bounded per minute and per day.
   Code Mode, a Cloudflare Code Mode connector.
 - The operator's side, what leaves the server and the limits: [docs/DEPLOY.md](docs/DEPLOY.md#code-mode-api).
 
-The API is in `main` (versions 1.11 and 1.12 of the roadmap); it ships with the next published
-release after 1.10.1.
+The API ships from release 1.12.0 (versions 1.11 and 1.12 of the roadmap).
 
 ## Run it locally
 
@@ -346,9 +346,9 @@ installed.
 
 Research preview, built in the order of [docs/ROADMAP.md](docs/ROADMAP.md); the state of each
 step is in [docs/BUILD-STATUS.md](docs/BUILD-STATUS.md). Scope and acceptance criteria:
-[docs/PRD.md](docs/PRD.md). The latest published release is 1.10.1
-([notes](docs/releases/1.10.1.md)); `main` also holds versions 1.11 (reverse questions and the
-API) and 1.12 (bulk upload and learning to classify), not yet in a release. The project's public
+[docs/PRD.md](docs/PRD.md). The latest published release is 1.12.0
+([notes](docs/releases/1.12.0.md)), which holds versions 1.11 (reverse questions and the API) and
+1.12 (bulk upload and learning to classify). The project's public
 site, [axiomrivet.trium-tech.com](https://axiomrivet.trium-tech.com), presents the tool, its
 documentation and the API reference, and is the update channel servers read
 ([site/README.md](site/README.md)).

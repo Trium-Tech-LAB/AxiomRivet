@@ -50,7 +50,7 @@ const en: DocsContent = {
   intro:
     "Everything the tool does, and how to use it, in one page. For the operator's details, each section links to the guides of the repository.",
   version:
-    "This page describes the code of the main branch: versions 1.11 and 1.12 (search options, the API, bulk upload) are built there and come with the next published release after 1.10.1.",
+    "This page describes release 1.12.0, which holds versions 1.11 and 1.12 (search options, the API, bulk upload).",
   toc: "On this page",
   sections: [
     {
@@ -415,7 +415,7 @@ const fr: DocsContent = {
   intro:
     "Tout ce que fait l'outil, et comment s'en servir, sur une seule page. Pour le détail de l'exploitation, chaque partie renvoie aux guides du dépôt (en anglais).",
   version:
-    "Cette page décrit le code de la branche principale : les versions 1.11 et 1.12 (options de recherche, API, envoi en masse) y sont construites et arrivent avec la prochaine version publiée après la 1.10.1.",
+    "Cette page décrit la version 1.12.0, qui contient les versions 1.11 et 1.12 (options de recherche, API, envoi en masse).",
   toc: "Sur cette page",
   sections: [
     {

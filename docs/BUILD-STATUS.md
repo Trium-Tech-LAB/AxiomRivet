@@ -96,6 +96,9 @@ update button and the bug reports sent to the project, with its limits stated in
 Release 1.10.1 fixes the tender file's screen on a large file, `axr up` for a change made in
 place, the import of large Excel and Word files and the model call cap's message, and adds the
 mail server screen and the trade glossary of R115, off by default ([releases/1.10.1.md](releases/1.10.1.md)).
+Release 1.12.0 holds versions 1.11 and 1.12 below: the search options, the code-mode API and bulk
+upload with learning to classify, on fabricated data, with its limits stated in
+[releases/1.12.0.md](releases/1.12.0.md).
 
 | R | Step | State | Notes |
 | --- | --- | --- | --- |
