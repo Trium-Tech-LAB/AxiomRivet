@@ -34,15 +34,22 @@ export async function latestAgain(
   const latest = new Map<string, Again>();
   if (ids.length === 0) return latest;
   const validated = await validatedFeatures(supabase);
-  for (let i = 0; i < ids.length; i += 200) {
+  // A group of files may hold more than the 1000 rows PostgREST answers at once: read in pages,
+  // newest first, so each file's latest proposal is the first of its rows met.
+  for (let i = 0, from = 0; i < ids.length; ) {
     const rows = await supabase
       .from("classification_reproposal")
       .select(
         "id, intake_file_id, document_id, kind, kind_label, origin, prompt_version, created_at",
       )
       .in(column, ids.slice(i, i + 200))
-      .order("seq", { ascending: false });
+      .order("seq", { ascending: false })
+      .range(from, from + 999);
     if (rows.error) throw new Error(rows.error.message);
+    if ((rows.data ?? []).length < 1000) {
+      i += 200;
+      from = 0;
+    } else from += 1000;
     for (const r of rows.data ?? []) {
       const of = (r.intake_file_id ?? r.document_id) as string;
       if (latest.has(of)) continue;

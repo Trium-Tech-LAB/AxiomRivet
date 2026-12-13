@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { confirmIntake } from "@/lib/intake/confirm.server";
+import { latestAgain } from "@/lib/intake/reproposal";
 import { proposeAgain } from "@/lib/intake/reproposal.server";
 import { stageIntakeFiles } from "@/lib/intake/stage.server";
 import { digest, newUser, ownerSql } from "./helpers";
@@ -219,4 +220,21 @@ describe("files proposed again", () => {
         where a.table_name = 'classification_reproposal' and r.project_id = '${projectId}'`),
     ).toBe("3");
   });
+  it("show each file's latest proposal past the 1000 rows read at once", async () => {
+    const { projectId: busy } = await newProject(owner.db);
+    otherPiece(busy, "Releve A");
+    otherPiece(busy, "Releve B");
+    const [a, b] = ownerSql(`select string_agg(id::text, ',' order by piece_kind_label)
+      from public.document where project_id = '${busy}'`).split(",");
+    const insert = (doc: string, n: number, kind: string) =>
+      ownerSql(`insert into public.classification_reproposal (project_id, document_id, kind,
+          origin, model, prompt_version, created_by)
+        select '${busy}', '${doc}', '${kind}', 'model', 'sim', 'classify-3', '${owner.userId}'
+        from generate_series(1, ${n})`);
+    insert(b as string, 1, "drawing");
+    insert(a as string, 1001, "technical_note");
+    const latest = await latestAgain(owner.db, "document_id", [a as string, b as string]);
+    expect(latest.get(a as string)?.kind).toBe("technical_note");
+    expect(latest.get(b as string)?.kind).toBe("drawing");
+  }, 120_000);
 });
