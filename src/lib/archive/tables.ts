@@ -1821,6 +1821,7 @@ export const LEFT_OUT: Record<string, LeftOutReason> = {
   account_action: "deployment",
   account_domain_change: "deployment",
   // R119: the API's switch and a person's tokens belong to the deployment, not to a project.
+  api_member_setting: "deployment",
   api_setting: "deployment",
   api_token: "deployment",
   api_token_revocation: "deployment",

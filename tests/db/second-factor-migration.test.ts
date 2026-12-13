@@ -257,6 +257,9 @@ describe("deny by default", () => {
       "api_session_uploads",
       // R129: a person's upload limits, numbers the same for everyone.
       "upload_person_limits",
+      // Whether the members, and not only the administrators, may hold API tokens: a boolean the
+      // same for everyone, read by api_token_live, which require_aal2 calls.
+      "api_members_allowed",
     ];
     const guards = [
       "require_aal2",

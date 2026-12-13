@@ -3174,7 +3174,15 @@ export const en = {
         "Off by default, apart from the API itself. When on, a token with the right to upload can send files into a project's intake, where a person confirms them on the import screen; the API never confirms anything. Each change is recorded with your name in the audit trail.",
       enabled: "Uploads through the API on",
     },
+    membersSwitch: {
+      title: "Who may hold a token",
+      intro:
+        "By default only the server's administrators create API tokens, and the daily limit below does not bind them. Opening the API to the members lets every member create tokens, bound by the daily limit; closing it again ends their tokens for good. Each change is recorded with your name in the audit trail.",
+      enabled: "Members may also create tokens",
+    },
     off: "The API is off on this server: tokens cannot be created. The tokens you already have are listed below.",
+    adminsOnly:
+      "On this server, only its administrators create API tokens. The tokens you already have are listed below.",
     create: {
       title: "New token",
       name: "Name",
@@ -3249,7 +3257,7 @@ export const en = {
       perMinute: "Calls per minute, per token",
       perDay: "Analyses per day, per person",
       perDayHelp:
-        "Questions to the assistant, assessments and checks, plus the searches that called the model, over every token of the person, counted from midnight UTC. 0 allows none.",
+        "Questions to the assistant, assessments and checks, plus the searches that called the model, over every token of the person, counted from midnight UTC. 0 allows none. It does not bind the server's administrators.",
       save: "Save the limits",
       saved: "Limits saved.",
     },
@@ -3293,6 +3301,7 @@ export const en = {
       invalidCode: "The code is not valid. Check your authenticator app and retry.",
       pickProjects: "Pick at least one project, or choose every project.",
       uploadsOff: "Uploads through the API are off on this server.",
+      adminsOnly: "On this server, only its administrators create API tokens.",
       uploadDays: "A token that uploads lasts 30 days at most and names its projects.",
     },
   },

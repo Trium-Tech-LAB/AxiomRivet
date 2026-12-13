@@ -3048,6 +3048,12 @@ real-sample run is recorded from the maintainer's run, or left pending and said 
 **Done when**: a revoked, expired or out-of-scope token is refused; a design office token reads
 only its work packages; with the setting off, every endpoint answers as absent (tests).
 
+**Amended (maintainer, 2026-12-13): the API reserved to administrators.** By default only a
+deployment administrator creates a token, and only an administrator's token lives. A second
+setting on the same screen, off by default and recorded under a name, opens the API to the
+members; closing it again ends their tokens for good. The daily cap of R123 binds the members
+only.
+
 ### R120 — Read endpoints (new)
 
 Under `/api/v1`: the projects a person reads; the project search (R9, with part A's arms where

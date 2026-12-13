@@ -322,6 +322,7 @@ describe("the catalog (design test 2)", () => {
         'upload_batch_of_caller', 'open_upload_batch', 'upload_part_expected',
         'record_upload_part', 'close_upload_file', 'stage_upload_slice',
         'set_upload_api_enabled', 'upload_batch_summary', 'upload_batch_open',
+        'set_api_members_allowed',
         'set_upload_person_limits', 'intake_agreement', 'classification_patterns',
         'classification_pattern_proposals', 'require_pattern_admin'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
@@ -881,6 +882,10 @@ describe("the catalog (design test 2)", () => {
         "api_session_uploads",
         "set_upload_api_enabled",
         "upload_api_enabled",
+        // Whether the members, and not only the deployment's administrators, may hold API tokens:
+        // a boolean the same for everyone, set by a deployment administrator.
+        "api_members_allowed",
+        "set_api_members_allowed",
         // A batch's counts and gaps, read by the person who sent it or a member with full access
         // (as the staged rows); and whether the caller may still act on their own batch.
         "upload_batch_open",

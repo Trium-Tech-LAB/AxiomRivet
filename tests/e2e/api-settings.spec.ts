@@ -108,6 +108,21 @@ test("API screen: the uploads switch, and the upload right on a new token", asyn
     }
     await page.reload();
     await expect(page.getByLabel(t("language.label"))).toBeEnabled();
+    // The API stays reserved to the administrators until one opens it to the members: a member
+    // is told so and offered no token.
+    await expect(
+      page
+        .getByRole("form", { name: t("apiSettings.membersSwitch.title") })
+        .getByLabel(t("apiSettings.membersSwitch.enabled")),
+    ).not.toBeChecked();
+    admin(email, "revoke");
+    await page.reload();
+    await expect(page.getByLabel(t("language.label"))).toBeEnabled();
+    await expect(page.getByText(t("apiSettings.adminsOnly"))).toBeVisible();
+    await expect(page.getByLabel(t("apiSettings.create.upload"))).toHaveCount(0);
+    admin(email, "grant");
+    await page.reload();
+    await expect(page.getByLabel(t("language.label"))).toBeEnabled();
     const upload = page.getByLabel(t("apiSettings.create.upload"));
     await expect(upload).toBeVisible();
     await upload.check();

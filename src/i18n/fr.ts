@@ -3230,7 +3230,15 @@ export const fr: Messages = {
         "Désactivés par défaut, à part de l’API elle-même. Activés, ils permettent à un jeton qui a le droit d’envoyer de déposer des fichiers dans l’import d’un projet, où une personne les confirme sur l’écran d’import ; l’API ne confirme jamais rien. Chaque changement est consigné avec votre nom dans la piste d’audit.",
       enabled: "Envois par l’API activés",
     },
+    membersSwitch: {
+      title: "Qui peut avoir un jeton",
+      intro:
+        "Par défaut, seuls les administrateurs du serveur créent des jetons d’API, et la limite par jour ci-dessous ne s’applique pas à eux. Ouvrir l’API aux membres permet à chaque membre de créer des jetons, soumis à la limite par jour ; la refermer met fin à leurs jetons pour de bon. Chaque changement est consigné avec votre nom dans la piste d’audit.",
+      enabled: "Les membres peuvent aussi créer des jetons",
+    },
     off: "L’API est désactivée sur ce serveur : aucun jeton ne peut être créé. Les jetons que vous avez déjà sont listés ci-dessous.",
+    adminsOnly:
+      "Sur ce serveur, seuls ses administrateurs créent des jetons d’API. Les jetons que vous avez déjà sont listés ci-dessous.",
     create: {
       title: "Nouveau jeton",
       name: "Nom",
@@ -3305,7 +3313,7 @@ export const fr: Messages = {
       perMinute: "Appels par minute, par jeton",
       perDay: "Analyses par jour, par personne",
       perDayHelp:
-        "Questions à l'assistant, évaluations et vérifications, plus les recherches qui ont appelé le modèle, sur tous les jetons de la personne, comptées depuis minuit UTC. 0 n'en autorise aucune.",
+        "Questions à l'assistant, évaluations et vérifications, plus les recherches qui ont appelé le modèle, sur tous les jetons de la personne, comptées depuis minuit UTC. 0 n'en autorise aucune. Elle ne s'applique pas aux administrateurs du serveur.",
       save: "Enregistrer les limites",
       saved: "Limites enregistrées.",
     },
@@ -3351,6 +3359,7 @@ export const fr: Messages = {
         "Le code n’est pas valide. Vérifiez votre application d’authentification et réessayez.",
       pickProjects: "Choisissez au moins un projet, ou choisissez tous les projets.",
       uploadsOff: "Les envois par l’API sont désactivés sur ce serveur.",
+      adminsOnly: "Sur ce serveur, seuls ses administrateurs créent des jetons d’API.",
       uploadDays: "Un jeton qui envoie dure 30 jours au plus et nomme ses projets.",
     },
   },
