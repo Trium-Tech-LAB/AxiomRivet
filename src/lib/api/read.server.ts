@@ -186,14 +186,14 @@ const count = <T>(items: T[], key: (item: T) => string) => {
 
 export const READ_ENDPOINTS: Endpoint[] = [
   endpoint({
-    // The search screen (R9), with part A's arms where the deployment turned them on.
+    // The search screen (R9), with the arms of part A in force on the deployment.
     method: "GET",
     path: "/projects/{projectId}/search",
     scope: "read",
     operationId: "searchProject",
     summary: "Searches the project's pieces as the search screen does; at most 50 passages.",
     description:
-      "Full text by default; the trade glossary, the questions written at indexing and the reformulation apply only where the deployment's administrator turned them on (`search.variants` lists the reformulations used). Each item is a passage (`fragment_id`) with its document, article and page: cite it by `fragment_id` and an exact substring of `text`. A change order not yet in force is marked `in_force: false`. Reads only: stores nothing, decides nothing.",
+      "Full text, with the trade glossary and the reformulation unless the deployment's administrator turned them off (both on by default), and the questions written at indexing only where the administrator turned them on (`search.variants` lists the reformulations used). Each item is a passage (`fragment_id`) with its document, article and page: cite it by `fragment_id` and an exact substring of `text`. A change order not yet in force is marked `in_force: false`. Reads only: stores nothing, decides nothing.",
     query: searchSchema,
     // `fragment` and `document`: the hybrid mode reads its vector hits' rows (hybrid.server.ts).
     allow: allow(

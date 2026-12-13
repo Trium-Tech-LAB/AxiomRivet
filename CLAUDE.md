@@ -22,11 +22,12 @@ specification and a flag on requests that fall outside the contract. A human val
   audit" of ROADMAP.md, 2026-12-09). The project's public site (`site/`, see its README) is approved
   too (maintainer, 2026-12-11): a landing page, an update channel read by the servers with an
   update button for the server's administrator alone, and the bug reports an administrator
-  reviewed and chose to send. Version 1.11, reverse questions in AxiomRivet's own search and then
+  reviewed and chose to send; a documentation page and an API reference page generated from the
+  OpenAPI document were added at the maintainer's request (2026-12-13). Version 1.11, reverse questions in AxiomRivet's own search and then
   an API for an outside model in code mode (steps R115 to R124, section "Reverse questions and
   the code-mode API" of ROADMAP.md), is approved too (2026-12-11), and so is version 1.12, bulk
   upload through the screen and then the API, with learning to classify better (steps R125 to
-  R136, section "Bulk upload through the screen and the API" of ROADMAP.md, 2026-12-12). Nothing else beyond 1.9 is approved.
+  R136, section "Bulk upload through the screen and the API" of ROADMAP.md, 2026-12-12). Nothing else beyond 1.12 is approved.
 - Earlier plans: [docs/PLAN.md](docs/PLAN.md) (v0) and [docs/PLAN-v1.md](docs/PLAN-v1.md) (v1) are delivered and
   measured in [docs/MEASUREMENT-v0.md](docs/MEASUREMENT-v0.md) and
   [docs/MEASUREMENT-v1.md](docs/MEASUREMENT-v1.md); steps 20 to 27 of v2 are delivered on fabricated

@@ -406,7 +406,7 @@ main {
 .num {
   font-variant-numeric: tabular-nums;
   font-size: 0.85rem;
-  color: var(--faint);
+  color: var(--muted);
   font-weight: 500;
 }
 .rows {
@@ -782,6 +782,326 @@ mark {
     justify-content: flex-start;
   }
 }
+/* Documentation and API pages */
+.top nav a[aria-current="page"],
+.page-link[aria-current="page"] {
+  color: var(--fg);
+  font-weight: 600;
+}
+.page-link {
+  color: var(--muted);
+  text-decoration: none;
+  transition: color 0.15s;
+}
+.page-link:hover {
+  color: var(--fg);
+}
+.doc-page .top-actions .page-link {
+  display: none;
+}
+.doc {
+  max-width: var(--wide);
+  margin: 0 auto;
+  padding: 3.5rem 1.5rem 0;
+}
+.doc-head {
+  max-width: 52rem;
+  margin-bottom: 3rem;
+}
+.doc-head h1 {
+  font-size: clamp(2.2rem, 4.5vw, 3.2rem);
+  line-height: 1.08;
+  margin: 0 0 1rem;
+}
+.doc-head .badge {
+  border-radius: 14px;
+  align-items: flex-start;
+  margin-top: 1.2rem;
+  white-space: normal;
+  line-height: 1.45;
+}
+.doc-grid {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  gap: 3.5rem;
+  align-items: start;
+}
+.toc {
+  position: sticky;
+  top: 5.5rem;
+  max-height: calc(100vh - 7rem);
+  overflow-y: auto;
+  font-size: 0.9rem;
+  border-left: 1px solid var(--line);
+  padding-left: 1rem;
+}
+.toc-title {
+  margin: 0 0 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.toc ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+.toc a {
+  color: var(--muted);
+  text-decoration: none;
+}
+.toc a:hover {
+  color: var(--fg);
+}
+.doc-body {
+  min-width: 0;
+  max-width: 50rem;
+}
+.doc-body > section {
+  padding-bottom: 2.5rem;
+  margin-bottom: 2.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.doc-body > section:last-child {
+  border-bottom: 0;
+}
+.doc-body h2 {
+  font-size: 1.7rem;
+  margin: 0 0 1.1rem;
+}
+.doc-body h3 {
+  font-size: 1.15rem;
+  margin: 1.8rem 0 0.7rem;
+}
+.doc-body h4 {
+  font-size: 0.95rem;
+  margin: 1.3rem 0 0.5rem;
+}
+.doc-body p,
+.doc-body li {
+  color: #27272a;
+}
+.doc-list,
+.doc-steps,
+.doc-links {
+  padding-left: 1.3rem;
+  display: grid;
+  gap: 0.55rem;
+}
+.doc-steps li::marker {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.doc-links {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.doc-links a {
+  display: inline-block;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+.doc-links a:hover {
+  border-color: var(--accent-ink);
+}
+code {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.88em;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.05em 0.35em;
+  overflow-wrap: anywhere;
+}
+pre.code {
+  margin: 1rem 0;
+  padding: 1rem 1.1rem;
+  background: #0a0a0a;
+  color: #f4f4f5;
+  border-radius: 12px;
+  overflow-x: auto;
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+pre.code code {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  overflow-wrap: normal;
+  white-space: pre;
+}
+.table-wrap:focus-visible,
+pre.code:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+.table-wrap {
+  overflow-x: auto;
+  margin: 1rem 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+.table-wrap th,
+.table-wrap td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.65rem 0.85rem;
+  border-bottom: 1px solid var(--line);
+}
+.table-wrap tr:last-child > * {
+  border-bottom: 0;
+}
+.table-wrap thead th {
+  background: var(--soft);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.table-wrap tbody th {
+  font-weight: 600;
+}
+table.fields {
+  font-size: 0.85rem;
+}
+.table-wrap code {
+  overflow-wrap: normal;
+}
+table.fields tbody th {
+  font-weight: 400;
+  white-space: nowrap;
+}
+.op-index {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1.5rem;
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+}
+.op-index a {
+  text-decoration: none;
+}
+.tag-group {
+  margin-top: 2.5rem;
+}
+.tag-title {
+  font-size: 1.3rem;
+}
+.operation {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1.2rem 1.3rem;
+  margin: 1.2rem 0;
+  scroll-margin-top: 5rem;
+}
+.operation h3 {
+  margin: 0 0 0.4rem;
+  font-size: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.operation h3 code {
+  font-size: 0.92rem;
+}
+.method {
+  display: inline-block;
+  min-width: 3.4rem;
+  text-align: center;
+  padding: 0.12rem 0.45rem;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--program);
+  background: var(--program-bg);
+}
+.method-post {
+  color: var(--person);
+  background: var(--person-bg);
+}
+.method-put {
+  color: var(--model);
+  background: var(--model-bg);
+}
+.op-meta,
+.op-errors {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin: 0.3rem 0;
+}
+.op-summary {
+  font-weight: 550;
+  margin: 0.6rem 0 0.4rem;
+}
+.operation details {
+  margin-top: 0.8rem;
+}
+.operation summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+#errors tr:target,
+.operation:target {
+  background: #f0f9ff;
+}
+@media (max-width: 1000px) {
+  .doc-page .top-actions .page-link {
+    display: inline;
+  }
+  .doc-grid {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+  .toc {
+    position: static;
+    max-height: none;
+    border-left: 0;
+    padding: 1rem 1.1rem;
+    background: var(--soft);
+    border-radius: 12px;
+  }
+}
+@media (max-width: 560px) {
+  .doc {
+    padding-top: 2.2rem;
+  }
+  .operation {
+    padding: 1rem;
+  }
+  .op-index {
+    font-size: 0.8rem;
+  }
+  .top-inner {
+    gap: 0.8rem;
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+  .top-actions {
+    gap: 0.7rem;
+    font-size: 0.86rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

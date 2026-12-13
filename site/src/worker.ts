@@ -1,8 +1,10 @@
-// The public site of AxiomRivet (axiomrivet.trium-tech.com): the landing page, the update channel
-// servers read, and the endpoints where a server sends a bug report or a classification report its
-// administrator reviewed.
+// The public site of AxiomRivet (axiomrivet.trium-tech.com): the landing page, the documentation
+// and API pages, the update channel servers read, and the endpoints where a server sends a bug
+// report or a classification report its administrator reviewed.
 // The application itself never runs here: each deployer runs it on their own server.
+import { openapiText, renderApiPage } from "./api-page.ts";
 import type { Locale } from "./content.ts";
+import { renderDocs } from "./docs.ts";
 import { parseLearningReport } from "./learning.ts";
 import { LEARNING_LIMITS, purgeLearningReports, storeLearningReport } from "./learning-store.ts";
 import { mediaKey, serveMedia } from "./media.ts";
@@ -46,8 +48,8 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
   });
 }
 
-function page(locale: Locale, url: URL): Response {
-  return new Response(renderPage(locale, url.origin), {
+function page(locale: Locale, url: URL, render = renderPage): Response {
+  return new Response(render(locale, url.origin), {
     headers: {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "public, max-age=300",
@@ -151,6 +153,19 @@ async function receiveLearningReport(request: Request, env: Env): Promise<Respon
   return json({ id }, 201);
 }
 
+/** Paths written without their final slash, or under the old /fr prefix. */
+const SLASHLESS: Record<string, string> = {
+  "/en": "/en/",
+  "/fr": "/",
+  "/fr/": "/",
+  "/docs": "/docs/",
+  "/en/docs": "/en/docs/",
+  "/docs/api": "/docs/api/",
+  "/en/docs/api": "/en/docs/api/",
+  "/api": "/docs/api/",
+  "/api/": "/docs/api/",
+};
+
 export async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   const { pathname } = url;
@@ -170,9 +185,20 @@ export async function route(request: Request, env: Env, ctx: ExecutionContext): 
   if (pathname === "/api/v1/releases/latest") return latestRelease(ctx);
   if (pathname === "/") return page("fr", url);
   if (pathname === "/en/") return page("en", url);
-  if (pathname === "/en" || pathname === "/fr" || pathname === "/fr/") {
-    return Response.redirect(`${url.origin}${pathname.startsWith("/en") ? "/en/" : "/"}`, 301);
+  if (pathname === "/docs/") return page("fr", url, renderDocs);
+  if (pathname === "/en/docs/") return page("en", url, renderDocs);
+  if (pathname === "/docs/api/") return page("fr", url, renderApiPage);
+  if (pathname === "/en/docs/api/") return page("en", url, renderApiPage);
+  if (pathname === "/docs/openapi.json") {
+    return new Response(openapiText(), {
+      headers: {
+        "content-type": "application/json; charset=utf-8",
+        "cache-control": "public, max-age=300",
+      },
+    });
   }
+  const slash = SLASHLESS[pathname];
+  if (slash !== undefined) return Response.redirect(`${url.origin}${slash}`, 301);
   const key = mediaKey(pathname);
   if (key !== null) return serveMedia(env.MEDIA, key, request);
   return new Response("Not found", {

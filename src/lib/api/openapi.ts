@@ -164,7 +164,8 @@ export function openApiDocument(endpoints: Endpoint[], version: string) {
         token: {
           type: "http",
           scheme: "bearer",
-          description: "A personal token `axr_...` created on the account screen.",
+          description:
+            "A personal token `axr_...` created on the screen *API tokens* (`/settings/api`).",
         },
       },
       schemas: {

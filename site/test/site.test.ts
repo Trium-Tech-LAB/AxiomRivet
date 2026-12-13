@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
+import { API } from "../src/api-content.ts";
+import { endpoints, fields, renderApiPage, SPEC, typeText } from "../src/api-page.ts";
 import { CONTENT, LOCALES } from "../src/content.ts";
+import { renderDocs } from "../src/docs.ts";
+import { DOCS } from "../src/docs-content.ts";
 import { parseLearningReport } from "../src/learning.ts";
 import { mediaKey, parseRange } from "../src/media.ts";
 import { escapeHtml, renderPage } from "../src/page.ts";
 import { toRelease } from "../src/releases.ts";
 import { parseReport } from "../src/reports.ts";
+import { type Env, route } from "../src/worker.ts";
 
 const valid = {
   app_version: "1.9.0",
@@ -247,5 +252,97 @@ describe("classification reports (R136)", () => {
         agreement: [{ ...report.agreement[0], model: "a model by Dupont" }],
       }),
     ).toEqual({ error: "invalid", field: "agreement" });
+  });
+});
+
+describe("documentation and API pages", () => {
+  const origin = "https://axiomrivet.trium-tech.com";
+  const banned = /\b(compliant|compliance|conforming|conforme|conformité|certifié|certified)\b/i;
+
+  it("keeps the same sections, in the same order, in every language", () => {
+    expect(DOCS.fr.sections.map((s) => s.id)).toEqual(DOCS.en.sections.map((s) => s.id));
+    expect(API.fr.sections.map((s) => s.id)).toEqual(API.en.sections.map((s) => s.id));
+  });
+
+  it("states no verdict on a document, in any language", () => {
+    for (const locale of LOCALES) {
+      expect(JSON.stringify(DOCS[locale])).not.toMatch(banned);
+      expect(JSON.stringify(API[locale])).not.toMatch(banned);
+    }
+  });
+
+  for (const locale of LOCALES) {
+    it(`renders the documentation in ${locale}, with its contents and the other language`, () => {
+      const html = renderDocs(locale, origin);
+      expect(html).toContain(`<html lang="${locale}">`);
+      expect(html).not.toMatch(/<script/i);
+      expect(html).toContain(`hreflang="fr" href="${origin}/docs/"`);
+      expect(html).toContain(`hreflang="en" href="${origin}/en/docs/"`);
+      for (const section of DOCS[locale].sections) {
+        expect(html).toContain(`href="#${section.id}"`);
+        expect(html).toContain(`id="${section.id}"`);
+      }
+    });
+
+    it(`generates the API reference in ${locale} from every operation of the document`, () => {
+      const html = renderApiPage(locale, origin);
+      expect(html).not.toMatch(/<script/i);
+      for (const { path, operation } of endpoints()) {
+        expect(html).toContain(`id="op-${operation.operationId}"`);
+        expect(html).toContain(`<code>${escapeHtml(path)}</code>`);
+      }
+      for (const key of Object.keys(SPEC.components.responses)) {
+        expect(html).toContain(`id="error-${key.slice(1)}"`);
+      }
+    });
+  }
+
+  it("has a French summary for each operation and a French text for each error, and no other", () => {
+    const ids = endpoints().map((ep) => ep.operation.operationId);
+    expect(Object.keys(API.fr.summaries).sort()).toEqual([...ids].sort());
+    const statuses = Object.keys(SPEC.components.responses).map((key) => key.slice(1));
+    expect(Object.keys(API.fr.errorText).sort()).toEqual([...statuses].sort());
+  });
+
+  it("flattens the fields of an answer with their descriptions", () => {
+    const search = endpoints().find((ep) => ep.operation.operationId === "searchProject");
+    const schema = search?.operation.responses["200"]?.content?.["application/json"]?.schema;
+    expect(schema).toBeDefined();
+    const rows = fields(schema ?? {});
+    const fragment = rows.find((row) => row.path === "items[].fragment_id");
+    expect(fragment).toMatchObject({ type: "string (uuid)" });
+    expect(fragment?.description).toContain("exact substring");
+    expect(typeText({ anyOf: [{ type: "string" }, { type: "null" }] })).toBe("string | null");
+    expect(typeText({ type: "array", items: { type: "string", enum: ["a", "b"] } })).toBe(
+      'array of "a" | "b"',
+    );
+  });
+
+  it("serves the pages, the OpenAPI document and the paths without their slash", async () => {
+    const env = {} as Env;
+    const ctx = {} as ExecutionContext;
+    const get = (path: string) => route(new Request(`${origin}${path}`), env, ctx);
+    for (const path of ["/docs/", "/en/docs/", "/docs/api/", "/en/docs/api/"]) {
+      const response = await get(path);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toContain("text/html");
+    }
+    const spec = await get("/docs/openapi.json");
+    expect(spec.headers.get("content-type")).toContain("application/json");
+    expect(await spec.json()).toEqual(SPEC);
+    for (const [from, to] of [
+      ["/docs", "/docs/"],
+      ["/api", "/docs/api/"],
+      ["/en/docs/api", "/en/docs/api/"],
+    ]) {
+      const response = await get(from as string);
+      expect(response.status).toBe(301);
+      expect(response.headers.get("location")).toBe(`${origin}${to}`);
+    }
+  });
+
+  it("links the landing page to the documentation and the API", () => {
+    expect(renderPage("fr", origin)).toContain('href="/docs/api/"');
+    expect(renderPage("en", origin)).toContain('href="/en/docs/"');
   });
 });

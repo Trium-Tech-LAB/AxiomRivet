@@ -79,8 +79,10 @@ read, as for one that does not exist.
 
 The OpenAPI document describes each field. These points matter most:
 
-- **Search.** Full text by default. The trade glossary, the questions written at indexing and the
-  reformulation apply only where the deployment's administrator turned them on. `search.variants`
+- **Search.** Full text, with the trade glossary and the reformulation, which are on by default
+  (maintainer, 2026-12-12) unless the deployment's administrator turned them off; the questions
+  written at indexing apply only where the administrator turned them on. A reformulation sends
+  the question to the deployment's model and counts in the analyses of the day. `search.variants`
   lists the reformulations used. A passage of a change order not yet in force carries
   `in_force: false`.
 - **The assistant.** An answer sentence is a `lead`, written by the deployment's model, and its
@@ -208,8 +210,8 @@ AxiomRivet itself is never deployed on Cloudflare.
 Each call is written to a log that holds no content: the token, the person, the operation's name,
 the project id of its path, when it started, its status, the number of items it answered, the
 number of model calls it made, the size of the answer and its duration. Never a search's words, a
-question, a passage or an answer. The person reads their own calls on the account screen, and a
-server administrator reads every call there.
+question, a passage or an answer. The person reads their own calls on the screen *API tokens*
+(`/settings/api`), and a server administrator reads every call there.
 
 The administrator sets two limits on the same screen:
 

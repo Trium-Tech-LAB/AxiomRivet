@@ -118,6 +118,12 @@ And around it: a review of the contract baseline at the start of the job, late d
 deadlines and alerts per work package, interfaces between work packages, the contract as it
 stood on any date, and questions to the project answered with their source.
 
+A whole contract folder can be dropped on the import screen: files go up one by one, in parts,
+are classified (rules first, then the model, which learns from the confirmations of the same
+server) and wait for a person to confirm them. A person's own program, for example code that an
+outside model writes, can also reach the tool through an [HTTP API](#the-api-off-by-default),
+off by default.
+
 ## What it is not
 
 - It issues no compliance verdict and certifies nothing: it proposes, you decide.
@@ -128,6 +134,28 @@ stood on any date, and questions to the project answered with their source.
   nothing to the client.
 - It runs on your machine, or on a server your organisation controls. Client documents only
   leave it towards the LLM provider that organisation configures.
+
+## The API (off by default)
+
+Under `/api/v1`, a person's token reads what that person reads on the screens (projects, search,
+passages, remarks, requirements, checks, register, steering counts), asks for the same analyses
+(the assistant, a model proposal on a remark, a check run by the rule engine) and, with its own
+switch, sends a large folder into a project's import. It never validates, decides or sends:
+the database refuses any other write from an API session, and the tender file is never
+reachable. A server administrator turns it on, on the screen *API tokens*; every call is logged
+without content and bounded per minute and per day.
+
+- [docs/API-GUIDE.md](docs/API-GUIDE.md): the guide, written for a model that writes code against
+  the API, with what to tell it.
+- [api-client/openapi.json](api-client/openapi.json): the OpenAPI 3.1 document, generated from the
+  endpoints by `pnpm api:client`, with a typed client (`api-client/client.ts`) and a push client
+  for a folder (`pnpm -s axiomrivet-push`).
+- [examples/api/](examples/api/): the Claude API with programmatic tool calling, Claude Code in
+  Code Mode, a Cloudflare Code Mode connector.
+- The operator's side, what leaves the server and the limits: [docs/DEPLOY.md](docs/DEPLOY.md#code-mode-api).
+
+The API is in `main` (versions 1.11 and 1.12 of the roadmap); it ships with the next published
+release after 1.10.1.
 
 ## Run it locally
 
@@ -175,9 +203,19 @@ revision ([docs/PLAN-v2.md](docs/PLAN-v2.md), steps 20 to 27):
 
 What this demonstrates and what it does not: [docs/MEASUREMENT-v2.md](docs/MEASUREMENT-v2.md).
 
+### Search options
+
+Candidates are found by Postgres full-text search. Two options of version 1.11 help it find a
+passage worded otherwise than the question, and are on by default (maintainer, 2026-12-12): a
+trade glossary that adds the equivalents of an abbreviation or a term (no model call), and the
+reformulation of a question into a few variants by the deployment's model (the question goes to
+the provider). A third, questions written by the model for each passage at indexing, is off. A
+deployment administrator switches each on the screen *Search settings*; the measurement behind
+these defaults is in [docs/MEASUREMENT-v3.md](docs/MEASUREMENT-v3.md).
+
 ### Hybrid search with Qdrant (optional)
 
-Candidates are found by Postgres full-text search. Step 28 adds an optional second index: Qdrant,
+Step 28 adds an optional second index: Qdrant,
 fed with vectors computed on this machine by a pinned multilingual model
 (`Xenova/multilingual-e5-small`, run by ONNX Runtime on the CPU; no fragment text leaves the
 machine). With `SEARCH_MODE=hybrid`, full-text and vector hits are merged by reciprocal rank
@@ -240,7 +278,11 @@ LLM_MODEL=<model id>
 
 On this path the reasoning effort can differ per task: `LLM_EFFORT` (`none`, `low`, `medium`,
 `high`) sets every task, `LLM_EFFORT_ASSESSMENT`, `LLM_EFFORT_REQUIREMENT`,
-`LLM_EFFORT_CLASSIFICATION`, `LLM_EFFORT_INVENTORY` (calculation notes, R19), `LLM_EFFORT_SORT` (sort of returned remarks) and `LLM_EFFORT_OFFER_ITEM` (offer assumptions of the tender file, R90) one task; unset, the provider's default applies. The model bench
+`LLM_EFFORT_CLASSIFICATION`, `LLM_EFFORT_DATASHEET`, `LLM_EFFORT_INVENTORY` (calculation notes,
+R19), `LLM_EFFORT_INTERFACE`, `LLM_EFFORT_ASSISTANT`, `LLM_EFFORT_SORT` (sort of returned
+remarks), `LLM_EFFORT_OFFER_ITEM` (offer assumptions of the tender file, R90),
+`LLM_EFFORT_REVERSE_QUESTION` (questions per passage, R116) and `LLM_EFFORT_REFORMULATION` (R117)
+one task; unset, the provider's default applies. The model bench
 ([evals/MODELS.md](evals/MODELS.md), `pnpm bench:models`) recommends, through OpenRouter:
 
 ```bash
@@ -264,8 +306,10 @@ run `pnpm eval` before use: providers differ on structured output and JSON mode.
 
 The key is encrypted (AES-256-GCM) with `LLM_SETTINGS_KEY`, 32 random bytes in base64 in the
 server's environment (`openssl rand -base64 32`); without it the screen refuses to store a key.
-Administrators are named by the database owner only, in SQL (the server's service-role key cannot
-do it); the statement is at the top of `supabase/migrations/20261204130000_model_settings.sql`.
+The first account of a new server is its deployment administrator (`docs/DEPLOY.md`, "The first
+account"); any other is named by the database owner only, in SQL (the server's service-role key
+cannot do it); the statement is at the top of
+`supabase/migrations/20261204130000_model_settings.sql`.
 
 Without a provider the assessment does not run: the review screen shows an alert, and `pnpm eval`
 without a proposals file exits with code 2. For a demonstration or a test, `LLM_PROVIDER=simulated`
@@ -277,7 +321,9 @@ Each assessment calls the model once. `ASSESSMENT_RUNS` (1 to 5) calls it that m
 an axis only when every run agrees; it multiplies the cost and, on the measured sample, left fewer
 comments determined (see `docs/MEASUREMENT-v1.md`).
 
-The interface is available in English and French. Source documents are French in this version.
+The interface is available in English and French. A source document may be French or English:
+its language is detected at import, a person can correct it, and search reads it with that
+language's full-text configuration.
 
 ## Run it on a shared server
 
@@ -300,7 +346,12 @@ installed.
 
 Research preview, built in the order of [docs/ROADMAP.md](docs/ROADMAP.md); the state of each
 step is in [docs/BUILD-STATUS.md](docs/BUILD-STATUS.md). Scope and acceptance criteria:
-[docs/PRD.md](docs/PRD.md).
+[docs/PRD.md](docs/PRD.md). The latest published release is 1.10.1
+([notes](docs/releases/1.10.1.md)); `main` also holds versions 1.11 (reverse questions and the
+API) and 1.12 (bulk upload and learning to classify), not yet in a release. The project's public
+site, [axiomrivet.trium-tech.com](https://axiomrivet.trium-tech.com), presents the tool, its
+documentation and the API reference, and is the update channel servers read
+([site/README.md](site/README.md)).
 
 What is not established yet, stated plainly:
 
@@ -313,6 +364,9 @@ What is not established yet, stated plainly:
 - **Measurements on real documents** so far are the counts and ratios of
   [docs/MEASUREMENT-v0.md](docs/MEASUREMENT-v0.md), [docs/MEASUREMENT-v1.md](docs/MEASUREMENT-v1.md)
   and [docs/MEASUREMENT-v2.md](docs/MEASUREMENT-v2.md), with their limits.
+- **Later steps** are described in [docs/MEASUREMENT-v3.md](docs/MEASUREMENT-v3.md), from the
+  contract baseline to the search options, bulk upload and classification, on fabricated
+  documents; each measurement that needs real documents is marked pending.
 
 ## Contributing and security
 

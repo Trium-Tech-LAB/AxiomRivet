@@ -6,7 +6,10 @@ R78) on 2026-12-07, with every calculation of every trade, including the ones de
 out before (section "Every calculation" below). Version 1.7 (R79 to R85, section "Contract
 baseline review") was approved on 2026-12-08, R82 included, and version 1.8 (R86 to R93, section
 "Tender file") the same day, without amounts. Version 1.9 (R94 to R105, section "Daily
-exchanges") was approved on 2026-12-09. This document
+exchanges") was approved on 2026-12-09, and so were the calculation models after the 1.7 audit
+(R106 to R114). Version 1.11 (R115 to R124, section "Reverse questions and the code-mode API")
+was approved on 2026-12-11 and version 1.12 (R125 to R136, section "Bulk upload through the
+screen and the API") on 2026-12-12. This document
 reorders and extends [PLAN-v3.md](PLAN-v3.md) and changes no decision D1 to D12. A step's text
 is the step of [PLAN-v2.md](PLAN-v2.md) or [PLAN-v3.md](PLAN-v3.md) it comes from (correspondence
 table at the end), amended by what this document says; a new step is specified here.
@@ -164,7 +167,7 @@ Benches on fabricated documents with planted errors keep running in CI against r
 
 ## Releases
 
-The 88 steps below (R1 to R78, with R1a, R5a, R5b, R8a, R12a, R12b, R22a, R22b, R37a and R37b) ship in twelve releases. Every step belongs to exactly one release. Every
+The 88 steps below (R1 to R78, with R1a, R5a, R5b, R8a, R12a, R12b, R22a, R22b, R37a and R37b) ship in twelve releases; the versions approved later are added at the end of the table. Every step belongs to exactly one release. Every
 release up to 1.2 runs on the maintainer's own deployment while the repository stays private;
 1.0 is the first release ready for everyday use there. The repository is published only after
 1.2 (maintainer, 2026-12-04), at the milestone "Publication" below, which adds no step.
@@ -192,6 +195,8 @@ gate, if it has one, has run.
 | 1.8 | Tender file | R86 to R93 | M-tender |
 | 1.9 | Daily exchanges | R94 to R105 | — (no rule added; R100 and R101 ship `not_validated`) |
 | After the 1.7 audit | Calculation models | R106 to R114 | rules ship `not_validated`; R111 shows possible gaps only until validated |
+| 1.11 | Reverse questions and the code-mode API | R115 to R124 | M-retrieval (R118) before any arm becomes the default (overridden for two arms by the maintainer, 2026-12-12); M-api (R124) |
+| 1.12 | Bulk upload through the screen and the API, learning to classify | R125 to R136 | M-upload (R130), M-classification (R135) |
 
 ### 0.5 — Shared server (R1 to R5b)
 
@@ -2919,7 +2924,9 @@ The maintainer chose on 2026-12-11 to improve AxiomRivet's own search with rever
 all of it done inside AxiomRivet (steps R115 to R118), and to build the API for an outside model
 in code mode after them (steps R119 to R124); `CLAUDE.md` names them. Nothing of it is built when
 this section is written. Build part A first; part B starts once R118 is measured, whatever its
-result.
+result. *Built since (2026-12-12 and 13): R115 to R123 are in `main`, the glossary and the
+reformulation on by default by the maintainer's decision of 2026-12-12; the state of each step
+is in [BUILD-STATUS.md](BUILD-STATUS.md).*
 
 **Purpose.** Full-text search misses a passage when the question and the passage do not share
 their words (abbreviations, synonyms, site wording against specification wording): on the real
@@ -3121,7 +3128,9 @@ thread. The maintainer chose on 2026-12-12 to add bulk upload to the plan, "the 
 then the API" (steps R125 to R130), among three options (the screen then the API; the screen
 only; nothing for now), then learning to classify better and its anonymised report (steps R131
 to R136, subsection "Learning to classify better"). Nothing of it is built when this section is written. Build it after
-version 1.11, in order; R125 serves the screen whatever happens to the rest.
+version 1.11, in order; R125 serves the screen whatever happens to the rest. *Built since: R125
+to R136 are in `main` (2026-12-13); the measurements with a real model and real data are
+pending ([BUILD-STATUS.md](BUILD-STATUS.md)).*
 
 **Purpose.** A whole contract folder is often thousands of files and several gigabytes. The
 bulk intake of R8 already classifies, deduplicates and stages pieces; what fails is the
@@ -3401,6 +3410,8 @@ prepared (tests).
 | M-CVCD (R30) | first sampled audit of 0.9 | the inventory's precision and the rules' miss rate on real notes; which rules a practitioner moves to `validated` |
 | M-CFO, M-CFA, M-sprinkler, M-piping | first sampled audit of each package | the same, per trade |
 | M-retrieval (R118) | after R115 to R117 | which arm of the reverse questions becomes the default search |
+| M-api (R124) | after R119 to R123 | whether the API answers as the screens do, and keeps a design office and injected text in their bounds |
+| M-upload (R130), M-classification (R135) | after R125 to R129, and R131 to R134 | the transport of a large folder; the agreement between proposals and confirmations |
 
 Each gate writes its thresholds in `evals/` before the run, measures through `pnpm measure`
 only, and records counts, ratios and durations, never a passage, a name or a file name.
