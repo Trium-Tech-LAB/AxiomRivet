@@ -14,6 +14,7 @@ export type ImportErrorCode =
   | "archiveTooLarge"
   | "officeFileTooLarge"
   | "archiveTooDeep"
+  | "archivePathTooLong"
   | "dropTooLarge";
 
 /**

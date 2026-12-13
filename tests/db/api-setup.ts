@@ -98,7 +98,11 @@ export async function read<T>(path: string, token: string): Promise<T> {
 
 export async function createToken(
   who: Db,
-  options: { scopes?: ("read" | "analyse")[]; projects?: string[] | null; days?: number } = {},
+  options: {
+    scopes?: ("read" | "analyse" | "upload")[];
+    projects?: string[] | null;
+    days?: number;
+  } = {},
 ) {
   const { data, error } = await who.rpc("create_api_token", {
     p_name: "Test token",

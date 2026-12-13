@@ -410,6 +410,29 @@ function do1Expected(): Record<string, string[]> {
     "tender_sampled_audit_verdict",
     "thread_link",
     "totp_code_use",
+    // R125-R126: upload batches, read only by the person who opened them; an external account
+    // stages no contract piece (upload.test.ts).
+    // R133: naming patterns of the deployment, read and decided through functions only.
+    "classification_pattern",
+    "classification_pattern_refusal",
+    "classification_pattern_withdrawal",
+    // R134: proposals made again, read with their file; the seed has none
+    // (classification-reproposals.test.ts).
+    "classification_reproposal",
+    // R136: the reports sent to the project, read through a function by a deployment
+    // administrator only (classification-report.test.ts).
+    "classification_report_send_outcome",
+    "classification_report_sent",
+    "upload_batch",
+    "upload_batch_end",
+    "upload_batch_purge",
+    "upload_file",
+    "upload_file_end",
+    "upload_file_staged",
+    "upload_limit",
+    "upload_part",
+    "upload_person_limit",
+    "upload_setting",
     "validation_decision",
     "validation_subject",
     "validator_grant",

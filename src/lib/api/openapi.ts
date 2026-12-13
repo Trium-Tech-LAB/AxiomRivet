@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Endpoint } from "./endpoint";
+import { INTEGER_PARAMS } from "./params";
 
 /**
  * R122: the OpenAPI 3.1 document of the API, built from the endpoints' own Zod schemas (query,
@@ -24,17 +25,31 @@ const ERRORS: Record<string, { description: string; codes: string[]; retryAfter?
     description: "No such path, or a project or item the person does not read.",
     codes: ["not_found"],
   },
-  "413": { description: "A body over 16 KB.", codes: ["too_large"] },
+  "409": {
+    description:
+      "An upload endpoint only (R127): a part or a file not expected (`unexpected`), a file closed while a part is missing (`parts_missing`), or another call staging the same batch (`busy`, retry).",
+    codes: ["unexpected", "parts_missing", "busy"],
+  },
+  "410": {
+    description: "An upload endpoint only (R127): the batch is past its 72 hours.",
+    codes: ["closed"],
+  },
+  "413": {
+    description:
+      "A body over the endpoint's size (16 KB for JSON, 4 MB for a manifest, 8 MiB for a part), or a manifest over the deployment's limits of a batch (`over_limits`).",
+    codes: ["too_large", "over_limits"],
+  },
   "415": {
-    description: "A body that is not `application/json`.",
+    description:
+      "A body that is not `application/json`, or for a part not `application/octet-stream`.",
     codes: ["unsupported_media_type"],
   },
   "429": {
     description:
-      "A limit is reached: the token's calls per minute (`rate_limited`), the person's analyses of the day (`daily_cap_reached`, an analysis endpoint), or the deployment's model cap (`model_cap_reached`, an analysis endpoint, or a search while the reformulation is on).",
-    codes: ["rate_limited", "daily_cap_reached", "model_cap_reached"],
+      "A limit is reached: the token's calls per minute, or for a part the token's parts at once (`rate_limited`), the person's analyses of the day (`daily_cap_reached`, an analysis endpoint), the person's files or bytes of the day (`daily_upload_cap_reached`, opening an upload), or the deployment's model cap (`model_cap_reached`, an analysis endpoint, or a search while the reformulation is on).",
+    codes: ["rate_limited", "daily_cap_reached", "daily_upload_cap_reached", "model_cap_reached"],
     retryAfter:
-      "Seconds to wait before calling again, with `rate_limited` (at most 60) and `daily_cap_reached` (until midnight UTC).",
+      "Seconds to wait before calling again, with `rate_limited` (at most 60) and `daily_cap_reached` or `daily_upload_cap_reached` (until midnight UTC).",
   },
   "503": {
     description: "The API is not reachable now, or no model is configured.",
@@ -56,7 +71,9 @@ function parameters(endpoint: Endpoint) {
     name,
     in: "path",
     required: true,
-    schema: { type: "string", format: "uuid" },
+    schema: INTEGER_PARAMS.has(name ?? "")
+      ? { type: "integer", minimum: 0, maximum: 999999 }
+      : { type: "string", format: "uuid" },
   }));
   if (!endpoint.query) return path;
   const query = jsonSchema(endpoint.query, "input") as {
@@ -84,7 +101,8 @@ export function openApiDocument(endpoints: Endpoint[], version: string) {
       },
     };
     for (const status of Object.keys(ERRORS)) {
-      if ((status === "413" || status === "415") && e.method !== "POST") continue;
+      if ((status === "413" || status === "415") && e.method === "GET") continue;
+      if ((status === "409" || status === "410") && !e.uploads) continue;
       responses[status] = { $ref: `#/components/responses/E${status}` };
     }
     paths[e.path] ??= {};
@@ -106,7 +124,18 @@ export function openApiDocument(endpoints: Endpoint[], version: string) {
               },
             },
           }
-        : {}),
+        : e.method === "PUT"
+          ? {
+              requestBody: {
+                required: true,
+                content: {
+                  "application/octet-stream": {
+                    schema: { type: "string", format: "binary" },
+                  },
+                },
+              },
+            }
+          : {}),
       responses,
     };
   }
@@ -123,6 +152,11 @@ export function openApiDocument(endpoints: Endpoint[], version: string) {
     tags: [
       { name: "read", description: "Endpoints a token of scope `read` reaches." },
       { name: "analyse", description: "Endpoints a token of scope `analyse` reaches." },
+      {
+        name: "upload",
+        description:
+          "Endpoints a token of scope `upload` reaches, while the deployment's administrator keeps uploads through the API on (R127).",
+      },
     ],
     paths,
     components: {

@@ -1,5 +1,6 @@
 import { useServerFn } from "@tanstack/react-start";
 import { type ReactNode, useState } from "react";
+import { AgainOrigin } from "@/components/project/ProposeAgain";
 import { PieceKind as PieceKindLabel } from "@/components/project/piece";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -293,6 +294,32 @@ export function PieceCorrections({ piece, contract }: { piece: Piece; contract: 
               ))}
             </select>
           </div>
+          {piece.again && (
+            // R134: the kind proposed again, taken into the form only when the person asks; the
+            // correction still needs its reason and the person's submit.
+            <div className="flex flex-col gap-1" data-testid="piece-again">
+              <span>
+                {piece.again.kind && (
+                  <span className="font-medium">
+                    <PieceKindLabel kind={piece.again.kind} label={piece.again.kindLabel} /> ·{" "}
+                  </span>
+                )}
+                <AgainOrigin again={piece.again} />
+              </span>
+              {piece.again.kind &&
+                isCorrectable(piece.again.kind) &&
+                piece.again.kind !== "other" && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setKind(piece.again?.kind as Correctable)}
+                  >
+                    {t("contract.corrections.againUse")}
+                  </Button>
+                )}
+            </div>
+          )}
           {kind === "other" && (
             <div className="flex flex-col gap-1">
               <Label htmlFor={`kind-label-${piece.id}`}>

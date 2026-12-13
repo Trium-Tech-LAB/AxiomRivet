@@ -124,4 +124,8 @@ export function counted(client: ModelClient, before: () => Promise<void>): Model
 }
 
 /** Past the person's daily cap, a read's model call is not made (R123). */
-export class DailyModelCapReached extends Error {}
+export class DailyModelCapReached extends Error {
+  constructor() {
+    super("the person's analyses of the day are used up");
+  }
+}
