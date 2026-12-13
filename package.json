@@ -21,6 +21,7 @@
     "eval:datasheet": "tsx evals/datasheet.ts",
     "eval:suggestions": "tsx evals/suggestions.ts",
     "eval:upload": "tsx evals/upload.ts",
+    "eval:api": "tsx evals/api.ts",
     "eval:classification": "tsx evals/classification.ts",
     "bench:models": "tsx evals/models.ts",
     "measure": "tsx evals/measure.ts",

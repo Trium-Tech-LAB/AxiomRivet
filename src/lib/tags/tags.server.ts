@@ -21,12 +21,13 @@ export async function all<T>(
   page: (
     from: number,
     to: number,
-  ) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+  ) => PromiseLike<{ data: T[] | null; error: { message: string; code?: string } | null }>,
 ): Promise<T[]> {
   const out: T[] = [];
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await page(from, from + PAGE - 1);
-    if (error) throw new Error(error.message);
+    // The database's code is kept: a refusal (42501) reads as one, not as a defect (R124).
+    if (error) throw Object.assign(new Error(error.message), { code: error.code });
     out.push(...(data ?? []));
     if ((data ?? []).length < PAGE) return out;
   }

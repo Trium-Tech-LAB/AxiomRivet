@@ -197,6 +197,8 @@ describe("checks", () => {
       .single();
     const other = await createToken(who.db, { projects: [second?.id ?? ""] });
     expect((await call(`/projects/${projectId}/checks`, other)).status).toBe(403);
+    // A design office of a project is refused its checks, as on the screen (R124: was a 500).
+    expect((await call(`/projects/${t.projectId}/checks`, token("do1"))).status).toBe(403);
   }, 120_000);
 });
 
