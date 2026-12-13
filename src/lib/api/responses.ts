@@ -25,7 +25,7 @@ const page = <T extends z.ZodType>(item: T) =>
 export const me = z.strictObject({
   token: z.strictObject({
     id: uuid,
-    scopes: z.array(z.enum(["read", "analyse"])),
+    scopes: z.array(z.enum(["read", "analyse", "upload"])),
     project_ids: z.array(uuid).nullable(),
     expires_at: z.string(),
   }),
@@ -697,3 +697,75 @@ export const run = z.discriminatedUnion("ok", [
       .describe("The stored result; null if none could be read back."),
   }),
 ]);
+
+// --- uploads (R127) ------------------------------------------------------------------------------
+
+const uploadFile = z.strictObject({
+  ordinal: z.int().min(0).describe("The file's place in the manifest, from 0."),
+  path: str,
+  size: count,
+  sha256: str,
+  skip: z
+    .enum(E.upload_skip)
+    .nullable()
+    .describe(
+      "`known`: the project already holds these bytes, nothing to send; `too_large`: over 50 MB, listed and never accepted.",
+    ),
+  parts: z.int().min(1).describe("Parts of 8 MiB (8,388,608 bytes), the last one shorter."),
+  received: z.array(z.int().min(0)).describe("The parts already received."),
+  ended: z.boolean().describe("Whether the file was closed (received or refused)."),
+  refusal: z.enum(E.upload_refusal).nullable(),
+  staged: z.boolean().describe("Whether it waits on the import screen for a person to confirm."),
+});
+
+export const uploadOpened = z.strictObject({
+  batch_id: uuid,
+  resumed: z.boolean().describe("The same manifest was already open: send only what is missing."),
+  files: z.array(uploadFile),
+});
+
+export const uploadPart = z.strictObject({ received: z.literal(true) });
+
+export const uploadClosed = z.strictObject({
+  refusal: z
+    .enum(E.upload_refusal)
+    .nullable()
+    .describe("null: received, its SHA-256 recomputed and equal to the declared one."),
+});
+
+export const uploadReport = z.strictObject({
+  batch_id: uuid,
+  declared_files: count,
+  declared_bytes: count,
+  known: count,
+  too_large: count,
+  received: count,
+  hash_mismatch: count,
+  parts_missing: count,
+  not_received: count,
+  repeated: count.describe("Declared files whose SHA-256 another declared file has."),
+  staged: count,
+  intake_rows: count.describe("Rows waiting on the import screen (one per file)."),
+  unreadable: count,
+  created_at: stamp,
+  expires_at: stamp.describe("72 hours after opening: then the batch's bytes are removed."),
+  purged: z.boolean(),
+  complete: z
+    .boolean()
+    .describe("Every file staged or refused: a person may now confirm them on the import screen."),
+  gaps: z
+    .array(
+      z.strictObject({
+        ordinal: z.int().min(0),
+        path: str,
+        reason: z.enum([
+          "not_received",
+          "hash_mismatch",
+          "parts_missing",
+          "too_large",
+          "nothing_inside",
+        ]),
+      }),
+    )
+    .describe("Every declared file that will not reach the import screen, and why."),
+});

@@ -287,13 +287,123 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/projects/{projectId}/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Opens a batch with its manifest, or resumes the person's open batch of the same one.
+         * @description The manifest lists each file once: its path, size and SHA-256, and optionally an untrusted hint. At most 3,000 files and 10 GB by default (the deployment's limits; `over_limits` beyond). Files the project already holds are answered `known` and are not sent; a file over 50 MB is answered `too_large`. Archives are not taken: a `.zip` is listed as unreadable. The same manifest opened again within 72 hours resumes the batch: `received` lists the parts already there. Nothing is confirmed: a person confirms the files on the import screen.
+         *
+         *     Scope: `upload`.
+         */
+        post: operations["openUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/uploads/{batchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The batch's report: received against declared, and every gap.
+         * @description Counts the declared, received, known, refused, staged and unreadable files, and lists every file that will not reach the import screen. The batch stays open 72 hours.
+         *
+         *     Scope: `upload`.
+         */
+        get: operations["getUpload"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/uploads/{batchId}/advance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Classifies and stages the next files received, at most 20 per call; answers the report.
+         * @description Runs the import screen's own classification (rules, then the deployment's model for some files, counted against the person's analyses of the day) and stages the files for a person to confirm on the import screen. Call it until `complete`. `busy` (409): another call is staging this batch; retry.
+         *
+         *     Scope: `upload`.
+         */
+        post: operations["advanceUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/uploads/{batchId}/files/{ordinal}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Closes a file once every part is sent: the server recomputes its SHA-256.
+         * @description `parts_missing` (409) while a part is missing: send it, then close again. A file whose bytes do not have the declared SHA-256 is refused for good (`hash_mismatch`) and listed in the report; open a new batch to send it again. Closing again answers the same.
+         *
+         *     Scope: `upload`.
+         */
+        post: operations["closeUploadFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/uploads/{batchId}/files/{ordinal}/parts/{part}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Sends one part of one file, as raw bytes (`application/octet-stream`).
+         * @description Part `n` holds the bytes from n × 8,388,608 of the file, 8,388,608 of them except in the last part (an empty file is one empty part). A part sent again replaces the same part. `unexpected`: no such part, the wrong size, or a file not to send.
+         *
+         *     Scope: `upload`.
+         */
+        put: operations["putUploadPart"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Error: {
             /** @enum {string} */
-            error: "bad_request" | "unauthorized" | "forbidden" | "not_found" | "too_large" | "unsupported_media_type" | "rate_limited" | "daily_cap_reached" | "model_cap_reached" | "unavailable" | "no_model" | "method_not_allowed" | "internal";
+            error: "bad_request" | "unauthorized" | "forbidden" | "not_found" | "unexpected" | "parts_missing" | "busy" | "closed" | "too_large" | "over_limits" | "unsupported_media_type" | "rate_limited" | "daily_cap_reached" | "daily_upload_cap_reached" | "model_cap_reached" | "unavailable" | "no_model" | "method_not_allowed" | "internal";
         };
     };
     responses: {
@@ -333,7 +443,25 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description A body over 16 KB. Codes: too_large. */
+        /** @description An upload endpoint only (R127): a part or a file not expected (`unexpected`), a file closed while a part is missing (`parts_missing`), or another call staging the same batch (`busy`, retry). Codes: unexpected, parts_missing, busy. */
+        E409: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description An upload endpoint only (R127): the batch is past its 72 hours. Codes: closed. */
+        E410: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description A body over the endpoint's size (16 KB for JSON, 4 MB for a manifest, 8 MiB for a part), or a manifest over the deployment's limits of a batch (`over_limits`). Codes: too_large, over_limits. */
         E413: {
             headers: {
                 [name: string]: unknown;
@@ -342,7 +470,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description A body that is not `application/json`. Codes: unsupported_media_type. */
+        /** @description A body that is not `application/json`, or for a part not `application/octet-stream`. Codes: unsupported_media_type. */
         E415: {
             headers: {
                 [name: string]: unknown;
@@ -351,10 +479,10 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description A limit is reached: the token's calls per minute (`rate_limited`), the person's analyses of the day (`daily_cap_reached`, an analysis endpoint), or the deployment's model cap (`model_cap_reached`, an analysis endpoint, or a search while the reformulation is on). Codes: rate_limited, daily_cap_reached, model_cap_reached. */
+        /** @description A limit is reached: the token's calls per minute, or for a part the token's parts at once (`rate_limited`), the person's analyses of the day (`daily_cap_reached`, an analysis endpoint), the person's files or bytes of the day (`daily_upload_cap_reached`, opening an upload), or the deployment's model cap (`model_cap_reached`, an analysis endpoint, or a search while the reformulation is on). Codes: rate_limited, daily_cap_reached, daily_upload_cap_reached, model_cap_reached. */
         E429: {
             headers: {
-                /** @description Seconds to wait before calling again, with `rate_limited` (at most 60) and `daily_cap_reached` (until midnight UTC). */
+                /** @description Seconds to wait before calling again, with `rate_limited` (at most 60) and `daily_cap_reached` or `daily_upload_cap_reached` (until midnight UTC). */
                 "Retry-After"?: number;
                 [name: string]: unknown;
             };
@@ -402,7 +530,7 @@ export interface operations {
                             /** Format: uuid */
                             id: string;
                             project_ids: string[] | null;
-                            scopes: ("read" | "analyse")[];
+                            scopes: ("read" | "analyse" | "upload")[];
                         };
                     };
                 };
@@ -1732,6 +1860,287 @@ export interface operations {
             401: components["responses"]["E401"];
             403: components["responses"]["E403"];
             404: components["responses"]["E404"];
+            429: components["responses"]["E429"];
+            503: components["responses"]["E503"];
+        };
+    };
+    openUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    files: {
+                        /** @description What the caller suggests about the file (for example a piece kind or a work package). Untrusted: the server classifies by its own rules and model, and a person confirms. */
+                        hint?: {
+                            [key: string]: string;
+                        };
+                        /** @description The file's path in the folder sent, `/` between folders. */
+                        path: string;
+                        sha256: string;
+                        size: number;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Opens a batch with its manifest, or resumes the person's open batch of the same one. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        batch_id: string;
+                        files: {
+                            /** @description Whether the file was closed (received or refused). */
+                            ended: boolean;
+                            /** @description The file's place in the manifest, from 0. */
+                            ordinal: number;
+                            /** @description Parts of 8 MiB (8,388,608 bytes), the last one shorter. */
+                            parts: number;
+                            path: string;
+                            /** @description The parts already received. */
+                            received: number[];
+                            refusal: ("hash_mismatch" | "parts_missing") | null;
+                            sha256: string;
+                            size: number;
+                            /** @description `known`: the project already holds these bytes, nothing to send; `too_large`: over 50 MB, listed and never accepted. */
+                            skip: ("known" | "too_large") | null;
+                            /** @description Whether it waits on the import screen for a person to confirm. */
+                            staged: boolean;
+                        }[];
+                        /** @description The same manifest was already open: send only what is missing. */
+                        resumed: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            429: components["responses"]["E429"];
+            503: components["responses"]["E503"];
+        };
+    };
+    getUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The batch's report: received against declared, and every gap. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        batch_id: string;
+                        /** @description Every file staged or refused: a person may now confirm them on the import screen. */
+                        complete: boolean;
+                        created_at: string;
+                        declared_bytes: number;
+                        declared_files: number;
+                        /** @description 72 hours after opening: then the batch's bytes are removed. */
+                        expires_at: string;
+                        /** @description Every declared file that will not reach the import screen, and why. */
+                        gaps: {
+                            ordinal: number;
+                            path: string;
+                            /** @enum {string} */
+                            reason: "not_received" | "hash_mismatch" | "parts_missing" | "too_large" | "nothing_inside";
+                        }[];
+                        hash_mismatch: number;
+                        /** @description Rows waiting on the import screen (one per file). */
+                        intake_rows: number;
+                        known: number;
+                        not_received: number;
+                        parts_missing: number;
+                        purged: boolean;
+                        received: number;
+                        /** @description Declared files whose SHA-256 another declared file has. */
+                        repeated: number;
+                        staged: number;
+                        too_large: number;
+                        unreadable: number;
+                    };
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            429: components["responses"]["E429"];
+            503: components["responses"]["E503"];
+        };
+    };
+    advanceUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: string;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Classifies and stages the next files received, at most 20 per call; answers the report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        batch_id: string;
+                        /** @description Every file staged or refused: a person may now confirm them on the import screen. */
+                        complete: boolean;
+                        created_at: string;
+                        declared_bytes: number;
+                        declared_files: number;
+                        /** @description 72 hours after opening: then the batch's bytes are removed. */
+                        expires_at: string;
+                        /** @description Every declared file that will not reach the import screen, and why. */
+                        gaps: {
+                            ordinal: number;
+                            path: string;
+                            /** @enum {string} */
+                            reason: "not_received" | "hash_mismatch" | "parts_missing" | "too_large" | "nothing_inside";
+                        }[];
+                        hash_mismatch: number;
+                        /** @description Rows waiting on the import screen (one per file). */
+                        intake_rows: number;
+                        known: number;
+                        not_received: number;
+                        parts_missing: number;
+                        purged: boolean;
+                        received: number;
+                        /** @description Declared files whose SHA-256 another declared file has. */
+                        repeated: number;
+                        staged: number;
+                        too_large: number;
+                        unreadable: number;
+                    };
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            429: components["responses"]["E429"];
+            503: components["responses"]["E503"];
+        };
+    };
+    closeUploadFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: string;
+                ordinal: number;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Closes a file once every part is sent: the server recomputes its SHA-256. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description null: received, its SHA-256 recomputed and equal to the declared one. */
+                        refusal: ("hash_mismatch" | "parts_missing") | null;
+                    };
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
+            429: components["responses"]["E429"];
+            503: components["responses"]["E503"];
+        };
+    };
+    putUploadPart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batchId: string;
+                ordinal: number;
+                part: number;
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Sends one part of one file, as raw bytes (`application/octet-stream`). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        received: true;
+                    };
+                };
+            };
+            400: components["responses"]["E400"];
+            401: components["responses"]["E401"];
+            403: components["responses"]["E403"];
+            404: components["responses"]["E404"];
+            409: components["responses"]["E409"];
+            410: components["responses"]["E410"];
+            413: components["responses"]["E413"];
+            415: components["responses"]["E415"];
             429: components["responses"]["E429"];
             503: components["responses"]["E503"];
         };

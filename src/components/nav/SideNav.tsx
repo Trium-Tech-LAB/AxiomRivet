@@ -9,6 +9,7 @@ import {
   Compass,
   FileText,
   FolderLock,
+  FolderTree,
   FolderUp,
   KeyRound,
   Landmark,
@@ -230,6 +231,7 @@ type GlobalPath =
   | "/settings/mail"
   | "/settings/references"
   | "/settings/search"
+  | "/settings/classification"
   | "/settings/accounts"
   | "/settings/status"
   | "/settings/api"
@@ -270,6 +272,7 @@ export function SettingsGroup({
       {link("/settings/mail", "nav.mailSettings", Send, deploymentAdmin)}
       {link("/settings/references", "nav.referenceSettings", Scale, deploymentAdmin)}
       {link("/settings/search", "nav.searchSettings", TextSearch, deploymentAdmin)}
+      {link("/settings/classification", "nav.classificationSettings", FolderTree, deploymentAdmin)}
       {link("/settings/accounts", "nav.accounts", UserCog, deploymentAdmin)}
       {link("/settings/status", "nav.status", Stethoscope, deploymentAdmin)}
       {link("/settings/api", "nav.apiSettings", KeyRound)}

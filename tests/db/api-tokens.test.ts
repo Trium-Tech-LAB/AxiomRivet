@@ -512,10 +512,16 @@ describe("an API session reads as its person's screens, never the tender file", 
     expect(listed.error?.message ?? "").toMatch(/refused/);
   });
 
-  it("every function an endpoint lists is stable, but the one write of R121", () => {
-    // The writes the database lets an API session make (migration 20270211100800): the guard's
-    // lists name the same ones, and nothing more.
-    const writes = ["record_assessment"];
+  it("every function an endpoint lists is stable, but the writes of R121 and R127", () => {
+    // The writes the database lets an API session make (migrations 20270211100800 and
+    // 20270211102200): the guard's lists name the same ones, and nothing more.
+    const uploads = [
+      "open_upload_batch",
+      "record_upload_part",
+      "close_upload_file",
+      "stage_upload_slice",
+    ];
+    const writes = ["record_assessment", ...uploads];
     const listed = [...new Set(ENDPOINTS.flatMap((e) => [...e.allow.rpcs]))].filter(
       (fn) => !writes.includes(fn),
     );
@@ -523,10 +529,15 @@ describe("an API session reads as its person's screens, never the tender file", 
       "assistant_exchange",
     ]);
     expect(
-      ENDPOINTS.filter((e) => [...e.allow.rpcs].some((fn) => writes.includes(fn))).map(
-        (e) => e.path,
-      ),
+      ENDPOINTS.filter((e) => e.allow.rpcs.has("record_assessment")).map((e) => e.path),
     ).toEqual(["/projects/{projectId}/remarks/{remarkId}/assessment"]);
+    // The writes of a batch, only on the upload endpoints, which exist only while uploads are on.
+    for (const e of ENDPOINTS.filter((e) => [...e.allow.rpcs].some((fn) => uploads.includes(fn))))
+      expect({ path: e.path, scope: e.scope, uploads: e.uploads }).toEqual({
+        path: e.path,
+        scope: "upload",
+        uploads: true,
+      });
     for (const fn of listed)
       expect({
         fn,

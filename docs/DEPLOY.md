@@ -136,6 +136,11 @@ Other traffic, none of it carrying content:
 - Bug reports, only if you set `AXR_BUG_REPORT_URL` and a project administrator sends one (see
   [Bug reports sent to the project](#bug-reports-sent-to-the-project)): five fields that
   administrator reviewed, nothing else, recorded before they leave.
+- The classification report, only if you set `AXR_CLASSIFICATION_REPORT_URL` and a deployment
+  administrator sends one (see
+  [Classification report sent to the project](#classification-report-sent-to-the-project)): counts
+  and words of a public trade vocabulary, read whole by that administrator, recorded before it
+  leaves.
 - Backups leave only if you copy them off, which you should (see [Backups](#backups-and-restore)).
 
 **The tender file is apart.** The file an offer was priced from (version 1.8) holds prices. Its
@@ -601,7 +606,8 @@ answers 404.
   your people.
 - **Tokens.** Each person creates their own on the same screen, right after confirming their
   second factor (or signing in, where the second factor is off): a name, scope `read` or also
-  `analyse`, every project they read or a list of projects, at most 90 days. The token is shown
+  `analyse` (and `upload` while uploads are on, see below), every project they read or a list of
+  projects, at most 90 days. The token is shown
   once; the server keeps only its SHA-256. Its owner or a deployment administrator revokes it;
   a disabled account or a reset second factor ends every token created before, and so does
   turning the API off: turning it on again revives none, so the switch is also the way to end
@@ -632,6 +638,45 @@ answers 404.
   are in the chain), so `pnpm audit:verify` does not cover it, and nothing removes old rows: the
   table grows by one row per call, refusals past ten a minute for a token left out. Its rows refuse
   every change and deletion, like the audit trail's; this version has no way to clear them.
+
+### Uploads through the API
+
+A token may also send files into a project's import (R127), for a program on the person's
+computer that pushes a large folder. **Uploads are off until a deployment administrator turns
+them on**, on the same screen, apart from the API's own switch: while they are off every upload
+path answers 404, even for a token that holds the right.
+
+- **What a token may do.** A token of scope `upload` names its projects (never "every project")
+  and lasts 30 days at most. It opens a batch with the list of its files (path, size, SHA-256),
+  sends each file in parts of 8 MiB, closes it (the server recomputes the SHA-256 and refuses a
+  file that differs), and stages the files for the import screen: the same classification as a
+  drop, the same 72 hours. The rights are the screen's: only an account that may import contract
+  pieces into the project opens a batch, so an external design office's token cannot. **A person
+  confirms every file on the import screen**; the API confirms nothing, and the database refuses
+  an API session every write beside the four of a batch. The API takes no archive (a `.zip` is
+  listed as unreadable) and never reaches the tender file.
+- **Where the files go first.** A program that pushes a folder runs on the person's computer.
+  If a model helps it (to write the list of files, or hints that the server treats as untrusted
+  proposals), that model reads what it is shown: **a model on the computer that calls a hosted
+  provider sends what it reads to that provider**, which this deployment did not choose and
+  whose retention it does not control. A local model sends nothing. Code-mode runtimes hosted
+  by a provider cannot read the person's disk at all, and may keep what passes through them:
+  they are not a way to push files.
+- **Size.** The proxy's limit on a request (64 MB by default, 100 MB behind Cloudflare's free
+  and pro plans) does not apply to a whole file: each request carries one part of 8 MiB at most.
+- **Limits.** While uploads are on, *Upload limits* on the same screen sets a batch's files and
+  volume (3,000 files and 10 GiB by default), a person's files and volume a day (5,000 files and
+  20 GiB, counted at a batch's opening from midnight UTC, every token of theirs and every
+  project), and the parts a token sends at once (8). The parts of a batch stay on the server up to
+  72 hours, so the disk must hold a day's volume of every person who uploads, three times over.
+  Each change of a limit is recorded with your name in the audit trail. The calls of uploads leave
+  the API's calls per minute; their classification's model calls count in the person's analyses
+  of the day.
+- **What is recorded.** The call log holds the operation, the counts and the times, never a file
+  name or path. The audit trail records each batch's opening (project, person, token) and its end
+  once every file is staged or refused (table `upload_batch_end`: declared, received, already
+  held, repeated, refused and staged counts); a batch that never completes has no end row and is
+  purged after 72 hours.
 
 ### Presentation video
 
@@ -734,8 +779,13 @@ several more; each upgrade builds a new image beside the earlier ones, which
 `docker image rm axiomrivet-app:<old commit>` removes once the new one passes `sudo axr selftest`
 (never `docker system prune` on a shared server: it removes other services' images too).
 
-**Size of an Excel or Word file.** The upload itself is capped at 50 MB (the application, Storage
-and the HTTPS proxy's 64 MB). What decides whether a workbook or a document can be read is the size
+**Size of an upload.** The import screen sends a drop file by file, in parts of 8 MB (R125): no
+request comes near the HTTPS proxy's 64 MB or the 100 MB a Cloudflare Free or Pro plan accepts, and
+a drop of up to 300 files and 250 MB passes either. A drop cut off resumes when the same files are
+dropped again within 72 hours; the parts wait in the private Storage bucket `uploads`, which no
+client reads, and are removed 72 hours after the drop was declared.
+
+**Size of an Excel or Word file.** One file is capped at 50 MB (the application and Storage). What decides whether a workbook or a document can be read is the size
 its parts expand to once unzipped, since it is read whole into memory: measured with exceljs, a
 workbook takes 8 to 15 bytes of memory per byte of its expanded sheets, as long as it is read.
 The cap on that expanded size therefore follows the memory the application has: the lower of
@@ -1235,6 +1285,32 @@ received it:
 
 The site keeps a report for 365 days, without the sender's IP address (`site/README.md`).
 Unset, the button does not show and nothing leaves.
+
+## Classification report sent to the project
+
+What this server learned to classify (R131 to R134) stays in its database. Where the operator sets
+`AXR_CLASSIFICATION_REPORT_URL` in `/etc/axiomrivet/app.env` (the project's address is
+`https://axiomrivet.trium-tech.com/api/v1/classification-reports`), apart from the bug reports'
+address, then `sudo axr up`, a deployment administrator can prepare a report on *Settings >
+Classification*, read exactly what it holds, and choose to send it:
+
+1. the report holds the counts of proposals and confirmations by kind, origin, prompt version and
+   model name; the naming patterns in force; and the labels people gave to pieces confirmed as
+   `other`, with their number of pieces. Every pattern and label is reduced to a public trade
+   vocabulary shipped in the repository (`src/lib/intake/learning-report.ts`): any other word
+   becomes `<word>`, any number `<n>`, and a pattern or label that keeps no word of the vocabulary
+   is left out. A model name of an unexpected shape becomes `<model>`;
+2. never a file name, a path, a passage, a confirmed example, a person, a project or anything of
+   the tender file. The server checks the report again with the site's own rules before sending
+   it (`site/src/learning.ts`, the same file);
+3. the server records exactly what is about to leave, by whom and when
+   (`classification_report_sent`), sends it, then records the answer
+   (`classification_report_send_outcome`): received with its receipt, refused, or unknown. Both
+   tables are insert-only and in the audit trail; only deployment administrators read them.
+
+The site keeps a report for 365 days, without the sender's IP address. Unset, nothing is
+prepared and nothing leaves. A pattern reaches other deployments only through an ordinary pull
+request and a release, never from a report directly.
 
 ## Hardening checklist
 

@@ -6,6 +6,7 @@
 //   pnpm measure <project id> --contract-counts   (R34: baseline pieces and citations, no model call)
 //   pnpm measure <project id> --baseline-review   (R85: baseline review runs and triage, no model call)
 //   pnpm measure <project id> --tender-file   (R93: tender file readings, triage and calls, no model call)
+//   pnpm measure <project id> --intake-agreement   (R131: kinds proposed at intake against confirmed)
 // Only counts, ratios and durations are printed: never a file name, a comment, a passage, an e-mail.
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
@@ -25,6 +26,7 @@ import type { AxisAgreement } from "./lib/agreement.ts";
 import { armsCompare as armsCompareRun, formatArms, writeVariants } from "./lib/arms-compare.ts";
 import { baselineCounts, formatBaseline } from "./lib/baseline-counts.ts";
 import { contractCounts, formatContract } from "./lib/contract-counts.ts";
+import { formatAgreement, intakeAgreement } from "./lib/intake-agreement.ts";
 import {
   collect,
   type Figures,
@@ -205,6 +207,7 @@ function parse(argv: string[]) {
         "contract-counts": { type: "boolean" },
         "baseline-review": { type: "boolean" },
         "tender-file": { type: "boolean" },
+        "intake-agreement": { type: "boolean" },
       },
     });
   } catch (error) {
@@ -228,14 +231,23 @@ function parse(argv: string[]) {
   const contract = values["contract-counts"] === true;
   const baseline = values["baseline-review"] === true;
   const tender = values["tender-file"] === true;
+  const agreement = values["intake-agreement"] === true;
   const armsCompare = values["arms-compare"] === true;
   const armsVariants = values["arms-variants"] === true;
   if (
-    [ocrGate, searchCompare, contract, baseline, tender, armsCompare, armsVariants].filter(Boolean)
-      .length > 1
+    [
+      ocrGate,
+      searchCompare,
+      contract,
+      baseline,
+      tender,
+      agreement,
+      armsCompare,
+      armsVariants,
+    ].filter(Boolean).length > 1
   )
     throw new MeasureInputError(
-      "--ocr-gate, --search-compare, --contract-counts, --baseline-review, --tender-file, --arms-compare and --arms-variants are separate reports",
+      "--ocr-gate, --search-compare, --contract-counts, --baseline-review, --tender-file, --intake-agreement, --arms-compare and --arms-variants are separate reports",
     );
   for (const [flag, on] of [
     ["--ocr-gate", ocrGate],
@@ -243,6 +255,7 @@ function parse(argv: string[]) {
     ["--contract-counts", contract],
     ["--baseline-review", baseline],
     ["--tender-file", tender],
+    ["--intake-agreement", agreement],
     ["--arms-compare", armsCompare],
     ["--arms-variants", armsVariants],
   ] as const)
@@ -272,6 +285,7 @@ function parse(argv: string[]) {
     contract,
     baseline,
     tender,
+    agreement,
     armsCompare,
     armsVariants,
   };
@@ -451,6 +465,11 @@ export async function main(argv: string[], deps: Deps = {}): Promise<number> {
     if (args.tender) {
       // No model call: counts of what the tender file holds and of what people made of it (R93).
       for (const line of formatTender(await tenderCounts(db, args.projectId))) io.out(line);
+      return 0;
+    }
+    if (args.agreement) {
+      // No model call: proposals at intake against the kinds people confirmed (R131).
+      for (const line of formatAgreement(await intakeAgreement(db, args.projectId))) io.out(line);
       return 0;
     }
     if (args.armsCompare) {

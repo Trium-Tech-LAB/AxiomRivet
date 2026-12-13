@@ -2,6 +2,7 @@ import { unzipSync } from "fflate";
 import { ImportError, startsWith } from "../import-error";
 import { MAX_UPLOAD_BYTES } from "../specification/import.server";
 import { cleanText } from "../text";
+import { isJunk } from "./junk";
 
 /**
  * Limits of one drop (files, a folder or .zip archives, all counted after unpacking). An archive
@@ -21,9 +22,7 @@ const ZIP = [0x50, 0x4b, 0x03, 0x04];
 const S_IFMT = 0o170000;
 const S_IFLNK = 0o120000;
 
-/** Operating-system leftovers of a folder or an archive, never contract pieces. */
-export const isJunk = (path: string) =>
-  path.split("/").some((part) => part === "__MACOSX" || part.startsWith("."));
+export { isJunk } from "./junk";
 
 /**
  * The Unix mode of each central directory entry, in directory order (null when the archive was

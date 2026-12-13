@@ -1,7 +1,10 @@
 // The public site of AxiomRivet (axiomrivet.trium-tech.com): the landing page, the update channel
-// servers read, and the endpoint where a server sends a bug report its administrator reviewed.
+// servers read, and the endpoints where a server sends a bug report or a classification report its
+// administrator reviewed.
 // The application itself never runs here: each deployer runs it on their own server.
 import type { Locale } from "./content.ts";
+import { parseLearningReport } from "./learning.ts";
+import { LEARNING_LIMITS, purgeLearningReports, storeLearningReport } from "./learning-store.ts";
 import { mediaKey, serveMedia } from "./media.ts";
 import { renderPage } from "./page.ts";
 import { fetchLatestRelease, RELEASE_TTL_SECONDS, type Release } from "./releases.ts";
@@ -124,11 +127,39 @@ async function receiveReport(request: Request, env: Env): Promise<Response> {
   return json({ id }, 201);
 }
 
+/** R136: a classification report a server's administrator chose to send. */
+async function receiveLearningReport(request: Request, env: Env): Promise<Response> {
+  if (!(request.headers.get("content-type") ?? "").startsWith("application/json")) {
+    return json({ error: "unsupported_media_type" }, 415);
+  }
+  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+  if (!(await env.REPORT_LIMIT.limit({ key: ip })).success) {
+    return json({ error: "rate_limited" }, 429, { "retry-after": "60" });
+  }
+  const raw = await readCapped(request, LEARNING_LIMITS.body);
+  if (raw === null) return json({ error: "too_large" }, 413);
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return json({ error: "invalid", field: "body" }, 400);
+  }
+  const report = parseLearningReport(body);
+  if ("error" in report) return json(report, 400);
+  const id = await storeLearningReport(env.REPORTS, report, new Date());
+  if (id === null) return json({ error: "daily_cap" }, 429, { "retry-after": "3600" });
+  return json({ id }, 201);
+}
+
 export async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   const { pathname } = url;
   const method = request.method;
 
+  if (pathname === "/api/v1/classification-reports") {
+    if (method !== "POST") return json({ error: "method_not_allowed" }, 405, { allow: "POST" });
+    return receiveLearningReport(request, env);
+  }
   if (pathname === "/api/v1/reports") {
     if (method !== "POST") return json({ error: "method_not_allowed" }, 405, { allow: "POST" });
     return receiveReport(request, env);
@@ -156,5 +187,6 @@ export default {
   },
   async scheduled(_controller, env, ctx): Promise<void> {
     ctx.waitUntil(purgeReports(env.REPORTS, new Date()));
+    ctx.waitUntil(purgeLearningReports(env.REPORTS, new Date()));
   },
 } satisfies ExportedHandler<Env>;

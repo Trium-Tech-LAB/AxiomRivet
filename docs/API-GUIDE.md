@@ -19,7 +19,9 @@ as it stands.
 - **It reads, and it asks for proposals.** The scope `read` covers the projects, the search, a
   passage, the remarks, the requirements, the checks, the register and the steering counts. The
   scope `analyse` adds three things: asking the project assistant, asking the deployment's model
-  for a proposal on a remark, and running a check with the rule engine.
+  for a proposal on a remark, and running a check with the rule engine. The scope `upload`
+  (R127), while the deployment's administrator keeps uploads on, sends files into a project's
+  import screen, where the person confirms them.
 - **It never validates, decides or sends.** No endpoint writes a validated status, a decision, a
   reply sent to anybody, or anything else a person decides on the screens. The database itself
   refuses any other write from an API session. What you produce is a proposal for a person to
@@ -69,6 +71,11 @@ read, as for one that does not exist.
 | `askAssistant` | `POST /projects/{projectId}/assistant/questions` | analyse | The project assistant: one model call, the answer with checked citations. |
 | `assessRemark` | `POST /projects/{projectId}/remarks/{remarkId}/assessment` | analyse | A model proposal on one remark, stored as a proposal. |
 | `runCheck` | `POST /projects/{projectId}/checks/{checkId}/run` | analyse | The rule engine and Lean on validated values; no model. |
+| `openUpload` | `POST /projects/{projectId}/uploads` | upload | Opens a batch with its manifest, or resumes the same one. |
+| `putUploadPart` | `PUT /projects/{projectId}/uploads/{batchId}/files/{ordinal}/parts/{part}` | upload | One part of one file, raw bytes. |
+| `closeUploadFile` | `POST /projects/{projectId}/uploads/{batchId}/files/{ordinal}/close` | upload | Closes a file; the server recomputes its SHA-256. |
+| `advanceUpload` | `POST /projects/{projectId}/uploads/{batchId}/advance` | upload | Classifies and stages the next files received; answers the report. |
+| `getUpload` | `GET /projects/{projectId}/uploads/{batchId}` | upload | The batch's report: received against declared, every gap. |
 
 The OpenAPI document describes each field. These points matter most:
 
@@ -89,6 +96,21 @@ The OpenAPI document describes each field. These points matter most:
 - **Running a check.** `ok: false` comes with a `reason`, for example `not_validated` when a
   requirement or an input is not validated. A fire safety rule that no practitioner validated
   shows possible gaps only, never a result that finds none.
+- **Uploading files (R127).** Only while the deployment's administrator keeps uploads on (every
+  upload path answers 404 otherwise), with a token of scope `upload`, which names its projects
+  and lasts 30 days at most, and for a person who may import contract pieces into the project.
+  The order is: open the batch with the manifest (each file's path, size and SHA-256, an optional
+  `hint`); send each part the answer does not list as `received` (part `n` holds the bytes from
+  `n × 8,388,608`, a body of `application/octet-stream`); close each file; call `advance` until
+  `complete`; read the `gaps`. A file answered `known` is already in the project and is not sent.
+  Opening the same manifest again resumes the batch. **Nothing is confirmed**: the files wait on
+  the import screen, where the person confirms them. A `hint` is a suggestion the server does not
+  trust: it classifies by its own rules and model. No archive (`.zip` is listed as unreadable), no
+  tender piece.
+- **Where the files go.** The bytes go from the person's computer to this server only. A model
+  that helps on the computer reads what it is shown: one that calls a hosted provider sends it
+  there; a local model sends nothing. A code-mode runtime hosted by a provider cannot read the
+  computer's disk: it cannot push files.
 
 ### Errors
 
@@ -100,8 +122,12 @@ Every error is `{ "error": code }` and never echoes the request or any data.
 | 401 | `unauthorized` | No token, or a revoked, expired or unknown one. |
 | 403 | `forbidden` | The token lacks the scope or the project, or the person may not do this. |
 | 404 | `not_found` | No such path, project or item for this person. The whole API answers 404 while it is off. |
-| 413 / 415 | `too_large` / `unsupported_media_type` | A body over 16 KB, or not JSON. |
-| 429 | `rate_limited` | The token made too many calls this minute. Wait `Retry-After` seconds (at most 60). |
+| 409 | `unexpected` / `parts_missing` / `busy` | Uploads only: a part or file not expected (wrong size, no such part, a `known` file), a file closed while a part is missing, or another call staging the batch (retry). |
+| 410 | `closed` | Uploads only: the batch is past its 72 hours. Open a new one. |
+| 413 | `too_large` / `over_limits` | A body over its size (16 KB for JSON, 4 MB for a manifest, 8 MiB for a part), or a manifest over the deployment's limits of a batch (3,000 files and 10 GB by default). |
+| 415 | `unsupported_media_type` | A body that is not JSON, or for a part not `application/octet-stream`. |
+| 429 | `rate_limited` | The token made too many calls this minute, or (uploads) is sending more parts at once than the deployment allows. Wait `Retry-After` seconds (at most 60). |
+| 429 | `daily_upload_cap_reached` | Uploads only: a new batch would take the person past their files or volume of the day (every token of theirs counts). `Retry-After` gives the seconds until midnight UTC. |
 | 429 | `daily_cap_reached` | The person's analyses of the day are used up (every token of theirs counts). `Retry-After` gives the seconds until midnight UTC. |
 | 429 | `model_cap_reached` | The deployment's model cap is reached. |
 | 503 | `unavailable` / `no_model` | The API cannot be reached now, or no model is configured. |
@@ -124,6 +150,26 @@ for await (const remark of pages((at) => axr.listRemarks({ projectId: project.id
 
 Each method takes one object: the path parameters and the query at the top level, and a POST's
 JSON under `body`. An answer other than 200 throws an `ApiError` holding the status and the code.
+
+## Pushing a folder
+
+The push client [`api-client/push.ts`](../api-client/push.ts), run as `pnpm -s axiomrivet-push`
+(R128; not `axr`, the operator's command on the server), sends a folder or the files of a
+manifest through the upload endpoints. It lists the folder and leaves out the system's and
+editors' leftovers only (`.DS_Store`, `~$` lock files, `Thumbs.db`, partial downloads); it
+computes each SHA-256 itself; it shows the count and the volume and sends nothing before the
+person agrees (`--yes` for a script); it sends only the parts the server lacks, retries on a
+network error, `429` and `503`, closes each file, advances the classification and prints the
+report, received against declared, with every file that will not reach the import screen. Run
+it again after an interruption: nothing already received is sent twice.
+
+**The split with a model.** A model may write the manifest, `{"files": [{"path", "hint"}]}`: the
+files to send and, if it wishes, hints. It never writes sizes, hashes or the token; the client
+refuses a manifest that holds anything else, and any path outside the folder. The server treats
+a hint as an untrusted proposal, and the person confirms every file on the import screen. The
+token comes from `AXR_TOKEN` or the system keychain (macOS Keychain, or the Secret Service on
+Linux), never from the manifest or the command line. See
+[`examples/api/push-agent.md`](../examples/api/push-agent.md) for what to tell an agent.
 
 ## Examples
 
@@ -175,6 +221,22 @@ The administrator sets two limits on the same screen:
   without its reformulations (`search.variants.outcome` is `failed`).
 
 The deployment's monthly model cap, shared with the screens, applies on top of both.
+
+Uploads (scope `upload`, R129) have limits of their own, on the same screen while uploads are on:
+
+- **A batch's files and volume** (3,000 files and 10 GiB by default): a larger manifest answers
+  413 `over_limits`.
+- **Files and volume per day, per person** (5,000 files and 20 GiB by default): what every batch
+  the person's tokens open declares, counted from midnight UTC whatever the project; resuming a
+  batch counts nothing again. Past it, opening answers 429 `daily_upload_cap_reached`.
+- **Parts sent at once, per token** (8 by default): a part beyond it answers 429 `rate_limited`
+  with `Retry-After: 1`. The push client sends three at a time.
+
+The calls of uploads do not count in the calls per minute, so that a folder of many small files
+does not crawl; they stay in the log, which holds no file name or path. Their classification's
+model calls count in the person's analyses of the day. A push of files whose names and first pages say
+nothing calls the model once per such file: at the default limit, the model stops after 100 of
+them for the day, and the rest stay staged without a proposal (M-upload, `docs/MEASUREMENT-v3.md`).
 
 ## What the API keeps out
 

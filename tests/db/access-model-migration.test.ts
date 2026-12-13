@@ -318,7 +318,12 @@ describe("the catalog (design test 2)", () => {
         'copy_project_settings', 'administers_project', 'search_arms', 'set_search_arm',
         'add_search_glossary_term', 'retire_search_glossary_term', 'reverse_question_coverage',
         'set_api_enabled', 'create_api_token', 'revoke_api_token', 'api_tokens',
-        'set_api_limits', 'api_call_begin', 'api_calls'])
+        'set_api_limits', 'api_call_begin', 'api_calls', 'set_upload_limits',
+        'upload_batch_of_caller', 'open_upload_batch', 'upload_part_expected',
+        'record_upload_part', 'close_upload_file', 'stage_upload_slice',
+        'set_upload_api_enabled', 'upload_batch_summary', 'upload_batch_open',
+        'set_upload_person_limits', 'intake_agreement', 'classification_patterns',
+        'classification_pattern_proposals', 'require_pattern_admin'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
     expect(late).toBe("");
@@ -858,6 +863,51 @@ describe("the catalog (design test 2)", () => {
         "api_calls",
         "api_limits",
         "set_api_limits",
+        // R125-R126: upload batches. The limits of a batch (two numbers, the same for everyone),
+        // set by a deployment administrator; opening, parts, closing and slices under the
+        // importer's role (require_importer) on the caller's own batch; a batch's files, read by
+        // the person who opened it.
+        "close_upload_file",
+        "open_upload_batch",
+        "record_upload_part",
+        "set_upload_limits",
+        "stage_upload_slice",
+        "upload_batch_files",
+        "upload_limits",
+        "upload_part_expected",
+        // R127: uploads through the API, a boolean the same for everyone set by a deployment
+        // administrator, and whether an API session's token holds the scope `upload`, which
+        // require_aal2 calls.
+        "api_session_uploads",
+        "set_upload_api_enabled",
+        "upload_api_enabled",
+        // A batch's counts and gaps, read by the person who sent it or a member with full access
+        // (as the staged rows); and whether the caller may still act on their own batch.
+        "upload_batch_open",
+        "upload_batch_summary",
+        // R129: a person's upload limits a day and a token's parts at once, numbers the same for
+        // everyone, set by a deployment administrator.
+        "set_upload_person_limits",
+        "upload_person_limits",
+        // R131: counts of the kinds proposed at intake against those confirmed, for a project's
+        // member with full access, or over the deployment for its administrators.
+        "intake_agreement",
+        // R133: naming patterns, read by every signed-in member (the deployment's naming, not a
+        // project's), proposed to and decided by a deployment administrator.
+        "classification_pattern_proposals",
+        "classification_patterns",
+        "refuse_classification_pattern",
+        "validate_classification_pattern",
+        "withdraw_classification_pattern",
+        // R134: labels of `other` grouped for a deployment administrator; proposals made again
+        // recorded by a project's importer (require_importer), for files of that project.
+        "other_label_groups",
+        "record_reproposals",
+        // R136: the anonymised report, prepared, sent and listed by a deployment administrator
+        // (require_report_admin), never from an API session.
+        "begin_classification_report_send",
+        "classification_reports_sent",
+        "end_classification_report_send",
       ],
     };
     const exposed = sql(`select p.proname from pg_proc p join pg_namespace n

@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowUp } from "lucide-react";
 import { useState } from "react";
 import { PieceCorrections, TradeCorrection } from "@/components/project/PieceCorrections";
+import { ProposeAgain } from "@/components/project/ProposeAgain";
 import { PieceKind as PieceKindLabel } from "@/components/project/piece";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -122,6 +123,13 @@ function ContractPage() {
           <p role="status" className="text-sm text-muted-foreground">
             {t("contract.readingAt", { at: utcInput(at).replace("T", " ") })}
           </p>
+        )}
+        {contract.canEdit && !at && contract.pieces.some((p) => p.kind === "other") && (
+          <ProposeAgain
+            projectId={project.id}
+            target={{ kind: "other" }}
+            label={t("intake.again.other")}
+          />
         )}
         {contract.pieces.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("contract.noPiece")}</p>

@@ -608,6 +608,7 @@ export const fr: Messages = {
     mailSettings: "Serveur d’e-mails",
     accounts: "Comptes",
     referenceSettings: "Réglages des normes",
+    classificationSettings: "Classement",
     searchSettings: "Réglages de la recherche",
     apiSettings: "Jetons d’API",
     status: "État",
@@ -856,6 +857,9 @@ export const fr: Messages = {
       officeFileTooLarge:
         "Ce fichier Excel ou Word est trop volumineux pour ce serveur une fois décompressé. Retirez les onglets ou les lignes inutiles, ou découpez-le en plusieurs fichiers. L'administrateur du serveur peut relever cette limite en donnant plus de mémoire à l'application.",
       archiveTooDeep: "Archive refusée : ses dossiers sont imbriqués trop profondément.",
+      archivePathTooLong:
+        "Archive refusée : son chemin est trop long pour nommer les fichiers qu'elle contient. Déplacez-la dans un dossier plus court ou renommez-la, puis déposez-la à nouveau.",
+      notReceived: "Non reçu : déposez de nouveau le fichier.",
       dropTooLarge: "Refusé : 300 fichiers et 250 Mo au plus par dépôt.",
       missingFile: "Choisissez un fichier à importer.",
       forbidden:
@@ -2536,6 +2540,7 @@ export const fr: Messages = {
       kindHint:
         "Le type décide des lectures faites sur la pièce et de sa lecture par un bureau d'études. Ce qui a déjà été lu reste.",
       kindLabel: "Nom du type",
+      againUse: "Prendre ce type",
       kindSubmit: "Corriger le type",
       kindExposure: "{parties} lira cette pièce une fois ce type donné.",
       kindExposureConfirm: "Corriger et donner l'accès",
@@ -2773,6 +2778,17 @@ export const fr: Messages = {
     },
   },
   intake: {
+    patternOrigin: "Proposé par le motif de nommage {token} (mot {position} du nom)",
+    again: {
+      staged: "Proposer de nouveau les fichiers non classés",
+      other: "Proposer de nouveau les pièces classées « autre »",
+      busy: "Nouvelle proposition en cours\u2026",
+      done: "Proposés de nouveau : {proposed} \u00b7 avec un type : {classified} \u00b7 non lus : {unread} \u00b7 pas encore proposés de nouveau : {left}. Rien ne change avant la confirmation d'une personne.",
+      forbidden:
+        "Seule une personne qui peut importer les pièces du marché les propose de nouveau.",
+      origin: "Proposé de nouveau par : {origin}",
+      nothing: "Proposé de nouveau : aucun type trouvé",
+    },
     files: "Fichiers ou .zip",
     folder: "Dossier",
     reading: "Lecture…",
@@ -2812,6 +2828,35 @@ export const fr: Messages = {
     interrupted: "Non terminé : confirmez de nouveau ce fichier.",
     interruptedFile:
       "{file} n’a pas été terminé. S’il figure sur l’écran Contrat, rattachez-y ses lots ; sinon, déposez-le de nouveau.",
+    upload: {
+      reading: "Lecture de {done} fichiers sur {files}\u2026",
+      sending: "Envoi de {sent} Mo sur {total}\u2026",
+      classifying: "Classement de {staged} fichiers sur {files}\u2026",
+      unfinished:
+        "Un import n’est pas terminé : {received} fichiers reçus sur {files}, {staged} classés. Il reste ouvert 72 heures.",
+      resumeHint:
+        "Déposez de nouveau les mêmes fichiers : seul ce que le serveur n’a pas encore est envoyé.",
+      fromProgram:
+        "Des fichiers envoyés par un programme arrivent encore : {staged} classés sur {files} pour l’instant. Ceux ci-dessous peuvent déjà être confirmés ; les autres s’ajoutent ici à leur arrivée (le lot reste ouvert 72 heures).",
+      throughApi:
+        "Envoyé par l’API avec le jeton « {token} » : les chemins et les éventuelles indications sont ceux que le programme a déclarés.",
+      resume: "Poursuivre le classement",
+      stopped:
+        "L’envoi s’est interrompu. Déposez de nouveau les mêmes fichiers pour le reprendre : ce que le serveur a déjà n’est pas renvoyé.",
+      closed: "Cet import est clos (plus de 72 heures) : déposez de nouveau les fichiers.",
+      gaps: { one: "{count} fichier non déposé :", other: "{count} fichiers non déposés :" },
+      gap: {
+        notReceived: "non reçu",
+        hashMismatch: "les octets reçus ne sont pas ceux du fichier déclaré",
+        partsMissing: "morceaux manquants",
+        tooLarge: "plus de 50 Mo, non envoyé",
+        nothingInside: "une archive sans rien à importer",
+      },
+      pages: "Pages des fichiers déposés",
+      page: "Page {page} sur {pages}",
+      previousPage: "Page précédente",
+      nextPage: "Page suivante",
+    },
   },
   pieceKinds: {
     cctp: "CCTP",
@@ -3179,6 +3224,12 @@ export const fr: Messages = {
       noSigner:
         "Ce serveur n’a pas de signataire configuré : chaque appel à l’API répondra « indisponible » tant qu’il n’y en a pas (voir docs/DEPLOY.md).",
     },
+    uploadSwitch: {
+      title: "Envois par l’API",
+      intro:
+        "Désactivés par défaut, à part de l’API elle-même. Activés, ils permettent à un jeton qui a le droit d’envoyer de déposer des fichiers dans l’import d’un projet, où une personne les confirme sur l’écran d’import ; l’API ne confirme jamais rien. Chaque changement est consigné avec votre nom dans la piste d’audit.",
+      enabled: "Envois par l’API activés",
+    },
     off: "L’API est désactivée sur ce serveur : aucun jeton ne peut être créé. Les jetons que vous avez déjà sont listés ci-dessous.",
     create: {
       title: "Nouveau jeton",
@@ -3186,6 +3237,9 @@ export const fr: Messages = {
       analyse: "Analyser aussi",
       analyseHelp:
         "Permet au programme d’interroger l’assistant, d’évaluer une remarque et de lancer une vérification, avec le même code que les écrans. Il ne valide jamais rien.",
+      upload: "Envoyer aussi des fichiers",
+      uploadHelp:
+        "Permet au programme de déposer des fichiers dans l’écran d’import des projets choisis, où vous les confirmez. Un tel jeton nomme ses projets et dure 30 jours au plus.",
       projects: "Projets",
       allProjects: "Tous les projets que je lis",
       onlyThese: "Seulement ces projets",
@@ -3221,7 +3275,7 @@ export const fr: Messages = {
       actions: "Actions",
     },
     prefixShown: "axr_{prefix}…",
-    scopes: { read: "Lecture", analyse: "Analyse" },
+    scopes: { read: "Lecture", analyse: "Analyse", upload: "Envoi" },
     everyProject: "Tous les projets",
     projectCount: { one: "{count} projet", other: "{count} projets" },
     statuses: {
@@ -3230,6 +3284,19 @@ export const fr: Messages = {
       revoked: "Révoqué",
       revokedByAdmin: "Révoqué par un administrateur",
       ended: "Terminé : l'API a été coupée, ou une action a visé le compte, après sa création",
+    },
+    uploadLimits: {
+      title: "Limites d'envoi",
+      intro:
+        "Pour les envois par l'API. Au-delà d'une limite, l'API répond 413 pour un lot trop gros, ou 429 avec le nombre de secondes à attendre. Chaque changement est enregistré à votre nom dans la piste d'audit.",
+      filesPerBatch: "Fichiers par lot",
+      gibPerBatch: "Volume par lot (Gio)",
+      filesPerDay: "Fichiers par jour, par personne",
+      gibPerDay: "Volume par jour, par personne (Gio)",
+      partsInFlight: "Parties envoyées en même temps, par jeton",
+      help: "La journée d'une personne compte les fichiers et le volume déclarés par tous les lots que ses jetons ouvrent, depuis minuit UTC, quel que soit le projet. 0 n'en autorise aucun. L'écran d'import garde ses propres limites.",
+      save: "Enregistrer les limites d'envoi",
+      saved: "Limites d'envoi enregistrées.",
     },
     limits: {
       title: "Limites",
@@ -3283,6 +3350,92 @@ export const fr: Messages = {
       invalidCode:
         "Le code n’est pas valide. Vérifiez votre application d’authentification et réessayez.",
       pickProjects: "Choisissez au moins un projet, ou choisissez tous les projets.",
+      uploadsOff: "Les envois par l’API sont désactivés sur ce serveur.",
+      uploadDays: "Un jeton qui envoie dure 30 jours au plus et nomme ses projets.",
+    },
+  },
+  classificationSettings: {
+    title: "Classement",
+    intro:
+      "Comment l'écran d'import propose un type pour chaque fichier déposé ou envoyé, et ce que les personnes ont confirmé. Des nombres sur tous les projets de ce serveur : aucun nom de fichier ni chemin n'est affiché.",
+    forbidden: "Seul un administrateur du déploiement lit les nombres du classement.",
+    origins: {
+      rule: "Règle intégrée",
+      pattern: "Motif de nommage",
+      model: "Modèle",
+    },
+    patterns: {
+      title: "Motifs de nommage",
+      intro:
+        "Quand des personnes corrigent le type proposé pour des fichiers dont les noms partagent un mot au même endroit, un motif est proposé ici. Un motif que vous validez s'applique aux prochains fichiers déposés, après les règles intégrées et avant le modèle, et l'écran d'import le nomme comme origine de sa proposition ; une personne confirme toujours chaque fichier. Un motif ne fait que classer des pièces : ce n'est jamais une vérification. Chaque décision est enregistrée à votre nom dans la piste d'audit.",
+      operatorName: "Votre nom, pour la piste d'audit",
+      nameFirst: "Écrivez d'abord votre nom.",
+      saved: "Enregistré.",
+      errors: {
+        exists: "Un motif est déjà en vigueur pour ce mot à cet endroit : retirez-le d'abord.",
+        forbidden: "Seul un administrateur du déploiement décide des motifs.",
+      },
+      proposedTitle: "Proposés",
+      noneProposed:
+        "Aucun motif n'est proposé : il faut trois corrections du même mot au même endroit vers le même type.",
+      proposal:
+        "Mot {token} en position {position} du nom : {kind}. Corrigé {corrections} fois vers ce type ; parmi les fichiers ayant ce mot à cet endroit et confirmés, {agreeing} sont de ce type et {disagreeing} d'un autre.",
+      kind: "Type",
+      validate: "Valider",
+      refuse: "Refuser",
+      inForceTitle: "En vigueur",
+      noneInForce: "Aucun motif n'est en vigueur.",
+      inForce: "Mot {token} en position {position} : {kind}. Validé par {name} le {date}.",
+      withdraw: "Retirer",
+    },
+    report: {
+      title: "Rapport au projet",
+      intro:
+        "Un rapport anonymisé de ce que ce serveur a appris à classer, envoyé au site du projet seulement si vous le choisissez : les nombres ci-dessus par type, origine, version de consigne et modèle, les motifs en vigueur et les libellés « autre », chacun réduit à un vocabulaire public des métiers (tout autre mot devient <word>, tout nombre <n>). Jamais un nom de fichier, un chemin, un passage, une personne ni un projet. Le site le garde douze mois au plus. Ce que vous envoyez est enregistré ici avant de partir.",
+      off: "Désactivé : l'exploitant n'a pas fixé l'adresse du rapport (AXR_CLASSIFICATION_REPORT_URL, docs/DEPLOY.md).",
+      prepare: "Préparer le rapport",
+      send: "Envoyer ce rapport au projet",
+      received: "Reçu par le projet (accusé {receipt}).",
+      sentLine: "{date} : {state}",
+      states: {
+        received: "reçu",
+        refused: "refusé par le site",
+        unknown: "sans réponse, le site l'a peut-être",
+        pending: "en cours d'envoi",
+      },
+      errors: {
+        off: "L'adresse du rapport n'est pas fixée.",
+        forbidden: "Seul un administrateur du déploiement envoie le rapport.",
+        invalid: "Le rapport contient ce que le site refuse : préparez-le de nouveau.",
+        in_flight: "Un rapport est en cours d'envoi : attendez quelques minutes.",
+        refused: "Le site a refusé le rapport.",
+        unknown: "Le site n'a pas répondu : il a peut-être le rapport.",
+      },
+    },
+    otherLabels: {
+      title: "Libellés du type « autre »",
+      intro:
+        "Les noms donnés aux pièces confirmées comme « autre », regroupés quand ils ne diffèrent que par les accents, la casse ou la ponctuation. Un libellé qui revient souvent plaide pour un nouveau type de pièce : l'ajouter est la décision du mainteneur, dans le code.",
+      none: "Aucune pièce n'a été confirmée comme « autre » avec un libellé.",
+      label: "Libellé",
+      pieces: "Pièces",
+      projects: "Projets",
+    },
+    agreement: {
+      title: "Propositions et confirmations",
+      intro:
+        "Une proposition par fichier d'un projet : la dernière avant sa confirmation. Confirmé : le type proposé est le type confirmé. Corrigé : une personne a choisi un autre type. Non confirmé : encore sur l'écran d'import, ou laissé là.",
+      totals:
+        "{confirmed} confirmés tels que proposés, {corrected} corrigés, {unclassified} non classés puis confirmés, {unconfirmed} non confirmés.",
+      none: "Aucun fichier n'a encore été déposé sur ce serveur.",
+      unclassified: "Non classé",
+      noOrigin: "Aucune",
+      proposed: "Type proposé",
+      origin: "Origine",
+      confirmed: "Confirmés",
+      corrected: "Corrigés",
+      correctedTo: "Corrigés en",
+      unconfirmed: "Non confirmés",
     },
   },
   searchSettings: {
