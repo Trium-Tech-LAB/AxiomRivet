@@ -285,7 +285,7 @@ function ReviewScreen() {
 
   return (
     <div className="review flex flex-col lg:h-[calc(100vh-6.75rem-var(--preview-h))]">
-      <div className="flex flex-wrap items-center gap-4 border-b px-6 pb-3">
+      <div className="flex flex-wrap items-center gap-4 border-b px-5 pb-3">
         <h1 className="text-2xl font-semibold tracking-tight">{t("review.title")}</h1>
         <label className="flex items-center gap-2 text-sm">
           <span>{t("review.filter")}</span>
@@ -319,7 +319,7 @@ function ReviewScreen() {
             </select>
           </label>
         )}
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex flex-wrap items-center gap-3">
           <ExportButton projectId={projectId} />
           {unassessed > 0 && (
             <Button variant="outline" disabled={pending} onClick={() => void assessAll()}>
@@ -338,12 +338,12 @@ function ReviewScreen() {
       </div>
 
       {error && (
-        <Alert variant="destructive" className="mx-6 my-2 w-auto">
+        <Alert variant="destructive" className="mx-5 my-2 w-auto">
           <AlertDescription>{t(`review.errors.${error}`)}</AlertDescription>
         </Alert>
       )}
       {verdictWords.length > 0 && (
-        <Alert variant="destructive" className="mx-6 my-2 w-auto" data-testid="verdict-words">
+        <Alert variant="destructive" className="mx-5 my-2 w-auto" data-testid="verdict-words">
           <AlertDescription>
             {t("review.errors.verdictWord", { words: verdictWords.join(", ") })}
           </AlertDescription>
@@ -351,7 +351,7 @@ function ReviewScreen() {
       )}
 
       {searchFallback > 0 && (
-        <Alert className="mx-6 my-2 w-auto" role="status">
+        <Alert className="mx-5 my-2 w-auto" role="status">
           <AlertDescription>{t.plural("review.searchFallback", searchFallback)}</AlertDescription>
         </Alert>
       )}

@@ -47,13 +47,13 @@ function LateReturnsPage() {
   const [exporting, setExporting] = useState(false);
   if (!read)
     return (
-      <section className="mx-auto max-w-4xl px-6 pt-2 pb-10">
+      <section className="max-w-4xl px-5 pt-2 pb-10">
         <h1 className="text-2xl font-semibold tracking-tight">{t("lateReturns.title")}</h1>
         <p className="mt-4 text-sm text-muted-foreground">{t("lateReturns.forbidden")}</p>
       </section>
     );
   return (
-    <section className="mx-auto flex max-w-4xl flex-col gap-6 px-6 pt-2 pb-10">
+    <section className="flex max-w-4xl flex-col gap-6 px-5 pt-2 pb-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">{t("lateReturns.title")}</h1>
         <Button

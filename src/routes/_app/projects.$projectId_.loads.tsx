@@ -24,7 +24,7 @@ function LoadsPage() {
   const t = useT();
   const data = Route.useLoaderData();
   return (
-    <section className="mx-auto flex max-w-5xl flex-col gap-6 px-6 pt-2 pb-10">
+    <section className="flex max-w-5xl flex-col gap-6 px-5 pt-2 pb-10">
       <h1 className="text-2xl font-semibold tracking-tight">{t("loads.title")}</h1>
       <FireSafetyStatement>
         <p className="text-muted-foreground">{t("loads.fireSafety")}</p>

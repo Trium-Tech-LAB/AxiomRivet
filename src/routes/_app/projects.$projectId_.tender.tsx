@@ -292,7 +292,7 @@ function TenderFile() {
   const { tender, comparison, coverage, uploads } = Route.useLoaderData();
   const navigate = Route.useNavigate();
   return (
-    <section className="mx-auto flex max-w-6xl flex-col gap-8 px-6 pt-2 pb-10">
+    <section className="flex max-w-6xl flex-col gap-8 px-5 pt-2 pb-10">
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">{t("tender.title")}</h1>
         <p className="font-medium">{t("tender.statement")}</p>

@@ -71,7 +71,7 @@ function ContractPage() {
   const navigate = useNavigate();
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   return (
-    <section className="mx-auto flex max-w-5xl flex-col gap-8 px-6 pt-2 pb-10">
+    <section className="flex max-w-7xl flex-col gap-8 px-5 pt-2 pb-10">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{t("contract.title")}</h1>
       </div>
@@ -134,24 +134,32 @@ function ContractPage() {
         {contract.pieces.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("contract.noPiece")}</p>
         ) : (
-          <table className="w-full text-sm">
-            <thead className="text-left text-muted-foreground">
-              <tr>
-                <th className="py-2 pr-4 font-medium">{t("contract.file")}</th>
-                <th className="py-2 pr-4 font-medium">{t("contract.kind")}</th>
-                <th className="py-2 pr-4 font-medium">{t("contract.reference")}</th>
-                <th className="py-2 pr-4 font-medium">{t("contract.language")}</th>
-                <th className="py-2 pr-4 font-medium">{t("contract.effectiveOn")}</th>
-                <th className="py-2 pr-4 font-medium">{t("contract.inForce")}</th>
-                <th className="py-2 font-medium">{t("contract.workPackages")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {contract.pieces.map((piece) => (
-                <PieceRow key={piece.id} piece={piece} contract={contract} onOutcome={setOutcome} />
-              ))}
-            </tbody>
-          </table>
+          // The table scrolls inside its own box when its columns cannot fit, never the page.
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-muted-foreground">
+                <tr>
+                  <th className="py-2 pr-4 font-medium">{t("contract.file")}</th>
+                  <th className="py-2 pr-4 font-medium">{t("contract.kind")}</th>
+                  <th className="py-2 pr-4 font-medium">{t("contract.reference")}</th>
+                  <th className="py-2 pr-4 font-medium">{t("contract.language")}</th>
+                  <th className="py-2 pr-4 font-medium">{t("contract.effectiveOn")}</th>
+                  <th className="py-2 pr-4 font-medium">{t("contract.inForce")}</th>
+                  <th className="py-2 font-medium">{t("contract.workPackages")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {contract.pieces.map((piece) => (
+                  <PieceRow
+                    key={piece.id}
+                    piece={piece}
+                    contract={contract}
+                    onOutcome={setOutcome}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
       <Precedence projectId={project.id} contract={contract} onOutcome={setOutcome} />
@@ -251,26 +259,28 @@ function WorkPackages({
       {contract.workPackages.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("contract.noWorkPackage")}</p>
       ) : (
-        <table className="w-full text-sm">
-          <thead className="text-left text-muted-foreground">
-            <tr>
-              <th className="py-2 pr-4 font-medium">{t("contract.code")}</th>
-              <th className="py-2 pr-4 font-medium">{t("contract.name")}</th>
-              <th className="py-2 pr-4 font-medium">{t("contract.trade")}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {contract.workPackages.map((wp) => (
-              <WorkPackageRow
-                key={wp.id}
-                workPackage={wp}
-                canEdit={contract.canEdit}
-                onOutcome={onOutcome}
-              />
-            ))}
-          </tbody>
-        </table>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="text-left text-muted-foreground">
+              <tr>
+                <th className="py-2 pr-4 font-medium">{t("contract.code")}</th>
+                <th className="py-2 pr-4 font-medium">{t("contract.name")}</th>
+                <th className="py-2 pr-4 font-medium">{t("contract.trade")}</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {contract.workPackages.map((wp) => (
+                <WorkPackageRow
+                  key={wp.id}
+                  workPackage={wp}
+                  canEdit={contract.canEdit}
+                  onOutcome={onOutcome}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {contract.canEdit && (
         <form
@@ -468,8 +478,9 @@ function PieceRow({
   return (
     <>
       <tr className="border-t align-middle">
-        <td className="py-2 pr-4">
-          <span className="flex items-center gap-2">
+        <td className="min-w-48 py-2 pr-4">
+          {/* A file name with no space (underscores only) still wraps rather than widening the table. */}
+          <span className="flex items-center gap-2 [overflow-wrap:anywhere]">
             {piece.fileName}
             <SourceButton source={{ documentId: piece.id }} />
           </span>
@@ -484,7 +495,7 @@ function PieceRow({
           )}
         </td>
         <td className="py-2 pr-4">
-          <PieceKindLabel kind={piece.kind} label={piece.kindLabel} />
+          <PieceKindLabel kind={piece.kind} label={piece.kindLabel} fileName={piece.fileName} />
         </td>
         <td className="py-2 pr-4">
           <PieceReference piece={piece} canEdit={contract.canEdit} onOutcome={onOutcome} />
@@ -607,7 +618,12 @@ function PieceRow({
               <span>
                 {t("contract.exposure", { parties: readers.parties.map((p) => p.name).join(", ") })}{" "}
                 <span className="font-medium">
-                  <PieceKindLabel kind={piece.kind} label={piece.kindLabel} /> {piece.fileName}
+                  <PieceKindLabel
+                    kind={piece.kind}
+                    label={piece.kindLabel}
+                    fileName={piece.fileName}
+                  />{" "}
+                  {piece.fileName}
                 </span>
               </span>
               <div className="flex gap-2">

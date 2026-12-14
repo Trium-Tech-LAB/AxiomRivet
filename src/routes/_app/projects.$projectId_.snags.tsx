@@ -83,13 +83,13 @@ function SnagsPage() {
     navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true });
   if (!internal)
     return (
-      <section className="mx-auto max-w-4xl px-6 pt-2 pb-10">
+      <section className="max-w-4xl px-5 pt-2 pb-10">
         <h1 className="text-2xl font-semibold tracking-tight">{t("snags.title")}</h1>
         <p className="mt-4 text-sm text-muted-foreground">{t("snags.empty")}</p>
       </section>
     );
   return (
-    <section className="mx-auto flex max-w-4xl flex-col gap-6 px-6 pt-2 pb-10">
+    <section className="flex max-w-4xl flex-col gap-6 px-5 pt-2 pb-10">
       <h1 className="text-2xl font-semibold tracking-tight">{t("snags.title")}</h1>
       <p className="text-sm text-muted-foreground">{t("snags.intro")}</p>
       {loaded.list && <ListPanel loaded={loaded} />}

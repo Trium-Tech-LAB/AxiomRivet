@@ -27,7 +27,7 @@ function StatusPage() {
   const { status: loaded, update } = Route.useLoaderData();
   if (!loaded.ok)
     return (
-      <section className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-10">
+      <section className="flex max-w-3xl flex-col gap-6 px-5 py-10">
         <h1 className="text-2xl font-semibold tracking-tight">{t("status.title")}</h1>
         <p className="text-sm">{t("status.forbidden")}</p>
       </section>
@@ -37,7 +37,7 @@ function StatusPage() {
     new Date(status.checkedAt),
   );
   return (
-    <section className="mx-auto flex max-w-3xl flex-col gap-6 px-6 py-10">
+    <section className="flex max-w-3xl flex-col gap-6 px-5 py-10">
       <h1 className="text-2xl font-semibold tracking-tight">{t("status.title")}</h1>
       <p className="text-sm text-muted-foreground">{t("status.intro")}</p>
       <p className="text-sm font-medium" role="status">

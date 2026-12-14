@@ -45,7 +45,7 @@ function DeadlinesPage() {
     },
   ].filter((s) => s.lines.length > 0);
   return (
-    <section className="mx-auto flex max-w-5xl flex-col gap-6 px-6 pt-2 pb-10">
+    <section className="flex max-w-5xl flex-col gap-6 px-5 pt-2 pb-10">
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">{t("deadlines.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("deadlines.intro")}</p>

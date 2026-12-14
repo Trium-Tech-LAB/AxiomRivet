@@ -126,7 +126,7 @@ function ChecksPage() {
   const stateNow = new Map(asOf.checks.map((c) => [c.check_id, c]));
   const { act, pending, errorAlert } = useAction(refusalKey);
   return (
-    <section className="mx-auto flex max-w-5xl flex-col gap-6 px-6 pt-2 pb-10">
+    <section className="flex max-w-5xl flex-col gap-6 px-5 pt-2 pb-10">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{t("checks.title")}</h1>
       </div>

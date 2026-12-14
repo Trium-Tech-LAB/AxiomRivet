@@ -50,7 +50,7 @@ function ChainScreen() {
   const loaded = Route.useLoaderData() as View | null;
   if (!loaded)
     return (
-      <section className="mx-auto flex max-w-6xl flex-col gap-4 px-6 pt-2 pb-10">
+      <section className="flex max-w-6xl flex-col gap-4 px-5 pt-2 pb-10">
         <Link
           to="/projects/$projectId"
           params={{ projectId }}
@@ -77,7 +77,7 @@ function ChainLoaded({ view }: { view: View }) {
   );
 
   return (
-    <section className="mx-auto flex max-w-6xl flex-col gap-10 px-6 pt-2 pb-10">
+    <section className="flex max-w-6xl flex-col gap-10 px-5 pt-2 pb-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
           <Link

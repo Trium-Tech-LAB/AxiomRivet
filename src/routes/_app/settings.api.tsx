@@ -45,7 +45,7 @@ function ApiSettingsPage() {
   const t = useT();
   const loaded = Route.useLoaderData();
   return (
-    <section className="mx-auto flex max-w-4xl flex-col gap-8 px-6 py-10">
+    <section className="flex max-w-4xl flex-col gap-8 px-5 py-10">
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">{t("apiSettings.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("apiSettings.intro")}</p>

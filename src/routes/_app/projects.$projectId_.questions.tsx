@@ -63,7 +63,7 @@ function QuestionsPage() {
   const set = (patch: Partial<typeof search>) =>
     navigate({ search: (prev) => ({ ...prev, ...patch }), replace: true });
   return (
-    <section className="mx-auto flex max-w-4xl flex-col gap-6 px-6 pt-2 pb-10">
+    <section className="flex max-w-4xl flex-col gap-6 px-5 pt-2 pb-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">{t("questions.title")}</h1>
         {side && !composing && parties.length > 0 && (

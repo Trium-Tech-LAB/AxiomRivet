@@ -34,7 +34,7 @@ function LinkedDocuments() {
   const { roles, suggestions, ...links } = Route.useLoaderData();
   const navigate = useNavigate({ from: Route.fullPath });
   return (
-    <section className="mx-auto flex max-w-4xl flex-col gap-6 px-6 pt-2 pb-10">
+    <section className="flex max-w-4xl flex-col gap-6 px-5 pt-2 pb-10">
       <h1 className="text-2xl font-semibold tracking-tight">{t("links.title")}</h1>
       <div className="flex flex-col gap-1">
         <Label htmlFor={`${id}-entry`}>{t("links.choose")}</Label>
