@@ -6701,7 +6701,9 @@ export const en = {
           "{count} files you sent through the API wait here. Nothing of them was read: each becomes a piece only once you examine and confirm it, as a dropped file.",
       },
       sent: "token {token}, kept until {until}",
-      examine: { one: "Examine {count} file", other: "Examine the first {count} files" },
+      examine: { one: "Examine {count} file", other: "Examine {count} files" },
+      pick: "Examine {file}",
+      limit: "At most {count} files and {size} MB at a time: tick the ones to examine now.",
     },
     drop: {
       title: "Add pieces",

@@ -3968,7 +3968,7 @@ export const fr: Messages = {
       blocking: "Refusé.",
       wrongStage: "Ce document n'est pas à cette étape.",
       sentFileGone:
-        "Le fichier envoyé par l'API n'est plus sur le serveur : envoyez-le de nouveau.",
+        "Le fichier envoyé par l’API n’est plus sur le serveur : envoyez-le de nouveau.",
       noteChecksBlocking:
         "Une vérification de cette note de calcul montre un écart, est à relancer, ou a été classée sans objet par-dessus un écart. Relancez-la, ou faites approuver la révision de la note dans le circuit des vérifications, où un écart s'accepte par une dérogation motivée ; approuvez ensuite l'indice.",
       noteNotExamined:
@@ -4025,12 +4025,12 @@ export const fr: Messages = {
     deposit: "Déposer l'indice {index}",
     depositAgain: "Redéposer l'indice {index} repris",
     sent: {
-      title: "Envoyés par l'API",
+      title: "Envoyés par l’API",
       intro:
-        "Fichiers que vous avez envoyés avec un jeton pour ce livrable. Rien n'est déposé tant que vous n'appuyez pas sur le bouton ; un fichier non déposé est supprimé à son expiration.",
+        "Fichiers que vous avez envoyés avec un jeton pour ce livrable. Rien n’est déposé tant que vous n’appuyez pas sur le bouton ; un fichier non déposé est supprimé à son expiration.",
       file: "{path}, indice {index}",
       hours: "{hours} h déclarées",
-      kept: "jeton {token}, conservé jusqu'au {date}",
+      kept: "jeton {token}, conservé jusqu’au {date}",
       deposit: "Déposer comme indice {index}",
     },
     index: "Indice",
@@ -6799,17 +6799,19 @@ export const fr: Messages = {
       },
     },
     uploads: {
-      title: "Envoyés par l'API",
+      title: "Envoyés par l’API",
       intro: {
-        one: "{count} fichier que vous avez envoyé par l'API attend ici. Rien n'en a été lu : il ne devient une pièce qu'une fois examiné puis confirmé par vous, comme un dépôt.",
+        one: "{count} fichier que vous avez envoyé par l’API attend ici. Rien n’en a été lu : il ne devient une pièce qu’une fois examiné puis confirmé par vous, comme un dépôt.",
         other:
-          "{count} fichiers que vous avez envoyés par l'API attendent ici. Rien n'en a été lu : chacun ne devient une pièce qu'une fois examiné puis confirmé par vous, comme un dépôt.",
+          "{count} fichiers que vous avez envoyés par l’API attendent ici. Rien n’en a été lu : chacun ne devient une pièce qu’une fois examiné puis confirmé par vous, comme un dépôt.",
       },
-      sent: "jeton {token}, gardé jusqu'au {until}",
+      sent: "jeton {token}, gardé jusqu’au {until}",
       examine: {
         one: "Examiner {count} fichier",
-        other: "Examiner les {count} premiers fichiers",
+        other: "Examiner {count} fichiers",
       },
+      pick: "Examiner {file}",
+      limit: "Au plus {count} fichiers et {size} Mo à la fois : cochez ceux à examiner maintenant.",
     },
     drop: {
       title: "Ajouter des pièces",

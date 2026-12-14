@@ -545,6 +545,57 @@ describe("a design office's deposits sent through the API", () => {
   });
 });
 
+describe("the files waiting on the office screen", () => {
+  it("are listed within the time of a request with 3,000 of them for one entry", async () => {
+    // A batch as the API leaves it, written by hand: 3,000 files received for `entry`, each under
+    // another index, none deposited. The right to read the entry is asked once, not per file.
+    const batch = ownerSql(`set session_replication_role = replica;
+      with b as (insert into public.upload_batch (project_id, kind, created_by, manifest_sha256,
+          declared_files, declared_bytes, part_bytes, api_token_id, target)
+        select '${t.projectId}', 'batch', '${t.do1.userId}', repeat('c', 64), 3000, 3000, 8388608,
+          (select id from public.api_token where user_id = '${t.do1.userId}' limit 1), 'deposit'
+        returning id),
+      f as (insert into public.upload_file (project_id, batch_id, ordinal, path, byte_size, sha256,
+          entry_id, index_label)
+        select '${t.projectId}', b.id, g, 'Note ' || g || '.pdf', 1, md5(g::text) || md5(g::text),
+          '${entry}', 'X' || g from b, generate_series(0, 2999) g returning batch_id, ordinal)
+      insert into public.upload_file_end (project_id, batch_id, ordinal, received_sha256)
+        select '${t.projectId}', f.batch_id, f.ordinal, repeat('d', 64) from f;
+      select id from public.upload_batch where manifest_sha256 = repeat('c', 64)
+        and project_id = '${t.projectId}';`)
+      .trim()
+      .split("\n")
+      .pop();
+    try {
+      const started = Date.now();
+      const rows: unknown[] = [];
+      for (let from = 0; ; from += 1000) {
+        const page = await must(
+          t.do1.db.rpc("deposits_waiting", { p_project_id: t.projectId }).range(from, from + 999),
+        );
+        rows.push(...page);
+        if (page.length < 1000) break;
+      }
+      expect(rows.length).toBeGreaterThanOrEqual(3000);
+      // Three pages under authenticated's 8 s statement timeout each, with room to spare.
+      expect(Date.now() - started).toBeLessThan(6000);
+      const one = await must(
+        t.do1.db.rpc("deposits_waiting", {
+          p_project_id: t.projectId,
+          p_batch_id: batch ?? "",
+          p_ordinal: 7,
+        }),
+      );
+      expect(one.map((r) => r.index_label)).toEqual(["X7"]);
+    } finally {
+      ownerSql(`set session_replication_role = replica;
+        delete from public.upload_file_end where batch_id = '${batch}';
+        delete from public.upload_file where batch_id = '${batch}';
+        delete from public.upload_batch where id = '${batch}';`);
+    }
+  });
+});
+
 describe("the push client, to the tender file or a design office's deposits", () => {
   /** The deployment as the client's `fetch` reaches it. */
   const send = (async (url: string | URL | Request, init?: RequestInit) => {

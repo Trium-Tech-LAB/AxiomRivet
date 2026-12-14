@@ -36,6 +36,8 @@ export const getIntake = createServerFn({ method: "GET" })
       .eq("project_id", data.projectId)
       .eq("created_by", user.id)
       .eq("kind", "batch")
+      // R137, R138: a tender or deposit batch waits on its own screen, never on this one.
+      .eq("target", "intake")
       .gte("created_at", since)
       .order("seq", { ascending: false })
       .limit(1)

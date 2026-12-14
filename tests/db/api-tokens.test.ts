@@ -578,7 +578,8 @@ describe("an API session reads as its person's screens, never the tender file", 
       "revoke_party_member",
       "revoke_role",
       "tender_projects",
-      "writes_tender",
+      // R137: writes_tender now answers false to every API session outright; its rule is
+      // account_writes_tender_any_session, which no client may call.
     ]);
   });
 
@@ -618,13 +619,22 @@ describe("an API session reads as its person's screens, never the tender file", 
     expect(
       ENDPOINTS.filter((e) => e.allow.rpcs.has("record_assessment")).map((e) => e.path),
     ).toEqual(["/projects/{projectId}/remarks/{remarkId}/assessment"]);
-    // The writes of a batch, only on the upload endpoints, which exist only while uploads are on.
-    for (const e of ENDPOINTS.filter((e) => [...e.allow.rpcs].some((fn) => uploads.includes(fn))))
-      expect({ path: e.path, scope: e.scope, uploads: e.uploads }).toEqual({
+    // The writes of a batch, only on the upload endpoints, which exist only while uploads are on;
+    // R137: the tender ones under their own scope, only while tender uploads are on too.
+    for (const e of ENDPOINTS.filter((e) => [...e.allow.rpcs].some((fn) => uploads.includes(fn)))) {
+      const tender = e.path.includes("/tender-uploads");
+      expect({
         path: e.path,
-        scope: "upload",
+        scope: e.scope,
+        uploads: e.uploads,
+        tenderUploads: e.tenderUploads,
+      }).toEqual({
+        path: e.path,
+        scope: tender ? "tender_upload" : "upload",
         uploads: true,
+        tenderUploads: tender ? true : undefined,
       });
+    }
     for (const fn of listed)
       expect({
         fn,

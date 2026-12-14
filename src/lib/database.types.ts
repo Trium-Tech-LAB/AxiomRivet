@@ -9304,7 +9304,7 @@ isOneToOne: false
 { Args: { "p_batch_id": string,"p_ordinal": number }; Returns: string
                            },
 "deposits_waiting":
-{ Args: { "p_project_id": string }; Returns: {
+{ Args: { "p_batch_id"?: string,"p_ordinal"?: number,"p_project_id": string }; Returns: {
               "batch_id": string,"byte_size": number,"declared_hours": number,"entry_id": string,"expires_at": string,"index_label": string,"ordinal": number,"path": string,"sent_at": string,"sha256": string,"token_name": string
             }[]
                            },

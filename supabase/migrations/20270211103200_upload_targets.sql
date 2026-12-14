@@ -670,10 +670,13 @@ grant execute on function public.tender_uploads_waiting(uuid) to authenticated;
 
 /**
  * The files the caller sent for deposits in the project through the API, received, in a batch
- * still open, not yet deposited, with the entry and index they name. For the office screen of the
- * design office's own account; never for an API session.
+ * still open, not yet deposited, with the entry and index they name; one file when a batch and an
+ * ordinal are given. For the office screen of the design office's own account; never for an API
+ * session. The right to read an entry is asked once per entry, not once per file: a person may
+ * hold thousands of files waiting for a few entries.
  */
-create function public.deposits_waiting(p_project_id uuid)
+create function public.deposits_waiting(p_project_id uuid, p_batch_id uuid default null,
+  p_ordinal integer default null)
 returns table (batch_id uuid, ordinal integer, path text, byte_size bigint, sha256 text,
   entry_id uuid, index_label text, declared_hours numeric, token_name text, sent_at timestamptz,
   expires_at timestamptz)
@@ -684,26 +687,38 @@ begin
     raise exception 'project % not found', p_project_id using errcode = 'insufficient_privilege';
   end if;
   return query
-  select b.id, f.ordinal, f.path, f.byte_size, f.sha256, f.entry_id, f.index_label,
-    f.declared_hours, (select t.name from public.api_token t where t.id = b.api_token_id),
-    b.created_at, b.created_at + public.upload_ttl()
-  from public.upload_batch b
-  join public.upload_file f on f.batch_id = b.id
-  join public.upload_file_end e
-    on e.batch_id = f.batch_id and e.ordinal = f.ordinal and e.refusal is null
-  where b.project_id = p_project_id and b.target = 'deposit'
-    and b.created_by = auth.uid()
-    and b.created_at >= now() - public.upload_ttl()
-    and not exists (select 1 from public.upload_batch_purge p where p.batch_id = b.id)
-    and not exists (select 1 from public.upload_file_deposit d
-      where d.batch_id = f.batch_id and d.ordinal = f.ordinal)
-    and public.can_read_entry(f.entry_id)
-  order by b.seq, f.ordinal;
+  with waiting as materialized (
+    select b.id as batch_id, b.seq, b.created_at, b.api_token_id, f.ordinal, f.path, f.byte_size,
+      f.sha256, f.entry_id, f.index_label, f.declared_hours
+    from public.upload_batch b
+    join public.upload_file f on f.batch_id = b.id
+    join public.upload_file_end e
+      on e.batch_id = f.batch_id and e.ordinal = f.ordinal and e.refusal is null
+    where b.project_id = p_project_id and b.target = 'deposit'
+      and b.created_by = auth.uid()
+      and b.created_at >= now() - public.upload_ttl()
+      and (p_batch_id is null or b.id = p_batch_id)
+      and (p_ordinal is null or f.ordinal = p_ordinal)
+      and not exists (select 1 from public.upload_batch_purge p where p.batch_id = b.id)
+      and not exists (select 1 from public.upload_file_deposit d
+        where d.batch_id = f.batch_id and d.ordinal = f.ordinal)
+  ), entries as materialized (
+    -- Apart, so that the planner cannot move the right's check below the distinct.
+    select distinct w.entry_id from waiting w
+  ), readable as materialized (
+    select x.entry_id from entries x where coalesce(public.can_read_entry(x.entry_id), false)
+  )
+  select w.batch_id, w.ordinal, w.path, w.byte_size, w.sha256, w.entry_id, w.index_label,
+    w.declared_hours, (select t.name from public.api_token t where t.id = w.api_token_id),
+    w.created_at, w.created_at + public.upload_ttl()
+  from waiting w
+  where w.entry_id in (select r.entry_id from readable r)
+  order by w.seq, w.ordinal;
 end;
 $$;
-revoke execute on function public.deposits_waiting(uuid)
+revoke execute on function public.deposits_waiting(uuid, uuid, integer)
   from public, anon, authenticated, service_role;
-grant execute on function public.deposits_waiting(uuid) to authenticated;
+grant execute on function public.deposits_waiting(uuid, uuid, integer) to authenticated;
 
 /**
  * Deposits a file the caller sent through the API, as the index its manifest named, by R12's own

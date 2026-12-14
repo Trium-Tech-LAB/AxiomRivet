@@ -152,6 +152,9 @@ const deposit = z
       .trim()
       .min(1)
       .max(50)
+      // As the office screen writes an index (NFC), whatever form the caller's system sends; the
+      // database checks the label again.
+      .transform((v) => v.normalize("NFC"))
       .describe("The index the file is, as it will be deposited (for example `B`)."),
     hours: z
       .number()

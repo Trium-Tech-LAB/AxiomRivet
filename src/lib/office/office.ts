@@ -10,7 +10,7 @@ import { readUpload, sha256 } from "../specification/import.server";
 import { requireUser } from "../supabase.server";
 import { cleanText } from "../text";
 import { outcome } from "../workflow/workflow";
-import { depositSent } from "./deposit-sent.server";
+import { depositSent, depositsWaiting } from "./deposit-sent.server";
 import { noExchange, readExchanges } from "./office.server";
 
 /** An account of an external design office, on every project of the deployment (R11, D9). */
@@ -41,10 +41,10 @@ export const getOfficeWork = createServerFn({ method: "GET" })
       readExchanges(supabase, ids, false),
       readOrders(supabase, data.projectId),
       // R138: the files the person sent through the API for its deposits, waiting here.
-      supabase.rpc("deposits_waiting", { p_project_id: data.projectId }).range(0, 999),
+      depositsWaiting(supabase, data.projectId),
     ]);
     const hours = hoursOffered(orders);
-    for (const r of [entries, deposited, sent]) if (r.error) throw new Error(r.error.message);
+    for (const r of [entries, deposited]) if (r.error) throw new Error(r.error.message);
     const entriesOf = work.data.map((w) => {
       const entry = entries.data?.find((e) => e.id === w.entry_id);
       return {
@@ -62,7 +62,7 @@ export const getOfficeWork = createServerFn({ method: "GET" })
             : nextIndexName(w.index_label),
         exchange: exchanges.get(w.entry_id) ?? noExchange(),
         hours: hours.has(w.entry_id),
-        sent: (sent.data ?? [])
+        sent: sent
           .filter((f) => f.entry_id === w.entry_id)
           .map((f) => ({
             batchId: f.batch_id,

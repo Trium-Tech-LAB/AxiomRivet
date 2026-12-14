@@ -7632,10 +7632,10 @@
                               "description": "The register entry the file is an index of."
                             },
                             "index": {
+                              "description": "The index the file is, as it will be deposited (for example `B`).",
                               "type": "string",
                               "minLength": 1,
-                              "maxLength": 50,
-                              "description": "The index the file is, as it will be deposited (for example `B`)."
+                              "maxLength": 50
                             },
                             "hours": {
                               "description": "Hours spent on this index, to a tenth: only where the entry's order carries the declared-hours clause and the office accepted it; refused at deposit otherwise.",

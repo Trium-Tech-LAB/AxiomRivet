@@ -31,6 +31,23 @@ import {
 
 /** R137: files sent through the API are examined this many at a time (the server's own cap). */
 const UPLOADS_AT_ONCE = 20;
+/** And this many bytes at a time: R8's volume of a drop, which the server checks again. */
+const UPLOAD_BYTES_AT_ONCE = 250 * 1024 * 1024;
+
+const keyOf = (u: { batchId: string; ordinal: number }) => `${u.batchId}/${u.ordinal}`;
+
+/** The first files of the list that fit together in one examination. */
+function firstThatFit(uploads: TenderUpload[]) {
+  const chosen = new Set<string>();
+  let bytes = 0;
+  for (const u of uploads) {
+    if (chosen.size >= UPLOADS_AT_ONCE) break;
+    if (bytes + u.size > UPLOAD_BYTES_AT_ONCE) continue;
+    bytes += u.size;
+    chosen.add(keyOf(u));
+  }
+  return chosen;
+}
 
 const COLUMN_NAMES = ["designation", "article", "unit", "quantity", "price"] as const;
 type ColumnName = (typeof COLUMN_NAMES)[number];
@@ -196,10 +213,23 @@ export function TenderDrop({
     }
   };
 
-  // R137: the next files sent through the API, examined on the server where they wait.
-  const nextUploads = uploads
-    .slice(0, UPLOADS_AT_ONCE)
-    .map((u) => ({ batchId: u.batchId, ordinal: u.ordinal }));
+  // R137: the files sent through the API the person ticks, examined on the server where they
+  // wait; the first that fit are ticked, and any other may be ticked instead.
+  const [chosen, setChosen] = useState(() => firstThatFit(uploads));
+  // Once files are imported or expire, the list changes: the first that fit are ticked again.
+  const uploadKeys = uploads.map(keyOf).join(",");
+  const [listed, setListed] = useState(uploadKeys);
+  if (listed !== uploadKeys) {
+    setListed(uploadKeys);
+    setChosen(firstThatFit(uploads));
+  }
+  const chosenUploads = uploads.filter((u) => chosen.has(keyOf(u)));
+  const chosenBytes = chosenUploads.reduce((n, u) => n + u.size, 0);
+  const nextUploads = chosenUploads.map((u) => ({ batchId: u.batchId, ordinal: u.ordinal }));
+  const fits =
+    nextUploads.length > 0 &&
+    nextUploads.length <= UPLOADS_AT_ONCE &&
+    chosenBytes <= UPLOAD_BYTES_AT_ONCE;
   const examineSent = async () => {
     setPending(true);
     setError(null);
@@ -290,15 +320,37 @@ export function TenderDrop({
           <p className="text-sm text-muted-foreground">
             {t.plural("tender.uploads.intro", uploads.length)}
           </p>
+          {uploads.length > 1 && (
+            <p className="text-sm text-muted-foreground">
+              {t("tender.uploads.limit", {
+                count: UPLOADS_AT_ONCE,
+                size: UPLOAD_BYTES_AT_ONCE / (1024 * 1024),
+              })}
+            </p>
+          )}
           <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto text-sm">
             {uploads.map((u) => (
-              <li key={`${u.batchId}/${u.ordinal}`} className="wrap-anywhere">
-                {u.path}{" "}
-                <span className="text-muted-foreground">
-                  {t("tender.uploads.sent", {
-                    token: u.tokenName ?? "—",
-                    until: date.format(new Date(u.expiresAt)),
-                  })}
+              <li key={keyOf(u)} className="flex items-start gap-2 wrap-anywhere">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  aria-label={t("tender.uploads.pick", { file: u.path })}
+                  checked={chosen.has(keyOf(u))}
+                  onChange={(event) => {
+                    const next = new Set(chosen);
+                    if (event.target.checked) next.add(keyOf(u));
+                    else next.delete(keyOf(u));
+                    setChosen(next);
+                  }}
+                />
+                <span>
+                  {u.path}{" "}
+                  <span className="text-muted-foreground">
+                    {t("tender.uploads.sent", {
+                      token: u.tokenName ?? "—",
+                      until: date.format(new Date(u.expiresAt)),
+                    })}
+                  </span>
                 </span>
               </li>
             ))}
@@ -307,7 +359,7 @@ export function TenderDrop({
             <Button
               type="button"
               variant="outline"
-              disabled={pending}
+              disabled={pending || !fits}
               onClick={() => void examineSent()}
             >
               {t.plural("tender.uploads.examine", nextUploads.length)}
