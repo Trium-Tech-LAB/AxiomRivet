@@ -43,8 +43,8 @@ export const listSpecifications = createServerFn({ method: "GET" })
       .neq("phase", "reference")
       .order("imported_at")
       // A fragment cut into parts (pnpm resplit) is listed by its parts.
-      .order("ordinal", { referencedTable: "live_fragment" })
-      .order("part", { referencedTable: "live_fragment" });
+      .order("ordinal", { referencedTable: "fragment" })
+      .order("part", { referencedTable: "fragment" });
     if (result.error) throw new Error(result.error.message);
     return result.data;
   });
