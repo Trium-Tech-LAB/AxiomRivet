@@ -249,12 +249,13 @@ async function docxParagraphs(bytes: Uint8Array, mode: SplitMode): Promise<DocxP
 }
 
 /** Where a sentence ends: its punctuation and the space after it. */
-const SENTENCE_END = /[.;!?:](?=\s)/g;
+const SENTENCE_END = /[.;!?](?=\s)/g;
 
 /**
  * A line cut into pieces of at most `cap` characters: at the last sentence end in the second half
- * of the allowance, else at the last space there, else at the allowance itself (never inside a
- * surrogate pair). The spaces at a cut are dropped; nothing else is.
+ * of the allowance, else at the last space there that does not follow a digit (a grouped number
+ * or a value and its unit stay together), else at the allowance itself (never inside a surrogate
+ * pair). The spaces at a cut are dropped; nothing else is.
  */
 export function cutLine(line: string, cap = FRAGMENT_CAP): string[] {
   const pieces: string[] = [];
@@ -267,7 +268,10 @@ export function cutLine(line: string, cap = FRAGMENT_CAP): string[] {
       if (end <= cap && end >= cap / 2) at = end;
     }
     if (at < 0) {
-      const space = head.lastIndexOf(" ");
+      // Never between a number and what follows it: "1 200" or "1200 m3/h" stays whole.
+      let space = head.lastIndexOf(" ");
+      while (space >= cap / 2 && /\d/.test(head[space - 1] ?? ""))
+        space = head.lastIndexOf(" ", space - 1);
       if (space >= cap / 2) at = space;
     }
     if (at < 0) at = /[\uD800-\uDBFF]/.test(rest[cap - 1] ?? "") ? cap - 1 : cap;

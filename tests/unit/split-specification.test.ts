@@ -390,6 +390,13 @@ describe("cutLine and capLines", () => {
     expect(cutLine("a".repeat(25), 10)).toEqual(["a".repeat(10), "a".repeat(10), "a".repeat(5)]);
   });
 
+  it("never cuts after a digit, so a grouped number and its unit stay whole", () => {
+    const line = `Débit ${"x ".repeat(996)}1 200 m3/h`;
+    const pieces = cutLine(line, 2000);
+    expect(pieces.some((p) => p.endsWith("1 200 m3/h"))).toBe(true);
+    for (const p of pieces) expect(p.length).toBeLessThanOrEqual(2000);
+  });
+
   it("never splits a surrogate pair", () => {
     const pieces = cutLine(`${"a".repeat(9)}😀b`, 10);
     expect(pieces).toEqual(["a".repeat(9), "😀b"]);
