@@ -17,6 +17,7 @@ import {
 } from "../llm";
 import { mayReachModel } from "../reference/passages";
 import { readReferenceSettings } from "../reference/settings.server";
+import { all } from "../tags/tags.server";
 import { canonicalUnit, type NoteLanguage, readNumber } from "./numbers";
 import { buildInventoryPrompt, INVENTORY_PROMPT_VERSION } from "./prompt";
 import { readCalculationNote } from "./read";
@@ -120,11 +121,16 @@ export async function proposeNoteInventory(
   if (!roles.data.some((r) => PROPOSER_ROLES.includes(r)))
     throw new Error("only a producer or a checker proposes an inventory");
   const [fragments, items, examined] = await Promise.all([
-    supabase
-      .from("fragment")
-      .select("id, ordinal, text, sheet, cell")
-      .eq("document_id", documentId)
-      .order("ordinal"),
+    // Every stored fragment, paged: the API returns 1,000 rows at most, and the note is read
+    // again against all of them (readCalculationNote's `stored`).
+    all((from, to) =>
+      supabase
+        .from("fragment")
+        .select("id, ordinal, text, sheet, cell")
+        .eq("document_id", documentId)
+        .order("ordinal")
+        .range(from, to),
+    ),
     supabase
       .from("note_item")
       .select("fragment_id, origin, passage, value")
@@ -132,7 +138,7 @@ export async function proposeNoteInventory(
     // The passages an earlier run examined, whether they gave an item or not (audit lot 4).
     supabase.from("note_fragment_examined").select("fragment_id").eq("document_id", documentId),
   ]);
-  for (const r of [fragments, items, examined]) if (r.error) throw new Error(r.error.message);
+  for (const r of [items, examined]) if (r.error) throw new Error(r.error.message);
   const language: NoteLanguage = document.data.language === "english" ? "en" : "fr";
   // R23: the calculations a note of its package's trade usually states; none without a package.
   const hints = dictionaryOf([
@@ -151,9 +157,7 @@ export async function proposeNoteInventory(
         (c.passage.includes(passage) || passage.includes(c.passage)),
     );
   const done = new Set([...cited, ...(examined.data ?? [])].map((i) => i.fragment_id));
-  const todo = (fragments.data ?? []).filter(
-    (f) => f.ordinal >= from && /\d/.test(f.text) && !done.has(f.id),
-  );
+  const todo = fragments.filter((f) => f.ordinal >= from && /\d/.test(f.text) && !done.has(f.id));
   const batch = todo.slice(0, MAX_FRAGMENTS_PER_RUN);
   const run: InventoryRun = {
     proposed: 0,
@@ -170,8 +174,10 @@ export async function proposeNoteInventory(
   if (!document.data.storage_path) throw new Error("the note has no stored file");
   const file = await supabase.storage.from("documents").download(document.data.storage_path);
   if (file.error) throw new Error(file.error.message);
+  // Values are matched to stored fragments by ordinal: read as the note was split at import.
   const reading = await readCalculationNote(new Uint8Array(await file.data.arrayBuffer()), {
     language,
+    stored: fragments.map((f) => f.text),
   });
   // The passages the model answered on, recorded as one act once the run ends, with or without
   // an item, and whatever ends it: a passage the model failed on stays to examine (audit lot 4).

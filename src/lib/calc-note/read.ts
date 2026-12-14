@@ -15,6 +15,7 @@ import {
   type PdfLine,
   readDocxParagraphs,
   readPdfLines,
+  type SplitMode,
   splitDocxParagraphs,
   splitPdfLines,
   type TextItem,
@@ -56,6 +57,13 @@ export type NoteReading = {
 export type ReadOptions = {
   /** The language the note is written in, for its decimal mark (R16). French by default. */
   language?: NoteLanguage;
+  /**
+   * The texts of the note's stored fragments, by ordinal, when the stored file is read again. If
+   * the current split does not give them back (a note imported up to 1.13.1, whose long sections
+   * were not cut), the split of that time is used, so that a value's fragment ordinal names the
+   * stored fragment it was read from. Neither matching, the current reading is returned.
+   */
+  stored?: readonly string[];
 };
 
 /** Below this many visible characters, a page of a PDF that has text elsewhere is listed. */
@@ -107,16 +115,26 @@ export async function readCalculationNote(
 ): Promise<NoteReading> {
   const language = options.language ?? "fr";
   const format = detectNoteFormat(bytes);
-  const reading =
+  const read = (mode: SplitMode) =>
     format === "pdf"
-      ? await readPdf(bytes, language)
+      ? readPdf(bytes, language, mode)
       : format === "docx"
-        ? await readDocx(bytes, language)
-        : await readXlsx(bytes, language);
+        ? readDocx(bytes, language, mode)
+        : readXlsx(bytes, language);
+  let reading = await read("current");
+  const { stored } = options;
+  if (stored && format !== "xlsx" && !sameTexts(reading, stored)) {
+    const legacy = await read("legacy");
+    if (sameTexts(legacy, stored)) reading = legacy;
+  }
   if (reading.fragments.length === 0) throw new ImportError("emptyDocument");
   checkCitations(reading);
   return reading;
 }
+
+const sameTexts = (reading: NoteReading, stored: readonly string[]) =>
+  reading.fragments.length === stored.length &&
+  reading.fragments.every((f, i) => f.text === stored[i]);
 
 /** Every value is an exact substring of its fragment, at its offset: else the reader is wrong. */
 function checkCitations(reading: NoteReading) {
@@ -211,9 +229,13 @@ function pdfCell(
   };
 }
 
-async function readPdf(bytes: Uint8Array, language: NoteLanguage): Promise<NoteReading> {
+async function readPdf(
+  bytes: Uint8Array,
+  language: NoteLanguage,
+  mode: SplitMode,
+): Promise<NoteReading> {
   const { lines, pageCount } = await readPdfLines(bytes);
-  const fragments = splitPdfLines(lines);
+  const fragments = splitPdfLines(lines, mode);
   const places = placeLines(
     fragments,
     lines.map((line) => line.text),
@@ -248,10 +270,14 @@ async function readPdf(bytes: Uint8Array, language: NoteLanguage): Promise<NoteR
 // ---------------------------------------------------------------------------------------------
 // Word
 
-async function readDocx(bytes: Uint8Array, language: NoteLanguage): Promise<NoteReading> {
-  const paragraphs = await readDocxParagraphs(bytes);
+async function readDocx(
+  bytes: Uint8Array,
+  language: NoteLanguage,
+  mode: SplitMode,
+): Promise<NoteReading> {
+  const paragraphs = await readDocxParagraphs(bytes, mode);
   if (paragraphs.length === 0) throw new ImportError("emptyDocument");
-  const fragments = splitDocxParagraphs(paragraphs);
+  const fragments = splitDocxParagraphs(paragraphs, mode);
   const places = placeLines(
     fragments,
     paragraphs.map((p) => p.text),

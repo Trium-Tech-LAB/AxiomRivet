@@ -47,10 +47,22 @@ async function readNote(supabase: Client, documentId: string) {
     .single();
   if (document.error) throw new Error(document.error.message);
   if (!document.data.storage_path) throw new Error("the note has no stored file");
-  const file = await supabase.storage.from("documents").download(document.data.storage_path);
+  const [file, stored] = await Promise.all([
+    supabase.storage.from("documents").download(document.data.storage_path),
+    all((from, to) =>
+      supabase
+        .from("fragment")
+        .select("text")
+        .eq("document_id", documentId)
+        .order("ordinal")
+        .range(from, to),
+    ),
+  ]);
   if (file.error) throw new Error(file.error.message);
+  // Values are matched to stored fragments by ordinal: read as the note was split at import.
   return readCalculationNote(new Uint8Array(await file.data.arrayBuffer()), {
     language: document.data.language === "english" ? "en" : "fr",
+    stored: stored.map((f) => f.text),
   });
 }
 
