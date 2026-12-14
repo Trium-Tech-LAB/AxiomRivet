@@ -36,15 +36,20 @@ const UPLOAD_BYTES_AT_ONCE = 250 * 1024 * 1024;
 
 const keyOf = (u: { batchId: string; ordinal: number }) => `${u.batchId}/${u.ordinal}`;
 
-/** The first files of the list that fit together in one examination. */
+/**
+ * The first files of the list that fit together in one examination. Decisions are keyed by path,
+ * so two files of the same path (two versions sent in two batches) are never examined together.
+ */
 function firstThatFit(uploads: TenderUpload[]) {
   const chosen = new Set<string>();
+  const paths = new Set<string>();
   let bytes = 0;
   for (const u of uploads) {
     if (chosen.size >= UPLOADS_AT_ONCE) break;
-    if (bytes + u.size > UPLOAD_BYTES_AT_ONCE) continue;
+    if (bytes + u.size > UPLOAD_BYTES_AT_ONCE || paths.has(u.path)) continue;
     bytes += u.size;
     chosen.add(keyOf(u));
+    paths.add(u.path);
   }
   return chosen;
 }
@@ -79,6 +84,7 @@ const TENDER_ERRORS = new Set([
   "alreadyInTender",
   "notStored",
   "notInDrop",
+  "samePathTwice",
 ]);
 const errorKey = (code: string) =>
   (TENDER_ERRORS.has(code) ? `tender.errors.${code}` : `import.errors.${code}`) as MessageKey;
@@ -338,8 +344,13 @@ export function TenderDrop({
                   checked={chosen.has(keyOf(u))}
                   onChange={(event) => {
                     const next = new Set(chosen);
-                    if (event.target.checked) next.add(keyOf(u));
-                    else next.delete(keyOf(u));
+                    if (event.target.checked) {
+                      // Another file of the same path is unticked: they go one at a time.
+                      for (const other of uploads) {
+                        if (other.path === u.path) next.delete(keyOf(other));
+                      }
+                      next.add(keyOf(u));
+                    } else next.delete(keyOf(u));
                     setChosen(next);
                   }}
                 />

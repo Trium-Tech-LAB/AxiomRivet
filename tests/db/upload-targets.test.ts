@@ -440,6 +440,28 @@ describe("tender pieces sent through the API", () => {
     const again = await send(token, "tender-uploads", files);
     expect(again.opened.files.map((f) => f.skip)).toEqual(["known", "known"]);
   });
+
+  it("are examined one at a time when two of them carry the same path", async () => {
+    const path = "Etude/Estimation.pdf";
+    const first = await send(token, "tender-uploads", [
+      { path, bytes: await pdf(["Estimation (fixture)", "Version A"]) },
+    ]);
+    const second = await send(token, "tender-uploads", [
+      { path, bytes: await pdf(["Estimation (fixture)", "Version B"]) },
+    ]);
+    const picked = ((await tenderUploadsWaiting(t.owner.db, t.projectId)) ?? [])
+      .filter((w) => w.batchId === first.batchId || w.batchId === second.batchId)
+      .map((w) => ({ batchId: w.batchId, ordinal: w.ordinal }));
+    expect(picked).toHaveLength(2);
+    expect(await examineTenderUploads(t.owner.db, t.projectId, picked)).toEqual({
+      ok: false,
+      error: "samePathTwice",
+    });
+    for (const one of picked) {
+      const examined = await examineTenderUploads(t.owner.db, t.projectId, [one]);
+      expect(examined.ok && examined.files.map((f) => f.path)).toEqual([path]);
+    }
+  });
 });
 
 describe("a design office's deposits sent through the API", () => {

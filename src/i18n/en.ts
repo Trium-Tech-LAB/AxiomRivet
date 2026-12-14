@@ -6703,7 +6703,8 @@ export const en = {
       sent: "token {token}, kept until {until}",
       examine: { one: "Examine {count} file", other: "Examine {count} files" },
       pick: "Examine {file}",
-      limit: "At most {count} files and {size} MB at a time: tick the ones to examine now.",
+      limit:
+        "At most {count} files and {size} MB at a time, and one file of each name: tick the ones to examine now.",
     },
     drop: {
       title: "Add pieces",
@@ -7572,6 +7573,7 @@ export const en = {
       alreadyInTender: "Already in the tender file.",
       notStored: "The file could not be stored: nothing of it was recorded. Send it again.",
       notInDrop: "This file was not sent again: drop it again.",
+      samePathTwice: "Two of the ticked files have the same name: examine them one at a time.",
     },
   },
   mail: {

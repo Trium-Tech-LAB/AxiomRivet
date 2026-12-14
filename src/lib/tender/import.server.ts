@@ -37,7 +37,9 @@ export type TenderErrorCode =
   /** The storage refused the bytes: nothing of the file was recorded. */
   | "notStored"
   /** A decision names a file that is not in what was sent with it. */
-  | "notInDrop";
+  | "notInDrop"
+  /** R137: two picked files sent through the API carry the same path; they go one at a time. */
+  | "samePathTwice";
 
 const PDF = [0x25, 0x50, 0x44, 0x46, 0x2d];
 const DIGEST = /^[0-9a-f]{64}$/;
@@ -501,7 +503,8 @@ export type PickedUpload = { batchId: string; ordinal: number };
 /**
  * The bytes of the files picked among those waiting for the caller, as a drop of R86. A file no
  * longer waiting (imported, purged, another person's) is not in it: its decision answers
- * `notInDrop`, as a file missing from a drop does.
+ * `notInDrop`, as a file missing from a drop does. Two picked files of the same path are refused:
+ * the screen keys its decisions by path, so they would share one; they are examined one at a time.
  */
 async function uploadsAsDrop(
   supabase: Client,
@@ -514,10 +517,13 @@ async function uploadsAsDrop(
   if (waiting === null) return { ok: false, error: "forbidden" };
   const byKey = new Map(waiting.map((w) => [`${w.batchId}/${w.ordinal}`, w]));
   const dropped: DroppedFile[] = [];
+  const paths = new Set<string>();
   let total = 0;
   for (const p of picked) {
     const file = byKey.get(`${p.batchId.toLowerCase()}/${p.ordinal}`);
     if (!file) continue;
+    if (paths.has(file.path)) return { ok: false, error: "samePathTwice" };
+    paths.add(file.path);
     total += file.size;
     if (total > INTAKE_LIMITS.maxTotalBytes) return { ok: false, error: "dropTooLarge" };
     const bytes = await receivedBytes(file.batchId, file.ordinal, file.sha256);

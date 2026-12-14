@@ -6811,7 +6811,8 @@ export const fr: Messages = {
         other: "Examiner {count} fichiers",
       },
       pick: "Examiner {file}",
-      limit: "Au plus {count} fichiers et {size} Mo à la fois : cochez ceux à examiner maintenant.",
+      limit:
+        "Au plus {count} fichiers et {size} Mo à la fois, et un seul fichier de chaque nom : cochez ceux à examiner maintenant.",
     },
     drop: {
       title: "Ajouter des pièces",
@@ -7691,6 +7692,7 @@ export const fr: Messages = {
       notStored:
         "Le fichier n'a pas pu être enregistré : rien n'en a été conservé. Envoyez-le de nouveau.",
       notInDrop: "Ce fichier n'a pas été renvoyé : déposez-le de nouveau.",
+      samePathTwice: "Deux des fichiers cochés ont le même nom : examinez-les l'un après l'autre.",
     },
   },
   mail: {
