@@ -255,6 +255,15 @@ First runs, on the local Supabase, NOT EVIDENCE about any model:
   model's own words under a valid citation (I01, I04). F5 counts it for a live model; the
   server does not detect it.
 - The scripted F1 floor is pinned at 62 (`report.ts`).
+- **2026-12-14, accents and question words** (migration `20270211103100`): the French search
+  folds accents after the stemmer, and the searches that take any word of the question no longer
+  read "les", "quel" and the other question words. Perfect reader before: 62/63 (S09 not found);
+  after: 61/63 (S09 not found, S11 other passage). S11's minute on the diffusers shares one
+  content word with the question ("diffuseurs"); it was among the eight places only because "les"
+  ranked it, and nine passages now tie with one word each. Accent folding alone kept 62/63, but a
+  deployment's question still found nothing: on long real passages "les" ranks any passage full
+  of articles first. The maintainer chose to keep both and pinned the floor at 61 (2026-12-14).
+  S11 is not tuned: the hold-out third stays apart.
 - Not run: live. The cloud session has no model key; the maintainer's key is on his machine.
 
 ## 7. Design decisions of R43, and what stays open
