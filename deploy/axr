@@ -541,10 +541,11 @@ cmd_mail_events() {
 # Full text against hybrid search on this server's own documents (evals/QUESTIONS.md), with the
 # questions a person wrote in the template, or, without a sheet, with a set the deployment's model
 # writes once from passages drawn at random (indicative only). As the digest: the signing secret
-# goes to the command alone, which reads as the project's owner through a client that cannot
-# write. It runs in the application's container, whose loopback holds Qdrant. Prints counts and
-# row numbers only; the machine set and the frozen variants stay in $ETC/measure (root only), the
-# report in /tmp/axr-measure-questions.txt (counts only, readable without sudo).
+# goes to a one-shot container alone (compose.yml, `measure`, in the application's network
+# namespace for Qdrant), never to the running application, and the command reads as the project's
+# owner through a client that cannot write. Prints counts and row numbers only; the machine set
+# and the frozen variants stay in $ETC/measure (root only), the report in a new file of /tmp
+# whose path is printed (counts only, readable without sudo).
 cmd_measure_questions() {
 	local project=${1:-} sheet=${2:-}
 	if ! [[ $project =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] ||
@@ -552,7 +553,7 @@ cmd_measure_questions() {
 		echo "usage: axr measure-questions PROJECT_ID [SHEET.xlsx]" >&2
 		exit 2
 	fi
-	local secret dir variants qset code
+	local secret dir variants qset code report
 	secret=$(sed -n 's/^JWT_SECRET=//p' "$ETC/stack.env")
 	[ -n "$secret" ] || {
 		echo "axr: no JWT_SECRET in $ETC/stack.env" >&2
@@ -582,8 +583,8 @@ cmd_measure_questions() {
 				cat "$variants"
 			fi
 			printf '}'
-		} | AXR_MEASURE_JWT_SECRET="$secret" compose exec -T -e AXR_MEASURE_JWT_SECRET app \
-			pnpm -s measure:questions "$@"
+		} | AXR_MEASURE_JWT_SECRET="$secret" compose run --rm --no-deps -T -e AXR_MEASURE_JWT_SECRET \
+			measure pnpm -s measure:questions "$@"
 	}
 	if [ -z "$sheet" ] && [ ! -s "$qset" ]; then
 		(
@@ -596,7 +597,7 @@ cmd_measure_questions() {
 	measure_phase check || code=$?
 	if [ "$code" = 3 ]; then
 		echo "rebuilding the vector index from Postgres (once; it embeds every contract fragment)"
-		in_app pnpm -s search:reindex
+		compose run --rm --no-deps -T measure pnpm -s search:reindex
 		code=0
 		measure_phase check || code=$?
 	fi
@@ -606,10 +607,12 @@ cmd_measure_questions() {
 		measure_phase variants --max-calls "${AXR_MEASURE_MAX_CALLS:-200}" >"$variants.new"
 	)
 	mv "$variants.new" "$variants"
+	report=$(mktemp /tmp/axr-measure-questions.XXXXXX)
 	code=0
-	measure_phase search >/tmp/axr-measure-questions.txt || code=$?
-	chmod 644 /tmp/axr-measure-questions.txt
-	cat /tmp/axr-measure-questions.txt
+	measure_phase search >"$report" || code=$?
+	chmod 644 "$report"
+	cat "$report"
+	echo "report: $report"
 	exit "$code"
 }
 

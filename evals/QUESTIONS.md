@@ -29,7 +29,10 @@ here are descriptive.
   which leans towards vectors, as the screen's rule (every word must match) does.
 
 Both are frozen once written: the machine set and the variants are stored on the server, root
-only (`/etc/axiomrivet/measure`), and replayed by every later run.
+only (`/etc/axiomrivet/measure`), and replayed by every later run. A reformulation call that
+failed is not frozen: it is written again on the next run, and the search refuses while any text
+has no variants. These files hold text derived from the documents; they are not removed with the
+project and are kept by a backup of `/etc/axiomrivet`: delete them once the measurement is done.
 
 ## What is run
 
@@ -65,8 +68,11 @@ cover; step 28 measured 7 lost for 4 gained on remarks.
 
 A sheet row incomplete or a location not found (exit 1, row numbers listed); an index that does
 not hold exactly the project's contract-phase fragments (exit 3; `axr` rebuilds it once); a hybrid
-search that falls back; two runs of the same search giving different lists; a simulated model
-writing the machine set or the variants (exit 2). Errors print a class, never a message.
+search that falls back; a text without variants while the reformulation is on; two runs of the
+same search giving different lists (only the repeat counts are printed); a simulated model writing
+the machine set or the variants; a machine set whose passages are no longer contract passages of
+the project; the machine set while the reverse questions are on, since the index would then hold
+questions of the same model and prompt (exit 2). Errors print a class, never a message.
 
 ## Running it on a server
 
@@ -75,14 +81,15 @@ sudo axr measure-questions PROJECT_ID                      # the machine set
 sudo axr measure-questions PROJECT_ID questions.xlsx       # a person's sheet
 ```
 
-The command signs a short-lived token for the project's owner with the database secret, as
-`axr digest` does, and passes it to the command alone, in the application's container (Qdrant is
-on its loopback). The first run rebuilds the vector index if needed (`pnpm search:reindex`, every
-contract fragment embedded on the CPU of the application's container, about 70 ms each on the
-maintainer's machine at step 28: run it when nobody imports). Writing the machine set and the
+As `axr digest` does, the command passes the database's signing secret to a one-shot container
+alone (`measure` in `deploy/compose.yml`, on the application's image, in its network namespace for
+Qdrant), never to the running application; the command mints 60-second tokens of the project's
+owner. The first run rebuilds the vector index if needed (`pnpm search:reindex` in the same
+one-shot container, 1 CPU and 2 GB by default, `AXR_MEASURE_CPUS` and `AXR_MEASURE_MEMORY`; about
+70 ms per contract fragment on the maintainer's machine at step 28). Writing the machine set and the
 variants calls the deployment's model (about 8 and 120 calls): the drawn passages and the
 questions go to its provider, as the assistant's do. The report (counts only) is printed and kept
-in `/tmp/axr-measure-questions.txt`.
+in a new file of `/tmp` whose path is printed last.
 
 ## What it can and cannot claim
 

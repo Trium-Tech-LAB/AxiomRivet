@@ -14,7 +14,11 @@ import { searchArmsInForce } from "@/lib/search/arms.server";
 import { collectionFor, indexDocument } from "@/lib/search/index.server";
 import { Qdrant } from "@/lib/search/qdrant.server";
 import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase-config";
-import { machineResolved, writeMachineSet } from "../../evals/lib/questions-machine";
+import {
+  machineResolved,
+  missingPassages,
+  writeMachineSet,
+} from "../../evals/lib/questions-machine";
 import {
   formatFigures,
   indexStatus,
@@ -241,6 +245,32 @@ describe("the measurement", () => {
     expect(report).toMatch(/decision: (passes|blocked|inconclusive|no_room)/);
   });
 
+  it("never freezes a failed reformulation: written again, and refused until it is", async () => {
+    const { items } = await readQuestionSheet(await sheet([[1, "q", "débit", FILE, 7]]));
+    const found = await resolveItems(reader, projectId, items);
+    const failing: ReformulationModel = {
+      model: "fabricated-reformulation",
+      reformulate: async () => {
+        throw new Error("rate limited");
+      },
+    };
+    const failed = await writeVariants(async () => failing, items, null, 2);
+    expect(failed.failed).toBe(2);
+    await expect(
+      measureQuestions(reader, projectId, found.resolved, failed.stored, { deps }),
+    ).rejects.toThrow("2 texts have no variants written");
+    const working: ReformulationModel = {
+      model: "fabricated-reformulation",
+      reformulate: async () => ({ variants: [] }),
+    };
+    const again = await writeVariants(async () => working, items, failed.stored, 2);
+    expect(again.planned).toBe(2);
+    const figures = await measureQuestions(reader, projectId, found.resolved, again.stored, {
+      deps,
+    });
+    expect(figures.items).toBe(1);
+  });
+
   it("refuses without variants while the reformulation is on", async () => {
     // On by default since 1.11 (migration of the search switches).
     expect(await searchArmsInForce(reader)).toContain("reformulation");
@@ -292,5 +322,8 @@ describe("the machine-written set", () => {
     const figures = await measureQuestions(reader, projectId, resolved, variants.stored, { deps });
     expect(figures.items).toBe(PASSAGES.length - 1);
     expect(figures.repeatIdentical).toEqual({ fullText: 3, hybrid: 3 });
+    expect(await missingPassages(reader, projectId, set)).toBe(0);
+    const stale = { ...set, items: [...set.items, { ...set.items[0], fragment: randomUUID() }] };
+    expect(await missingPassages(reader, projectId, stale as typeof set)).toBe(1);
   });
 });

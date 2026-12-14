@@ -191,3 +191,23 @@ export function machineResolved(set: MachineSet): Resolved[] {
     return { item, locations: [where], expected: where, contract: true };
   });
 }
+
+/**
+ * The set's passages that are no longer contract passages of the project, read as the owner: a
+ * deleted or re-imported piece would count its questions as found by neither mode.
+ */
+export async function missingPassages(db: Db, projectId: string, set: MachineSet): Promise<number> {
+  const ids = [...new Set(set.items.map((i) => i.fragment))];
+  let present = 0;
+  for (let i = 0; i < ids.length; i += 100) {
+    const { count, error } = await db
+      .from("fragment")
+      .select("id", { count: "exact", head: true })
+      .eq("project_id", projectId)
+      .in("phase", CONTRACT_PHASES)
+      .in("id", ids.slice(i, i + 100));
+    if (error) throw new Error(error.message);
+    present += count ?? 0;
+  }
+  return ids.length - present;
+}

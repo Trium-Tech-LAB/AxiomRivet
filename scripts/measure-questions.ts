@@ -17,6 +17,7 @@ import { z } from "zod";
 import {
   type MachineSet,
   machineResolved,
+  missingPassages,
   writeMachineSet,
 } from "../evals/lib/questions-machine.ts";
 import {
@@ -112,6 +113,18 @@ async function main(): Promise<number> {
   }
   if ((sheet === undefined) === (set === null))
     return fail(2, "give either the sheet or the machine set");
+  if (set) {
+    // The machine set is written with R116's prompt and model: with the reverse questions on, the
+    // index holds questions of the same kind, and full text would find them by construction.
+    if ((await searchArmsInForce(db)).includes("reverse_questions"))
+      return fail(2, "the reverse questions are on: the machine set would measure itself");
+    const missing = await missingPassages(db, project, set);
+    if (missing > 0)
+      return fail(
+        2,
+        `${missing} passages of the machine set are no longer in the project's contract`,
+      );
+  }
   const machine = set ? machineResolved(set) : null;
   const { items, rejects } = machine
     ? { items: machine.map((r) => r.item), rejects: [] }

@@ -300,8 +300,8 @@ const textsOf = (items: readonly Item[]) => [
 ];
 
 /**
- * Writes the variants of the texts not yet in `stored`, one call each, refused above `maxCalls`.
- * Texts already written are kept as they are: a run never rewrites a variant.
+ * Writes the variants of the texts not yet in `stored` (or whose call failed), one call each,
+ * refused above `maxCalls`. Variants already written are kept: a run never rewrites one.
  */
 export async function writeVariants(
   resolve: () => Promise<ReformulationModel>,
@@ -320,7 +320,8 @@ export async function writeVariants(
   const out: StoredVariants = stored
     ? { ...stored, variants: { ...stored.variants } }
     : { prompt_version: REFORMULATION_PROMPT_VERSION, model: "", variants: {} };
-  const missing = textsOf(items).filter((t) => !(sha(t) in out.variants));
+  // A call that failed is written again: a frozen failure would search that text without variants.
+  const missing = textsOf(items).filter((t) => !Array.isArray(out.variants[sha(t)]));
   if (missing.length > maxCalls)
     throw new QuestionsInputError(
       `planned calls ${missing.length} exceed --max-calls ${maxCalls}: nothing was run`,
@@ -437,8 +438,16 @@ export async function measureQuestions(
   if (resolved.length === 0) throw new QuestionsInputError("no question to measure");
   const arms = await searchArmsInForce(db);
   const reformulate = stored ? replay(stored) : undefined;
-  if (arms.includes("reformulation") && !reformulate)
-    throw new QuestionsInputError("the reformulation is on: run the variants phase first");
+  if (arms.includes("reformulation")) {
+    if (!stored)
+      throw new QuestionsInputError("the reformulation is on: run the variants phase first");
+    const texts = textsOf(resolved.map((r) => r.item));
+    const without = texts.filter((t) => !Array.isArray(stored.variants[sha(t)])).length;
+    if (without > 0)
+      throw new QuestionsInputError(
+        `the reformulation is on and ${without} texts have no variants written: run the variants phase again`,
+      );
+  }
   const today = options.today ?? new Date().toISOString().slice(0, 10);
 
   const screen = async (q: string, mode: "full_text" | "hybrid") => {
@@ -578,7 +587,11 @@ export function formatFigures(f: QuestionsFigures): string[] {
     `assistant_headroom (upper bound, not an arm): missed by the assistant as in force ${f.assistant.headroom.missed}, of which in the vector index's first hits ${f.assistant.headroom.inVectorTop}`,
   );
   if (f.repeatIdentical.fullText !== n || f.repeatIdentical.hybrid !== n)
-    lines.push("WARNING: a search gave two different lists: the figures above are not evidence");
+    // A search that gives two lists measures noise: no figure, only the repeat counts.
+    return [
+      `screen_repeat_identical: full_text ${f.repeatIdentical.fullText}/${n}, hybrid ${f.repeatIdentical.hybrid}/${n}`,
+      "refused: a search gave two different lists for the same words; no figure is reported",
+    ];
   return lines;
 }
 
