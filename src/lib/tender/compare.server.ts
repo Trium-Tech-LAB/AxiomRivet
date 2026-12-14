@@ -322,6 +322,7 @@ export async function runTenderComparison(
           .select("id, article, text, row_number")
           .eq("document_id", documentId)
           .order("ordinal")
+          .order("part")
           .range(from, to),
       ),
     ]);

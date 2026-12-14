@@ -207,6 +207,7 @@ export async function proposeInterfaces(
         .in("phase", ["contract", "change_order"])
         .order("document_id")
         .order("ordinal")
+        .order("part")
         .range(from, to),
     ),
     all((from, to) =>

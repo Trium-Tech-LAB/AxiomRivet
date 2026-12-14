@@ -275,6 +275,7 @@ async function fragmentsOf(user: Client, documentIds: string[]) {
       .in("document_id", chunk)
       .order("document_id")
       .order("ordinal")
+      .order("part")
       .range(from, to),
   );
 }

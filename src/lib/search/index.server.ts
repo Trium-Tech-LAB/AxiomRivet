@@ -90,6 +90,7 @@ export async function indexDocument(
       // R17: no regulation or standard (phase reference) enters the index, whatever the settings.
       .in("phase", CONTRACT_PHASES)
       .order("ordinal")
+      .order("part")
       .range(from, from + PAGE - 1);
     if (page.error) throw new Error(page.error.message);
     await upsertFragments(qdrant, embedder, collection, page.data);

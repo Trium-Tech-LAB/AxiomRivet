@@ -86,6 +86,7 @@ async function contractSide(supabase: Client, projectId: string, target: BesideT
       .eq("project_id", projectId)
       .eq("document_id", target.changeOrderId)
       .order("ordinal")
+      .order("part")
       .range(from, to),
   );
 }

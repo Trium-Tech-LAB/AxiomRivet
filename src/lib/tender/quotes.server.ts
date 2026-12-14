@@ -112,6 +112,7 @@ async function submittedText(supabase: Client, entryIds: string[]) {
         .in("document_id", chunk)
         .order("document_id")
         .order("ordinal")
+        .order("part")
         .range(from, to),
   );
   const out = new Map<string, { documents: number; text: string[] }>();

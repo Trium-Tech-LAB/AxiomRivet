@@ -317,6 +317,7 @@ export const getPieceListSources = createServerFn({ method: "GET" })
         .in("document_id", chunk)
         .order("document_id")
         .order("ordinal")
+        .order("part")
         .range(from, to),
     );
     const names = new Map(pieces.map((p) => [p.document_id, p.file_name]));

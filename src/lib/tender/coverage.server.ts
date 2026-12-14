@@ -148,6 +148,7 @@ export async function runTenderCoverage(
         .in("document_id", chunk)
         .order("document_id")
         .order("ordinal")
+        .order("part")
         .range(from, to),
     ),
     allIn([...new Set(used.flatMap((g) => [...g.pricing, ...g.takeoff]))], (chunk, from, to) =>

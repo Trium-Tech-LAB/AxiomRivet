@@ -90,6 +90,7 @@ export async function proposeRequirements(
         .in("phase", REQUIREMENT_PHASES)
         .order("document_id")
         .order("ordinal")
+        .order("part")
         .order("id")
         .range(from, to),
     ),

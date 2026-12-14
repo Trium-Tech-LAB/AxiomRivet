@@ -1230,6 +1230,12 @@ and the lists of passages read its parts from then on (migration `20270211103500
 prints counts only and a second run changes nothing. Parts are never removed: take the backup
 first. Words a Word line break glued together stay glued in the parts.
 
+The parts are new passages to everything that reads passages once: with the questions per
+passage switched on (`/settings/search`), `sudo axr pnpm search:questions` writes theirs, at the
+model calls it counts. A later run of the requirement or interface proposals reads the parts
+too, so it may propose again a requirement already validated on the whole passage: reject the
+duplicate on its screen.
+
 ## Updates from the status page
 
 A deployment administrator can upgrade the server from the *Status* screen, without a terminal,

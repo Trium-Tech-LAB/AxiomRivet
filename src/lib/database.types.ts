@@ -9723,7 +9723,7 @@ isOneToOne: false
 "fragment_held":
 { Args: { "p_fragment_id": string }; Returns: boolean
                            },
-"fragment_text_core":
+"fragment_text_spaced":
 { Args: { "p_text": string }; Returns: string
                            },
 "freeze_exported_due":
@@ -10686,7 +10686,7 @@ isOneToOne: false
             }[]
                            },
 "resplit_candidates":
-{ Args: { "p_cap": number }; Returns: {
+{ Args: { "p_after"?: string,"p_cap": number,"p_limit"?: number }; Returns: {
               "document_id": string,"fragment_id": string,"text": string
             }[]
                            },

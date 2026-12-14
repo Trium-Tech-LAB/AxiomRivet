@@ -85,6 +85,15 @@ describe("cutting a long fragment into parts", () => {
     expect((await resplit(service, longId, altered)).error?.message).toMatch(
       /do not hold the text/,
     );
+    // Spaces taken out glue words together; parts out of order hold the characters elsewhere.
+    const glued = parts.map((t) => t.replace(/\s+/g, ""));
+    expect((await resplit(service, longId, glued)).error?.message).toMatch(/do not hold the text/);
+    const swapped = [parts[1], parts[0], ...parts.slice(2)] as string[];
+    expect((await resplit(service, longId, swapped)).error?.message).toMatch(
+      /do not hold the text/,
+    );
+    const short = [...parts.slice(0, -1), (parts.at(-1) as string).slice(0, -5)];
+    expect((await resplit(service, longId, short)).error?.message).toMatch(/do not hold the text/);
     expect((await resplit(service, longId, [longText])).error?.message).toMatch(/two/);
     const shortId = must(
       await owner.db
@@ -100,10 +109,30 @@ describe("cutting a long fragment into parts", () => {
     );
   });
 
-  it("lists the long fragment as the one candidate of the piece", async () => {
-    const candidates = must(await service.rpc("resplit_candidates", { p_cap: FRAGMENT_CAP }));
+  it("lists the long fragment as the one candidate of the piece, a page at a time", async () => {
+    const candidates = must(
+      await service.rpc("resplit_candidates", { p_cap: FRAGMENT_CAP, p_limit: 1000 }),
+    );
     const mine = candidates.filter((c) => c.document_id === documentId);
     expect(mine.map((c) => c.fragment_id)).toEqual([longId]);
+    // Pages of one, after each id: the same candidates, in the order of their ids.
+    const paged: string[] = [];
+    let after: string | undefined;
+    for (;;) {
+      const page = must(
+        await service.rpc("resplit_candidates", {
+          p_cap: FRAGMENT_CAP,
+          p_after: after,
+          p_limit: 1,
+        }),
+      );
+      if (page.length === 0) break;
+      expect(page.length).toBe(1);
+      after = page[0]?.fragment_id;
+      paged.push(after as string);
+    }
+    expect(paged).toEqual(candidates.map((c) => c.fragment_id));
+    expect([...paged].sort()).toEqual(paged);
   });
 
   it("writes the parts once, keeps the fragment as it was, and refuses to cut a part", async () => {
@@ -129,7 +158,9 @@ describe("cutting a long fragment into parts", () => {
     expect((await resplit(service, rows[0]?.id as string, ["a", "b"])).error?.message).toMatch(
       /not cut again/,
     );
-    const candidates = must(await service.rpc("resplit_candidates", { p_cap: FRAGMENT_CAP }));
+    const candidates = must(
+      await service.rpc("resplit_candidates", { p_cap: FRAGMENT_CAP, p_limit: 1000 }),
+    );
     expect(candidates.some((c) => c.document_id === documentId)).toBe(false);
     // No update of a fragment, even by the service.
     expect(() =>

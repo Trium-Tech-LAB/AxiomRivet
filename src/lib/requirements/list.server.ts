@@ -23,12 +23,13 @@ export async function readRequirements(
         supabase
           .from("fragment")
           .select(
-            "id, text, article, page, sheet, row_number, section_path, document_id, ordinal, document(file_name, piece_kind, piece_kind_label)",
+            "id, text, article, page, sheet, row_number, section_path, document_id, ordinal, split_from, document(file_name, piece_kind, piece_kind_label)",
           )
           .eq("project_id", projectId)
           .in("phase", REQUIREMENT_PHASES)
           .order("document_id")
           .order("ordinal")
+          .order("part")
           .order("id")
           .range(from, to),
       ).then((data) => ({ data, error: null })),
@@ -198,7 +199,12 @@ export async function readRequirements(
       featureIndicative(validated, "requirement_proposal", v.prompt_version as string | null),
     createdAt: v.created_at as string,
   }));
-  const order = new Map(fragments.data.map((f, i) => [f.id, i]));
+  // A fragment cut into parts (pnpm resplit) is listed by its parts, and itself only while a
+  // requirement points at it: the parts follow it, so it sorts at its place.
+  const cut = new Set(fragments.data.flatMap((f) => (f.split_from ? [f.split_from] : [])));
+  const pointed = new Set(requirements.map((r) => r.fragmentId));
+  const listed = fragments.data.filter((f) => !cut.has(f.id) || pointed.has(f.id));
+  const order = new Map(listed.map((f, i) => [f.id, i]));
   requirements.sort(
     (a, b) =>
       (order.get(a.fragmentId ?? "") ?? order.size) -
@@ -206,7 +212,7 @@ export async function readRequirements(
   );
   const count = (s: RequirementRow["status"]) => requirements.filter((r) => r.status === s).length;
   return {
-    fragments: fragments.data.map((f) => ({
+    fragments: listed.map((f) => ({
       id: f.id,
       text: f.text,
       article: f.article,
