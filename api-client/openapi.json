@@ -4935,6 +4935,12 @@
                         "model_called": {
                           "type": "boolean"
                         },
+                        "passages_sent": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "How many passages the search sent; 0 when no passage held a word of the question."
+                        },
                         "indicative": {
                           "type": "boolean",
                           "description": "A model's answer is indicative until its feature version is validated."
@@ -5383,6 +5389,7 @@
                         "status",
                         "fixed",
                         "model_called",
+                        "passages_sent",
                         "indicative",
                         "sentences",
                         "removed",

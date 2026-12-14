@@ -674,6 +674,8 @@ export interface operations {
                             /** @description "not validated, indicative result" while the feature is not validated; else null. The answer is a proposal, never a decision. */
                             label: string | null;
                             model_called: boolean;
+                            /** @description How many passages the search sent; 0 when no passage held a word of the question. */
+                            passages_sent: number;
                             /** @description The preset question of a register entry; null on a free question. */
                             preset: {
                                 entry_kind: string;

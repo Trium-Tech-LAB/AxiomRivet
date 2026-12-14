@@ -433,13 +433,16 @@ function NotFound({ exchange: e, data }: { exchange: Exchange; data: Screen }) {
   return (
     <div className="flex flex-col gap-1 text-sm" data-testid="assistant-not-found">
       <p>{t("assistant.notFound")}</p>
-      {e.kind === "question" && (e.passagesSent === 0 || e.modelCalled) && (
-        <p className="text-xs text-muted-foreground" data-testid="assistant-not-found-why">
-          {e.passagesSent === 0
-            ? t("assistant.noPassage")
-            : t.plural("assistant.passagesRead", e.passagesSent)}
-        </p>
-      )}
+      {/* A verdict question keeps only passages holding two of its words: no reason is given. */}
+      {e.kind === "question" &&
+        !e.fixed.includes("no_opinion") &&
+        (e.passagesSent === 0 || e.modelCalled) && (
+          <p className="text-xs text-muted-foreground" data-testid="assistant-not-found-why">
+            {e.passagesSent === 0
+              ? t("assistant.noPassage")
+              : t.plural("assistant.passagesRead", e.passagesSent)}
+          </p>
+        )}
       {s && (
         <p className="text-xs text-muted-foreground">
           {t.plural("assistant.searchedPieces", s.pieces.length)}

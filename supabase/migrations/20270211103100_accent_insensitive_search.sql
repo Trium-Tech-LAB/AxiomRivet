@@ -47,6 +47,8 @@
 -- The functions are patched where they stand (pg_get_functiondef), each replaced text found the
 -- stated number of times, as in 20270211101100.
 
+-- A plain Postgres (the migration tests, a bare server) has no "extensions" schema yet.
+create schema if not exists extensions;
 create extension if not exists unaccent with schema extensions;
 
 -- 1. Folding --------------------------------------------------------------------------------------

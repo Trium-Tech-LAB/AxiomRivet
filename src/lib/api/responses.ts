@@ -541,6 +541,11 @@ const exchange = z.strictObject({
   status: z.enum(EXCHANGE_STATUSES),
   fixed: z.array(str).describe("The parts of the answer the server fixed itself."),
   model_called: z.boolean(),
+  passages_sent: z
+    .number()
+    .int()
+    .min(0)
+    .describe("How many passages the search sent; 0 when no passage held a word of the question."),
   indicative: z
     .boolean()
     .describe("A model's answer is indicative until its feature version is validated."),
