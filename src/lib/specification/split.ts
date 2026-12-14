@@ -32,6 +32,15 @@ export const DOCX_BLOCK_CAP = 1200;
  * the embedding model's input length.
  */
 export const FRAGMENT_CAP = 2000;
+
+/**
+ * How a stored file is read again. `legacy` reproduces the split of releases up to 1.13.1: a Word
+ * line break gives no text and no fragment is capped. A note imported then is read again that way
+ * when the current split does not give back its stored fragments, so that values found by
+ * ordinal land on the fragment they were read from (src/lib/calc-note/stored.ts).
+ */
+export type SplitMode = "current" | "legacy";
+const capOf = (mode: SplitMode) => (mode === "legacy" ? Number.POSITIVE_INFINITY : FRAGMENT_CAP);
 /** Below this many visible characters, a PDF is considered to have no text layer. */
 const MIN_PDF_TEXT = 20;
 
@@ -96,8 +105,8 @@ export async function readPdfLines(
 }
 
 /** The fragments of the lines of a PDF: every line ends in exactly one fragment, in order. */
-export function splitPdfLines(lines: PdfLine[]): FragmentDraft[] {
-  return splitNumbered(lines) ?? splitPerPage(lines);
+export function splitPdfLines(lines: PdfLine[], mode: SplitMode = "current"): FragmentDraft[] {
+  return splitNumbered(lines, capOf(mode)) ?? splitPerPage(lines, capOf(mode));
 }
 
 /** A line with its digits masked, so "Page 2/9" and "Page 3/9" are the same running line. */
@@ -166,12 +175,15 @@ export async function splitDocx(bytes: Uint8Array): Promise<FragmentDraft[]> {
 }
 
 /** The fragments of the paragraphs of a .docx: every paragraph ends in exactly one, in order. */
-export function splitDocxParagraphs(paragraphs: DocxParagraph[]): FragmentDraft[] {
-  if (paragraphs.some((p) => p.level !== null)) return splitByStyles(paragraphs);
+export function splitDocxParagraphs(
+  paragraphs: DocxParagraph[],
+  mode: SplitMode = "current",
+): FragmentDraft[] {
+  if (paragraphs.some((p) => p.level !== null)) return splitByStyles(paragraphs, capOf(mode));
   const lines = paragraphs
     .map((p) => ({ text: cleanText(p.text).trim(), page: null }))
     .filter((line) => line.text);
-  return splitNumbered(lines) ?? splitBlocks(lines);
+  return splitNumbered(lines, capOf(mode)) ?? splitBlocks(lines);
 }
 
 /**
@@ -194,11 +206,14 @@ type MammothNode = {
   children?: MammothNode[];
 };
 
-export async function readDocxParagraphs(bytes: Uint8Array): Promise<DocxParagraph[]> {
-  return withOfficeFile(bytes, () => docxParagraphs(bytes));
+export async function readDocxParagraphs(
+  bytes: Uint8Array,
+  mode: SplitMode = "current",
+): Promise<DocxParagraph[]> {
+  return withOfficeFile(bytes, () => docxParagraphs(bytes, mode));
 }
 
-async function docxParagraphs(bytes: Uint8Array): Promise<DocxParagraph[]> {
+async function docxParagraphs(bytes: Uint8Array, mode: SplitMode): Promise<DocxParagraph[]> {
   const paragraphs: { node: MammothNode; cell: TableCellRef | null }[] = [];
   try {
     await mammoth.convertToHtml(
@@ -215,10 +230,14 @@ async function docxParagraphs(bytes: Uint8Array): Promise<DocxParagraph[]> {
   }
   return paragraphs.flatMap(({ node, cell }): DocxParagraph[] => {
     const level = headingLevel(node);
-    const text = cleanText(textOf(node));
+    const text = cleanText(textOf(node, mode));
     if (level !== null) {
       const title = text.replace(/\s+/g, " ").trim();
       return title ? [{ text: title, level, cell }] : [];
+    }
+    if (mode === "legacy") {
+      const glued = text.replace(/\s+/g, " ").trim();
+      return glued ? [{ text: glued, level, cell }] : [];
     }
     // A paragraph made of lines (line breaks) gives one paragraph per line, as Enter would.
     return text
@@ -297,12 +316,12 @@ function collectParagraphs(
   });
 }
 
-function textOf(node: MammothNode): string {
+function textOf(node: MammothNode, mode: SplitMode = "current"): string {
   if (node.type === "text") return node.value ?? "";
   if (node.type === "tab") return " ";
   // A line break (Shift+Enter), a page or a column break inside a paragraph ends a line.
-  if (node.type === "break") return "\n";
-  return (node.children ?? []).map(textOf).join("");
+  if (node.type === "break") return mode === "legacy" ? "" : "\n";
+  return (node.children ?? []).map((child) => textOf(child, mode)).join("");
 }
 
 function headingLevel(paragraph: MammothNode): number | null {
@@ -312,8 +331,8 @@ function headingLevel(paragraph: MammothNode): number | null {
   return match ? Number(match[1]) : null;
 }
 
-function splitByStyles(paragraphs: DocxParagraph[]): FragmentDraft[] {
-  const builder = new FragmentBuilder();
+function splitByStyles(paragraphs: DocxParagraph[], cap: number): FragmentDraft[] {
+  const builder = new FragmentBuilder(cap);
   for (const paragraph of paragraphs) {
     if (paragraph.level === null) builder.append(paragraph.text, null);
     else {
@@ -369,8 +388,8 @@ export function splitMarkdown(bytes: Uint8Array): FragmentDraft[] {
 }
 
 /** Sections from numbered headings; null when the text has none. */
-function splitNumbered(lines: Line[]): FragmentDraft[] | null {
-  const builder = new FragmentBuilder();
+function splitNumbered(lines: Line[], cap = FRAGMENT_CAP): FragmentDraft[] | null {
+  const builder = new FragmentBuilder(cap);
   let previous: number[] | null = null;
   let found = false;
   for (const line of lines) {
@@ -385,8 +404,8 @@ function splitNumbered(lines: Line[]): FragmentDraft[] | null {
   return found ? builder.done() : null;
 }
 
-function splitPerPage(lines: Line[]): FragmentDraft[] {
-  const builder = new FragmentBuilder();
+function splitPerPage(lines: Line[], cap: number): FragmentDraft[] {
+  const builder = new FragmentBuilder(cap);
   for (const line of lines) builder.append(line.text, line.page);
   return builder.done();
 }
@@ -428,6 +447,9 @@ class FragmentBuilder {
   private lines: string[] = [];
   private page: number | null = null;
 
+  /** `cap`: the longest fragment text (FRAGMENT_CAP; unbounded for a legacy reading). */
+  constructor(private readonly cap = FRAGMENT_CAP) {}
+
   heading(level: number, title: string, article: string | null, page: number | null) {
     this.flush();
     while (this.stack.length > 0 && (this.stack.at(-1)?.level ?? 0) >= level) this.stack.pop();
@@ -450,7 +472,7 @@ class FragmentBuilder {
   /** Closes the current fragment, cut at line ends into texts of at most FRAGMENT_CAP. */
   private flush() {
     if (this.lines.length === 0) return;
-    for (const text of capLines(this.lines))
+    for (const text of capLines(this.lines, this.cap))
       this.fragments.push({
         ordinal: this.fragments.length,
         sectionPath: this.stack.map((entry) => entry.title),

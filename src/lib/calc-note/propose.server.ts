@@ -170,8 +170,10 @@ export async function proposeNoteInventory(
   if (!document.data.storage_path) throw new Error("the note has no stored file");
   const file = await supabase.storage.from("documents").download(document.data.storage_path);
   if (file.error) throw new Error(file.error.message);
+  // Values are matched to stored fragments by ordinal: read as the note was split at import.
   const reading = await readCalculationNote(new Uint8Array(await file.data.arrayBuffer()), {
     language,
+    stored: (fragments.data ?? []).map((f) => f.text),
   });
   // The passages the model answered on, recorded as one act once the run ends, with or without
   // an item, and whatever ends it: a passage the model failed on stays to examine (audit lot 4).
