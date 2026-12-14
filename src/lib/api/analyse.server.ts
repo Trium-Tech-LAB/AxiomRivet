@@ -62,6 +62,7 @@ const ASK_RPCS = [
   "assistant_sources",
   "change_order_in_force",
   "search_arms",
+  "search_words",
 ];
 const ASSESS_TABLES = [
   "citation",
