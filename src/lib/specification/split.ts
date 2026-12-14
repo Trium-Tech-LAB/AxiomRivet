@@ -1,6 +1,6 @@
 import mammoth from "mammoth";
-import { getDocumentProxy } from "unpdf";
 import { ImportError, requireZip, startsWith, withOfficeFile } from "../import-error";
+import { withPdf } from "../pdf-document";
 import { cleanText } from "../text";
 
 /**
@@ -66,24 +66,25 @@ export async function readPdfLines(
   bytes: Uint8Array,
   options: { allowNoText?: boolean } = {},
 ): Promise<{ lines: PdfLine[]; pageCount: number; pagesWithoutText: number[] }> {
-  const pdf = await getDocumentProxy(new Uint8Array(bytes));
-  const pages: PdfLine[][] = [];
-  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
-    const page = await pdf.getPage(pageNumber);
-    const content = await page.getTextContent();
-    const pageLines: PdfLine[] = [];
-    for (const row of toRows(content.items)) {
-      // A line made of control characters only would become an empty fragment.
-      const text = cleanText(row.text).trim();
-      if (text) pageLines.push({ text, page: pageNumber, runs: row.items });
+  return withPdf(bytes, async (pdf) => {
+    const pages: PdfLine[][] = [];
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const pageLines: PdfLine[] = [];
+      for (const row of toRows(content.items)) {
+        // A line made of control characters only would become an empty fragment.
+        const text = cleanText(row.text).trim();
+        if (text) pageLines.push({ text, page: pageNumber, runs: row.items });
+      }
+      pages.push(pageLines);
     }
-    pages.push(pageLines);
-  }
-  const lines = dropRunningLines(pages);
-  const visible = lines.reduce((n, line) => n + line.text.replace(/\s/g, "").length, 0);
-  if (visible < MIN_PDF_TEXT && !options.allowNoText) throw new ImportError("pdfWithoutText");
-  const pagesWithoutText = pages.flatMap((page, i) => (page.length === 0 ? [i + 1] : []));
-  return { lines, pageCount: pdf.numPages, pagesWithoutText };
+    const lines = dropRunningLines(pages);
+    const visible = lines.reduce((n, line) => n + line.text.replace(/\s/g, "").length, 0);
+    if (visible < MIN_PDF_TEXT && !options.allowNoText) throw new ImportError("pdfWithoutText");
+    const pagesWithoutText = pages.flatMap((page, i) => (page.length === 0 ? [i + 1] : []));
+    return { lines, pageCount: pdf.numPages, pagesWithoutText };
+  });
 }
 
 /** The fragments of the lines of a PDF: every line ends in exactly one fragment, in order. */

@@ -2,9 +2,9 @@
 // file): the first page of a PDF, the text of a .docx, the first rows of a workbook. Never stored
 // by this module.
 import mammoth from "mammoth";
-import { getDocumentProxy } from "unpdf";
 import { cellText, withWorkbook } from "../comments/xlsx";
 import { ImportError, type ImportErrorCode, startsWith, withOfficeFile } from "../import-error";
+import { withPdf } from "../pdf-document";
 import { cleanText } from "../text";
 import { TEXT_SAMPLE_CHARS } from "./classify";
 
@@ -28,8 +28,7 @@ export async function readSample(path: string, bytes: Uint8Array): Promise<Readi
   const failed = (error: ImportErrorCode) => ({ error, text: "", sheets: null });
   try {
     if (startsWith(bytes, PDF)) {
-      const pdf = await getDocumentProxy(new Uint8Array(bytes));
-      const content = await (await pdf.getPage(1)).getTextContent();
+      const content = await withPdf(bytes, async (pdf) => (await pdf.getPage(1)).getTextContent());
       const text = cleanText(
         content.items.map((item) => ("str" in item ? item.str : "")).join(" "),
       ).slice(0, TEXT_SAMPLE_CHARS);

@@ -6,7 +6,6 @@
 // again while it stays open; a closed screen pauses the run, and any authorized member resumes it.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getDocumentProxy } from "unpdf";
 import { readCalculationNote } from "../calc-note/read";
 import { type EngineOutcome, EngineUnavailable, runEngine } from "../checks/engine.server";
 import { checkWithLean, leanInputFor } from "../checks/lean.server";
@@ -14,6 +13,7 @@ import { combine, engineRequest, type Snapshot } from "../checks/run.server";
 import type { Database, Json } from "../database.types";
 import { proposeInterfaces } from "../interfaces/propose.server";
 import { CallCapError, type ModelClient, NoProviderError } from "../llm";
+import { withPdf } from "../pdf-document";
 import { REQUIREMENT_PROMPT_VERSION } from "../requirements/prompt";
 import { proposeRequirements } from "../requirements/propose.server";
 import { findTags, tagRegex } from "../tags/pattern";
@@ -87,17 +87,18 @@ export function callBudget(callCap: number, steps: Pick<Step, "calls" | "extra_c
 
 /** Pages of a PDF and the ones without a text layer (fewer than 20 visible characters). */
 export async function pdfPages(bytes: Uint8Array): Promise<{ pages: number; empty: number[] }> {
-  const pdf = await getDocumentProxy(new Uint8Array(bytes));
-  const empty: number[] = [];
-  for (let n = 1; n <= pdf.numPages; n++) {
-    const content = await (await pdf.getPage(n)).getTextContent();
-    const chars = (content.items as { str?: string }[])
-      .map((i) => i.str ?? "")
-      .join("")
-      .replace(/\s+/g, "").length;
-    if (chars < 20) empty.push(n);
-  }
-  return { pages: pdf.numPages, empty };
+  return withPdf(bytes, async (pdf) => {
+    const empty: number[] = [];
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const content = await (await pdf.getPage(n)).getTextContent();
+      const chars = (content.items as { str?: string }[])
+        .map((i) => i.str ?? "")
+        .join("")
+        .replace(/\s+/g, "").length;
+      if (chars < 20) empty.push(n);
+    }
+    return { pages: pdf.numPages, empty };
+  });
 }
 
 const isPdf = (b: Uint8Array) => b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46;

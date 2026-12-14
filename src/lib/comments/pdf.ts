@@ -1,5 +1,5 @@
-import { getDocumentProxy } from "unpdf";
 import { ImportError, startsWith } from "../import-error";
+import { withPdf } from "../pdf-document";
 import { cleanText } from "../text";
 import { type CommentDraft, type Reconciliation, reconcile, type SkippedEntry } from "./types";
 
@@ -55,38 +55,39 @@ const NOT_ENTRIES = new Set(["Popup", "Link"]);
 export async function parseAnnotatedPdf(bytes: Uint8Array): Promise<Reconciliation> {
   if (!startsWith(bytes, [0x25, 0x50, 0x44, 0x46, 0x2d]))
     throw new ImportError("unsupportedFormat");
-  const pdf = await getDocumentProxy(new Uint8Array(bytes));
-  const comments: CommentDraft[] = [];
-  const skipped: SkippedEntry[] = [];
-  let sourceEntries = 0;
-  for (let page = 1; page <= pdf.numPages; page++) {
-    const pdfPage = await pdf.getPage(page);
-    const entries = ((await pdfPage.getAnnotations()) as Annotation[]).filter(
-      (annotation) => !NOT_ENTRIES.has(annotation.subtype ?? ""),
-    );
-    sourceEntries += entries.length;
-    let items: TextItem[] | null = null;
-    for (const annotation of entries) {
-      const rect = (annotation.rect ?? []).map((n) => Math.round(n * 100) / 100);
-      const anchor = { kind: "pdf" as const, page, rect };
-      if (!annotation.subtype || !MARKUP.has(annotation.subtype)) {
-        skipped.push({ anchor, reason: "unsupportedAnnotation" });
-        continue;
+  return withPdf(bytes, async (pdf) => {
+    const comments: CommentDraft[] = [];
+    const skipped: SkippedEntry[] = [];
+    let sourceEntries = 0;
+    for (let page = 1; page <= pdf.numPages; page++) {
+      const pdfPage = await pdf.getPage(page);
+      const entries = ((await pdfPage.getAnnotations()) as Annotation[]).filter(
+        (annotation) => !NOT_ENTRIES.has(annotation.subtype ?? ""),
+      );
+      sourceEntries += entries.length;
+      let items: TextItem[] | null = null;
+      for (const annotation of entries) {
+        const rect = (annotation.rect ?? []).map((n) => Math.round(n * 100) / 100);
+        const anchor = { kind: "pdf" as const, page, rect };
+        if (!annotation.subtype || !MARKUP.has(annotation.subtype)) {
+          skipped.push({ anchor, reason: "unsupportedAnnotation" });
+          continue;
+        }
+        const text = cleanText(annotation.contentsObj?.str ?? "").trim();
+        if (!text) {
+          skipped.push({ anchor, reason: "annotationWithoutText" });
+          continue;
+        }
+        items ??= (await pdfPage.getTextContent()).items as TextItem[];
+        const quote = anchorQuote(items, rect, annotation.subtype === "Highlight");
+        comments.push({
+          ordinal: comments.length,
+          anchor: quote ? { ...anchor, quote } : anchor,
+          originalText: text,
+          author: cleanText(annotation.titleObj?.str ?? "").trim() || null,
+        });
       }
-      const text = cleanText(annotation.contentsObj?.str ?? "").trim();
-      if (!text) {
-        skipped.push({ anchor, reason: "annotationWithoutText" });
-        continue;
-      }
-      items ??= (await pdfPage.getTextContent()).items as TextItem[];
-      const quote = anchorQuote(items, rect, annotation.subtype === "Highlight");
-      comments.push({
-        ordinal: comments.length,
-        anchor: quote ? { ...anchor, quote } : anchor,
-        originalText: text,
-        author: cleanText(annotation.titleObj?.str ?? "").trim() || null,
-      });
     }
-  }
-  return reconcile(sourceEntries, comments, skipped);
+    return reconcile(sourceEntries, comments, skipped);
+  });
 }
