@@ -88,6 +88,8 @@ test("API screen: the uploads switch, and the upload right on a new token", asyn
   const restore = () =>
     sql(`insert into public.upload_setting (enabled, operator_name, created_by)
       select false, 'E2E operator', id from auth.users where email = '${email}';
+      insert into public.tender_upload_setting (enabled, operator_name, created_by)
+      select false, 'E2E operator', id from auth.users where email = '${email}';
       insert into public.api_setting (enabled, operator_name, created_by)
       select false, 'E2E operator', id from auth.users where email = '${email}';
       insert into public.upload_person_limit (files_per_day, bytes_per_day, parts_in_flight,
@@ -108,6 +110,17 @@ test("API screen: the uploads switch, and the upload right on a new token", asyn
     }
     await page.reload();
     await expect(page.getByLabel(t("language.label"))).toBeEnabled();
+    // R137: tender pieces have a switch of their own, shown once uploads are on, off until then.
+    const tender = page.getByRole("form", { name: t("apiSettings.tenderUploadSwitch.title") });
+    await expect(page.getByLabel(t("apiSettings.create.tenderUpload"))).toHaveCount(0);
+    await expect(tender.getByLabel(t("apiSettings.tenderUploadSwitch.enabled"))).not.toBeChecked();
+    await tender.getByLabel(t("apiSettings.tenderUploadSwitch.enabled")).check();
+    await tender.getByLabel(t("apiSettings.switch.operatorName")).fill("E2E Admin");
+    await tender.getByRole("button", { name: t("apiSettings.switch.save") }).click();
+    await expect(tender.getByText(t("apiSettings.switch.saved"))).toBeVisible();
+    await page.reload();
+    await expect(page.getByLabel(t("language.label"))).toBeEnabled();
+    await expect(page.getByLabel(t("apiSettings.create.tenderUpload"))).toBeVisible();
     // The API stays reserved to the administrators until one opens it to the members: a member
     // is told so and offered no token.
     await expect(

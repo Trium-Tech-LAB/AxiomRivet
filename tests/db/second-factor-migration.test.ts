@@ -255,6 +255,10 @@ describe("deny by default", () => {
       // whether an API session's token holds the scope `upload`, which require_aal2 calls.
       "upload_api_enabled",
       "api_session_uploads",
+      // R137: whether tender uploads through the API are on, and whether an API session's token
+      // holds the scope `tender_upload`, the same way.
+      "tender_upload_api_enabled",
+      "api_session_tender_uploads",
       // R129: a person's upload limits, numbers the same for everyone.
       "upload_person_limits",
       // Whether the members, and not only the administrators, may hold API tokens: a boolean the

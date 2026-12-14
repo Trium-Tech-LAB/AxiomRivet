@@ -15,6 +15,7 @@ import {
   setApiEnabled,
   setApiLimits,
   setApiMembersAllowed,
+  setTenderUploadApiEnabled,
   setUploadApiEnabled,
   setUploadLimits,
 } from "@/lib/api/tokens";
@@ -34,6 +35,7 @@ type ErrorCode =
   | "alreadyRevoked"
   | "limits"
   | "uploadsOff"
+  | "tenderUploadsOff"
   | "adminsOnly"
   | "forbidden"
   | "invalidCode";
@@ -51,6 +53,7 @@ function ApiSettingsPage() {
       {loaded.admin && <SwitchForm loaded={loaded} which="api" />}
       {loaded.admin && <SwitchForm loaded={loaded} which="members" />}
       {loaded.admin && <SwitchForm loaded={loaded} which="uploads" />}
+      {loaded.admin && loaded.uploads && <SwitchForm loaded={loaded} which="tenderUploads" />}
       {loaded.admin && <LimitsForm loaded={loaded} />}
       {loaded.admin && loaded.uploads && <UploadLimitsForm loaded={loaded} />}
       {!loaded.enabled ? (
@@ -112,28 +115,46 @@ function Status({ outcome }: { outcome: Outcome }) {
   );
 }
 
-/** The API's switch (R119), or the switch of uploads through it (R127). */
-function SwitchForm({ loaded, which }: { loaded: Loaded; which: "api" | "members" | "uploads" }) {
+/**
+ * The API's switch (R119), the switch of uploads through it (R127), or of tender uploads (R137).
+ */
+function SwitchForm({
+  loaded,
+  which,
+}: {
+  loaded: Loaded;
+  which: "api" | "members" | "uploads" | "tenderUploads";
+}) {
   const t = useT();
   const router = useRouter();
   const hydrated = useHydrated();
   const saveApi = useServerFn(setApiEnabled);
   const saveUploads = useServerFn(setUploadApiEnabled);
   const saveMembers = useServerFn(setApiMembersAllowed);
-  const on =
-    which === "api" ? loaded.enabled : which === "members" ? loaded.membersAllowed : loaded.uploads;
-  const id = which === "api" ? "api" : which === "members" ? "members" : "upload";
+  const saveTender = useServerFn(setTenderUploadApiEnabled);
+  const on = {
+    api: loaded.enabled,
+    members: loaded.membersAllowed,
+    uploads: loaded.uploads,
+    tenderUploads: loaded.tenderUploads,
+  }[which];
+  const id = { api: "api", members: "members", uploads: "upload", tenderUploads: "tender-upload" }[
+    which
+  ];
   const keys = {
     api: "apiSettings.switch",
     members: "apiSettings.membersSwitch",
     uploads: "apiSettings.uploadSwitch",
+    tenderUploads: "apiSettings.tenderUploadSwitch",
   } as const;
   const save = ({ data }: { data: { enabled: boolean; operatorName: string } }) =>
     which === "api"
       ? saveApi({ data })
       : which === "members"
         ? saveMembers({ data: { allowed: data.enabled, operatorName: data.operatorName } })
-        : saveUploads({ data });
+        : which === "tenderUploads"
+          ? saveTender({ data })
+          : saveUploads({ data });
   const [pending, setPending] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>(null);
 
@@ -203,6 +224,9 @@ function NewToken({ loaded }: { loaded: Loaded }) {
   const [onlyThese, setOnlyThese] = useState(false);
   // R127: a token that uploads names its projects and lasts 30 days at most.
   const [upload, setUpload] = useState(false);
+  // R137: so does a token that sends tender pieces.
+  const [tenderUpload, setTenderUpload] = useState(false);
+  const bounded = upload || tenderUpload;
   // The token's text lives in this state alone: never in the URL, never in storage.
   const [token, setToken] = useState<string | null>(null);
   const [copyOutcome, setCopyOutcome] = useState<Outcome>(null);
@@ -212,7 +236,7 @@ function NewToken({ loaded }: { loaded: Loaded }) {
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const picked = form.getAll("project").map(String);
-    if (upload && (!onlyThese || Number(form.get("days")) > 30)) {
+    if (bounded && (!onlyThese || Number(form.get("days")) > 30)) {
       setOutcome({ ok: false, text: t("apiSettings.errors.uploadDays") });
       return;
     }
@@ -231,6 +255,7 @@ function NewToken({ loaded }: { loaded: Loaded }) {
           name: String(form.get("name") ?? "").trim(),
           analyse: form.get("analyse") === "on",
           upload,
+          tenderUpload,
           projectIds: onlyThese ? picked : null,
           days: Number(form.get("days")),
           ...(loaded.hasFactor ? { code } : {}),
@@ -241,6 +266,7 @@ function NewToken({ loaded }: { loaded: Loaded }) {
         formElement.reset();
         setOnlyThese(false);
         setUpload(false);
+        setTenderUpload(false);
         await router.invalidate();
       } else {
         setOutcome({ ok: false, text: t(`apiSettings.errors.${result.error as ErrorCode}`) });
@@ -294,6 +320,25 @@ function NewToken({ loaded }: { loaded: Loaded }) {
             <p className="text-sm text-muted-foreground">{t("apiSettings.create.uploadHelp")}</p>
           </div>
         )}
+        {loaded.uploads && loaded.tenderUploads && (
+          <div className="flex flex-col gap-1">
+            <label className="flex items-center gap-2 text-sm font-medium">
+              <input
+                type="checkbox"
+                name="tenderUpload"
+                checked={tenderUpload}
+                onChange={(event) => {
+                  setTenderUpload(event.currentTarget.checked);
+                  if (event.currentTarget.checked) setOnlyThese(true);
+                }}
+              />
+              {t("apiSettings.create.tenderUpload")}
+            </label>
+            <p className="text-sm text-muted-foreground">
+              {t("apiSettings.create.tenderUploadHelp")}
+            </p>
+          </div>
+        )}
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-medium">{t("apiSettings.create.projects")}</legend>
           <label className="flex items-center gap-2 text-sm">
@@ -301,7 +346,7 @@ function NewToken({ loaded }: { loaded: Loaded }) {
               type="radio"
               name="scope"
               checked={!onlyThese}
-              disabled={upload}
+              disabled={bounded}
               onChange={() => setOnlyThese(false)}
             />
             {t("apiSettings.create.allProjects")}
@@ -335,7 +380,7 @@ function NewToken({ loaded }: { loaded: Loaded }) {
             name="days"
             type="number"
             min={1}
-            max={upload ? 30 : 90}
+            max={bounded ? 30 : 90}
             step={1}
             defaultValue={30}
             required

@@ -65,6 +65,11 @@ export type Endpoint = {
    * whatever the API's own switch.
    */
   uploads?: true;
+  /**
+   * R137: a tender upload endpoint, which also answers as absent while tender uploads through the
+   * API are off. Implies `uploads`.
+   */
+  tenderUploads?: true;
   /** What a 200 answers; every endpoint's answers are tested against it. */
   response: z.ZodType;
   handle: (call: TypedCall<unknown, unknown>) => Promise<unknown>;

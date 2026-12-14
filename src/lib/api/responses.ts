@@ -25,7 +25,7 @@ const page = <T extends z.ZodType>(item: T) =>
 export const me = z.strictObject({
   token: z.strictObject({
     id: uuid,
-    scopes: z.array(z.enum(["read", "analyse", "upload"])),
+    scopes: z.array(z.enum(["read", "analyse", "upload", "tender_upload"])),
     project_ids: z.array(uuid).nullable(),
     expires_at: z.string(),
   }),

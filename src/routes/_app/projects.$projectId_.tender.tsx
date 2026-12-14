@@ -16,6 +16,7 @@ import {
   getTenderComparison,
   getTenderCoverage,
   getTenderFile,
+  getTenderUploadsFn,
   grantTenderReaderFn,
   recordTenderStandingFn,
   withdrawTenderReaderFn,
@@ -34,13 +35,15 @@ export const Route = createFileRoute("/_app/projects/$projectId_/tender")({
   }),
   loaderDeps: ({ search }) => ({ day: search.day }),
   loader: async ({ params, deps }) => {
-    const [tender, comparison, coverage] = await Promise.all([
+    const [tender, comparison, coverage, uploads] = await Promise.all([
       getTenderFile({ data: { projectId: params.projectId } }),
       getTenderComparison({ data: { projectId: params.projectId, effectiveOn: deps.day } }),
       getTenderCoverage({ data: { projectId: params.projectId } }),
+      // R137: the files the person sent through the API; null when they do not write the file.
+      getTenderUploadsFn({ data: { projectId: params.projectId } }),
     ]);
     if (!tender || !comparison || !coverage) throw notFound();
-    return { tender, comparison, coverage };
+    return { tender, comparison, coverage, uploads };
   },
   component: TenderFile,
 });
@@ -286,7 +289,7 @@ function Pieces({ tender }: { tender: Tender }) {
 function TenderFile() {
   const t = useT();
   const { projectId } = Route.useParams();
-  const { tender, comparison, coverage } = Route.useLoaderData();
+  const { tender, comparison, coverage, uploads } = Route.useLoaderData();
   const navigate = Route.useNavigate();
   return (
     <section className="mx-auto flex max-w-6xl flex-col gap-8 px-6 pt-2 pb-10">
@@ -319,7 +322,11 @@ function TenderFile() {
         {tender.canWrite ? (
           <>
             <p className="text-sm text-muted-foreground">{t("tender.drop.intro")}</p>
-            <TenderDrop projectId={projectId} workPackages={tender.workPackages} />
+            <TenderDrop
+              projectId={projectId}
+              workPackages={tender.workPackages}
+              uploads={uploads ?? []}
+            />
           </>
         ) : (
           <p className="text-sm text-muted-foreground">{t("tender.drop.forbidden")}</p>

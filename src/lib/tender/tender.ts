@@ -5,17 +5,23 @@ import { getCookie, getRequestHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { LOCALE_COOKIE, negotiateLocale } from "@/i18n";
 import { INTAKE_LIMITS } from "../intake/archive";
+import { serviceClient } from "../service.server";
 import { requireUser } from "../supabase.server";
+import { purgeExpiredUploads } from "../upload/batch.server";
 import { createTenderAudit, readTenderAudits, recordTenderVerdict } from "./audit.server";
 import { readOfferBeside } from "./beside.server";
 import { readTenderComparison, recordTenderPair, runTenderComparison } from "./compare.server";
 import { readTenderCoverage, runTenderCoverage } from "./coverage.server";
 import {
   examineTenderDrop,
+  examineTenderUploads,
   importTenderDrop,
+  importTenderUploads,
   readTenderPieceFile,
+  TENDER_UPLOADS_AT_ONCE,
   type TenderDecision,
   tenderDecisionSchema,
+  tenderUploadsWaiting,
 } from "./import.server";
 import { TENDER_ITEM_FATES } from "./items";
 import {
@@ -109,6 +115,51 @@ export const importTenderDropFn = createServerFn({ method: "POST" })
       .max(INTAKE_LIMITS.maxFiles)
       .parse(JSON.parse(String(data.get("decisions") ?? "[]"))) as TenderDecision[];
     return importTenderDrop(supabase, drop.projectId, drop.dropped, decisions);
+  });
+
+/** R137: the files the caller sent through the API for this tender file, or null. */
+export const getTenderUploadsFn = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    // Price documents nobody confirmed leave the server at their expiry, as an opening purges
+    // them; the error's text is not logged.
+    await purgeExpiredUploads(serviceClient()).catch(() =>
+      console.warn("upload: expired batches not purged"),
+    );
+    return tenderUploadsWaiting(supabase, data.projectId);
+  });
+
+const picked = z
+  .array(z.object({ batchId: z.uuid(), ordinal: z.number().int().min(0) }))
+  .min(1)
+  .max(TENDER_UPLOADS_AT_ONCE);
+
+/** R137: files sent through the API, examined as a drop is: by rules only, nothing stored. */
+export const examineTenderUploadsFn = createServerFn({ method: "POST" })
+  .validator(z.object({ projectId: z.uuid(), picked }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return examineTenderUploads(supabase, data.projectId, data.picked);
+  });
+
+/** R137: the same files, with the person's decision for each one they keep. */
+export const importTenderUploadsFn = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      projectId: z.uuid(),
+      picked,
+      decisions: z.array(tenderDecisionSchema).max(TENDER_UPLOADS_AT_ONCE),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return importTenderUploads(
+      supabase,
+      data.projectId,
+      data.picked,
+      data.decisions as TenderDecision[],
+    );
   });
 
 /** `AR120`: the account is not an internal member reading the whole project. */

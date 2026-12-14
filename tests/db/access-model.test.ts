@@ -434,6 +434,10 @@ function do1Expected(): Record<string, string[]> {
     "upload_part",
     "upload_person_limit",
     "upload_setting",
+    // R137: the tender uploads switch, read through a function; R138: a deposit made from a file
+    // sent through the API, read by the office that made it (upload-targets.test.ts).
+    "tender_upload_setting",
+    "upload_file_deposit",
     "validation_decision",
     "validation_subject",
     "validator_grant",

@@ -637,7 +637,9 @@ describe("the first separation: the offer and the contract", () => {
       where p.pronamespace = 'public'::regnamespace and p.prosrc ~ 'tender_(piece|fragment|reader|pair|reading|finding|sampled|item|model|quote|priced_reference)'
       order by 1`).split("\n");
     expect(functions).toEqual([
-      "account_reads_tender",
+      // R137: the rule of who reads the tender file, whatever the session; account_reads_tender
+      // adds that an API session never does.
+      "account_reads_tender_any_session",
       // R90: the offer assumptions register and its runs.
       "claim_tender_item_call",
       // R91: the quotes: a call of a comparison claimed, and what it returned.
@@ -651,6 +653,9 @@ describe("the first separation: the offer and the contract", () => {
       "feedback_export",
       "grant_tender_reader",
       "import_tender_piece",
+      // R137: a tender batch opened through the API answers `known` for a file whose digest is
+      // already a piece of the tender file the caller writes; nothing else of it is read.
+      "open_upload_batch",
       // R88: the readings of the pricing coverage.
       "record_tender_coverage",
       "record_tender_item",
@@ -710,6 +715,9 @@ describe("the first separation: the offer and the contract", () => {
       "tender_register",
       // R89b: the counts of a campaign.
       "tender_sampled_audit_report",
+      // R137: the files the caller sent through the API for the tender file, until they are
+      // pieces; only their digests are compared with the pieces'.
+      "tender_uploads_waiting",
       "triage_tender_finding",
       "withdraw_tender_reader",
     ]);
@@ -916,7 +924,8 @@ describe("the edges of an import and of a naming", () => {
         and r.rolname in ('anon', 'authenticated', 'service_role')
         and has_sequence_privilege(r.oid, c.oid, 'select, usage, update')`);
     expect(open).toBe("");
-    expect(count(`pg_class where relkind = 'S' and relname like 'tender\\_%'`)).toBe(23);
+    // R137 adds the sequence of the tender uploads switch (tender_upload_setting).
+    expect(count(`pg_class where relkind = 'S' and relname like 'tender\\_%'`)).toBe(24);
   });
 
   // An account's access narrows in one transaction while another names it: neither sees the

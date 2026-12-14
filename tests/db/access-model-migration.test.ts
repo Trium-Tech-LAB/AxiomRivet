@@ -324,6 +324,8 @@ describe("the catalog (design test 2)", () => {
         'set_upload_api_enabled', 'upload_batch_summary', 'upload_batch_open',
         'set_api_members_allowed',
         'set_upload_person_limits', 'intake_agreement', 'classification_patterns',
+        'set_tender_upload_api_enabled', 'tender_uploads_waiting', 'deposits_waiting',
+        'deposit_uploaded_file',
         'classification_pattern_proposals', 'require_pattern_admin'])
       and not p.prosrc ~ '^\\s*(declare.*?)?(select|begin\\s+perform) public\\.require_aal2\\(\\);'
       order by 1`);
@@ -411,6 +413,10 @@ describe("the catalog (design test 2)", () => {
       office: [
         "decide_index_remark_link",
         "deposit_index_file",
+        // R138: the files a design office's account sent through the API for its entries, read
+        // and deposited by that account alone, through deposit_index_file's own checks.
+        "deposit_uploaded_file",
+        "deposits_waiting",
         "design_office_work",
         "reply_index_remark",
         "return_index",
@@ -731,6 +737,9 @@ describe("the catalog (design test 2)", () => {
         "tender_projects",
         "tender_readers",
         "tender_sampled_audit_report",
+        // R137: the files the caller sent through the API for the tender file, read by that
+        // caller alone while they write it; never from an API session.
+        "tender_uploads_waiting",
         // R89: the status of a finding, by a writer of the tender file, on a finding of the
         // latest reading of its pass; a question only on a finding that cites the contract side.
         "triage_tender_finding",
@@ -882,6 +891,12 @@ describe("the catalog (design test 2)", () => {
         "api_session_uploads",
         "set_upload_api_enabled",
         "upload_api_enabled",
+        // R137: tender uploads through the API, a boolean the same for everyone set by a
+        // deployment administrator, and whether an API session's token holds the scope
+        // `tender_upload` while uploads and tender uploads are on.
+        "api_session_tender_uploads",
+        "set_tender_upload_api_enabled",
+        "tender_upload_api_enabled",
         // Whether the members, and not only the deployment's administrators, may hold API tokens:
         // a boolean the same for everyone, set by a deployment administrator.
         "api_members_allowed",

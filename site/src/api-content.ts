@@ -232,6 +232,7 @@ const en: ApiContent = {
       read: "Read",
       analyse: "Analyse",
       upload: "Upload",
+      tender_upload: "Tender upload",
     },
     in: { path: "path", query: "query" },
   },
@@ -388,6 +389,7 @@ const fr: ApiContent = {
       read: "Lecture",
       analyse: "Analyse",
       upload: "Envoi",
+      tender_upload: "Envoi au dossier d'offre",
     },
     in: { path: "chemin", query: "requête" },
   },
@@ -423,6 +425,19 @@ const fr: ApiContent = {
     advanceUpload:
       "Classe et met en attente les fichiers suivants reçus, 20 au plus par appel ; renvoie le compte rendu.",
     getUpload: "Le compte rendu du lot : reçu face à déclaré, et chaque écart.",
+    openTenderUpload:
+      "Ouvre un lot de fichiers pour le dossier d'offre du projet, ou reprend le lot ouvert de la personne pour le même manifeste.",
+    putTenderUploadPart:
+      "Envoie un morceau d'un fichier, en octets bruts (application/octet-stream).",
+    closeTenderUploadFile:
+      "Ferme un fichier une fois tous ses morceaux envoyés : le serveur recalcule son SHA-256.",
+    getTenderUpload: "Le compte rendu du lot : reçu face à déclaré, et chaque écart.",
+    openDeposit:
+      "Ouvre un lot de fichiers d'indice d'un bureau d'études, ou reprend le lot ouvert de la personne pour le même manifeste.",
+    putDepositPart: "Envoie un morceau d'un fichier, en octets bruts (application/octet-stream).",
+    closeDepositFile:
+      "Ferme un fichier une fois tous ses morceaux envoyés : le serveur recalcule son SHA-256.",
+    getDeposit: "Le compte rendu du lot : reçu face à déclaré, et chaque écart.",
   },
   errorText: {
     "400": "Un paramètre ou un corps que le point d'entrée ne prend pas. Code : bad_request.",
@@ -432,7 +447,7 @@ const fr: ApiContent = {
     "404":
       "Aucun chemin de ce nom, ou un projet ou élément que la personne ne lit pas. Toute l'API répond 404 tant qu'elle est désactivée. Code : not_found.",
     "409":
-      "Envois seulement : un morceau ou un fichier inattendu (unexpected), un fichier fermé alors qu'il manque un morceau (parts_missing), ou un autre appel qui traite le même lot (busy, réessayer).",
+      "Envois seulement : un morceau ou un fichier inattendu (unexpected), un fichier fermé alors qu'il manque un morceau (parts_missing), un autre appel qui traite le même lot (busy, réessayer), ou un dépôt pour une entrée du registre qui n'attend pas d'indice (not_awaiting_index).",
     "410":
       "Envois seulement : le lot a dépassé ses 72 heures. Code : closed. Ouvrez-en un nouveau.",
     "413":

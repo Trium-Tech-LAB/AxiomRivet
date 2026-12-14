@@ -74,6 +74,20 @@ export const OPERATIONS = {
   closeUploadFile: ["POST", "/projects/{projectId}/uploads/{batchId}/files/{ordinal}/close"],
   advanceUpload: ["POST", "/projects/{projectId}/uploads/{batchId}/advance"],
   getUpload: ["GET", "/projects/{projectId}/uploads/{batchId}"],
+  openTenderUpload: ["POST", "/projects/{projectId}/tender-uploads"],
+  putTenderUploadPart: [
+    "PUT",
+    "/projects/{projectId}/tender-uploads/{batchId}/files/{ordinal}/parts/{part}",
+  ],
+  closeTenderUploadFile: [
+    "POST",
+    "/projects/{projectId}/tender-uploads/{batchId}/files/{ordinal}/close",
+  ],
+  getTenderUpload: ["GET", "/projects/{projectId}/tender-uploads/{batchId}"],
+  openDeposit: ["POST", "/projects/{projectId}/deposits"],
+  putDepositPart: ["PUT", "/projects/{projectId}/deposits/{batchId}/files/{ordinal}/parts/{part}"],
+  closeDepositFile: ["POST", "/projects/{projectId}/deposits/{batchId}/files/{ordinal}/close"],
+  getDeposit: ["GET", "/projects/{projectId}/deposits/{batchId}"],
 } as const satisfies Record<Op, readonly ["GET" | "POST" | "PUT", string]>;
 
 export type Client = { [O in Op]: (input: Input<O>) => Promise<Output<O>> };

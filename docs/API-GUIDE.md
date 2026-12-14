@@ -17,13 +17,16 @@ as it stands.
   API to the members), and every read goes through
   the same row-level security as that person's screens. You see what they see: no more, and
   sometimes less, because a token may be limited to some projects. A design office's token reads
-  only its work packages. The tender file is never reachable.
+  only its work packages. The tender file is never read: a token of scope `tender_upload` only
+  sends pieces into it (R137), for its person to confirm.
 - **It reads, and it asks for proposals.** The scope `read` covers the projects, the search, a
   passage, the remarks, the requirements, the checks, the register and the steering counts. The
   scope `analyse` adds three things: asking the project assistant, asking the deployment's model
   for a proposal on a remark, and running a check with the rule engine. The scope `upload`
   (R127), while the deployment's administrator keeps uploads on, sends files into a project's
-  import screen, where the person confirms them.
+  import screen, where the person confirms them, and a design office's index files to its office
+  screen, where the person deposits them (R138). The scope `tender_upload` (R137), behind a third
+  switch of its own, sends files to the project's tender screen, where the person confirms them.
 - **It never validates, decides or sends.** No endpoint writes a validated status, a decision, a
   reply sent to anybody, or anything else a person decides on the screens. The database itself
   refuses any other write from an API session. What you produce is a proposal for a person to
@@ -109,8 +112,20 @@ The OpenAPI document describes each field. These points matter most:
   `complete`; read the `gaps`. A file answered `known` is already in the project and is not sent.
   Opening the same manifest again resumes the batch. **Nothing is confirmed**: the files wait on
   the import screen, where the person confirms them. A `hint` is a suggestion the server does not
-  trust: it classifies by its own rules and model. No archive (`.zip` is listed as unreadable), no
-  tender piece.
+  trust: it classifies by its own rules and model. No archive (`.zip` is listed as unreadable).
+- **Tender pieces (R137).** Under `/projects/{projectId}/tender-uploads`, with a token of scope
+  `tender_upload`, while the administrator keeps uploads and tender uploads on (404 otherwise),
+  for a person who writes the project's tender file. Same order as above, without a hint and
+  without `advance`: read the report with `GET` until `complete`. Nothing of the tender file is
+  answered but `known` for a file already one of its pieces; nothing is read of the files sent.
+  Each file becomes a piece only once the person who sent it examines and imports it on the
+  tender screen. No `.zip` (refused at opening).
+- **Design office deposits (R138).** Under `/projects/{projectId}/deposits`, with a token of
+  scope `upload`, for an account of the design office that produces each entry named. Each file
+  of the manifest names `deposit: {entry_id, index, hours?}`, one file per entry and index; an
+  entry not awaiting an index answers 409 `not_awaiting_index`, one the person does not deposit
+  on 403. Read the report with `GET`. **Nothing is deposited**: each file waits on the office
+  screen under its entry, where the person deposits it as that index. No `.zip`.
 - **Where the files go.** The bytes go from the person's computer to this server only. A model
   that helps on the computer reads what it is shown: one that calls a hosted provider sends it
   there; a local model sends nothing. A code-mode runtime hosted by a provider cannot read the
@@ -126,7 +141,7 @@ Every error is `{ "error": code }` and never echoes the request or any data.
 | 401 | `unauthorized` | No token, or a revoked, expired or unknown one. |
 | 403 | `forbidden` | The token lacks the scope or the project, or the person may not do this. |
 | 404 | `not_found` | No such path, project or item for this person. The whole API answers 404 while it is off. |
-| 409 | `unexpected` / `parts_missing` / `busy` | Uploads only: a part or file not expected (wrong size, no such part, a `known` file), a file closed while a part is missing, or another call staging the batch (retry). |
+| 409 | `unexpected` / `parts_missing` / `busy` / `not_awaiting_index` | Uploads only: a part or file not expected (wrong size, no such part, a `known` file), a file closed while a part is missing, another call staging the batch (retry), or a deposit for an entry not awaiting an index (R138). |
 | 410 | `closed` | Uploads only: the batch is past its 72 hours. Open a new one. |
 | 413 | `too_large` / `over_limits` | A body over its size (16 KB for JSON, 4 MB for a manifest, 8 MiB for a part), or a manifest over the deployment's limits of a batch (3,000 files and 10 GB by default). |
 | 415 | `unsupported_media_type` | A body that is not JSON, or for a part not `application/octet-stream`. |
@@ -172,7 +187,9 @@ files to send and, if it wishes, hints. It never writes sizes, hashes or the tok
 refuses a manifest that holds anything else, and any path outside the folder. The server treats
 a hint as an untrusted proposal, and the person confirms every file on the import screen. The
 token comes from `AXR_TOKEN` or the system keychain (macOS Keychain, or the Secret Service on
-Linux), never from the manifest or the command line. See
+Linux), never from the manifest or the command line. `--to tender` sends into the project's
+tender file (R137) and `--to deposit` a design office's index files (R138); a deposit manifest
+names each file's `"deposit": {"entry_id", "index", "hours"}`, and neither takes a hint. See
 [`examples/api/push-agent.md`](../examples/api/push-agent.md) for what to tell an agent.
 
 ## Examples
@@ -247,5 +264,6 @@ them for the day, and the rest stay staged without a proposal (M-upload, `docs/M
 - It never returns a file or a file's address: documents are described, and passages are text.
 - It never returns the Lean statement, data or output of a proof: those stay on the checks
   screen.
-- It never shows the tender file, a price or an amount.
+- It never shows the tender file, a price or an amount. A token of scope `tender_upload` sends
+  pieces in and reads nothing back but its own batch's report.
 - It never returns another person's exchanges with the assistant.

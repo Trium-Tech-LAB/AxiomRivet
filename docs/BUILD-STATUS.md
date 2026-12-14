@@ -276,6 +276,37 @@ the maintainer's data or model key wait for his computer.
 | R135 | Measurement M-classification | fabricated run done; model with examples and real data pending | `pnpm eval:classification` (`evals/classification.ts`): two fabricated sets of 300 files from eight families (names the built-in rules read, a house naming they do not, one prefix of two kinds, photographs confirmed as `other`), the first confirmed as meant, the patterns its corrections suggest validated under a stated policy (no disagreeing file), the second staged after. Simulated model: 104 of 300 (34.7 %) classified without correction before, 248 of 300 (82.7 %) after, no proposal corrected. Figures and limits in `docs/MEASUREMENT-v3.md`, section R135; the run with the deployment's model (R132's examples) and the maintainer's real data are left pending. |
 | R136 | Anonymised report of what a server learned | built; site endpoint not deployed | Migration `20270211102900`. Off unless the operator sets `AXR_CLASSIFICATION_REPORT_URL` (apart from the bug reports' address): with it unset nothing is prepared. A deployment administrator prepares the report on Settings > Classification, reads it whole, and chooses to send it: the counts of R131 by kind, origin, prompt version and model name, the patterns in force of R133 and the labels of R134, reduced to the public trade vocabulary of `src/lib/intake/learning-report.ts` (any other word `<word>`, any number `<n>`, a pattern or label without a vocabulary word left out, an unexpected model name `<model>`). The server checks it again with the site's rules (`site/src/learning.ts`, the same file, held together by `tests/unit/learning-report.test.ts`), records it before it leaves (`classification_report_sent`, `begin_classification_report_send`) and then the answer (`classification_report_send_outcome`); both insert-only and audited, read only by deployment administrators. Site: `POST /api/v1/classification-reports`, D1 table `learning_report` (migration `site/migrations/0002_learning_report.sql`), 64 KiB, 100 a day, kept 365 days. Tests `tests/unit/learning-report.test.ts` (3), `tests/db/classification-report.test.ts` (4: off and non-administrator prepare nothing; a fabricated client name and words outside the vocabulary never appear, nothing sent by preparing; recorded before the request, then the receipt; a forged body and a non-administrator refused, nothing recorded), `site/test/site.test.ts` (2 more) and the e2e check of the off state. Deploying the site and its migration is the maintainer's. |
 
+## 1.13 — Tender pieces and design office deposits through the API (R137, R138)
+
+Specified in `docs/ROADMAP.md`, section "Tender pieces and design office deposits through the
+API" (maintainer, 2026-12-14). Built in the cloud on fabricated data; no model call.
+
+| Step | Content | State | Notes |
+|---|---|---|---|
+| R137 | Tender pieces staged through the API, confirmed on the tender screen | built | Migrations `20270211103100` (scope `tender_upload`, enum `upload_target`) and `20270211103200`. A third switch, `tender_upload_setting`, off by default, shown to a deployment administrator on the API tokens screen once uploads are on, audited; the tender endpoints answer as absent unless the API, uploads and tender uploads are all on. A token holding `tender_upload` names its projects and lives 30 days at most (AR259 while tender uploads are off). `upload_batch.target` (`intake`, `tender`, `deposit`): a tender batch opens through the API only, for a person who writes the project's tender file (checked by the database at every write, not only when the token is made: `account_writes_tender_any_session`, while `account_reads_tender` stays false for any API session), takes no hint and no `.zip`, answers `known` for a file whose digest is already a piece and nothing else of the tender file. It is never classified nor staged into R8's intake, is not read by the import screen's summary, and its files are read by their sender only. The tender screen lists the sender's files waiting (`tender_uploads_waiting`, never from an API session) and examines then imports them twenty at a time through R86's own code (`examineTenderUploads`, `importTenderUploads`), the bytes read back from the bucket `uploads` and checked against their hash. Endpoints `/projects/{id}/tender-uploads` (open, part, close, report); push client `--to tender`. |
+| R138 | Design office deposits staged through the API, deposited on the office screen | built | Same migrations. Endpoints `/projects/{id}/deposits`, scope `upload`: each file of the manifest names its register entry, index and optional hours; at opening each entry must be one the person deposits on (`require_entry_office`, an external design office account, as the office screen) and awaiting an index (409 `not_awaiting_index`); one file per entry and index; no hint, no `.zip`. Nothing is deposited by the API: the office screen lists, under each entry, the files the person sent (`deposits_waiting`), and "Deposit as index" runs `deposit_uploaded_file` from the person's own session, which calls R12's `deposit_index_file` after the server checked the bytes against their hash (`src/lib/office/deposit-sent.server.ts`); `upload_file_deposit` records which file became which index file. Push client `--to deposit` with a manifest naming each file's `deposit`. |
+
+Tests: `tests/db/upload-targets.test.ts` (13: the switch off by default and an administrator's
+only; every tender endpoint absent with any switch off, and the database refusing the session on
+its own; scopes and projects of the tokens; a non-writer refused and a writer who stops writing
+refused mid-batch; no hint, no archive; an API session reads no tender table; the batch invisible
+to the import screen, another member and another writer; pieces only once the sender examines and
+imports them, then answered `known`; deposits refused for another office's entry, our own entry
+and our own accounts; nothing deposited before the person's action, the index recorded with the
+bytes sent; refused once the entry no longer awaits an index; 3,000 waiting files listed in
+time; the push client to both targets),
+`tests/e2e/api-targets.spec.ts` (a tender piece confirmed on the tender screen, an index deposited
+on the office screen) and `tests/e2e/api-settings.spec.ts` (the tender switch and the token's
+right). Catalog tests extended. `expert` review (adversarial, trust boundary): no blocking defect; its
+five SHOULD items fixed (a tender batch no longer hides the sender's import screen; the office
+list asks an entry's right once, not per file: 3,000 waiting files in about 0.1 s instead of 2 s,
+paged, and a failure no longer takes the office screen down; the person ticks which sent tender
+files to examine, the first that fit ticked; expired batches purged when the tender and office
+screens load; an index normalised to NFC as the screen does). Limits said here: a file nobody confirms or deposits goes with its
+batch after 72 hours, with no action to discard it sooner; only the sender sees and confirms their
+files (no shared queue); the other imports (remark sheets, BCF topics, calculation notes,
+datasheets, execution documents, site minutes) keep their screens.
+
 ## Model spend
 
 Hard cap set by the maintainer: 5 EUR prepaid on OpenRouter for real model calls during the build

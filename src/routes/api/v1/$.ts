@@ -16,6 +16,11 @@ const handle = async ({ request }: { request: Request }) =>
       if (error) throw error;
       return data === true;
     },
+    tenderUploadsEnabled: async () => {
+      const { data, error } = await anonDb().rpc("tender_upload_api_enabled");
+      if (error) throw error;
+      return data === true;
+    },
     signer: signerFromEnv(),
   });
 
