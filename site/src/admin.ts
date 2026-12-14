@@ -7,6 +7,7 @@
 // hours in a cookie signed with HMAC-SHA256 (`__Host-`, Secure, HttpOnly, SameSite=Strict). Every
 // POST must come from the site's own origin, and login attempts share the reports' rate limit.
 // Reports are text written by people on other servers: every value is escaped, none is a link.
+import { readCapped } from "./body.ts";
 import { escapeHtml, LOGO } from "./layout.ts";
 
 export type AdminEnv = {
@@ -40,8 +41,7 @@ const TEXT = {
     learning: "Rapports de classement",
     logout: "Se déconnecter",
     loginTitle: "Accès réservé au mainteneur",
-    loginHelp:
-      "Collez la clé d'accès du site. Elle n'est enregistrée nulle part sur le site : seule son empreinte l'est.",
+    loginHelp: "Collez la clé d'accès du site, gardée dans votre gestionnaire de mots de passe.",
     key: "Clé d'accès",
     login: "Entrer",
     wrongKey: "Clé refusée.",
@@ -92,7 +92,7 @@ const TEXT = {
     learning: "Classification reports",
     logout: "Sign out",
     loginTitle: "Maintainer only",
-    loginHelp: "Paste the site's access key. The site does not store it: only its digest is kept.",
+    loginHelp: "Paste the site's access key, kept in your password manager.",
     key: "Access key",
     login: "Sign in",
     wrongKey: "Key refused.",
@@ -194,8 +194,9 @@ export async function sessionValue(hash: string, now: number): Promise<string> {
 
 function cookieValue(request: Request): string | null {
   for (const part of (request.headers.get("cookie") ?? "").split(";")) {
-    const [name, ...rest] = part.trim().split("=");
-    if (name === COOKIE) return rest.join("=");
+    const [name, ...rest] = part.split("=");
+    // Only ASCII blanks around the name: a Unicode trim would take another cookie for this one.
+    if (name?.replace(/^[ \t]+|[ \t]+$/g, "") === COOKIE) return rest.join("=").trim();
   }
   return null;
 }
@@ -218,11 +219,8 @@ function sameOrigin(request: Request, url: URL): boolean {
 async function readForm(request: Request): Promise<URLSearchParams | null> {
   const type = request.headers.get("content-type") ?? "";
   if (!type.startsWith("application/x-www-form-urlencoded")) return null;
-  const declared = Number(request.headers.get("content-length") ?? "0");
-  if (declared > FORM_BYTES) return null;
-  const text = await request.text();
-  if (text.length > FORM_BYTES) return null;
-  return new URLSearchParams(text);
+  const text = await readCapped(request, FORM_BYTES);
+  return text === null ? null : new URLSearchParams(text);
 }
 
 function html(body: string, status = 200, headers: Record<string, string> = {}): Response {
@@ -398,14 +396,21 @@ function table(headers: readonly string[], rows: unknown[][]): string {
 function learningBody(lang: Lang, raw: string): string {
   const t = TEXT[lang];
   const c = t.columns;
-  let report: Record<string, unknown>;
+  const unreadable = `<p>${e(t.unreadable)}</p><pre>${e(raw)}</pre>`;
+  let parsed: unknown;
   try {
-    report = JSON.parse(raw) as Record<string, unknown>;
+    parsed = JSON.parse(raw);
   } catch {
-    return `<p>${e(t.unreadable)}</p><pre>${e(raw)}</pre>`;
+    return unreadable;
   }
-  const list = (key: string) =>
-    (Array.isArray(report[key]) ? report[key] : []) as Record<string, unknown>[];
+  const isObject = (value: unknown): value is Record<string, unknown> =>
+    typeof value === "object" && value !== null && !Array.isArray(value);
+  if (!isObject(parsed)) return unreadable;
+  const report = parsed;
+  const lists = ["agreement", "patterns", "labels"].map((key) => report[key] ?? []);
+  // A row the site's own rules would have refused (written by hand, or by an older schema).
+  if (!lists.every((value) => Array.isArray(value) && value.every(isObject))) return unreadable;
+  const list = (key: string) => (report[key] ?? []) as Record<string, unknown>[];
   const agreement = list("agreement").map((a) => [
     a.proposed_kind,
     a.origin,

@@ -296,6 +296,93 @@ describe("maintainer's screen", () => {
     expect(body).toContain("{not json");
   });
 
+  it("answers 404 to every other spelling of the paths, with or without a session", async () => {
+    addReport(ID, "Secret comment");
+    const cookie = await signIn();
+    const paths = [
+      "/admin//",
+      "/ADMIN/",
+      "/%61dmin/",
+      "/admin%2f",
+      "/admin/;x",
+      "/admin/index.html",
+      "/admin/classification//",
+      "/admin/reports/",
+    ];
+    for (const path of paths) {
+      for (const headers of [{}, { cookie }] as Record<string, string>[]) {
+        const response = await fetchSite(path, { headers });
+        expect([404, 301]).toContain(response.status);
+        expect(await response.text()).not.toContain("Secret comment");
+      }
+    }
+    for (const method of ["PUT", "DELETE", "PATCH", "OPTIONS"]) {
+      expect((await fetchSite("/admin/", { method, headers: { cookie } })).status).toBe(405);
+    }
+  });
+
+  it("stops reading a sign-in body past its cap, whatever its declared length", async () => {
+    let pulled = 0;
+    const chunk = new Uint8Array(1024).fill(97);
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += chunk.byteLength;
+        if (pulled > 1024 * 1024) controller.close();
+        else controller.enqueue(chunk);
+      },
+    });
+    const response = await fetchSite("/admin/login", {
+      method: "POST",
+      body: stream,
+      headers: { "content-type": "application/x-www-form-urlencoded", origin: ORIGIN },
+      duplex: "half",
+    } as RequestInit);
+    expect(response.status).toBe(401);
+    expect(pulled).toBeLessThan(8 * 1024);
+  });
+
+  it("takes only the cookie of that exact name", async () => {
+    const cookie = await signIn();
+    const value = cookie.slice(COOKIE.length + 1);
+    addReport(ID, "Secret comment");
+    const decoy = `\u00a0${COOKIE}=junk; ${COOKIE}=${value}`;
+    expect(await (await fetchSite("/admin/", { headers: { cookie: decoy } })).text()).toContain(
+      "Secret comment",
+    );
+    const lookalike = `\u00a0${COOKIE}=${value}`;
+    expect(
+      await (await fetchSite("/admin/", { headers: { cookie: lookalike } })).text(),
+    ).not.toContain("Secret comment");
+  });
+
+  it("shows a mis-shaped classification row as unreadable, and the others still", async () => {
+    const insert = sqlite.prepare(
+      "INSERT INTO learning_report (id, received_at, app_version, body) VALUES (?, ?, '1.12.0', ?)",
+    );
+    insert.run(ID, "2026-12-14T09:00:00.000Z", "null");
+    insert.run(
+      "44444444-2222-4333-8444-555555555555",
+      "2026-12-14T08:00:00.000Z",
+      '{"agreement":[null]}',
+    );
+    insert.run(
+      "55555555-2222-4333-8444-555555555555",
+      "2026-12-14T07:00:00.000Z",
+      JSON.stringify({
+        schema: 1,
+        agreement: [],
+        patterns: [{ position: 2, token: "PLAN", kind: "drawing" }],
+        labels: [],
+      }),
+    );
+    const cookie = await signIn();
+    const response = await fetchSite("/admin/classification/", { headers: { cookie } });
+    expect(response.status).toBe(200);
+    const body = await response.text();
+    expect(body.match(/Unreadable content/g)).toHaveLength(2);
+    expect(body).toContain("<td>PLAN</td>");
+  });
+
   it("signs out by clearing the cookie", async () => {
     const response = await post("/admin/logout", {});
     expect(response.status).toBe(303);

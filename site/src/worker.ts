@@ -5,6 +5,7 @@
 // The application itself never runs here: each deployer runs it on their own server.
 import { ADMIN_CSP, adminRoute } from "./admin.ts";
 import { openapiText, renderApiPage } from "./api-page.ts";
+import { readCapped } from "./body.ts";
 import type { Locale } from "./content.ts";
 import { renderDocs } from "./docs.ts";
 import { parseLearningReport } from "./learning.ts";
@@ -94,33 +95,6 @@ async function latestRelease(ctx: ExecutionContext): Promise<Response> {
   });
   ctx.waitUntil(cache.put(key, response.clone()));
   return response;
-}
-
-/** The body as text, or null past `max` bytes: read in chunks, never buffered whole. */
-async function readCapped(request: Request, max: number): Promise<string | null> {
-  const declared = Number(request.headers.get("content-length") ?? "0");
-  if (declared > max) return null;
-  if (request.body === null) return "";
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > max) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  const bytes = new Uint8Array(size);
-  let at = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, at);
-    at += chunk.byteLength;
-  }
-  return new TextDecoder().decode(bytes);
 }
 
 async function receiveReport(request: Request, env: Env): Promise<Response> {

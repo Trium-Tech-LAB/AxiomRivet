@@ -84,12 +84,14 @@ Access rests on one key the maintainer holds:
 
 - The Worker keeps only the key's SHA-256, in the secret `ADMIN_KEY_HASH`. While that secret is
   not set, or is not 64 hexadecimal digits, every `/admin` path answers `404`: a deployment that
-  never set it exposes nothing.
+  never set it exposes nothing. The digest also signs the sessions, so it is as secret as the key
+  itself: whoever holds it can open a session. Cloudflare never shows a secret once it is set.
 - The key is generated, never chosen, and the sign-in form refuses one shorter than 32
   characters. Sign-in attempts count in the reports' rate limit (five a minute per address).
 - A correct key opens a session of eight hours in a cookie signed with HMAC-SHA256
   (`__Host-axr-admin`, `Secure`, `HttpOnly`, `SameSite=Strict`), holding its expiry and its
-  signature only. Changing the key ends every session.
+  signature only. Signing out clears the browser's cookie; only changing the key ends every
+  session, a copied cookie included.
 - Every `POST` must carry the site's own `Origin`; the admin pages send `Referrer-Policy:
   same-origin` so that the browser does, and a content security policy that lets forms post to
   the site only. They are never cached (`no-store`) nor indexed (`X-Robots-Tag`).
