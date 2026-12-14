@@ -3,7 +3,6 @@
 // when a person asks for it, by the local OCR of v1: pdf.js renders the page tile by tile in a
 // child process and the machine's Tesseract reads each tile. Nothing leaves the machine. No
 // geometry and no symbol is read, only text. The text read is data, never an instruction.
-import { getDocumentProxy } from "unpdf";
 import {
   CONFIDENCE_FLOOR,
   MAX_ZONE_PT,
@@ -13,6 +12,7 @@ import {
   renderZone,
   usableWords,
 } from "../ocr/zone";
+import { type PdfDocument, withPdf } from "../pdf-document";
 import { cleanText } from "../text";
 import { findTags, type TagPattern, tagRegex } from "./pattern";
 
@@ -47,7 +47,7 @@ export type Occurrence = {
 export type TagReading = { pages: PageReading[]; occurrences: Occurrence[] };
 
 type TextItem = { str: string; transform: number[]; width: number };
-type Page = Awaited<ReturnType<Awaited<ReturnType<typeof getDocumentProxy>>["getPage"]>>;
+type Page = Awaited<ReturnType<PdfDocument["getPage"]>>;
 /** Reads one tile (a box in PDF points) of a page; the default renders it and runs Tesseract. */
 export type TileReader = (bytes: Uint8Array, page: number, box: number[]) => Promise<OcrWord[]>;
 
@@ -278,55 +278,56 @@ export async function readDrawingTags(
   pattern: TagPattern,
   options: { mode: "auto" | "ocr"; readTile?: TileReader; budgetMs?: number } = { mode: "auto" },
 ): Promise<TagReading> {
-  const pdf = await getDocumentProxy(new Uint8Array(bytes));
-  if (pdf.numPages > MAX_LISTED_PAGES) throw new Error("drawing has too many pages");
-  const readTile = options.readTile ?? localTileReader;
-  const deadline = Date.now() + (options.budgetMs ?? OCR_BUDGET_MS);
-  const pages: PageReading[] = [];
-  const occurrences: Occurrence[] = [];
-  let ocrPages = 0;
-  const pageCount = Math.min(pdf.numPages, MAX_PAGES);
-  for (let n = 1; n <= pageCount; n++) {
-    let page: Page;
-    let items: TextItem[] = [];
-    try {
-      page = await pdf.getPage(n);
-      if (options.mode === "auto") items = (await page.getTextContent()).items as TextItem[];
-    } catch {
-      // One broken page is listed, never the end of the reading.
-      pages.push({ page: n, source: "unreadable", reason: "text_failed" });
-      continue;
-    }
-    if (options.mode === "auto") {
-      if (items.some((i) => typeof i.str === "string" && i.str.trim())) {
-        pages.push({ page: n, source: "text_layer", reason: null });
-        occurrences.push(...tagsInText(n, items, pattern));
+  return withPdf(bytes, async (pdf) => {
+    if (pdf.numPages > MAX_LISTED_PAGES) throw new Error("drawing has too many pages");
+    const readTile = options.readTile ?? localTileReader;
+    const deadline = Date.now() + (options.budgetMs ?? OCR_BUDGET_MS);
+    const pages: PageReading[] = [];
+    const occurrences: Occurrence[] = [];
+    let ocrPages = 0;
+    const pageCount = Math.min(pdf.numPages, MAX_PAGES);
+    for (let n = 1; n <= pageCount; n++) {
+      let page: Page;
+      let items: TextItem[] = [];
+      try {
+        page = await pdf.getPage(n);
+        if (options.mode === "auto") items = (await page.getTextContent()).items as TextItem[];
+      } catch {
+        // One broken page is listed, never the end of the reading.
+        pages.push({ page: n, source: "unreadable", reason: "text_failed" });
         continue;
       }
-    }
-    if (ocrPages >= MAX_OCR_PAGES || Date.now() > deadline) {
-      pages.push({ page: n, source: "unreadable", reason: "ocr_limit" });
-      continue;
-    }
-    ocrPages++;
-    try {
-      const read = await tagsByOcr(bytes, page, n, pattern, readTile, deadline);
-      if (read === null) pages.push({ page: n, source: "unreadable", reason: "no_text" });
-      else {
-        pages.push({ page: n, source: "ocr", reason: null });
-        occurrences.push(...read);
+      if (options.mode === "auto") {
+        if (items.some((i) => typeof i.str === "string" && i.str.trim())) {
+          pages.push({ page: n, source: "text_layer", reason: null });
+          occurrences.push(...tagsInText(n, items, pattern));
+          continue;
+        }
       }
-    } catch (error) {
-      // A page pdf.js or Tesseract cannot read, or one past a time or size cap.
-      pages.push({
-        page: n,
-        source: "unreadable",
-        reason: error instanceof OcrLimit ? "ocr_limit" : "ocr_failed",
-      });
+      if (ocrPages >= MAX_OCR_PAGES || Date.now() > deadline) {
+        pages.push({ page: n, source: "unreadable", reason: "ocr_limit" });
+        continue;
+      }
+      ocrPages++;
+      try {
+        const read = await tagsByOcr(bytes, page, n, pattern, readTile, deadline);
+        if (read === null) pages.push({ page: n, source: "unreadable", reason: "no_text" });
+        else {
+          pages.push({ page: n, source: "ocr", reason: null });
+          occurrences.push(...read);
+        }
+      } catch (error) {
+        // A page pdf.js or Tesseract cannot read, or one past a time or size cap.
+        pages.push({
+          page: n,
+          source: "unreadable",
+          reason: error instanceof OcrLimit ? "ocr_limit" : "ocr_failed",
+        });
+      }
     }
-  }
-  // Pages past the cap are listed too, never dropped.
-  for (let n = pageCount + 1; n <= pdf.numPages; n++)
-    pages.push({ page: n, source: "unreadable", reason: "ocr_limit" });
-  return { pages, occurrences };
+    // Pages past the cap are listed too, never dropped.
+    for (let n = pageCount + 1; n <= pdf.numPages; n++)
+      pages.push({ page: n, source: "unreadable", reason: "ocr_limit" });
+    return { pages, occurrences };
+  });
 }
