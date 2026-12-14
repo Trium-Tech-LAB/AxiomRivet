@@ -3227,8 +3227,14 @@ export const fr: Messages = {
     uploadSwitch: {
       title: "Envois par l’API",
       intro:
-        "Désactivés par défaut, à part de l’API elle-même. Activés, ils permettent à un jeton qui a le droit d’envoyer de déposer des fichiers dans l’import d’un projet, où une personne les confirme sur l’écran d’import ; l’API ne confirme jamais rien. Chaque changement est consigné avec votre nom dans la piste d’audit.",
+        "Désactivés par défaut, à part de l’API elle-même. Activés, ils permettent à un jeton qui a le droit d’envoyer de déposer des fichiers dans l’import d’un projet, où une personne les confirme sur l’écran d’import, et à un bureau d’études d’envoyer les fichiers de ses livrables, qu’il dépose sur son propre écran ; l’API ne confirme ni ne dépose jamais rien. Chaque changement est consigné avec votre nom dans la piste d’audit.",
       enabled: "Envois par l’API activés",
+    },
+    tenderUploadSwitch: {
+      title: "Pièces du dossier d’offre par l’API",
+      intro:
+        "Désactivées par défaut, à part des envois ci-dessus. Activées, elles permettent à un jeton qui a le droit d’envoyer des pièces du dossier d’offre de déposer des fichiers pour le dossier d’offre d’un projet, pour une personne qui écrit ce dossier ; ils contiennent des prix. L’API ne lit rien du dossier d’offre ni des fichiers : chaque fichier ne devient une pièce qu’une fois confirmé, sur l’écran du dossier d’offre, par la personne qui l’a envoyé. Chaque changement est consigné avec votre nom dans la piste d’audit.",
+      enabled: "Pièces du dossier d’offre par l’API activées",
     },
     membersSwitch: {
       title: "Qui peut avoir un jeton",
@@ -3247,7 +3253,10 @@ export const fr: Messages = {
         "Permet au programme d’interroger l’assistant, d’évaluer une remarque et de lancer une vérification, avec le même code que les écrans. Il ne valide jamais rien.",
       upload: "Envoyer aussi des fichiers",
       uploadHelp:
-        "Permet au programme de déposer des fichiers dans l’écran d’import des projets choisis, où vous les confirmez. Un tel jeton nomme ses projets et dure 30 jours au plus.",
+        "Permet au programme de déposer des fichiers dans l’écran d’import des projets choisis, où vous les confirmez, et les fichiers d’indice d’un bureau d’études sur son écran, où il les dépose. Un tel jeton nomme ses projets et dure 30 jours au plus.",
+      tenderUpload: "Envoyer aussi des pièces du dossier d’offre",
+      tenderUploadHelp:
+        "Permet au programme d’envoyer des fichiers pour le dossier d’offre des projets choisis, qui contient des prix. Ils attendent sur l’écran du dossier d’offre, où vous confirmez chacun ; le programme ne lit rien du dossier d’offre. Un tel jeton nomme ses projets et dure 30 jours au plus.",
       projects: "Projets",
       allProjects: "Tous les projets que je lis",
       onlyThese: "Seulement ces projets",
@@ -3283,7 +3292,12 @@ export const fr: Messages = {
       actions: "Actions",
     },
     prefixShown: "axr_{prefix}…",
-    scopes: { read: "Lecture", analyse: "Analyse", upload: "Envoi" },
+    scopes: {
+      read: "Lecture",
+      analyse: "Analyse",
+      upload: "Envoi",
+      tender_upload: "Dossier d’offre",
+    },
     everyProject: "Tous les projets",
     projectCount: { one: "{count} projet", other: "{count} projets" },
     statuses: {
@@ -3359,6 +3373,7 @@ export const fr: Messages = {
         "Le code n’est pas valide. Vérifiez votre application d’authentification et réessayez.",
       pickProjects: "Choisissez au moins un projet, ou choisissez tous les projets.",
       uploadsOff: "Les envois par l’API sont désactivés sur ce serveur.",
+      tenderUploadsOff: "Les pièces du dossier d’offre par l’API sont désactivées sur ce serveur.",
       adminsOnly: "Sur ce serveur, seuls ses administrateurs créent des jetons d’API.",
       uploadDays: "Un jeton qui envoie dure 30 jours au plus et nomme ses projets.",
     },
@@ -3952,6 +3967,8 @@ export const fr: Messages = {
       stale: "Refusé.",
       blocking: "Refusé.",
       wrongStage: "Ce document n'est pas à cette étape.",
+      sentFileGone:
+        "Le fichier envoyé par l'API n'est plus sur le serveur : envoyez-le de nouveau.",
       noteChecksBlocking:
         "Une vérification de cette note de calcul montre un écart, est à relancer, ou a été classée sans objet par-dessus un écart. Relancez-la, ou faites approuver la révision de la note dans le circuit des vérifications, où un écart s'accepte par une dérogation motivée ; approuvez ensuite l'indice.",
       noteNotExamined:
@@ -4007,6 +4024,15 @@ export const fr: Messages = {
     empty: "Aucun livrable ne vous est confié sur ce projet.",
     deposit: "Déposer l'indice {index}",
     depositAgain: "Redéposer l'indice {index} repris",
+    sent: {
+      title: "Envoyés par l'API",
+      intro:
+        "Fichiers que vous avez envoyés avec un jeton pour ce livrable. Rien n'est déposé tant que vous n'appuyez pas sur le bouton ; un fichier non déposé est supprimé à son expiration.",
+      file: "{path}, indice {index}",
+      hours: "{hours} h déclarées",
+      kept: "jeton {token}, conservé jusqu'au {date}",
+      deposit: "Déposer comme indice {index}",
+    },
     index: "Indice",
     file: "Fichier",
     holders: {
@@ -6770,6 +6796,19 @@ export const fr: Messages = {
         notFullMember:
           "Seul un membre de notre entreprise qui lit l'ensemble du projet peut être nommé.",
         alreadyNamed: "Ce compte est déjà nommé.",
+      },
+    },
+    uploads: {
+      title: "Envoyés par l'API",
+      intro: {
+        one: "{count} fichier que vous avez envoyé par l'API attend ici. Rien n'en a été lu : il ne devient une pièce qu'une fois examiné puis confirmé par vous, comme un dépôt.",
+        other:
+          "{count} fichiers que vous avez envoyés par l'API attendent ici. Rien n'en a été lu : chacun ne devient une pièce qu'une fois examiné puis confirmé par vous, comme un dépôt.",
+      },
+      sent: "jeton {token}, gardé jusqu'au {until}",
+      examine: {
+        one: "Examiner {count} fichier",
+        other: "Examiner les {count} premiers fichiers",
       },
     },
     drop: {

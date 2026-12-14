@@ -67,16 +67,20 @@ describe("the tender file in the source", () => {
     // file, and the assessment and change order screens show its panel, one component. R92b: the
     // assistant's screen shows the offer's source group, one component and two server functions.
     // R103: the archive's catalog of tables names the tender file's tables to leave them out.
+    // R137: the upload transport names its target `tender` (the type and the API's endpoints that
+    // stage files for the tender screen); neither reads the tender file.
     expect(naming).toEqual([
       "components/nav/SideNav.tsx",
       "components/nav/sections.ts",
       "components/steering/ItemLink.tsx",
+      "lib/api/upload.server.ts",
       "lib/archive/tables.ts",
       "lib/deadlines/build.ts",
       "lib/deadlines/deadlines.server.ts",
       "lib/feedback/values.ts",
       "lib/llm.ts",
       "lib/source/read.server.ts",
+      "lib/upload/limits.ts",
       "routes/_app/projects.$projectId_.assistant.tsx",
       "routes/_app/projects.$projectId_.change-orders.tsx",
       "routes/_app/projects.$projectId_.review.tsx",

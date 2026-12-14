@@ -10,6 +10,7 @@ import { readUpload, sha256 } from "../specification/import.server";
 import { requireUser } from "../supabase.server";
 import { cleanText } from "../text";
 import { outcome } from "../workflow/workflow";
+import { depositSent } from "./deposit-sent.server";
 import { noExchange, readExchanges } from "./office.server";
 
 /** An account of an external design office, on every project of the deployment (R11, D9). */
@@ -30,7 +31,7 @@ export const getOfficeWork = createServerFn({ method: "GET" })
     const work = await supabase.rpc("design_office_work", { p_project_id: data.projectId });
     if (work.error) throw new Error(work.error.message);
     const ids = work.data.map((w) => w.entry_id);
-    const [entries, deposited, exchanges, orders] = await Promise.all([
+    const [entries, deposited, exchanges, orders, sent] = await Promise.all([
       supabase.from("register_entry").select("id, code, title, kind").in("id", ids),
       supabase
         .from("register_index_event")
@@ -39,9 +40,11 @@ export const getOfficeWork = createServerFn({ method: "GET" })
         .eq("kind", "deposited"),
       readExchanges(supabase, ids, false),
       readOrders(supabase, data.projectId),
+      // R138: the files the person sent through the API for its deposits, waiting here.
+      supabase.rpc("deposits_waiting", { p_project_id: data.projectId }).range(0, 999),
     ]);
     const hours = hoursOffered(orders);
-    for (const r of [entries, deposited]) if (r.error) throw new Error(r.error.message);
+    for (const r of [entries, deposited, sent]) if (r.error) throw new Error(r.error.message);
     const entriesOf = work.data.map((w) => {
       const entry = entries.data?.find((e) => e.id === w.entry_id);
       return {
@@ -59,6 +62,17 @@ export const getOfficeWork = createServerFn({ method: "GET" })
             : nextIndexName(w.index_label),
         exchange: exchanges.get(w.entry_id) ?? noExchange(),
         hours: hours.has(w.entry_id),
+        sent: (sent.data ?? [])
+          .filter((f) => f.entry_id === w.entry_id)
+          .map((f) => ({
+            batchId: f.batch_id,
+            ordinal: f.ordinal,
+            path: f.path,
+            index: f.index_label,
+            hours: f.declared_hours === null ? null : Number(f.declared_hours),
+            tokenName: f.token_name,
+            expiresAt: f.expires_at,
+          })),
       };
     });
     return { orders, entries: entriesOf };
@@ -110,6 +124,14 @@ export const depositIndex = createServerFn({ method: "POST" })
       p_declared_hours: hours,
     });
     return outcome(error);
+  });
+
+/** R138: deposits a file the person sent through the API (deposit-sent.server.ts). */
+export const depositSentFile = createServerFn({ method: "POST" })
+  .validator(z.object({ projectId: z.uuid(), batchId: z.uuid(), ordinal: z.number().int().min(0) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return depositSent(supabase, data.projectId, data.batchId, data.ordinal);
   });
 
 export const replyRemark = createServerFn({ method: "POST" })

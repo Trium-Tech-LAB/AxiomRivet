@@ -9,7 +9,8 @@ baseline review") was approved on 2026-12-08, R82 included, and version 1.8 (R86
 exchanges") was approved on 2026-12-09, and so were the calculation models after the 1.7 audit
 (R106 to R114). Version 1.11 (R115 to R124, section "Reverse questions and the code-mode API")
 was approved on 2026-12-11 and version 1.12 (R125 to R136, section "Bulk upload through the
-screen and the API") on 2026-12-12. This document
+screen and the API") on 2026-12-12. Version 1.13 (R137 and R138, section "Tender pieces and
+design office deposits through the API") was asked for on 2026-12-14. This document
 reorders and extends [PLAN-v3.md](PLAN-v3.md) and changes no decision D1 to D12. A step's text
 is the step of [PLAN-v2.md](PLAN-v2.md) or [PLAN-v3.md](PLAN-v3.md) it comes from (correspondence
 table at the end), amended by what this document says; a new step is specified here.
@@ -197,6 +198,7 @@ gate, if it has one, has run.
 | After the 1.7 audit | Calculation models | R106 to R114 | rules ship `not_validated`; R111 shows possible gaps only until validated |
 | 1.11 | Reverse questions and the code-mode API | R115 to R124 | M-retrieval (R118) before any arm becomes the default (overridden for two arms by the maintainer, 2026-12-12); M-api (R124) |
 | 1.12 | Bulk upload through the screen and the API, learning to classify | R125 to R136 | M-upload (R130), M-classification (R135) |
+| 1.13 | Tender pieces and design office deposits through the API | R137, R138 | — (no rule, no model call) |
 
 ### 0.5 — Shared server (R1 to R5b)
 
@@ -3162,7 +3164,9 @@ user's own computer choose which files of a large folder to send.
 - **No agent shipped and no code run for a caller.** The client is a deterministic program.
   A model that writes the list of files to send runs on the caller's side, as the caller's
   client (as in R119).
-- **No tender file.** The API neither reads nor stages a tender piece.
+- **No tender file.** The API neither reads nor stages a tender piece. *Since 1.13 (R137,
+  maintainer, 2026-12-14): it stages tender pieces behind a scope and a switch of their own, and
+  still reads none.*
 
 | R | Step | Depends on | Model call | Human gate |
 |---|---|---|---|---|
@@ -3397,6 +3401,88 @@ prepared (tests).
   telemetry: nothing leaves without an administrator's action, as for bug reports.
 - A classifier that sends each file of a mixed folder to the right module (contract baseline,
   calculation note, datasheet, remark sheet) is left for a later decision.
+
+## Tender pieces and design office deposits through the API (1.13, maintainer, 2026-12-14)
+
+**Status.** Asked by the maintainer on 2026-12-14 in the project thread ("Ok, implement both"),
+after being told that the upload API of R127 stages contract pieces only, that a design office's
+deposits were left for later, and that sending tender pieces through the API would open price
+documents to a token. It lifts, for these two steps only, two lines of 1.11 and 1.12: "the API
+exposes no tender file" becomes "the API reads no tender file and stages tender pieces only
+behind a switch of their own", and "no tender file" under R127 becomes R137. Nothing else of 1.12
+changes: no entry into the tender file or the register without a person, no archive, no folder
+watch, no model call on a tender piece.
+
+| R | Step | Depends on | Model call | Human gate |
+|---|---|---|---|---|
+| R137 | Tender pieces staged through the API, confirmed on the tender screen | R86, R126, R127, R129 | no | no |
+| R138 | Design office deposits staged through the API, deposited on the office screen | R12, R126, R127, R129 | no | no |
+
+### R137 — Tender pieces through the API (new)
+
+- **A third switch, off by default.** A deployment administrator turns tender uploads on, apart
+  from the API switch of R119 and the uploads switch of R127; the tender endpoints answer as
+  absent unless all three are on.
+- **A scope of its own.** A token scope `tender_upload`, never implied by `upload`: a token
+  holding it lists its projects and expires within 30 days, created after a recent sign-in. The
+  token's person must write the project's tender file (R86: owner, or an administrator, change
+  manager or producer named as a tender reader), checked by the database on every write, never
+  only when the token is made.
+- **Endpoints** under `/api/v1/projects/{projectId}/tender-uploads`: open a batch with its
+  manifest, send a part, close a file, read the report. R126's transport, hash check, 72 hours
+  of staging, the limits of R129 and the audit of a batch's opening and end, unchanged. A file
+  already a piece of this tender file is answered `known`; nothing else is answered about the
+  tender file.
+- **What the API never does.** It reads nothing of the tender file: no endpoint lists a tender
+  piece, and an API session still reads no tender table (`account_reads_tender` stays false for
+  it). It reads nothing of what it sends: no text sample, no row, no proposal, no model call.
+  The bytes wait in the closed bucket `uploads`; the paths sent are read only by the person who
+  sent them, never by the import screen of R8 nor by another member.
+- **A person confirms.** The tender screen lists the files that person sent and that are not yet
+  pieces, and examines them twenty at a time through R86's own code (kind, standing recorded by
+  the person, work packages, workbook columns), then imports what the person keeps with R86's
+  import, from that person's own session with the second factor. Nothing is a tender piece
+  before; a file nobody keeps goes with its batch after 72 hours.
+- `expert` review of the scope, the switch and the tender boundary (CLAUDE.md case 2).
+
+**Done when**: with any of the three switches off, every tender upload endpoint answers as
+absent; a token without `tender_upload`, without the project, past its expiry, or of a person who
+does not write the tender file is refused; an `upload` token cannot open a tender batch and a
+`tender_upload` token cannot open a contract or deposit batch; an API session still reads no
+tender table; a tender batch is invisible to the import screen and to another member; a file sent
+becomes a piece only once its sender confirms it on the tender screen (database and E2E tests).
+
+### R138 — Design office deposits through the API (new)
+
+- **Endpoints** under `/api/v1/projects/{projectId}/deposits`, scope `upload` (uploads on): open a
+  batch whose manifest names, for each file, the register entry, the index and, where the order's
+  clause allows it, the hours declared; send a part; close a file; read the report.
+- **Rights are R12's.** At opening, each named entry must be one the token's person deposits on
+  (`require_entry_office`: an external design office account whose party produces it, in its work
+  packages, awaiting an index), exactly as the office screen of R12 checks it. A design office token
+  still never stages into the contract baseline intake (R127) nor the tender file (R137).
+- **A person deposits.** Nothing is deposited by the API. The office screen lists, under each
+  entry awaiting an index, the files the person sent for it; the person deposits one with one
+  action, which runs R12's own deposit (`deposit_index_file`) from their own session, after the
+  server checked the bytes against the declared hash. A file not deposited goes with its batch
+  after 72 hours.
+- `expert` review with R137.
+
+**Done when**: a file sent for an entry the person does not deposit on, or not awaiting an index,
+is refused at opening; nothing is deposited before the person's action; the deposit records the
+index as the screen does, with the bytes sent (database and E2E tests).
+
+### Decisions recorded for this section
+
+- The maintainer's request of 2026-12-14, "implement both", after the warning that a token
+  would reach price documents. Taken at the cautious settings: a scope and a switch of their own,
+  off by default; only the sender confirms; the API reads nothing of the tender file.
+- A file sent through the API is confirmed by the person whose token sent it, on their own
+  session. Another tender writer or another member of the design office does not see it; a
+  shared queue is left for a later decision.
+- The other imports (remark sheets, BCF topics, calculation notes, datasheets, execution
+  documents, site minutes) keep their screens; sending them through the API is left for a later
+  decision.
 
 ## Lean feasibility
 

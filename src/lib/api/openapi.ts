@@ -27,8 +27,8 @@ const ERRORS: Record<string, { description: string; codes: string[]; retryAfter?
   },
   "409": {
     description:
-      "An upload endpoint only (R127): a part or a file not expected (`unexpected`), a file closed while a part is missing (`parts_missing`), or another call staging the same batch (`busy`, retry).",
-    codes: ["unexpected", "parts_missing", "busy"],
+      "An upload endpoint only (R127): a part or a file not expected (`unexpected`), a file closed while a part is missing (`parts_missing`), another call staging the same batch (`busy`, retry), or a deposit for a register entry not awaiting an index (`not_awaiting_index`, R138).",
+    codes: ["unexpected", "parts_missing", "busy", "not_awaiting_index"],
   },
   "410": {
     description: "An upload endpoint only (R127): the batch is past its 72 hours.",
@@ -155,7 +155,12 @@ export function openApiDocument(endpoints: Endpoint[], version: string) {
       {
         name: "upload",
         description:
-          "Endpoints a token of scope `upload` reaches, while the deployment's administrator keeps uploads through the API on (R127).",
+          "Endpoints a token of scope `upload` reaches, while the deployment's administrator keeps uploads through the API on (R127): files for the import screen, and a design office's deposits (R138).",
+      },
+      {
+        name: "tender_upload",
+        description:
+          "Endpoints a token of scope `tender_upload` reaches, while the deployment's administrator keeps uploads and tender uploads through the API on (R137): files for the tender file's screen, where the person who sent them confirms them. Nothing of the tender file is read.",
       },
     ],
     paths,

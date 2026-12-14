@@ -9,7 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "../database.types";
 import { ImportError, type ImportErrorCode, startsWith } from "../import-error";
-import { type DroppedFile, expandDrop } from "../intake/archive";
+import { type DroppedFile, expandDrop, INTAKE_LIMITS } from "../intake/archive";
 import type { WorkPackageRef } from "../intake/classify";
 import { readSample, type SheetRows } from "../intake/sample.server";
 import { serviceClient } from "../service.server";
@@ -17,6 +17,7 @@ import { sha256 } from "../specification/import.server";
 import { detectLanguage } from "../specification/language";
 import { type FragmentDraft, readPdfLines, splitDocx, splitPdfLines } from "../specification/split";
 import { cleanText } from "../text";
+import { receivedBytes } from "../upload/batch.server";
 import { classifyTenderFile, type TenderProposal } from "./classify";
 import { TENDER_KINDS, TENDER_PIECE_KINDS, TENDER_STANDINGS } from "./kinds";
 import { parseTenderRows, previewCell, type TenderRowDraft } from "./rows";
@@ -444,4 +445,107 @@ export async function importTenderDrop(
     });
   }
   return { ok: true, outcomes };
+}
+
+/** R137: a file the caller sent through the API for this tender file, waiting for them. */
+export type TenderUpload = {
+  batchId: string;
+  ordinal: number;
+  path: string;
+  size: number;
+  sha256: string;
+  tokenName: string | null;
+  sentAt: string;
+  expiresAt: string;
+};
+
+/** Files of the API examined or imported at once: R86's screen examines a drop as one request. */
+export const TENDER_UPLOADS_AT_ONCE = 20;
+
+/**
+ * R137: the files the caller sent through the API for the project's tender file and that are not
+ * pieces yet, or null for an account that does not write it. Never another person's files.
+ */
+export async function tenderUploadsWaiting(
+  supabase: Client,
+  projectId: string,
+): Promise<TenderUpload[] | null> {
+  if (!(await writesTender(supabase, projectId))) return null;
+  const out: TenderUpload[] = [];
+  // PostgREST answers at most 1000 rows per request: a batch of 3,000 files is read in pages.
+  for (let from = 0; ; from += 1000) {
+    const rows = await supabase
+      .rpc("tender_uploads_waiting", { p_project_id: projectId })
+      .range(from, from + 999);
+    if (rows.error) {
+      if (rows.error.code === "42501") return null;
+      throw new Error(`tender_uploads_waiting: ${rows.error.code}`);
+    }
+    for (const r of rows.data ?? [])
+      out.push({
+        batchId: r.batch_id,
+        ordinal: r.ordinal,
+        path: r.path,
+        size: Number(r.byte_size),
+        sha256: r.sha256,
+        tokenName: r.token_name,
+        sentAt: r.sent_at,
+        expiresAt: r.expires_at,
+      });
+    if ((rows.data ?? []).length < 1000) return out;
+  }
+}
+
+export type PickedUpload = { batchId: string; ordinal: number };
+
+/**
+ * The bytes of the files picked among those waiting for the caller, as a drop of R86. A file no
+ * longer waiting (imported, purged, another person's) is not in it: its decision answers
+ * `notInDrop`, as a file missing from a drop does.
+ */
+async function uploadsAsDrop(
+  supabase: Client,
+  projectId: string,
+  picked: PickedUpload[],
+): Promise<{ ok: true; dropped: DroppedFile[] } | { ok: false; error: TenderErrorCode }> {
+  if (picked.length === 0) return { ok: false, error: "missingFile" };
+  if (picked.length > TENDER_UPLOADS_AT_ONCE) return { ok: false, error: "dropTooLarge" };
+  const waiting = await tenderUploadsWaiting(supabase, projectId);
+  if (waiting === null) return { ok: false, error: "forbidden" };
+  const byKey = new Map(waiting.map((w) => [`${w.batchId}/${w.ordinal}`, w]));
+  const dropped: DroppedFile[] = [];
+  let total = 0;
+  for (const p of picked) {
+    const file = byKey.get(`${p.batchId.toLowerCase()}/${p.ordinal}`);
+    if (!file) continue;
+    total += file.size;
+    if (total > INTAKE_LIMITS.maxTotalBytes) return { ok: false, error: "dropTooLarge" };
+    const bytes = await receivedBytes(file.batchId, file.ordinal, file.sha256);
+    if (bytes) dropped.push({ path: file.path, bytes });
+  }
+  if (dropped.length === 0) return { ok: false, error: "missingFile" };
+  return { ok: true, dropped };
+}
+
+/** R137: what each picked file sent through the API is, by rules only. Nothing is stored. */
+export async function examineTenderUploads(
+  supabase: Client,
+  projectId: string,
+  picked: PickedUpload[],
+): Promise<ExamineResult> {
+  const drop = await uploadsAsDrop(supabase, projectId, picked);
+  if (!drop.ok) return drop;
+  return examineTenderDrop(supabase, projectId, drop.dropped);
+}
+
+/** R137: imports the picked files sent through the API with the person's decisions, as R86 does. */
+export async function importTenderUploads(
+  supabase: Client,
+  projectId: string,
+  picked: PickedUpload[],
+  decisions: TenderDecision[],
+): Promise<ImportTenderResult> {
+  const drop = await uploadsAsDrop(supabase, projectId, picked);
+  if (!drop.ok) return drop;
+  return importTenderDrop(supabase, projectId, drop.dropped, decisions);
 }

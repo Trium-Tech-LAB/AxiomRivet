@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAction } from "@/components/use-action";
 import { type MessageKey, useLocale, useT } from "@/i18n";
-import { depositIndex, getOfficeWork, replyRemark } from "@/lib/office/office";
+import { depositIndex, depositSentFile, getOfficeWork, replyRemark } from "@/lib/office/office";
 import {
   acknowledgeOrderFn,
   decideClauseFn,
@@ -139,6 +139,8 @@ function OfficeEntry({ projectId, work }: { projectId: string; work: Work }) {
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "short" });
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   const deposit = useServerFn(depositIndex);
+  const depositSent = useServerFn(depositSentFile);
+  const until = new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" });
   const reply = useServerFn(replyRemark);
   const { run, error, pending } = useAction();
   const [index, setIndex] = useState(work.suggested);
@@ -236,6 +238,49 @@ function OfficeEntry({ projectId, work }: { projectId: string; work: Work }) {
             {t(index === work.index ? "office.depositAgain" : "office.deposit", { index })}
           </Button>
         </form>
+      )}
+      {/* R138: files sent through the API for this entry wait for the person's own deposit. */}
+      {work.sent.length > 0 && (
+        <div className="flex flex-col gap-2" data-testid="office-sent">
+          <h3 className="text-sm font-medium">{t("office.sent.title")}</h3>
+          <p className="text-sm text-muted-foreground">{t("office.sent.intro")}</p>
+          <ul className="flex flex-col gap-2 text-sm">
+            {work.sent.map((f) => (
+              <li
+                key={`${f.batchId}-${f.ordinal}`}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2"
+                data-testid="office-sent-file"
+              >
+                <div>
+                  <div className="break-all">
+                    {t("office.sent.file", { path: f.path, index: f.index })}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {f.hours !== null &&
+                      `${t("office.sent.hours", { hours: number.format(f.hours) })} · `}
+                    {t("office.sent.kept", {
+                      token: f.tokenName,
+                      date: until.format(new Date(f.expiresAt)),
+                    })}
+                  </div>
+                </div>
+                <Button
+                  size="sm"
+                  disabled={pending}
+                  onClick={() =>
+                    run(() =>
+                      depositSent({
+                        data: { projectId, batchId: f.batchId, ordinal: f.ordinal },
+                      }),
+                    )
+                  }
+                >
+                  {t("office.sent.deposit", { index: f.index })}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       <Refusal error={error} />
 

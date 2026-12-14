@@ -75,11 +75,12 @@ export async function sendBatch(
     .map((f) => ({ ...f, path: cleanPath(f.path) }))
     .filter((f) => !isJunk(f.path));
   const opened = await transport.open(
-    declared.map(({ path, size, sha256, hint }) => ({
+    declared.map(({ path, size, sha256, hint, deposit }) => ({
       path,
       size,
       sha256,
       ...(hint ? { hint } : {}),
+      ...(deposit ? { deposit } : {}),
     })),
   );
   const pending = opened.files.filter((f) => !settled(f));

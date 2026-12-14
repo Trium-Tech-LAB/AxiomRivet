@@ -6,8 +6,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { type MessageKey, useT } from "@/i18n";
-import type { ExaminedFile, TenderDecision, TenderOutcome } from "@/lib/tender/import.server";
+import { type MessageKey, useDateFormat, useT } from "@/i18n";
+import type {
+  ExaminedFile,
+  PickedUpload,
+  TenderDecision,
+  TenderOutcome,
+  TenderUpload,
+} from "@/lib/tender/import.server";
 import {
   TENDER_KINDS,
   TENDER_PIECE_KINDS,
@@ -16,7 +22,15 @@ import {
   type TenderPieceKind,
   type TenderStanding,
 } from "@/lib/tender/kinds";
-import { examineTenderDropFn, importTenderDropFn } from "@/lib/tender/tender";
+import {
+  examineTenderDropFn,
+  examineTenderUploadsFn,
+  importTenderDropFn,
+  importTenderUploadsFn,
+} from "@/lib/tender/tender";
+
+/** R137: files sent through the API are examined this many at a time (the server's own cap). */
+const UPLOADS_AT_ONCE = 20;
 
 const COLUMN_NAMES = ["designation", "article", "unit", "quantity", "price"] as const;
 type ColumnName = (typeof COLUMN_NAMES)[number];
@@ -100,23 +114,31 @@ function confirmable(file: ExaminedFile, draft: Draft) {
 /**
  * The drop zone of the tender file. The files stay in this page's memory between the two
  * requests: the first examines them and stores nothing, the second sends the kept ones again
- * with the person's decisions.
+ * with the person's decisions. R137: files the person sent through the API wait on the server;
+ * they are examined and imported the same way, named instead of sent again.
  */
 export function TenderDrop({
   projectId,
   workPackages,
+  uploads,
 }: {
   projectId: string;
   workPackages: { id: string; code: string }[];
+  uploads: TenderUpload[];
 }) {
   const t = useT();
+  const date = useDateFormat({ dateStyle: "short", timeStyle: "short" });
   const id = useId();
   const router = useRouter();
   const examine = useServerFn(examineTenderDropFn);
   const importDrop = useServerFn(importTenderDropFn);
+  const examineUploads = useServerFn(examineTenderUploadsFn);
+  const importUploads = useServerFn(importTenderUploadsFn);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dropped, setDropped] = useState<File[]>([]);
+  // R137: the files of the API under examination, when they are what the table shows.
+  const [picked, setPicked] = useState<PickedUpload[] | null>(null);
   const [files, setFiles] = useState<ExaminedFile[] | null>(null);
   const [drafts, setDrafts] = useState(new Map<string, Draft>());
   const [outcomes, setOutcomes] = useState<TenderOutcome[] | null>(null);
@@ -131,37 +153,62 @@ export function TenderDrop({
     return data;
   };
 
+  const shown = (
+    result: Awaited<ReturnType<typeof examine>>,
+    source: { list: File[]; picked: PickedUpload[] | null },
+  ) => {
+    if (!result.ok) {
+      setError(result.error);
+      setFiles(null);
+      return;
+    }
+    setDropped(source.list);
+    setPicked(source.picked);
+    setFiles(result.files);
+    setDrafts(
+      new Map(
+        result.files.map((file) => [
+          file.path,
+          {
+            // The standing is a person's to record: nothing is kept before it is.
+            keep: false,
+            kind: file.proposal.kind ?? "",
+            kindLabel: "",
+            pieceKind: file.proposal.pieceKind ?? "",
+            standing: "",
+            workPackageIds: file.proposal.workPackageIds,
+            ...workbookDefaults(file),
+          },
+        ]),
+      ),
+    );
+  };
+
   const drop = async (list: File[]) => {
     if (list.length === 0) return;
     setPending(true);
     setError(null);
     setOutcomes(null);
     try {
-      const result = await examine({ data: formOf(list) });
-      if (!result.ok) {
-        setError(result.error);
-        setFiles(null);
-        return;
-      }
-      setDropped(list);
-      setFiles(result.files);
-      setDrafts(
-        new Map(
-          result.files.map((file) => [
-            file.path,
-            {
-              // The standing is a person's to record: nothing is kept before it is.
-              keep: false,
-              kind: file.proposal.kind ?? "",
-              kindLabel: "",
-              pieceKind: file.proposal.pieceKind ?? "",
-              standing: "",
-              workPackageIds: file.proposal.workPackageIds,
-              ...workbookDefaults(file),
-            },
-          ]),
-        ),
-      );
+      shown(await examine({ data: formOf(list) }), { list, picked: null });
+    } finally {
+      setPending(false);
+    }
+  };
+
+  // R137: the next files sent through the API, examined on the server where they wait.
+  const nextUploads = uploads
+    .slice(0, UPLOADS_AT_ONCE)
+    .map((u) => ({ batchId: u.batchId, ordinal: u.ordinal }));
+  const examineSent = async () => {
+    setPending(true);
+    setError(null);
+    setOutcomes(null);
+    try {
+      shown(await examineUploads({ data: { projectId, picked: nextUploads } }), {
+        list: [],
+        picked: nextUploads,
+      });
     } finally {
       setPending(false);
     }
@@ -204,12 +251,16 @@ export function TenderDrop({
           : null,
       };
     });
-    const data = formOf(dropped);
-    data.set("decisions", JSON.stringify(decisions));
     setPending(true);
     setError(null);
     try {
-      const result = await importDrop({ data });
+      let result: Awaited<ReturnType<typeof importDrop>>;
+      if (picked) result = await importUploads({ data: { projectId, picked, decisions } });
+      else {
+        const data = formOf(dropped);
+        data.set("decisions", JSON.stringify(decisions));
+        result = await importDrop({ data });
+      }
       if (!result.ok) {
         setError(result.error);
         return;
@@ -227,6 +278,43 @@ export function TenderDrop({
 
   return (
     <div className="flex flex-col gap-3">
+      {uploads.length > 0 && (
+        <section
+          className="flex flex-col gap-2 rounded-md border p-4"
+          aria-labelledby={`${id}-sent`}
+          data-testid="tender-uploads"
+        >
+          <h3 id={`${id}-sent`} className="font-medium">
+            {t("tender.uploads.title")}
+          </h3>
+          <p className="text-sm text-muted-foreground">
+            {t.plural("tender.uploads.intro", uploads.length)}
+          </p>
+          <ul className="flex max-h-48 flex-col gap-1 overflow-y-auto text-sm">
+            {uploads.map((u) => (
+              <li key={`${u.batchId}/${u.ordinal}`} className="wrap-anywhere">
+                {u.path}{" "}
+                <span className="text-muted-foreground">
+                  {t("tender.uploads.sent", {
+                    token: u.tokenName ?? "—",
+                    until: date.format(new Date(u.expiresAt)),
+                  })}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending}
+              onClick={() => void examineSent()}
+            >
+              {t.plural("tender.uploads.examine", nextUploads.length)}
+            </Button>
+          </div>
+        </section>
+      )}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the inputs inside are the accessible path; dropping is a shortcut. */}
       <div
         className="flex flex-wrap items-end gap-3 rounded-md border border-dashed p-4"
@@ -531,6 +619,7 @@ export function TenderDrop({
               onClick={() => {
                 setFiles(null);
                 setDropped([]);
+                setPicked(null);
                 setOutcomes(null);
               }}
             >
