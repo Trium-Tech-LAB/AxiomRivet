@@ -1899,6 +1899,8 @@ export const LEFT_OUT: Record<string, LeftOutReason> = {
   tender_sampled_audit_item: "tender",
   tender_sampled_audit_stratum: "tender",
   tender_sampled_audit_verdict: "tender",
+  // R137: the switch for tender uploads through the API belongs to the deployment.
+  tender_upload_setting: "deployment",
   totp_code_use: "deployment",
   upgrade_outcome: "deployment",
   // R125-R129: how files travelled before they were staged (the staged rows are archived as
@@ -1914,6 +1916,8 @@ export const LEFT_OUT: Record<string, LeftOutReason> = {
   upload_batch_end: "stagedPreview",
   upload_batch_purge: "stagedPreview",
   upload_file: "stagedPreview",
+  // R138: the register entry and index a design office's file sent through the API is for.
+  upload_file_deposit: "stagedPreview",
   upload_file_end: "stagedPreview",
   upload_file_staged: "stagedPreview",
   upload_limit: "deployment",
