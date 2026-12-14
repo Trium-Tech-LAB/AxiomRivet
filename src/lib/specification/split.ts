@@ -24,6 +24,14 @@ export { ImportError, type ImportErrorCode } from "../import-error";
 
 /** Upper bound of a paragraph block when a .docx has no detectable heading. */
 export const DOCX_BLOCK_CAP = 1200;
+/**
+ * Upper bound of a fragment's text, in characters. A longer section is cut at line ends into
+ * fragments that keep its section path and article, and a longer line is first cut at a sentence
+ * end, else at a space. A section of tens of thousands of characters would otherwise reach the
+ * answer model by its first lines only, outrank short passages in the full-text search and pass
+ * the embedding model's input length.
+ */
+export const FRAGMENT_CAP = 2000;
 /** Below this many visible characters, a PDF is considered to have no text layer. */
 const MIN_PDF_TEXT = 20;
 
@@ -205,13 +213,50 @@ async function docxParagraphs(bytes: Uint8Array): Promise<DocxParagraph[]> {
   } catch {
     throw new ImportError("unsupportedFormat");
   }
-  return paragraphs
-    .map(({ node, cell }) => ({
-      text: cleanText(textOf(node)).replace(/\s+/g, " ").trim(),
-      level: headingLevel(node),
-      cell,
-    }))
-    .filter((p) => p.text.length > 0);
+  return paragraphs.flatMap(({ node, cell }): DocxParagraph[] => {
+    const level = headingLevel(node);
+    const text = cleanText(textOf(node));
+    if (level !== null) {
+      const title = text.replace(/\s+/g, " ").trim();
+      return title ? [{ text: title, level, cell }] : [];
+    }
+    // A paragraph made of lines (line breaks) gives one paragraph per line, as Enter would.
+    return text
+      .split("\n")
+      .flatMap((line) => cutLine(line.replace(/\s+/g, " ").trim()))
+      .filter((line) => line.length > 0)
+      .map((line) => ({ text: line, level, cell }));
+  });
+}
+
+/** Where a sentence ends: its punctuation and the space after it. */
+const SENTENCE_END = /[.;!?:](?=\s)/g;
+
+/**
+ * A line cut into pieces of at most `cap` characters: at the last sentence end in the second half
+ * of the allowance, else at the last space there, else at the allowance itself (never inside a
+ * surrogate pair). The spaces at a cut are dropped; nothing else is.
+ */
+export function cutLine(line: string, cap = FRAGMENT_CAP): string[] {
+  const pieces: string[] = [];
+  let rest = line;
+  while (rest.length > cap) {
+    const head = rest.slice(0, cap + 1);
+    let at = -1;
+    for (const match of head.matchAll(SENTENCE_END)) {
+      const end = match.index + 1;
+      if (end <= cap && end >= cap / 2) at = end;
+    }
+    if (at < 0) {
+      const space = head.lastIndexOf(" ");
+      if (space >= cap / 2) at = space;
+    }
+    if (at < 0) at = /[\uD800-\uDBFF]/.test(rest[cap - 1] ?? "") ? cap - 1 : cap;
+    pieces.push(rest.slice(0, at).trimEnd());
+    rest = rest.slice(at).trimStart();
+  }
+  if (rest) pieces.push(rest);
+  return pieces;
 }
 
 /** Paragraphs in document order (depth first), each with the table cell that holds it. */
@@ -255,6 +300,8 @@ function collectParagraphs(
 function textOf(node: MammothNode): string {
   if (node.type === "text") return node.value ?? "";
   if (node.type === "tab") return " ";
+  // A line break (Shift+Enter), a page or a column break inside a paragraph ends a line.
+  if (node.type === "break") return "\n";
   return (node.children ?? []).map(textOf).join("");
 }
 
@@ -296,7 +343,7 @@ export function splitMarkdown(bytes: Uint8Array): FragmentDraft[] {
   if (text.includes("\u0000")) throw new ImportError("unsupportedFormat");
   const lines = text
     .split(/\r?\n/)
-    .map((line) => cleanText(line).trim())
+    .flatMap((line) => cutLine(cleanText(line).trim()))
     .filter(Boolean);
   let fragments: FragmentDraft[];
   if (lines.some((line) => MD_HEADING.test(line))) {
@@ -400,15 +447,38 @@ class FragmentBuilder {
     return this.fragments;
   }
 
+  /** Closes the current fragment, cut at line ends into texts of at most FRAGMENT_CAP. */
   private flush() {
     if (this.lines.length === 0) return;
-    this.fragments.push({
-      ordinal: this.fragments.length,
-      sectionPath: this.stack.map((entry) => entry.title),
-      article: this.stack.at(-1)?.article ?? null,
-      page: this.page,
-      text: cleanText(this.lines.join("\n")),
-    });
+    for (const text of capLines(this.lines))
+      this.fragments.push({
+        ordinal: this.fragments.length,
+        sectionPath: this.stack.map((entry) => entry.title),
+        article: this.stack.at(-1)?.article ?? null,
+        page: this.page,
+        text: cleanText(text),
+      });
     this.lines = [];
   }
+}
+
+/**
+ * Lines grouped in order into texts joined by line ends, each at most `cap` characters; a line
+ * longer than that (a PDF line, never cut) stands alone.
+ */
+export function capLines(lines: readonly string[], cap = FRAGMENT_CAP): string[] {
+  const texts: string[] = [];
+  let group: string[] = [];
+  let size = 0;
+  for (const line of lines) {
+    if (group.length > 0 && size + 1 + line.length > cap) {
+      texts.push(group.join("\n"));
+      group = [];
+      size = 0;
+    }
+    size += (group.length > 0 ? 1 : 0) + line.length;
+    group.push(line);
+  }
+  if (group.length > 0) texts.push(group.join("\n"));
+  return texts;
 }

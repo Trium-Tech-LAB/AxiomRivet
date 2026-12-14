@@ -11,6 +11,7 @@ import { searchArmsInForce } from "../search/arms.server";
 import type { Variants } from "../search/reformulation";
 import { fuseById, variantsOf } from "../search/reformulation.server";
 import { type KeptAnswer, keepAnswer, type SentPassage } from "./answer";
+import { EXCERPT_CHARS, excerpt } from "./excerpt";
 import { asCandidates, assistantPrompt } from "./prompt";
 import {
   ASSISTANT_VERSION,
@@ -87,6 +88,21 @@ export const sentOf = (row: SearchRow): SentPassage => ({
   text: row.text,
   labels: labelsOf(row),
 });
+
+/**
+ * The folded search lexemes of a question and its variants (`public.search_words`), with which a
+ * long passage is cut to the excerpt the model reads.
+ */
+export async function questionTerms(db: Db, texts: readonly string[]): Promise<string[]> {
+  const words = must(await db.rpc("search_words", { p_text: texts.join("\n").slice(0, 8000) }));
+  return Array.isArray(words) ? words.filter((w): w is string => typeof w === "string") : [];
+}
+
+/** A sent passage with the excerpt the model reads when its text is longer than that. */
+export const withExcerpt = (passage: SentPassage, terms: readonly string[]): SentPassage =>
+  passage.text.length > EXCERPT_CHARS
+    ? { ...passage, shown: excerpt(passage.text, terms) }
+    : passage;
 
 /** A question's search and what was searched, read under the asker's own session. */
 export type Gathered = {
@@ -249,7 +265,8 @@ export async function askQuestion(
     ({ rows, variants } = await questionPassages(g, q.question, q.reformulate));
     if (rows.length === 0) status = "not_found";
     else {
-      const sent = rows.map(sentOf);
+      const terms = await questionTerms(db, [q.question, ...(variants?.texts ?? [])]);
+      const sent = rows.map((row) => withExcerpt(sentOf(row), terms));
       const client = await resolve();
       model = client.model;
       try {

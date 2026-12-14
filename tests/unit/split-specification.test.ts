@@ -1,11 +1,14 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { Document, HeadingLevel, Packer, Paragraph } from "docx";
+import { Document, HeadingLevel, Packer, Paragraph, TextRun } from "docx";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { MAX_OFFICE_ENTRIES, officeExpandedLimit } from "@/lib/office-memory";
 import {
+  capLines,
+  cutLine,
   DOCX_BLOCK_CAP,
+  FRAGMENT_CAP,
   type FragmentDraft,
   ImportError,
   splitSpecification,
@@ -306,5 +309,98 @@ describe("splitSpecification, .docx expansion limits", () => {
     const error = await refusal(build());
     expect(error).toBeInstanceOf(ImportError);
     expect((error as ImportError).code).toBe("officeFileTooLarge");
+  });
+});
+
+describe("splitSpecification, long sections and line breaks", () => {
+  // Invented text: a sentence of about 80 characters repeated into a long section.
+  const sentence = (i: number) =>
+    `Phrase ${i} du texte inventé, sans autre objet que la longueur. `;
+  const long = (from: number, count: number) =>
+    Array.from({ length: count }, (_, i) => sentence(from + i))
+      .join("")
+      .trim();
+
+  it("cuts a long section at line ends into fragments that keep its path, in order", async () => {
+    const body = Array.from({ length: 60 }, (_, i) => new Paragraph(long(i * 3, 3)));
+    const doc = new Document({
+      sections: [
+        {
+          children: [
+            new Paragraph({ text: "Gaines inventées", heading: HeadingLevel.HEADING_1 }),
+            ...body,
+            new Paragraph({ text: "Raccords inventés", heading: HeadingLevel.HEADING_1 }),
+            new Paragraph("Texte court."),
+          ],
+        },
+      ],
+    });
+    const fragments = await splitSpecification(new Uint8Array(await Packer.toBuffer(doc)));
+    const first = fragments.filter((f) => f.sectionPath[0] === "Gaines inventées");
+    expect(first.length).toBeGreaterThan(5);
+    for (const f of fragments) expect(f.text.length).toBeLessThanOrEqual(FRAGMENT_CAP);
+    expect(fragments.map((f) => f.ordinal)).toEqual(fragments.map((_, i) => i));
+    expect(first[0]?.text.startsWith("Gaines inventées\n")).toBe(true);
+    const lines = first.flatMap((f) => f.text.split("\n"));
+    expect(lines).toEqual([
+      "Gaines inventées",
+      ...Array.from({ length: 60 }, (_, i) => long(i * 3, 3)),
+    ]);
+    expect(fragments.at(-1)?.sectionPath).toEqual(["Raccords inventés"]);
+  });
+
+  it("ends a line at a line break inside a paragraph, and cuts an overlong paragraph", async () => {
+    const doc = new Document({
+      sections: [
+        {
+          children: [
+            new Paragraph({ text: "Évacuations", heading: HeadingLevel.HEADING_1 }),
+            new Paragraph({
+              children: [
+                new TextRun("Première ligne"),
+                new TextRun({ text: "Deuxième ligne", break: 1 }),
+              ],
+            }),
+            new Paragraph(long(0, 80)),
+          ],
+        },
+      ],
+    });
+    const fragments = await splitSpecification(new Uint8Array(await Packer.toBuffer(doc)));
+    const lines = fragments.flatMap((f) => f.text.split("\n"));
+    expect(lines.slice(0, 3)).toEqual(["Évacuations", "Première ligne", "Deuxième ligne"]);
+    for (const f of fragments) expect(f.text.length).toBeLessThanOrEqual(FRAGMENT_CAP);
+    // The overlong paragraph is cut at sentence ends: nothing but the spaces at a cut is lost.
+    expect(lines.slice(3).join(" ")).toBe(long(0, 80));
+    for (const line of lines.slice(3)) expect(line.endsWith(".")).toBe(true);
+  });
+});
+
+describe("cutLine and capLines", () => {
+  it("keeps a line within the cap whole", () => {
+    expect(cutLine("Texte court.", 50)).toEqual(["Texte court."]);
+  });
+
+  it("cuts at a sentence end, else at a space, else at the cap", () => {
+    expect(cutLine("Un deux trois. Quatre cinq six sept huit.", 20)).toEqual([
+      "Un deux trois.",
+      "Quatre cinq six sept",
+      "huit.",
+    ]);
+    expect(cutLine("a".repeat(25), 10)).toEqual(["a".repeat(10), "a".repeat(10), "a".repeat(5)]);
+  });
+
+  it("never splits a surrogate pair", () => {
+    const pieces = cutLine(`${"a".repeat(9)}😀b`, 10);
+    expect(pieces).toEqual(["a".repeat(9), "😀b"]);
+  });
+
+  it("groups lines in order within the cap, an overlong line alone", () => {
+    expect(capLines(["aaaa", "bbbb", "cccc", "d".repeat(12), "e"], 10)).toEqual([
+      "aaaa\nbbbb",
+      "cccc",
+      "d".repeat(12),
+      "e",
+    ]);
   });
 });

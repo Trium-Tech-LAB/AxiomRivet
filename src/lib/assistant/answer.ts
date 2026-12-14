@@ -24,6 +24,8 @@ export type SentPassage = {
   documentId: string;
   pieceKind: string | null;
   text: string;
+  /** The part of a long text the model reads (./excerpt.ts); the text itself when absent. */
+  shown?: string;
   labels: CitationLabels;
 };
 

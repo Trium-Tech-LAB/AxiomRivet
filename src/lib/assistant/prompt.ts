@@ -2,7 +2,10 @@ import { randomBytes } from "node:crypto";
 import type { CandidateFragment, Prompt } from "../llm";
 import type { SentPassage } from "./answer";
 
-/** Longest question or passage text sent; citations are checked against the full text. */
+/**
+ * Longest question or passage text sent; citations are checked against the full text. A long
+ * passage comes as its excerpt holding the question's words (./excerpt.ts), within this bound.
+ */
 const MAX_TEXT_CHARS = 4000;
 const cap = (text: string) =>
   text.length > MAX_TEXT_CHARS
@@ -56,7 +59,7 @@ export function assistantPrompt(
           `revision: ${field(p.labels.revision)}`,
           `date: ${field(p.labels.date)}`,
           "text:",
-          cap(p.text),
+          cap(p.shown ?? p.text),
         ]),
       ),
     ].join("\n"),
