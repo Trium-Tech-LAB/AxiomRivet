@@ -48,7 +48,7 @@ function InterfacesPage() {
   const data = Route.useLoaderData();
   const [pair, setPair] = useState<Pair | null>(null);
   return (
-    <section className="mx-auto flex max-w-6xl flex-col gap-6 px-6 pt-2 pb-10">
+    <section className="flex max-w-6xl flex-col gap-6 px-5 pt-2 pb-10">
       <div className="flex max-w-3xl flex-col gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">{t("interfaces.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("interfaces.intro")}</p>
@@ -89,6 +89,8 @@ function ProposeButton() {
       <div>
         <Button
           type="button"
+          // A long label wraps on a phone rather than pushing the page sideways.
+          className="h-auto min-h-8 py-1.5 text-left whitespace-normal"
           disabled={!hydrated || pending}
           onClick={async () => {
             setPending(true);

@@ -146,6 +146,20 @@ body {
   h3 {
     text-wrap: balance;
   }
+  /* A native select is as wide as its longest option: it never grows past its container, so a
+     long file or work package name does not push the page sideways on a phone. */
+  select {
+    min-width: 0;
+    max-width: 100%;
+  }
+  /* The field around such a select may shrink with it, as may a fieldset (min-content by default). */
+  :where(div, label):has(> select) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  fieldset {
+    min-inline-size: 0;
+  }
   /* On a touch screen every control is at least 44 px, as a fingertip is less precise than a
      pointer (WCAG 2.5.5); links inside sentences keep their size. */
   @media (pointer: coarse) {

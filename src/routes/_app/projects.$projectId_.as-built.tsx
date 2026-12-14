@@ -48,7 +48,7 @@ function AsBuiltPage() {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   return (
-    <section className="mx-auto flex max-w-6xl flex-col gap-6 px-6 pt-2 pb-10">
+    <section className="flex max-w-6xl flex-col gap-6 px-5 pt-2 pb-10">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex max-w-3xl flex-col gap-2">
           <h1 className="text-2xl font-semibold tracking-tight">{t("asBuilt.title")}</h1>

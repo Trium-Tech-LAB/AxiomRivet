@@ -68,7 +68,7 @@ export function ZoneInventory<F extends string, K extends string>(props: Props<F
   const { ns, data } = props;
   const t = useT();
   return (
-    <section className="mx-auto flex max-w-5xl flex-col gap-6 px-6 pt-2 pb-10">
+    <section className="flex max-w-5xl flex-col gap-6 px-5 pt-2 pb-10">
       <h1 className="text-2xl font-semibold tracking-tight">{t(`${ns}.title`)}</h1>
       {props.statement}
       <FireSafetyStatement />

@@ -41,7 +41,7 @@ function EquipmentPage() {
   const { equipment: data, supplies } = Route.useLoaderData();
   const [selected, setSelected] = useState<string | null>(null);
   return (
-    <section className="mx-auto flex max-w-7xl flex-col gap-6 px-6 pt-2 pb-10">
+    <section className="flex max-w-7xl flex-col gap-6 px-5 pt-2 pb-10">
       <h1 className="text-2xl font-semibold tracking-tight">{t("equipment.title")}</h1>
       <p className="max-w-3xl text-sm text-muted-foreground">{t("equipment.intro")}</p>
       {data.external ? (

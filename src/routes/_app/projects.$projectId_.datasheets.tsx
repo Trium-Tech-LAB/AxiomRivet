@@ -63,7 +63,7 @@ function Datasheets() {
   const kinds = ["pair", "no_characteristic", "no_requirement"] as const;
 
   return (
-    <section className="mx-auto flex max-w-4xl flex-col gap-6 px-6 pt-2 pb-10">
+    <section className="flex max-w-4xl flex-col gap-6 px-5 pt-2 pb-10">
       <h1 className="text-2xl font-semibold tracking-tight">{t("datasheets.title")}</h1>
       <p className="text-sm text-muted-foreground">{t("datasheets.intro")}</p>
       {fireSafety?.reason && <FireSafetyStatement />}

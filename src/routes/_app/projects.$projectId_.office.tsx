@@ -55,7 +55,7 @@ function OfficeScreen() {
   const t = useT();
   const { project, work, questions } = Route.useLoaderData();
   return (
-    <section className="mx-auto flex max-w-4xl flex-col gap-6 px-6 pt-2 pb-10">
+    <section className="flex max-w-4xl flex-col gap-6 px-5 pt-2 pb-10">
       <h1 className="text-2xl font-semibold tracking-tight">{t("office.title")}</h1>
       {/* R14: it reads only its own party's questions. */}
       {questions && <QuestionCounts projectId={project.id} counts={Object.values(questions)[0]} />}

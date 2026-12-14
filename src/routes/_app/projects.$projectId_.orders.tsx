@@ -36,7 +36,7 @@ function OrdersPage() {
   const { orders, canSend, choices, latestPieces } = Route.useLoaderData();
   const [composing, setComposing] = useState(false);
   return (
-    <section className="mx-auto flex max-w-4xl flex-col gap-6 px-6 pt-2 pb-10">
+    <section className="flex max-w-4xl flex-col gap-6 px-5 pt-2 pb-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">{t("orders.title")}</h1>
         {canSend && !composing && choices.length > 0 && (

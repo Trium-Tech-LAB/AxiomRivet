@@ -344,7 +344,12 @@ export function PieceCorrections({ piece, contract }: { piece: Piece; contract: 
               parties: readers.parties.map((p) => p.name).join(", "),
             })}{" "}
             <span className="font-medium">
-              <PieceKindLabel kind={readers.kind} label={readers.kindLabel} /> {piece.fileName}
+              <PieceKindLabel
+                kind={readers.kind}
+                label={readers.kindLabel}
+                fileName={piece.fileName}
+              />{" "}
+              {piece.fileName}
             </span>
           </span>
           <div className="flex gap-2">
