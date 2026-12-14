@@ -465,3 +465,22 @@ layer. The rules of section 3.1 still apply to the R43 bench.
 **Not measured here.** The fused search without the cap on this set (the R43 bench gave the
 reason for the fix); the cap on the search without reverse questions (a change to the default
 search, to be decided and measured on its own); the live reader; real documents.
+
+## 12. The search after the freeze: accents folded, question words left out
+
+Migration `20270211103100` (2026-12-14) changed the search that every config of this bench
+builds on, after the gap set was frozen: the French text vector holds each word's `french` lexeme
+with its accents folded (and the lexeme of the word written without accents), the queries are
+folded the same way, and the searches that take any word of the query no longer read "les",
+"quel" and the other question words. A remark's candidates no longer stem the query's lexemes a
+second time.
+
+- **The gap rule** of section 3.3 held at the freeze, under the search of that time; the checker
+  (`evals/lib/retrieval/check.ts`) still stems as it did, so that it checks the set as frozen.
+- **One gap item changed side**: G048 (`other_language`). "Matériaux", the heading of article
+  4.1, now also reads `material`, the English question's word; the assistant finds article 4.1
+  and sends beside it G048's passage, which derogates from it. Under `none` the assistant finds
+  1 of the 60 gap items, the candidates and the screen none (`tests/db/retrieval-bench.test.ts`).
+  A gap figure of the assistant is read over the 59 others; G048 is listed apart.
+- The figures recorded before 2026-12-14 in `docs/MEASUREMENT-v3.md` were measured under the
+  earlier search and stay as they were.

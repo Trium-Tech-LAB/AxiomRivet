@@ -10507,6 +10507,9 @@ isOneToOne: false
 "search_arms":
 { Args: Record<PropertyKey, never>; Returns: (Database["public"]['Enums']["search_arm"])[]
                            },
+"search_fold_query":
+{ Args: { "p_query": unknown }; Returns: unknown
+                           },
 "search_fragments":
 { Args: { "p_arms"?: (Database["public"]['Enums']["search_arm"])[],"p_articles"?: (string)[],"p_limit"?: number,"p_project_id": string,"p_query": string }; Returns: {
               "article": string,"id": string,"page": number,"piece_kind": Database["public"]['Enums']["piece_kind"],"quoted": boolean,"rank": number,"row_number": number,"section_path": (string)[],"sheet": string,"text": string
@@ -10535,6 +10538,15 @@ isOneToOne: false
                            },
 "search_query_text":
 { Args: { "p_arms": (Database["public"]['Enums']["search_arm"])[],"p_text": string }; Returns: string
+                           },
+"search_unaccent":
+{ Args: { "p_text": string }; Returns: string
+                           },
+"search_vector_french":
+{ Args: { "p_text": string }; Returns: unknown
+                           },
+"search_words":
+{ Args: { "p_text": string }; Returns: (string)[]
                            },
 "second_factor_required":
 { Args: Record<PropertyKey, never>; Returns: boolean
