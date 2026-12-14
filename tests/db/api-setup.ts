@@ -99,7 +99,7 @@ export async function read<T>(path: string, token: string): Promise<T> {
 export async function createToken(
   who: Db,
   options: {
-    scopes?: ("read" | "analyse" | "upload")[];
+    scopes?: ("read" | "analyse" | "upload" | "tender_upload")[];
     projects?: string[] | null;
     days?: number;
   } = {},

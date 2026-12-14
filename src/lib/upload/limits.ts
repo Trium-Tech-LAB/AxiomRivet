@@ -26,11 +26,21 @@ export const partRange = (size: number, partNo: number) => ({
   end: Math.min(size, (partNo + 1) * PART_BYTES),
 });
 
+/**
+ * Where a batch's files go once a person confirms them (R137, R138): R8's import screen, the
+ * tender file's screen, or a design office's deposits on the office screen.
+ */
+export type UploadTarget = "intake" | "tender" | "deposit";
+
+/** R138: what a file of a deposit batch is for: an entry, its index, the hours declared. */
+export type DepositName = { entry_id: string; index: string; hours?: number | null };
+
 export type ManifestFile = {
   path: string;
   size: number;
   sha256: string;
   hint?: Record<string, string> | null;
+  deposit?: DepositName;
 };
 
 /** Where a declared file stands on the server (`upload_batch_files`). */
@@ -71,7 +81,10 @@ export type BatchReport = {
   createdAt: string;
   expiresAt: string;
   purged: boolean;
-  /** Every staged or skipped file: nothing left to send or classify. */
+  /**
+   * Every staged or skipped file: nothing left to send or classify. For a tender or deposit
+   * batch, every received or skipped file: its files wait on their screen.
+   */
   complete: boolean;
   gaps: {
     ordinal: number;

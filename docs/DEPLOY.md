@@ -664,7 +664,18 @@ path answers 404, even for a token that holds the right.
   pieces into the project opens a batch, so an external design office's token cannot. **A person
   confirms every file on the import screen**; the API confirms nothing, and the database refuses
   an API session every write beside the four of a batch. The API takes no archive (a `.zip` is
-  listed as unreadable) and never reaches the tender file.
+  listed as unreadable) and reads nothing of the tender file.
+- **Design office deposits (R138).** With the same `upload` scope, an external design office's
+  token sends the index files of the entries it produces, each named with its entry and index.
+  Nothing is deposited: the files wait on the office screen, where the person deposits each one
+  with the screen's own checks.
+- **Tender pieces (R137), a third switch, off by default.** *Tender uploads through the API*, on
+  the same screen and shown once uploads are on, lets a token of its own scope `tender_upload`
+  send files into a project's tender file. **Turning it on lets a token reach price
+  documents**: the files go from the person's computer, and from any model helping there, to
+  this server. The API still reads nothing of the tender file; only a person who writes it may
+  send, and each file becomes a piece only once its sender confirms it on the tender screen.
+  Leave it off unless your people send their tender files from a program.
 - **Where the files go first.** A program that pushes a folder runs on the person's computer.
   If a model helps it (to write the list of files, or hints that the server treats as untrusted
   proposals), that model reads what it is shown: **a model on the computer that calls a hosted

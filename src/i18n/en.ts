@@ -3171,8 +3171,14 @@ export const en = {
     uploadSwitch: {
       title: "Uploads through the API",
       intro:
-        "Off by default, apart from the API itself. When on, a token with the right to upload can send files into a project's intake, where a person confirms them on the import screen; the API never confirms anything. Each change is recorded with your name in the audit trail.",
+        "Off by default, apart from the API itself. When on, a token with the right to upload can send files into a project's intake, where a person confirms them on the import screen, and a design office can send the files of its deliverables, which it deposits on its own screen; the API never confirms or deposits anything. Each change is recorded with your name in the audit trail.",
       enabled: "Uploads through the API on",
+    },
+    tenderUploadSwitch: {
+      title: "Tender pieces through the API",
+      intro:
+        "Off by default, apart from the uploads above. When on, a token with the right to send tender pieces can send files for a project's tender file, for a person who writes that tender file; they hold prices. The API reads nothing of the tender file and nothing of the files: each file becomes a piece only once the person who sent it confirms it on the tender screen. Each change is recorded with your name in the audit trail.",
+      enabled: "Tender pieces through the API on",
     },
     membersSwitch: {
       title: "Who may hold a token",
@@ -3191,7 +3197,10 @@ export const en = {
         "Lets the program ask the assistant, assess a remark and run a check, with the same code as the screens. It never validates anything.",
       upload: "Also upload files",
       uploadHelp:
-        "Lets the program send files into the import screen of the projects you pick, where you confirm them. Such a token names its projects and lasts 30 days at most.",
+        "Lets the program send files into the import screen of the projects you pick, where you confirm them, and a design office's index files to its office screen, where it deposits them. Such a token names its projects and lasts 30 days at most.",
+      tenderUpload: "Also send tender pieces",
+      tenderUploadHelp:
+        "Lets the program send files for the tender file of the projects you pick, which hold prices. They wait on the tender screen, where you confirm each one; the program reads nothing of the tender file. Such a token names its projects and lasts 30 days at most.",
       projects: "Projects",
       allProjects: "Every project I read",
       onlyThese: "Only these projects",
@@ -3227,7 +3236,12 @@ export const en = {
       actions: "Actions",
     },
     prefixShown: "axr_{prefix}…",
-    scopes: { read: "Read", analyse: "Analyse", upload: "Upload" },
+    scopes: {
+      read: "Read",
+      analyse: "Analyse",
+      upload: "Upload",
+      tender_upload: "Tender pieces",
+    },
     everyProject: "Every project",
     projectCount: { one: "{count} project", other: "{count} projects" },
     statuses: {
@@ -3301,6 +3315,7 @@ export const en = {
       invalidCode: "The code is not valid. Check your authenticator app and retry.",
       pickProjects: "Pick at least one project, or choose every project.",
       uploadsOff: "Uploads through the API are off on this server.",
+      tenderUploadsOff: "Tender pieces through the API are off on this server.",
       adminsOnly: "On this server, only its administrators create API tokens.",
       uploadDays: "A token that uploads lasts 30 days at most and names its projects.",
     },
@@ -3892,6 +3907,7 @@ export const en = {
       stale: "Refused.",
       blocking: "Refused.",
       wrongStage: "This document is not at that step.",
+      sentFileGone: "The file sent through the API is no longer on the server: send it again.",
       noteChecksBlocking:
         "A check of this calculation note shows a gap, is to run again, or was set aside as not applicable over a gap. Run it again, or have the note's revision approved in the checks' own circuit, where a gap is accepted by a derogation with its reason; then approve the index.",
       noteNotExamined:
@@ -3947,6 +3963,15 @@ export const en = {
     empty: "No deliverable is assigned to you on this project.",
     deposit: "Deposit index {index}",
     depositAgain: "Deposit index {index} again, as returned",
+    sent: {
+      title: "Sent through the API",
+      intro:
+        "Files you sent with a token for this deliverable. Nothing is deposited until you press the button; a file not deposited is deleted when it expires.",
+      file: "{path}, index {index}",
+      hours: "{hours} h declared",
+      kept: "token {token}, kept until {date}",
+      deposit: "Deposit as index {index}",
+    },
     index: "Index",
     file: "File",
     holders: {
@@ -6677,6 +6702,19 @@ export const en = {
         alreadyNamed: "This account is already named.",
       },
     },
+    uploads: {
+      title: "Sent through the API",
+      intro: {
+        one: "{count} file you sent through the API waits here. Nothing of it was read: it becomes a piece only once you examine and confirm it, as a dropped file.",
+        other:
+          "{count} files you sent through the API wait here. Nothing of them was read: each becomes a piece only once you examine and confirm it, as a dropped file.",
+      },
+      sent: "token {token}, kept until {until}",
+      examine: { one: "Examine {count} file", other: "Examine {count} files" },
+      pick: "Examine {file}",
+      limit:
+        "At most {count} files and {size} MB at a time, and one file of each name: tick the ones to examine now.",
+    },
     drop: {
       title: "Add pieces",
       intro:
@@ -7544,6 +7582,7 @@ export const en = {
       alreadyInTender: "Already in the tender file.",
       notStored: "The file could not be stored: nothing of it was recorded. Send it again.",
       notInDrop: "This file was not sent again: drop it again.",
+      samePathTwice: "Two of the ticked files have the same name: examine them one at a time.",
     },
   },
   mail: {

@@ -40,6 +40,11 @@ export type ApiDeps = {
    * upload endpoints then answer as absent.
    */
   uploadsEnabled?: () => Promise<boolean>;
+  /**
+   * R137: whether tender uploads through the API are on, a third switch. Off when not given: the
+   * tender upload endpoints then answer as absent.
+   */
+  tenderUploadsEnabled?: () => Promise<boolean>;
   /** null when no signer is configured: the API answers 503. */
   signer: Signer | null;
   /** The client of one call (tests inject their own). */
@@ -233,14 +238,20 @@ export async function handleApi(
   }
   if (!on) return error(404, "not_found");
   if (!deps.signer) return error(503, "unavailable");
-  // R127: the upload endpoints exist only while uploads through the API are on.
+  // R127: the upload endpoints exist only while uploads through the API are on; R137: the tender
+  // upload endpoints only while tender uploads are on too.
   let uploadsOn: boolean;
+  let tenderOn: boolean;
   try {
     uploadsOn = endpoints.some((e) => e.uploads) && (await (deps.uploadsEnabled?.() ?? false));
+    tenderOn =
+      uploadsOn &&
+      endpoints.some((e) => e.tenderUploads) &&
+      (await (deps.tenderUploadsEnabled?.() ?? false));
   } catch {
     return error(503, "unavailable");
   }
-  endpoints = uploadsOn ? endpoints : endpoints.filter((e) => !e.uploads);
+  endpoints = endpoints.filter((e) => (uploadsOn || !e.uploads) && (tenderOn || !e.tenderUploads));
   let target: Target;
   if (path === "/openapi.json") {
     if (request.method !== "GET")

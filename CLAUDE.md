@@ -23,11 +23,15 @@ specification and a flag on requests that fall outside the contract. A human val
   too (maintainer, 2026-12-11): a landing page, an update channel read by the servers with an
   update button for the server's administrator alone, and the bug reports an administrator
   reviewed and chose to send; a documentation page and an API reference page generated from the
-  OpenAPI document were added at the maintainer's request (2026-12-13). Version 1.11, reverse questions in AxiomRivet's own search and then
+  OpenAPI document were added at the maintainer's request (2026-12-13), and a screen where the
+  maintainer alone reads the reports received, behind a secret key (2026-12-14). Version 1.11, reverse questions in AxiomRivet's own search and then
   an API for an outside model in code mode (steps R115 to R124, section "Reverse questions and
   the code-mode API" of ROADMAP.md), is approved too (2026-12-11), and so is version 1.12, bulk
   upload through the screen and then the API, with learning to classify better (steps R125 to
-  R136, section "Bulk upload through the screen and the API" of ROADMAP.md, 2026-12-12). Nothing else beyond 1.12 is approved.
+  R136, section "Bulk upload through the screen and the API" of ROADMAP.md, 2026-12-12), and so is version
+  1.13, tender pieces and design office deposits through the API (steps R137 and R138, section
+  "Tender pieces and design office deposits through the API" of ROADMAP.md, 2026-12-14). Nothing
+  else beyond 1.13 is approved.
 - Earlier plans: [docs/PLAN.md](docs/PLAN.md) (v0) and [docs/PLAN-v1.md](docs/PLAN-v1.md) (v1) are delivered and
   measured in [docs/MEASUREMENT-v0.md](docs/MEASUREMENT-v0.md) and
   [docs/MEASUREMENT-v1.md](docs/MEASUREMENT-v1.md); steps 20 to 27 of v2 are delivered on fabricated
@@ -181,7 +185,7 @@ typed client and guide for models (R122), its log without content and its limits
 M-api measurement (R124). An outside model reaching the API through a person's token is that
 person's client: invariant 3 holds for AxiomRivet's own model, and the outside model never writes
 a validated status, a decision or a sending. AxiomRivet runs no code an outside model writes, and
-the API exposes no tender file.
+the API reads no tender file (since 1.13 it stages tender pieces, R137, and still reads none).
 
 Version 1.12 adds exactly steps R125 to R136 of `docs/ROADMAP.md` (maintainer, 2026-12-12), the
 screen first: the import screen uploads file by file, in parts, under the proxy's request limits
@@ -203,6 +207,15 @@ M-classification measurement (R135), and an anonymised report, off by default, t
 administrator reviews and chooses to send to the project's site, holding only counts and words of
 a public trade vocabulary (R136). A pattern reaches other deployments only through an ordinary
 pull request and a release.
+
+Version 1.13 adds exactly steps R137 and R138 of `docs/ROADMAP.md` (maintainer, 2026-12-14):
+tender pieces staged through the API behind a token scope `tender_upload` and a deployment switch
+of their own, both off by default, for a person who writes the project's tender file, the API
+reading nothing of the tender file nor of what it sends, each file becoming a piece only once the
+person who sent it confirms it on the tender screen with R86's decisions (R137); and a design
+office's deposits staged through the API for entries it deposits on, each deposited only by that
+person's own action on the office screen (R138). No amount is read, as in 1.8; the other imports
+keep their screens.
 
 Rules for building them:
 

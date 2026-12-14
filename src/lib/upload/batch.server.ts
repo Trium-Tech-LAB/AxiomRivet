@@ -31,6 +31,7 @@ import {
   partCount,
   SLICE_BYTES,
   SLICE_FILES,
+  type UploadTarget,
 } from "./limits";
 import { cleanPath } from "./paths";
 
@@ -45,7 +46,11 @@ export type UploadError =
   | "unexpected"
   | "partsMissing"
   | "busy"
-  | "dailyCap";
+  | "dailyCap"
+  /** R138: a deposit names an entry that is not awaiting an index. */
+  | "notAwaitingIndex"
+  /** A declaration the database refuses as malformed (a deposit's index, a repeated one). */
+  | "invalid";
 
 /** A refusal of the database, as the caller is told it; anything else is a fault. */
 export class UploadRefused extends Error {
@@ -64,6 +69,8 @@ const CODES: Record<string, UploadError> = {
   AR255: "dailyCap",
   // Two slices of one batch at once: the second waits for the next call.
   "23505": "busy",
+  AR005: "notAwaitingIndex",
+  "22023": "invalid",
 };
 
 function check<T>(result: { data: T; error: { code?: string; message: string } | null }): T {
@@ -161,6 +168,7 @@ export async function openBatch(
   projectId: string,
   kind: "drop" | "batch",
   manifest: ManifestFile[],
+  target: UploadTarget = "intake",
 ) {
   await purgeExpiredUploads(serviceClient()).catch((error: Error) =>
     console.warn(`upload: expired batches not purged: ${error.message}`),
@@ -177,11 +185,13 @@ export async function openBatch(
     await supabase.rpc("open_upload_batch", {
       p_project_id: projectId,
       p_kind: kind,
+      p_target: target,
       p_files: files.map((f) => ({
         path: f.path,
         size: f.size,
         sha256: f.sha256,
         ...(f.hint ? { hint: f.hint } : {}),
+        ...(f.deposit ? { deposit: f.deposit } : {}),
       })),
     }),
   );
@@ -359,11 +369,13 @@ async function advanceOne(supabase: Client, model: ClassificationModel | null, b
   const batch = check(
     await supabase
       .from("upload_batch")
-      .select("project_id, kind, declared_files, declared_bytes")
+      .select("project_id, kind, declared_files, declared_bytes, target")
       .eq("id", batchId)
       .maybeSingle(),
   );
   if (!batch) throw new UploadRefused("forbidden");
+  // R137, R138: a tender or deposit batch is never classified nor staged into R8's intake.
+  if (batch.target !== "intake") throw new UploadRefused("unexpected");
   const files = await batchFiles(supabase, batchId);
   const ready = files.filter((f) => !f.staged && (f.skip !== null || (f.ended && !f.refusal)));
   const slice: BatchFile[] = [];
@@ -471,19 +483,24 @@ export async function batchReport(supabase: Client, batchId: string): Promise<Ba
   const batch = check(
     await supabase
       .from("upload_batch")
-      .select("id, kind, declared_files, declared_bytes, created_at")
+      .select("id, kind, declared_files, declared_bytes, created_at, target")
       .eq("id", batchId)
       .maybeSingle(),
   );
   if (!batch) throw new UploadRefused("forbidden");
+  const intake = batch.target === "intake";
   const [files, purge, unreadable] = await Promise.all([
     batchFiles(supabase, batchId),
     supabase.from("upload_batch_purge").select("batch_id").eq("batch_id", batchId).maybeSingle(),
-    supabase
-      .from("intake_file")
-      .select("id", { count: "exact", head: true })
-      .eq("batch_id", batchId)
-      .not("read_error", "is", null),
+    // R137, R138: a tender or deposit batch has no row in R8's intake, and its session may not
+    // read that table.
+    intake
+      ? supabase
+          .from("intake_file")
+          .select("id", { count: "exact", head: true })
+          .eq("batch_id", batchId)
+          .not("read_error", "is", null)
+      : Promise.resolve({ data: null, count: 0, error: null }),
   ]);
   const purged = Boolean(check(purge));
   check(unreadable);
@@ -524,7 +541,9 @@ export async function batchReport(supabase: Client, batchId: string): Promise<Ba
     createdAt: batch.created_at,
     expiresAt: new Date(created + 72 * 3600_000).toISOString(),
     purged,
-    complete: files.every((f) => f.staged || f.refusal !== null),
+    complete: intake
+      ? files.every((f) => f.staged || f.refusal !== null)
+      : files.every((f) => f.skip !== null || f.ended),
     gaps,
   };
 }
@@ -550,4 +569,19 @@ export async function openDropOf(supabase: Client, userId: string, projectId: st
   const report = await batchReport(supabase, latest.id);
   if (report.complete || report.purged) return null;
   return { report, files: await batchFiles(supabase, latest.id) };
+}
+
+/**
+ * R137, R138: the bytes of a file received in a tender or deposit batch, read with the server's
+ * own key once the database answered that the file waits for the caller (`tender_uploads_waiting`,
+ * `deposits_waiting`), and checked against the hash it was declared and closed with. Null when the
+ * bytes are gone (purged) or do not match.
+ */
+export async function receivedBytes(batchId: string, ordinal: number, sha256: string) {
+  const got = await serviceClient()
+    .storage.from(BUCKET)
+    .download(`${batchId.toLowerCase()}/${ordinal}/file`);
+  if (got.error) return null;
+  const bytes = new Uint8Array(await got.data.arrayBuffer());
+  return hex(bytes) === sha256 ? bytes : null;
 }

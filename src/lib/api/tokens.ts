@@ -108,14 +108,26 @@ export const getApiSettings = createServerFn({ method: "GET" }).handler(async ()
     supabase.rpc("api_calls", { p_all: false, p_limit: CALLS_SHOWN }),
   ]);
   // R127: uploads through the API, a switch of their own; R129: their limits.
-  const [uploads, batchLimits, personLimits, members] = await Promise.all([
+  const [uploads, tenderUploads, batchLimits, personLimits, members] = await Promise.all([
     supabase.rpc("upload_api_enabled"),
+    // R137: tender uploads, a third switch.
+    supabase.rpc("tender_upload_api_enabled"),
     supabase.rpc("upload_limits"),
     supabase.rpc("upload_person_limits"),
     // Whether the members, and not only the administrators, may hold tokens.
     supabase.rpc("api_members_allowed"),
   ]);
-  for (const r of [enabled, own, projects, limits, uploads, batchLimits, personLimits, members])
+  for (const r of [
+    enabled,
+    own,
+    projects,
+    limits,
+    uploads,
+    tenderUploads,
+    batchLimits,
+    personLimits,
+    members,
+  ])
     if (r.error) throw new Error(r.error.message);
   // The log grows without end: should its list fail, the tokens and the switch still show.
   let callsFailed = calls.error !== null;
@@ -143,6 +155,7 @@ export const getApiSettings = createServerFn({ method: "GET" }).handler(async ()
     admin,
     enabled: enabled.data === true,
     uploads: uploads.data === true,
+    tenderUploads: tenderUploads.data === true,
     membersAllowed: members.data === true,
     // Whether this server has its signer: without one, a call answers 503 even when turned on.
     signer: signerFromEnv() !== null,
@@ -177,6 +190,7 @@ const ERRORS: Record<
   | "alreadyRevoked"
   | "limits"
   | "uploadsOff"
+  | "tenderUploadsOff"
   | "adminsOnly"
 > = {
   // A limit out of its range (the table's checks).
@@ -188,6 +202,7 @@ const ERRORS: Record<
   AR249: "alreadyRevoked",
   AR254: "uploadsOff",
   AR258: "adminsOnly",
+  AR259: "tenderUploadsOff",
 };
 type ApiError =
   | "off"
@@ -197,6 +212,7 @@ type ApiError =
   | "alreadyRevoked"
   | "limits"
   | "uploadsOff"
+  | "tenderUploadsOff"
   | "adminsOnly"
   | "forbidden"
   | "invalidCode";
@@ -217,6 +233,8 @@ export const createApiToken = createServerFn({ method: "POST" })
       analyse: z.boolean(),
       // R127: an upload token names its projects and lives 30 days at most (the database checks).
       upload: z.boolean().default(false),
+      // R137: the tender file's uploads, never implied by `upload`; listed projects, 30 days.
+      tenderUpload: z.boolean().default(false),
       projectIds: z.array(z.uuid()).min(1).max(50).nullable(),
       days: z.number().int().min(1).max(90),
       code: z
@@ -239,6 +257,7 @@ export const createApiToken = createServerFn({ method: "POST" })
         "read",
         ...(data.analyse ? (["analyse"] as const) : []),
         ...(data.upload ? (["upload"] as const) : []),
+        ...(data.tenderUpload ? (["tender_upload"] as const) : []),
       ],
       p_project_ids: data.projectIds as string[],
       p_days: data.days,
@@ -263,6 +282,18 @@ export const setUploadApiEnabled = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
     const { error } = await supabase.rpc("set_upload_api_enabled", {
+      p_enabled: data.enabled,
+      p_operator_name: data.operatorName,
+    });
+    return error ? failure(error.code) : { ok: true as const };
+  });
+
+/** R137: a deployment administrator turns tender uploads through the API on or off, under a name. */
+export const setTenderUploadApiEnabled = createServerFn({ method: "POST" })
+  .validator(z.object({ enabled: z.boolean(), operatorName: z.string().trim().min(1).max(200) }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.rpc("set_tender_upload_api_enabled", {
       p_enabled: data.enabled,
       p_operator_name: data.operatorName,
     });

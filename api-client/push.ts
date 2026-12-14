@@ -10,6 +10,11 @@
 // the hashes and moves them. The server treats a hint as an untrusted proposal. The token comes
 // from the environment (AXR_TOKEN) or the system keychain, never from a manifest or the command
 // line. Nothing is sent before the person agrees to the count and the volume (or `--yes`).
+//
+// R137, R138: `--to tender` sends into the project's tender file (a token of scope
+// `tender_upload`), `--to deposit` a design office's index files, each named in the manifest with
+// its register entry and index. Neither is classified on the server: the person confirms the
+// tender pieces on the tender screen, and deposits each index on the office screen.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
@@ -17,7 +22,13 @@ import { open, readdir, readFile, realpath, stat } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { isJunk } from "../src/lib/intake/junk";
-import type { BatchFile, BatchReport, ManifestFile } from "../src/lib/upload/limits";
+import type {
+  BatchFile,
+  BatchReport,
+  DepositName,
+  ManifestFile,
+  UploadTarget,
+} from "../src/lib/upload/limits";
 import { type SourceFile, sendBatch, type Transport } from "../src/lib/upload/sender";
 import { ApiError, axiomrivet, type Client } from "./client";
 
@@ -33,14 +44,19 @@ export function isTemporary(path: string): boolean {
   );
 }
 
+/** A file a manifest lists: its path, and a hint (import screen) or a deposit (R138). */
+export type Listed = { path: string; hint?: Record<string, string>; deposit?: DepositName };
+
 export type PushOptions = {
   /** The server, `https://host` or its API root ending in `/api/v1`. */
   server: string;
   projectId: string;
+  /** Where the files go: the import screen (default), the tender file or a design office's deposits. */
+  to?: UploadTarget;
   /** A folder to send whole, or the folder a manifest's paths are relative to. */
   root: string;
   /** The files a manifest lists, relative to `root`; every file of `root` when absent. */
-  manifest?: { path: string; hint?: Record<string, string> }[];
+  manifest?: Listed[];
   token: string;
   /** Sends without asking (for a script). */
   yes?: boolean;
@@ -77,8 +93,11 @@ export async function listFolder(root: string): Promise<string[]> {
   return out.sort();
 }
 
-/** A manifest as a model may write it: `{ "files": [{ "path": ..., "hint": {...} }] }`, nothing else. */
-export function parseManifest(text: string): { path: string; hint?: Record<string, string> }[] {
+/**
+ * A manifest as a model may write it: `{ "files": [{ "path": ..., "hint": {...} }] }`, nothing
+ * else; for deposits (R138) each file names `"deposit": { "entry_id", "index", "hours"? }`.
+ */
+export function parseManifest(text: string): Listed[] {
   const data = JSON.parse(text) as unknown;
   const fail = (why: string): never => {
     throw new Error(`the manifest ${why}`);
@@ -90,7 +109,7 @@ export function parseManifest(text: string): { path: string; hint?: Record<strin
   if (!Array.isArray(files) || files.length === 0) fail("lists no file");
   return (files as unknown[]).map((f) => {
     if (typeof f !== "object" || f === null) return fail("lists a file that is not an object");
-    const { path, hint, ...rest } = f as Record<string, unknown>;
+    const { path, hint, deposit, ...rest } = f as Record<string, unknown>;
     if (Object.keys(rest).length > 0) fail(`names a file with ${Object.keys(rest).join(", ")}`);
     if (typeof path !== "string" || path.length === 0) fail("lists a file without a path");
     if (hint !== undefined) {
@@ -98,9 +117,21 @@ export function parseManifest(text: string): { path: string; hint?: Record<strin
       for (const value of Object.values(hint as object))
         if (typeof value !== "string") fail("has a hint that is not text");
     }
+    if (deposit !== undefined) {
+      if (typeof deposit !== "object" || deposit === null || Array.isArray(deposit))
+        fail("has a bad deposit");
+      const { entry_id, index, hours, ...other } = deposit as Record<string, unknown>;
+      if (Object.keys(other).length > 0)
+        fail(`names a deposit with ${Object.keys(other).join(", ")}`);
+      if (typeof entry_id !== "string" || typeof index !== "string")
+        fail("names a deposit without an entry_id and an index");
+      if (hours !== undefined && hours !== null && typeof hours !== "number")
+        fail("names deposit hours that are not a number");
+    }
     return {
       path: path as string,
       ...(hint ? { hint: hint as Record<string, string> } : {}),
+      ...(deposit ? { deposit: deposit as DepositName } : {}),
     };
   });
 }
@@ -112,10 +143,7 @@ async function sha256Of(file: string): Promise<string> {
 }
 
 /** The files to send, each read from disk inside `root` only, with its size and SHA-256. */
-export async function sourcesOf(
-  root: string,
-  listed: { path: string; hint?: Record<string, string> }[],
-): Promise<SourceFile[]> {
+export async function sourcesOf(root: string, listed: Listed[]): Promise<SourceFile[]> {
   const base = await realpath(root);
   const sources: SourceFile[] = [];
   for (const entry of listed) {
@@ -137,6 +165,7 @@ export async function sourcesOf(
       size: info.size,
       sha256: await sha256Of(full),
       ...(entry.hint ? { hint: entry.hint } : {}),
+      ...(entry.deposit ? { deposit: entry.deposit } : {}),
       read: async (start, end) => {
         const handle = await open(full, "r");
         try {
@@ -205,41 +234,68 @@ const reportIn = (r: ApiReport): BatchReport =>
     gaps: r.gaps.map((g) => ({ ...g, reason: camel(g.reason) })),
   }) as BatchReport;
 
+/** Each target's operations: open, part, close and, past the sending, the next report. */
+function operationsOf(client: Client, target: UploadTarget) {
+  if (target === "tender")
+    return {
+      open: client.openTenderUpload,
+      put: client.putTenderUploadPart,
+      close: client.closeTenderUploadFile,
+      // Nothing is classified on the server: the report is read, never advanced.
+      next: (i: { projectId: string; batchId: string }) => client.getTenderUpload(i),
+    };
+  if (target === "deposit")
+    return {
+      open: client.openDeposit,
+      put: client.putDepositPart,
+      close: client.closeDepositFile,
+      next: (i: { projectId: string; batchId: string }) => client.getDeposit(i),
+    };
+  return {
+    open: client.openUpload,
+    put: client.putUploadPart,
+    close: client.closeUploadFile,
+    next: (i: { projectId: string; batchId: string }) => client.advanceUpload({ ...i, body: {} }),
+  };
+}
+
 /** The upload endpoints as the shared sender's transport, each call retried. */
 export function apiTransport(
   client: Client,
   projectId: string,
   attempts: number,
   sleep: (ms: number) => Promise<void>,
+  target: UploadTarget = "intake",
 ): Transport & { counts: { put: number } } {
   const counts = { put: 0 };
   const again = <T>(run: () => Promise<T>) => retrying(run, attempts, sleep);
+  const ops = operationsOf(client, target);
   return {
     counts,
     open: (files: ManifestFile[]) =>
       again(async () => {
-        const opened = await client.openUpload({
-          projectId,
-          body: {
-            files: files.map((f) => ({
-              path: f.path,
-              size: f.size,
-              sha256: f.sha256,
-              ...(f.hint ? { hint: f.hint } : {}),
-            })),
-          },
-        });
+        const body = {
+          files: files.map((f) => ({
+            path: f.path,
+            size: f.size,
+            sha256: f.sha256,
+            ...(target === "intake" && f.hint ? { hint: f.hint } : {}),
+            ...(target === "deposit" && f.deposit ? { deposit: f.deposit } : {}),
+          })),
+        };
+        // The three manifests differ only by the hint or the deposit set above.
+        const opened = await (ops.open as Client["openUpload"])({ projectId, body });
         return { batchId: opened.batch_id, files: (opened.files as ApiFile[]).map(fileIn) };
       }),
     put: (batchId, ordinal, part, bytes) =>
       again(async () => {
         counts.put++;
-        await client.putUploadPart({ projectId, batchId, ordinal, part, body: bytes });
+        await ops.put({ projectId, batchId, ordinal, part, body: bytes });
       }),
     close: (batchId, ordinal) =>
       again(async () => {
         try {
-          return (await client.closeUploadFile({ projectId, batchId, ordinal, body: {} })).refusal;
+          return (await ops.close({ projectId, batchId, ordinal, body: {} })).refusal;
         } catch (error) {
           // A part the server lacks: the file stays open, listed in the report's gaps, and the
           // next run sends the part again. The other files go on, as on the import screen.
@@ -249,9 +305,7 @@ export function apiTransport(
         }
       }),
     advance: (batchId) =>
-      again(async () =>
-        reportIn((await client.advanceUpload({ projectId, batchId, body: {} })) as ApiReport),
-      ),
+      again(async () => reportIn((await ops.next({ projectId, batchId })) as ApiReport)),
   };
 }
 
@@ -264,11 +318,28 @@ const apiRoot = (server: string) => {
 export async function push(options: PushOptions, deps: PushDeps = {}) {
   const log = deps.log ?? ((line: string) => console.log(line));
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
-  const listed = options.manifest ?? (await listFolder(options.root)).map((path) => ({ path }));
+  const to = options.to ?? "intake";
+  const listed: Listed[] =
+    options.manifest ?? (await listFolder(options.root)).map((path) => ({ path }));
+  // R138: a deposit names its entry and index, which only a manifest says; R137, R138: nothing
+  // on the server would read a hint of a tender or deposit file.
+  if (to === "deposit" && listed.some((f) => !f.deposit))
+    throw new Error("a deposit needs a manifest naming each file's entry_id and index");
+  if (to !== "deposit" && listed.some((f) => f.deposit))
+    throw new Error("the manifest names deposits: send it with --to deposit");
+  if (to !== "intake" && listed.some((f) => f.hint))
+    throw new Error(`a hint goes to the import screen only, not with --to ${to}`);
+  if (to !== "intake" && listed.some((f) => /\.zip$/i.test(f.path)))
+    throw new Error(`no archive with --to ${to}: send the files it holds`);
   const sources = await sourcesOf(options.root, listed);
   if (sources.length === 0) throw new Error("nothing to send");
   const bytes = sources.reduce((n, s) => n + s.size, 0);
-  const question = `${sources.length} files, ${(bytes / MB).toFixed(1)} MB, to ${apiRoot(options.server)} (project ${options.projectId}). Send?`;
+  const where = {
+    intake: "",
+    tender: ", into its tender file",
+    deposit: ", as design office deposits",
+  }[to];
+  const question = `${sources.length} files, ${(bytes / MB).toFixed(1)} MB, to ${apiRoot(options.server)} (project ${options.projectId}${where}). Send?`;
   const agreed = options.yes || (deps.ask ? await deps.ask(question) : false);
   if (!agreed) {
     log(`${question} Not sent.`);
@@ -279,7 +350,7 @@ export async function push(options: PushOptions, deps: PushDeps = {}) {
     token: options.token,
     ...(deps.fetch ? { fetch: deps.fetch } : {}),
   });
-  const transport = apiTransport(client, options.projectId, options.attempts ?? 6, sleep);
+  const transport = apiTransport(client, options.projectId, options.attempts ?? 6, sleep, to);
   let lastPercent = -1;
   const report = await sendBatch(
     sources,
@@ -295,11 +366,22 @@ export async function push(options: PushOptions, deps: PushDeps = {}) {
     },
     options.inFlight ?? 3,
   );
+  const screen = {
+    intake: "the project's import screen",
+    tender: "the project's tender screen",
+    deposit: "the office screen",
+  }[to];
   log(
-    `declared ${report.declaredFiles}, received ${report.received}, already in the project ${report.known}, staged ${report.staged}, unreadable ${report.unreadable}, refused ${report.hashMismatch + report.partsMissing + report.tooLarge}, not received ${report.notReceived}`,
+    to === "intake"
+      ? `declared ${report.declaredFiles}, received ${report.received}, already in the project ${report.known}, staged ${report.staged}, unreadable ${report.unreadable}, refused ${report.hashMismatch + report.partsMissing + report.tooLarge}, not received ${report.notReceived}`
+      : `declared ${report.declaredFiles}, received ${report.received}, already there ${report.known}, refused ${report.hashMismatch + report.partsMissing + report.tooLarge}, not received ${report.notReceived}`,
   );
-  for (const gap of report.gaps) log(`  not on the import screen: ${gap.path} (${gap.reason})`);
-  log("Confirm the files on the project's import screen: nothing enters the project before.");
+  for (const gap of report.gaps) log(`  not on ${screen}: ${gap.path} (${gap.reason})`);
+  log(
+    to === "deposit"
+      ? "Deposit each file on the office screen: nothing is deposited before."
+      : `Confirm the files on ${screen}: nothing enters the project before.`,
+  );
   return { report, parts: transport.counts.put };
 }
 
@@ -324,7 +406,10 @@ export function tokenFrom(env: Record<string, string | undefined>, server: strin
   return null;
 }
 
-const USAGE = `usage: axiomrivet-push --server <url> --project <id> [--yes] [--in-flight n] (<folder> | --manifest <file.json> [--root <folder>])
+const USAGE = `usage: axiomrivet-push --server <url> --project <id> [--to intake|tender|deposit] [--yes] [--in-flight n] (<folder> | --manifest <file.json> [--root <folder>])
+
+--to tender sends into the project's tender file (a token of scope tender_upload); --to deposit
+sends a design office's index files, with a manifest naming each file's entry_id and index.
 
 The token comes from AXR_TOKEN, or from the keychain: on macOS
   security add-generic-password -s axiomrivet -a <server host> -w
@@ -341,12 +426,18 @@ export async function main(
     const i = args.indexOf(name);
     return i >= 0 ? args[i + 1] : undefined;
   };
-  const flags = new Set(["--server", "--project", "--manifest", "--root", "--in-flight"]);
+  const flags = new Set(["--server", "--project", "--manifest", "--root", "--in-flight", "--to"]);
   const positional = args.filter((a, i) => !a.startsWith("--") && !flags.has(args[i - 1] ?? ""));
   const server = value("--server") ?? env.AXR_SERVER;
   const projectId = value("--project");
   const manifestFile = value("--manifest");
-  if (!server || !projectId || (!manifestFile && positional.length !== 1)) {
+  const to = value("--to") ?? "intake";
+  if (
+    !server ||
+    !projectId ||
+    (!manifestFile && positional.length !== 1) ||
+    !["intake", "tender", "deposit"].includes(to)
+  ) {
     log(USAGE);
     return 2;
   }
@@ -375,6 +466,7 @@ export async function main(
         projectId,
         root,
         token,
+        to: to as UploadTarget,
         yes: args.includes("--yes"),
         inFlight: Number(value("--in-flight") ?? 3),
         ...(manifest ? { manifest } : {}),
