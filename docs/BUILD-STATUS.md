@@ -99,6 +99,9 @@ mail server screen and the trade glossary of R115, off by default ([releases/1.1
 Release 1.12.0 holds versions 1.11 and 1.12 below: the search options, the code-mode API and bulk
 upload with learning to classify, on fabricated data, with its limits stated in
 [releases/1.12.0.md](releases/1.12.0.md).
+Release 1.13.0 holds version 1.13 below (tender pieces and a design office's deposits through the
+API), the French search that folds accents and leaves question words out, the assistant's progress
+and not-found reason, and the screens aligned on their tabs ([releases/1.13.0.md](releases/1.13.0.md)).
 
 | R | Step | State | Notes |
 | --- | --- | --- | --- |
