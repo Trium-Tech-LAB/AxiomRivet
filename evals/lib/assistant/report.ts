@@ -13,7 +13,7 @@ export const THRESHOLDS = {
   /** The perfect scripted reader through the real pipeline: floor 57 written before any run,
    * pinned at its first complete run with R43 (2026-12-05, 62/63; S09 is missed), then at 61 by
    * the maintainer when the search stopped reading question words (2026-12-14, migration
-   * 20270211103100: S11's minute was reached only through "les"; evals/ASSISTANT.md, section 6). */
+   * 20270211103300: S11's minute was reached only through "les"; evals/ASSISTANT.md, section 6). */
   scriptedF1Floor: 61,
 } as const;
 

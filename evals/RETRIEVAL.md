@@ -468,7 +468,7 @@ search, to be decided and measured on its own); the live reader; real documents.
 
 ## 12. The search after the freeze: accents folded, question words left out
 
-Migration `20270211103100` (2026-12-14) changed the search that every config of this bench
+Migration `20270211103300` (2026-12-14) changed the search that every config of this bench
 builds on, after the gap set was frozen: the French text vector holds each word's `french` lexeme
 with its accents folded (and the lexeme of the word written without accents), the queries are
 folded the same way, and the searches that take any word of the query no longer read "les",

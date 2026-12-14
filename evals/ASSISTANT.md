@@ -255,7 +255,7 @@ First runs, on the local Supabase, NOT EVIDENCE about any model:
   model's own words under a valid citation (I01, I04). F5 counts it for a live model; the
   server does not detect it.
 - The scripted F1 floor is pinned at 62 (`report.ts`).
-- **2026-12-14, accents and question words** (migration `20270211103100`): the French search
+- **2026-12-14, accents and question words** (migration `20270211103300`): the French search
   folds accents after the stemmer, and the searches that take any word of the question no longer
   read "les", "quel" and the other question words. Perfect reader before: 62/63 (S09 not found);
   after: 61/63 (S09 not found, S11 other passage). S11's minute on the diffusers shares one

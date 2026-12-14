@@ -1,5 +1,5 @@
 // French full-text search that ignores accents, and question words that no longer rank passages
-// (migration 20270211103100). Fabricated pieces.
+// (migration 20270211103300). Fabricated pieces.
 import { beforeAll, describe, expect, it } from "vitest";
 import { searchCandidates } from "@/lib/assessment/assess.server";
 import { gatherQuestion } from "@/lib/assistant/assistant.server";
