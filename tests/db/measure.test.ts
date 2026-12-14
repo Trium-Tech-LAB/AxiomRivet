@@ -184,9 +184,9 @@ async function runRows(db: Db, runId: string) {
 //    1 shape), the numbered copy 7 (T1-T6 and T7 without text): 24 entries, 18 comments, 6 skipped.
 //  - twin: 5 of the 6 numbered-copy remarks quote a line of its own page of the numbered
 //    specification (T6 quotes nothing); annotated.pdf quotes only its own sheet title.
-//  - T6 ("?") has no candidate; neither has the injected instruction of the review sheet, nor
-//    annotated.pdf's remark on the boiler-room tap: its only word shared with the specification
-//    is the article "le", which the search leaves out (2026-12-14).
+//  - T6 ("?") has no candidate; neither has the injected instruction of the review sheet.
+//    annotated.pdf's remark on the boiler-room tap shares no word with the specification: its
+//    candidates come from the drawing's words around its callout (step 15), read by the local OCR.
 //  - run 1 of the script: T1, T2 justified and in scope, T3 unjustified (contract undetermined);
 //    T4 cites an invented passage, T5 writes a verdict word: both rejected by the guards.
 const EXPECTED = {
@@ -202,20 +202,20 @@ const EXPECTED = {
   citations: { k: 2, n: 3 },
   outcome: {
     determined: [3, 3, 3],
-    undetermined_by_model: [10, 11, 11],
-    no_candidate: [3, 3, 3],
+    undetermined_by_model: [11, 12, 12],
+    no_candidate: [2, 2, 2],
     model_error: [0, 1, 0],
     rejected_by_guards: [2, 0, 1],
   },
   // T2 differs between runs 1 and 2 on the technical axis; T4 and T5 are undetermined in every run.
   agreementAll: { technicalMerit: [17, 18], contractStatus: [18, 18], both: [17, 18] },
   agreementDetermined: { technicalMerit: [2, 3], contractStatus: [2, 2], both: [2, 3] },
-  // Calls of T1 run 3 and of T5 run 2 have no usage; 15 comments are called in each of 3 passes.
-  calls: 45,
+  // Calls of T1 run 3 and of T5 run 2 have no usage; 16 comments are called in each of 3 passes.
+  calls: 48,
   callsWithoutUsage: 2,
-  // (1000 * 2 + 200 * 10) / 1e6 per call; 45 calls over 54 rows.
+  // (1000 * 2 + 200 * 10) / 1e6 per call; 48 calls over 54 rows.
   costPerCall: 0.004,
-  costPerRow: (0.004 * 45) / 54,
+  costPerRow: (0.004 * 48) / 54,
   stable: { technicalMerit: 2, contractStatus: 2, either: 3, both: 1 },
 };
 
@@ -234,21 +234,21 @@ describe("pnpm measure on the fictional set", () => {
     const dry = await cli(a, ["--repeat", "3"]);
     expect(dry.code).toBe(0);
     expect(dry.out).toContain("dry run, no call made");
-    expect(dry.out).toContain("calls: planned 45, made 0");
-    const capped = await cli(a, ["--repeat", "3", "--max-calls", "44"]);
+    expect(dry.out).toContain("calls: planned 48, made 0");
+    const capped = await cli(a, ["--repeat", "3", "--max-calls", "47"]);
     expect(capped.code).toBe(2);
-    expect(capped.out).toContain("calls: planned 45, made 0");
+    expect(capped.out).toContain("calls: planned 48, made 0");
     expect(dry.model.total + capped.model.total).toBe(0);
     const rows = await a.db.from("assessment").select("id").eq("project_id", a.projectId);
     expect(rows.data).toHaveLength(0);
   });
 
   it("measures 3 passes in place: planned calls = made calls = rows with a duration", async () => {
-    run = await cli(a, ["--repeat", "3", "--max-calls", "45"]);
+    run = await cli(a, ["--repeat", "3", "--max-calls", "48"]);
     runId = runIdOf(run.out);
     // The error, if any, names the cause in the failure message.
     expect(run.code, run.err.join("\n")).toBe(0);
-    expect(run.out).toContain("calls: planned 45, made 45");
+    expect(run.out).toContain("calls: planned 48, made 48");
     expect(run.model.total).toBe(EXPECTED.calls);
     const rows = await runRows(a.db, runId);
     expect(rows).toHaveLength(18 * 3);
@@ -291,7 +291,7 @@ describe("pnpm measure on the fictional set", () => {
       invalidCitation: [1, 0, 0],
       verdictWord: [1, 0, 1],
       modelError: [0, 1, 0],
-      noCandidate: [3, 3, 3],
+      noCandidate: [2, 2, 2],
       other: [0, 0, 0],
     });
     expect(f.time).toMatchObject({ n: EXPECTED.calls, notRecorded: 0 });
@@ -346,7 +346,7 @@ describe("pnpm measure on the fictional set", () => {
     );
     expect(line(run.out, "adapter")).toBe("adapter: simulated: NOT EVIDENCE");
     expect(line(run.out, "cost_per_comment")).toMatch(
-      /^cost_per_comment: 0\.003333 \(per call 0\.004000\)$/,
+      /^cost_per_comment: 0\.003556 \(per call 0\.004000\)$/,
     );
     expect(line(run.out, "tokens_per_call")).toContain("calls without usage 2");
     expect(line(run.out, "candidates_containing_pinned_page")).toBe(
@@ -381,7 +381,7 @@ describe("pnpm measure on the fictional set", () => {
   it("prints no file name, comment, passage or e-mail, and only a code for an unexpected error", async () => {
     const secret = CCTP_NUMBERED_ANNOTATED.remarks.map((r) => r.quote).filter(Boolean)[0] ?? "";
     expect(secret.length).toBeGreaterThan(20);
-    const leaking = await cli(a, ["--repeat", "1", "--max-calls", "15"], {
+    const leaking = await cli(a, ["--repeat", "1", "--max-calls", "16"], {
       model: () => ({
         model: "leaky",
         assess: async () => {
@@ -391,7 +391,7 @@ describe("pnpm measure on the fictional set", () => {
     });
     expect(leaking.code).toBe(2);
     expect(leaking.err).toEqual(["cannot measure: unexpected error: Error"]);
-    expect(leaking.out.some((l) => /^calls: planned 15, made \d+$/.test(l))).toBe(true);
+    expect(leaking.out.some((l) => /^calls: planned 16, made \d+$/.test(l))).toBe(true);
 
     const everything = [...run.out, ...leaking.out, ...leaking.err].join("\n");
     const forbidden = [

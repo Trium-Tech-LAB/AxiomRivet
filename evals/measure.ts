@@ -16,7 +16,7 @@ import { parseArgs } from "node:util";
 import {
   assessComment,
   assessmentRuns,
-  findCandidates,
+  commentCandidates,
 } from "../src/lib/assessment/assess.server.ts";
 import { type AssessmentModel, NoProviderError, type ReformulationModel } from "../src/lib/llm.ts";
 import { resolveModel } from "../src/lib/model-settings/settings.server.ts";
@@ -388,8 +388,10 @@ async function runMode(
   const sampled: FrameItem[] = sample === undefined ? frame : sampleFrame(frame, sample, seed ?? 0);
   // The plan: one call per pass for each sampled comment with something to read.
   let withCandidate = 0;
+  // The same search as the assessment's, drawing words around a callout included: a remark whose
+  // own words find nothing may still be sent through the drawing it points at.
   for (const item of sampled)
-    if ((await findCandidates(db, projectId, item.text, item.quote)).length > 0) withCandidate++;
+    if ((await commentCandidates(db, item.id)).length > 0) withCandidate++;
   // Each assessment makes one call per run of the model (ASSESSMENT_RUNS, step 16).
   const planned = repeat * withCandidate * assessmentRuns();
   io.out(

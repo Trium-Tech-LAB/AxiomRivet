@@ -255,6 +255,71 @@ const CHECK_VIOLATION = "23514";
 /** A citation of a fragment that is not a contract source in force today (contract_source_only). */
 const NOT_A_CONTRACT_SOURCE = "AR040";
 
+async function loadComment(supabase: Client, commentId: string) {
+  const comment = await supabase
+    .from("comment")
+    .select(
+      "id, project_id, document_id, original_text, anchor, reviewed_document, item_mark, document(file_name)",
+    )
+    .eq("id", commentId)
+    .single();
+  if (comment.error) throw new Error(comment.error.message);
+  return comment.data;
+}
+
+interface CommentSearchOptions {
+  /** Overrides SEARCH_MODE, e.g. full text once the vector search failed in this run. */
+  searchMode?: SearchMode;
+  /** The search arms (R115-R117), read once per run; the deployment's switches when absent. */
+  arms?: readonly SearchArm[];
+  /** The drawing's words only as already read and stored (the API, R121): no file is read. */
+  storedDrawingOnly?: boolean;
+}
+
+/** A comment's context and the candidates searched with it, as an assessment sends them. */
+async function searchComment(
+  supabase: Client,
+  comment: Awaited<ReturnType<typeof loadComment>>,
+  options: CommentSearchOptions,
+) {
+  const { project_id: projectId, original_text: text, anchor } = comment;
+  const where = anchor && typeof anchor === "object" && !Array.isArray(anchor) ? anchor : {};
+  const context: CommentContext = {
+    sourceFile: comment.document?.file_name,
+    page: typeof where.page === "number" ? where.page : null,
+    reviewedDocument: comment.reviewed_document,
+    itemMark: comment.item_mark,
+    pinnedText: typeof where.quote === "string" ? where.quote : null,
+    // The drawing around a callout names what a few words of remark designate (step 15).
+    drawingText:
+      (await drawingContext(supabase, comment, { storedOnly: options.storedDrawingOnly }))?.words ||
+      null,
+  };
+  // File name, page and marks locate the remark; the text it is pinned on, or the drawing words
+  // around it, say its subject.
+  const { candidates, search } = await searchCandidates(
+    supabase,
+    projectId,
+    text,
+    searchQuery(text, context.pinnedText, context.drawingText).extra,
+    { mode: options.searchMode, arms: options.arms },
+  );
+  return { projectId, text, context, candidates, search };
+}
+
+/**
+ * The candidates `assessComment` would send for this comment: the same query, with the text it is
+ * pinned on and the drawing's words around it. `pnpm measure` plans its calls with it.
+ */
+export async function commentCandidates(
+  supabase: Client,
+  commentId: string,
+  options: CommentSearchOptions = {},
+): Promise<CandidateFragment[]> {
+  return (await searchComment(supabase, await loadComment(supabase, commentId), options))
+    .candidates;
+}
+
 export type AssessOutcome = "assessed" | "undetermined" | "skippedHuman";
 
 /**
@@ -265,25 +330,12 @@ export async function assessComment(
   supabase: Client,
   model: AssessmentModel,
   commentId: string,
-  options: {
+  options: CommentSearchOptions & {
     runId?: string;
     onSearch?: (search: SearchInfo) => void;
-    /** Overrides SEARCH_MODE, e.g. full text once the vector search failed in this run. */
-    searchMode?: SearchMode;
-    /** The search arms (R115-R117), read once per run; the deployment's switches when absent. */
-    arms?: readonly SearchArm[];
-    /** The drawing's words only as already read and stored (the API, R121): no file is read. */
-    storedDrawingOnly?: boolean;
   } = {},
 ): Promise<AssessOutcome> {
-  const comment = await supabase
-    .from("comment")
-    .select(
-      "id, project_id, document_id, original_text, anchor, reviewed_document, item_mark, document(file_name)",
-    )
-    .eq("id", commentId)
-    .single();
-  if (comment.error) throw new Error(comment.error.message);
+  const comment = await loadComment(supabase, commentId);
   const current = await supabase
     .from("current_assessment")
     .select("origin")
@@ -293,27 +345,10 @@ export async function assessComment(
   // A human decision is never buried under a new proposal.
   if (current.data?.origin === "human") return "skippedHuman";
 
-  const { project_id: projectId, original_text: text, anchor } = comment.data;
-  const where = anchor && typeof anchor === "object" && !Array.isArray(anchor) ? anchor : {};
-  const context: CommentContext = {
-    sourceFile: comment.data.document?.file_name,
-    page: typeof where.page === "number" ? where.page : null,
-    reviewedDocument: comment.data.reviewed_document,
-    itemMark: comment.data.item_mark,
-    pinnedText: typeof where.quote === "string" ? where.quote : null,
-    // The drawing around a callout names what a few words of remark designate (step 15).
-    drawingText:
-      (await drawingContext(supabase, comment.data, { storedOnly: options.storedDrawingOnly }))
-        ?.words || null,
-  };
-  // File name, page and marks locate the remark; the text it is pinned on, or the drawing words
-  // around it, say its subject.
-  const { candidates, search } = await searchCandidates(
+  const { projectId, text, context, candidates, search } = await searchComment(
     supabase,
-    projectId,
-    text,
-    searchQuery(text, context.pinnedText, context.drawingText).extra,
-    { mode: options.searchMode, arms: options.arms },
+    comment,
+    options,
   );
   options.onSearch?.(search);
 
