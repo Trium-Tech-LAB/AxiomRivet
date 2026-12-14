@@ -1,27 +1,26 @@
 // The maintainer's reading screen, under /admin/: the bug reports and the classification reports
 // (R136) that servers sent after their administrator reviewed them. Nothing here is public.
 //
-// Access: one secret key, held by the maintainer. The Worker keeps only its SHA-256 (the secret
-// ADMIN_KEY_HASH, set with `wrangler secret put`); without that secret every /admin path answers
-// 404, so a deployment that never set it exposes nothing. A correct key opens a session of eight
-// hours in a cookie signed with HMAC-SHA256 (`__Host-`, Secure, HttpOnly, SameSite=Strict). Every
-// POST must come from the site's own origin, and login attempts share the reports' rate limit.
+// Access: Cloudflare Access protects /admin* at the edge and signs the maintainer in there (an
+// application of the account's Zero Trust team, its policy naming who may enter). The Worker then
+// verifies the token Access adds to each request (src/access.ts): signature, team, application
+// audience, expiry. Without ACCESS_TEAM_DOMAIN and ACCESS_AUD every /admin path answers 404; a
+// request without a valid token gets 403, so a path that bypassed Access shows nothing. Every POST
+// must also come from the site's own origin.
 // Reports are text written by people on other servers: every value is escaped, none is a link.
+import { type AccessIdentity, accessConfig, type FetchKeys, verifyAccess } from "./access.ts";
 import { readCapped } from "./body.ts";
 import { escapeHtml, LOGO } from "./layout.ts";
 
 export type AdminEnv = {
   REPORTS: D1Database;
-  REPORT_LIMIT: { limit(options: { key: string }): Promise<{ success: boolean }> };
-  /** SHA-256 of the maintainer's key, 64 lowercase hex digits. Unset: the screen does not exist. */
-  ADMIN_KEY_HASH?: string;
+  /** Zero Trust team domain, `<team>.cloudflareaccess.com`. Unset: the screen does not exist. */
+  ACCESS_TEAM_DOMAIN?: string;
+  /** Audience (AUD) tag of the Access application on /admin. Unset: the screen does not exist. */
+  ACCESS_AUD?: string;
 };
 
 export const ADMIN_PREFIX = "/admin/";
-export const COOKIE = "__Host-axr-admin";
-export const SESSION_SECONDS = 8 * 3600;
-/** The shortest key accepted: a key is generated, never chosen (site/README.md). */
-export const MIN_KEY_LENGTH = 32;
 const FORM_BYTES = 2_048;
 const LIST_LIMIT = 200;
 
@@ -40,12 +39,6 @@ const TEXT = {
     reports: "Signalements de bugs",
     learning: "Rapports de classement",
     logout: "Se déconnecter",
-    loginTitle: "Accès réservé au mainteneur",
-    loginHelp: "Collez la clé d'accès du site, gardée dans votre gestionnaire de mots de passe.",
-    key: "Clé d'accès",
-    login: "Entrer",
-    wrongKey: "Clé refusée.",
-    tooMany: "Trop d'essais. Réessayez dans une minute.",
     status: {
       new: "Nouveau",
       read: "Lu",
@@ -91,12 +84,6 @@ const TEXT = {
     reports: "Bug reports",
     learning: "Classification reports",
     logout: "Sign out",
-    loginTitle: "Maintainer only",
-    loginHelp: "Paste the site's access key, kept in your password manager.",
-    key: "Access key",
-    login: "Sign in",
-    wrongKey: "Key refused.",
-    tooMany: "Too many attempts. Try again in a minute.",
     status: {
       new: "New",
       read: "Read",
@@ -145,72 +132,6 @@ export function adminLang(request: Request): Lang {
   return first?.startsWith("fr") ? "fr" : "en";
 }
 
-const encoder = new TextEncoder();
-
-function hex(bytes: ArrayBuffer): string {
-  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-function base64url(bytes: ArrayBuffer): string {
-  let text = "";
-  for (const b of new Uint8Array(bytes)) text += String.fromCharCode(b);
-  return btoa(text).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
-}
-
-/** Compares two strings in a time that depends on their length only. */
-export function sameText(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
-}
-
-export async function sha256Hex(text: string): Promise<string> {
-  return hex(await crypto.subtle.digest("SHA-256", encoder.encode(text)));
-}
-
-/** The configured digest, or null when the screen is off (unset or malformed: fail closed). */
-function configuredHash(env: AdminEnv): string | null {
-  const value = env.ADMIN_KEY_HASH?.trim().toLowerCase() ?? "";
-  return /^[0-9a-f]{64}$/.test(value) ? value : null;
-}
-
-async function sign(hash: string, expires: number): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(`axr-admin-session:${hash}`),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  return base64url(await crypto.subtle.sign("HMAC", key, encoder.encode(`session:${expires}`)));
-}
-
-/** A session cookie's value, valid until `now + SESSION_SECONDS`. */
-export async function sessionValue(hash: string, now: number): Promise<string> {
-  const expires = Math.floor(now / 1000) + SESSION_SECONDS;
-  return `${expires}.${await sign(hash, expires)}`;
-}
-
-function cookieValue(request: Request): string | null {
-  for (const part of (request.headers.get("cookie") ?? "").split(";")) {
-    const [name, ...rest] = part.split("=");
-    // Only ASCII blanks around the name: a Unicode trim would take another cookie for this one.
-    if (name?.replace(/^[ \t]+|[ \t]+$/g, "") === COOKIE) return rest.join("=").trim();
-  }
-  return null;
-}
-
-async function hasSession(request: Request, hash: string, now: number): Promise<boolean> {
-  const value = cookieValue(request);
-  const match = value?.match(/^(\d{1,12})\.([A-Za-z0-9_-]{43})$/);
-  if (!match) return false;
-  const expires = Number(match[1]);
-  const seconds = Math.floor(now / 1000);
-  if (expires <= seconds || expires > seconds + SESSION_SECONDS) return false;
-  return sameText(match[2] ?? "", await sign(hash, expires));
-}
-
 /** A POST is taken only from a page of this site: the browser's Origin header says so. */
 function sameOrigin(request: Request, url: URL): boolean {
   return request.headers.get("origin") === url.origin;
@@ -247,15 +168,14 @@ function frame(
   lang: Lang,
   title: string,
   body: string,
-  nav: "reports" | "learning" | null,
+  nav: "reports" | "learning",
+  who: AccessIdentity,
 ): string {
   const t = TEXT[lang];
   const link = (href: string, name: "reports" | "learning", label: string) =>
     `<a href="${href}"${nav === name ? ' aria-current="page"' : ""}>${e(label)}</a>`;
-  const header =
-    nav === null
-      ? ""
-      : `<nav class="admin-nav" aria-label="${e(t.title)}">${link("/admin/", "reports", t.reports)}${link("/admin/classification/", "learning", t.learning)}<form method="post" action="/admin/logout"><button type="submit" class="admin-link">${e(t.logout)}</button></form></nav>`;
+  // Signing out is Access's own page, which ends the Access session on this site.
+  const header = `<nav class="admin-nav" aria-label="${e(t.title)}">${link("/admin/", "reports", t.reports)}${link("/admin/classification/", "learning", t.learning)}<span class="admin-who">${e(who.email)}</span><a href="/cdn-cgi/access/logout">${e(t.logout)}</a></nav>`;
   return `<!DOCTYPE html>
 <html lang="${lang}">
 <head>
@@ -274,25 +194,6 @@ ${body}
 </body>
 </html>
 `;
-}
-
-function loginPage(lang: Lang, error: string | null): string {
-  const t = TEXT[lang];
-  const alert = error === null ? "" : `<p class="admin-error" role="alert">${e(error)}</p>`;
-  return frame(
-    lang,
-    t.loginTitle,
-    `<h1>${e(t.loginTitle)}</h1>
-<p>${e(t.loginHelp)}</p>
-${alert}
-<form method="post" action="/admin/login" class="admin-login">
-<input type="text" name="username" value="maintainer" autocomplete="username" hidden>
-<label for="key">${e(t.key)}</label>
-<input id="key" name="key" type="password" autocomplete="current-password" required minlength="${MIN_KEY_LENGTH}" maxlength="512">
-<button type="submit" class="button dark">${e(t.login)}</button>
-</form>`,
-    null,
-  );
 }
 
 const PARIS = (lang: Lang) =>
@@ -322,7 +223,12 @@ function isStatus(value: string | null): value is Status {
   return value !== null && (STATUSES as readonly string[]).includes(value);
 }
 
-async function reportsPage(env: AdminEnv, lang: Lang, url: URL): Promise<Response> {
+async function reportsPage(
+  env: AdminEnv,
+  lang: Lang,
+  url: URL,
+  who: AccessIdentity,
+): Promise<Response> {
   const t = TEXT[lang];
   const asked = url.searchParams.get("status");
   const filter: Status | "all" = asked === "all" ? "all" : isStatus(asked) ? asked : "new";
@@ -376,7 +282,7 @@ async function reportsPage(env: AdminEnv, lang: Lang, url: URL): Promise<Respons
 <p class="admin-note">${e(t.shown(rows.length, inList))} ${e(t.timeNote)}</p>
 <p class="admin-note">${e(t.privacy)}</p>
 ${rows.length === 0 ? `<p>${e(t.none)}</p>` : cards}`;
-  return html(frame(lang, t.reports, body, "reports"));
+  return html(frame(lang, t.reports, body, "reports", who));
 }
 
 type LearningRow = { id: string; received_at: string; app_version: string; body: string };
@@ -430,7 +336,7 @@ ${table([c.position, c.token, c.kind], patterns)}
 ${table([c.label, c.pieces], labels)}`;
 }
 
-async function learningPage(env: AdminEnv, lang: Lang): Promise<Response> {
+async function learningPage(env: AdminEnv, lang: Lang, who: AccessIdentity): Promise<Response> {
   const t = TEXT[lang];
   const total =
     (await env.REPORTS.prepare("SELECT count(*) AS n FROM learning_report").first<{ n: number }>())
@@ -453,24 +359,7 @@ ${learningBody(lang, r.body)}
   const body = `<h1>${e(t.learning)}</h1>
 <p class="admin-note">${e(t.shown(rows.length, total))} ${e(t.learningNote)}</p>
 ${rows.length === 0 ? `<p>${e(t.noneLearning)}</p>` : items}`;
-  return html(frame(lang, t.learning, body, "learning"));
-}
-
-async function login(request: Request, env: AdminEnv, hash: string, lang: Lang): Promise<Response> {
-  const t = TEXT[lang];
-  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
-  if (!(await env.REPORT_LIMIT.limit({ key: `admin-login:${ip}` })).success) {
-    return html(loginPage(lang, t.tooMany), 429, { "retry-after": "60" });
-  }
-  const form = await readForm(request);
-  const key = form?.get("key") ?? "";
-  if (key.length < MIN_KEY_LENGTH || key.length > 512 || !sameText(await sha256Hex(key), hash)) {
-    return html(loginPage(lang, t.wrongKey), 401);
-  }
-  const value = await sessionValue(hash, Date.now());
-  return redirect("/admin/", {
-    "set-cookie": `${COOKIE}=${value}; Path=/; Max-Age=${SESSION_SECONDS}; Secure; HttpOnly; SameSite=Strict`,
-  });
+  return html(frame(lang, t.learning, body, "learning", who));
 }
 
 async function setStatus(request: Request, env: AdminEnv): Promise<Response> {
@@ -486,44 +375,38 @@ async function setStatus(request: Request, env: AdminEnv): Promise<Response> {
   return redirect(`/admin/?status=${back}`);
 }
 
-/** Every path under /admin. Without the key's digest configured, none of them exists. */
+/** Every path under /admin. Without the Access settings, none of them exists. */
 export async function adminRoute(
   request: Request,
   env: AdminEnv,
   now = Date.now(),
+  fetchKeys?: FetchKeys,
 ): Promise<Response> {
-  const hash = configuredHash(env);
-  if (hash === null) return notFound();
+  const config = accessConfig(env.ACCESS_TEAM_DOMAIN, env.ACCESS_AUD);
+  if (config === null) return notFound();
   const url = new URL(request.url);
   const { pathname } = url;
   const method = request.method;
-  const lang = adminLang(request);
-
-  if (method === "POST") {
-    if (!sameOrigin(request, url)) return new Response("Forbidden", { status: 403 });
-    if (pathname === "/admin/login") return login(request, env, hash, lang);
-    if (pathname === "/admin/logout") {
-      return redirect("/admin/", {
-        "set-cookie": `${COOKIE}=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict`,
-      });
-    }
-    if (!(await hasSession(request, hash, now))) return new Response("Forbidden", { status: 403 });
-    if (pathname === "/admin/reports/status") return setStatus(request, env);
-    return notFound();
-  }
-  if (method !== "GET" && method !== "HEAD") {
+  if (method !== "GET" && method !== "HEAD" && method !== "POST") {
     return new Response("Method not allowed", {
       status: 405,
       headers: { allow: "GET, HEAD, POST" },
     });
   }
+  const who = await verifyAccess(request, config, now, fetchKeys);
+  if (who === null) return new Response("Forbidden", { status: 403 });
+  const lang = adminLang(request);
+
+  if (method === "POST") {
+    if (!sameOrigin(request, url)) return new Response("Forbidden", { status: 403 });
+    if (pathname === "/admin/reports/status") return setStatus(request, env);
+    return notFound();
+  }
   if (pathname === "/admin") return Response.redirect(`${url.origin}/admin/`, 301);
   if (pathname === "/admin/classification") {
     return Response.redirect(`${url.origin}/admin/classification/`, 301);
   }
-  const known = pathname === "/admin/" || pathname === "/admin/classification/";
-  if (!known) return notFound();
-  if (!(await hasSession(request, hash, now))) return html(loginPage(lang, null));
-  if (pathname === "/admin/classification/") return learningPage(env, lang);
-  return reportsPage(env, lang, url);
+  if (pathname === "/admin/classification/") return learningPage(env, lang, who);
+  if (pathname === "/admin/") return reportsPage(env, lang, url, who);
+  return notFound();
 }

@@ -1241,18 +1241,7 @@ table.fields tbody th {
   padding: 0.3rem 0.6rem;
   text-align: left;
 }
-.admin-login {
-  display: grid;
-  gap: 0.5rem;
-  max-width: 28rem;
-}
-.admin-login input[type="password"] {
-  font: inherit;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-.admin-error {
-  color: var(--gap);
-  font-weight: 600;
+.admin-who {
+  color: var(--muted);
+  font-size: 0.9rem;
 }

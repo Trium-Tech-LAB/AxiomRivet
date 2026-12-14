@@ -1,13 +1,71 @@
-// The maintainer's reading screen (src/admin.ts), against the site's real migrations in SQLite.
+// The maintainer's reading screen (src/admin.ts) behind Cloudflare Access (src/access.ts), against
+// the site's real migrations in SQLite. Access tokens are signed here with a generated RSA key.
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { beforeEach, describe, expect, it } from "vitest";
-import { COOKIE, SESSION_SECONDS, sessionValue, sha256Hex } from "../src/admin.ts";
+import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { accessConfig, resetAccessKeys } from "../src/access.ts";
+import { adminRoute } from "../src/admin.ts";
 import worker, { type Env } from "../src/worker.ts";
 
 const ORIGIN = "https://axiomrivet.trium-tech.com";
-const KEY = "kkkkkkkkkkkkkkkkkkkkZq3-_9xY2wP8vL1mN4bT6"; // 41 characters, as a generated key
-let hash: string;
+const TEAM = "example-team.cloudflareaccess.com";
+const AUD = "a".repeat(64);
+const KID = "test-key-1";
+
+type KeyPair = { privateKey: CryptoKey; publicKey: CryptoKey };
+let signer: KeyPair;
+let stranger: KeyPair;
+let jwks: { keys: JsonWebKey[] };
+let fetches: number;
+
+const generate = () =>
+  crypto.subtle.generateKey(
+    {
+      name: "RSASSA-PKCS1-v1_5",
+      modulusLength: 2048,
+      publicExponent: new Uint8Array([1, 0, 1]),
+      hash: "SHA-256",
+    },
+    true,
+    ["sign", "verify"],
+  ) as Promise<KeyPair>;
+
+beforeAll(async () => {
+  signer = await generate();
+  stranger = await generate();
+  const jwk = await crypto.subtle.exportKey("jwk", signer.publicKey);
+  jwks = { keys: [{ ...jwk, kid: KID } as unknown as JsonWebKey] };
+});
+
+const b64 = (bytes: Uint8Array) =>
+  btoa(String.fromCharCode(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
+const part = (value: unknown) => b64(new TextEncoder().encode(JSON.stringify(value)));
+
+async function token(
+  claims: Record<string, unknown> = {},
+  options: { key?: CryptoKey; header?: Record<string, unknown> } = {},
+): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
+  const header = part({ alg: "RS256", kid: KID, typ: "JWT", ...options.header });
+  const payload = part({
+    iss: `https://${TEAM}`,
+    aud: [AUD],
+    email: "maintainer@example.org",
+    iat: now - 10,
+    nbf: now - 10,
+    exp: now + 600,
+    ...claims,
+  });
+  const signature = await crypto.subtle.sign(
+    "RSASSA-PKCS1-v1_5",
+    options.key ?? signer.privateKey,
+    new TextEncoder().encode(`${header}.${payload}`),
+  );
+  return `${header}.${payload}.${b64(new Uint8Array(signature))}`;
+}
 
 /** A D1Database over node:sqlite: the statements the site uses, nothing more. */
 function fakeD1(db: DatabaseSync): D1Database {
@@ -28,29 +86,33 @@ function fakeD1(db: DatabaseSync): D1Database {
 }
 
 let sqlite: DatabaseSync;
-let calls: string[];
-let allow: boolean;
 let env: Env;
 
-beforeEach(async () => {
-  hash = await sha256Hex(KEY);
+beforeEach(() => {
   sqlite = new DatabaseSync(":memory:");
   for (const file of readdirSync(new URL("../migrations/", import.meta.url)).sort()) {
     sqlite.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
   }
-  calls = [];
-  allow = true;
   env = {
     REPORTS: fakeD1(sqlite),
     MEDIA: {} as R2Bucket,
     REPORT_LIMIT: {
-      async limit({ key }) {
-        calls.push(key);
-        return { success: allow };
+      async limit() {
+        return { success: true };
       },
     },
-    ADMIN_KEY_HASH: hash,
+    ACCESS_TEAM_DOMAIN: TEAM,
+    ACCESS_AUD: AUD,
   };
+  resetAccessKeys();
+  fetches = 0;
+  // The Worker fetches the team's signing keys: answered here, never from the network.
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (url !== `https://${TEAM}/cdn-cgi/access/certs`) throw new Error(`unexpected fetch ${url}`);
+    fetches++;
+    return new Response(JSON.stringify(jwks), { headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
 });
 
 const ctx = { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext;
@@ -63,7 +125,17 @@ function fetchSite(path: string, init: RequestInit = {}, withEnv: Env = env): Pr
   return worker.fetch(request, withEnv, ctx) as Promise<Response>;
 }
 
-function post(path: string, form: Record<string, string>, headers: Record<string, string> = {}) {
+async function get(path: string, jwt?: string, headers: Record<string, string> = {}) {
+  return fetchSite(path, {
+    headers: { ...(jwt === undefined ? {} : { "cf-access-jwt-assertion": jwt }), ...headers },
+  });
+}
+
+async function post(
+  path: string,
+  form: Record<string, string>,
+  headers: Record<string, string> = {},
+) {
   return fetchSite(path, {
     method: "POST",
     body: new URLSearchParams(form).toString(),
@@ -73,13 +145,6 @@ function post(path: string, form: Record<string, string>, headers: Record<string
       ...headers,
     },
   });
-}
-
-async function signIn(): Promise<string> {
-  const response = await post("/admin/login", { key: KEY });
-  expect(response.status).toBe(303);
-  const cookie = response.headers.get("set-cookie") ?? "";
-  return cookie.split(";")[0] ?? "";
 }
 
 function addReport(id: string, comment: string, status = "new", at = "2026-12-14T09:00:00.000Z") {
@@ -92,42 +157,107 @@ function addReport(id: string, comment: string, status = "new", at = "2026-12-14
 
 const ID = "11111111-2222-4333-8444-555555555555";
 
+describe("Access settings", () => {
+  it("accepts only a team domain of Cloudflare Access and a 64-digit audience tag", () => {
+    expect(accessConfig(TEAM, AUD)).toEqual({ teamDomain: TEAM, audience: AUD });
+    for (const [team, aud] of [
+      [undefined, AUD],
+      [TEAM, undefined],
+      [TEAM, ""],
+      ["evil.example", AUD],
+      [`${TEAM}.evil.example`, AUD],
+      [TEAM, "abc"],
+    ] as const) {
+      expect(accessConfig(team, aud)).toBeNull();
+    }
+  });
+});
+
 describe("maintainer's screen", () => {
-  it("does not exist when no key digest is configured, or a malformed one", async () => {
+  it("does not exist while the Access settings are missing or malformed", async () => {
     addReport(ID, "Secret comment");
-    for (const ADMIN_KEY_HASH of [undefined, "", "abc", KEY]) {
-      const off = { ...env, ADMIN_KEY_HASH };
+    const jwt = await token();
+    for (const settings of [
+      { ACCESS_AUD: undefined },
+      { ACCESS_AUD: "" },
+      { ACCESS_TEAM_DOMAIN: undefined },
+      { ACCESS_TEAM_DOMAIN: "evil.example" },
+    ]) {
+      const off = { ...env, ...settings };
       for (const path of ["/admin/", "/admin/classification/", "/admin"]) {
-        const response = await fetchSite(path, {}, off);
+        const response = await fetchSite(
+          path,
+          { headers: { "cf-access-jwt-assertion": jwt } },
+          off,
+        );
         expect(response.status).toBe(404);
         expect(await response.text()).not.toContain("Secret comment");
       }
-      const login = await fetchSite(
-        "/admin/login",
-        {
-          method: "POST",
-          body: `key=${KEY}`,
-          headers: { "content-type": "application/x-www-form-urlencoded", origin: ORIGIN },
-        },
-        off,
-      );
-      expect(login.status).toBe(404);
     }
   });
 
-  it("shows only the sign-in form without a session, never a report", async () => {
+  it("refuses a request without a valid Access token, showing nothing", async () => {
     addReport(ID, "Secret comment");
-    for (const path of ["/admin/", "/admin/?status=all", "/admin/classification/"]) {
-      const response = await fetchSite(path);
-      expect(response.status).toBe(200);
-      const body = await response.text();
-      expect(body).toContain('type="password"');
-      expect(body).not.toContain("Secret comment");
+    const now = Math.floor(Date.now() / 1000);
+    const [h, p, sig] = (await token()).split(".");
+    const tampered = `${h}.${part({ iss: `https://${TEAM}`, aud: [AUD], email: "intruder@example.org", exp: now + 600 })}.${sig}`;
+    const cases: (string | undefined)[] = [
+      undefined,
+      "",
+      "not-a-jwt",
+      tampered,
+      `${h}.${p}.`,
+      await token({}, { key: stranger.privateKey }),
+      await token({}, { header: { alg: "none" } }),
+      await token({}, { header: { alg: "HS256" } }),
+      await token({}, { header: { kid: "unknown-key" } }),
+      await token({ iss: "https://evil.cloudflareaccess.com" }),
+      await token({ aud: ["b".repeat(64)] }),
+      await token({ aud: "b".repeat(64) }),
+      await token({ exp: now - 120 }),
+      await token({ nbf: now + 3600 }),
+      await token({ email: undefined }),
+    ];
+    for (const jwt of cases) {
+      for (const path of ["/admin/", "/admin/?status=all", "/admin/classification/"]) {
+        const response = await get(path, jwt);
+        expect(response.status, String(jwt).slice(0, 40)).toBe(403);
+        expect(await response.text()).not.toContain("Secret comment");
+      }
     }
+  });
+
+  it("shows the reports to a request carrying a valid token, with the signed-in address", async () => {
+    addReport(ID, '<script>alert("x")</script>\nSecond line');
+    addReport("22222222-2222-4333-8444-555555555555", "Already read", "read");
+    const jwt = await token();
+    const response = await get("/admin/", jwt, { "accept-language": "fr-FR,fr;q=0.9" });
+    expect(response.status).toBe(200);
+    const body = await response.text();
+    expect(body).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;");
+    expect(body).not.toContain("<script>");
+    expect(body).not.toContain("Already read");
+    expect(body).toContain("maintainer@example.org");
+    expect(body).toContain('href="/cdn-cgi/access/logout"');
+    expect(body).toContain('lang="fr"');
+    expect(body).toMatch(/Nouveau <span class="admin-count">1<\/span>/);
+    expect(body).toMatch(/Tous <span class="admin-count">2<\/span>/);
+    const all = await (await get("/admin/?status=all", jwt)).text();
+    expect(all).toContain("Already read");
+    expect(all).toContain('lang="en"');
+  });
+
+  it("fetches the signing keys once, and again only for an unknown key id", async () => {
+    const jwt = await token();
+    await get("/admin/", jwt);
+    await get("/admin/", jwt);
+    expect(fetches).toBe(1);
+    await get("/admin/", await token({}, { header: { kid: "rotated" } }));
+    expect(fetches).toBe(2);
   });
 
   it("is never cached, indexed or framed, and lets forms post to the site only", async () => {
-    const response = await fetchSite("/admin/");
+    const response = await get("/admin/", await token());
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
     const csp = response.headers.get("content-security-policy") ?? "";
@@ -137,169 +267,48 @@ describe("maintainer's screen", () => {
     // A browser sends the Origin its forms need only when the policy is not no-referrer.
     expect(response.headers.get("referrer-policy")).toBe("same-origin");
     // The rest of the site keeps its own policy, where no form posts anywhere.
-    const home = await fetchSite("/docs/");
-    expect(home.headers.get("content-security-policy")).toContain("form-action 'none'");
+    const docs = await fetchSite("/docs/");
+    expect(docs.headers.get("content-security-policy")).toContain("form-action 'none'");
   });
 
-  it("refuses a wrong, short or missing key, and counts every attempt in the rate limit", async () => {
-    for (const key of ["", "short", `${KEY}x`, KEY.toUpperCase()]) {
-      const response = await post("/admin/login", { key });
-      expect(response.status).toBe(401);
-      expect(response.headers.get("set-cookie")).toBeNull();
-    }
-    expect(calls).toHaveLength(4);
-    expect(calls.every((key) => key.startsWith("admin-login:"))).toBe(true);
-    allow = false;
-    const limited = await post("/admin/login", { key: KEY });
-    expect(limited.status).toBe(429);
-    expect(limited.headers.get("set-cookie")).toBeNull();
-  });
+  it("moves a report between statuses, only with a token and from the site itself", async () => {
+    addReport(ID, "A comment");
+    const jwt = await token();
+    const auth = { "cf-access-jwt-assertion": jwt };
+    const status = () => sqlite.prepare("SELECT status FROM report").get();
 
-  it("refuses a sign-in or a change posted from another origin", async () => {
+    expect((await post("/admin/reports/status", { id: ID, status: "read" })).status).toBe(403);
     for (const origin of ["https://evil.example", "null", ""]) {
-      const response = await post("/admin/login", { key: KEY }, { origin });
+      const response = await post(
+        "/admin/reports/status",
+        { id: ID, status: "read" },
+        { ...auth, origin },
+      );
       expect(response.status).toBe(403);
     }
-    const cookie = await signIn();
-    addReport(ID, "A comment");
-    const response = await post(
-      "/admin/reports/status",
-      { id: ID, status: "dismissed" },
-      { origin: "https://evil.example", cookie },
-    );
-    expect(response.status).toBe(403);
-    expect(sqlite.prepare("SELECT status FROM report").get()).toEqual({ status: "new" });
-  });
+    expect(status()).toEqual({ status: "new" });
 
-  it("opens a strict, short session with the right key", async () => {
-    const response = await post("/admin/login", { key: KEY });
-    expect(response.status).toBe(303);
-    expect(response.headers.get("location")).toBe("/admin/");
-    const cookie = response.headers.get("set-cookie") ?? "";
-    expect(cookie.startsWith(`${COOKIE}=`)).toBe(true);
-    for (const flag of [
-      "Path=/",
-      "Secure",
-      "HttpOnly",
-      "SameSite=Strict",
-      `Max-Age=${SESSION_SECONDS}`,
-    ])
-      expect(cookie).toContain(flag);
-    // The cookie holds an expiry and a signature, never the key or its digest.
-    expect(cookie).not.toContain(KEY);
-    expect(cookie).not.toContain(hash);
-  });
-
-  it("refuses a forged, expired or other-key session", async () => {
-    addReport(ID, "Secret comment");
-    const now = Date.now();
-    const expired = await sessionValue(hash, now - (SESSION_SECONDS + 60) * 1000);
-    const otherKey = await sessionValue(
-      await sha256Hex("another key of enough length 0123456789"),
-      now,
-    );
-    const valid = await sessionValue(hash, now);
-    const [expiry, signature] = valid.split(".");
-    const forgedExpiry = `${Number(expiry) + 3600}.${signature}`;
-    const farFuture = `${Number(expiry) + 365 * 86400}.${signature}`;
-    for (const value of [expired, otherKey, forgedExpiry, farFuture, "1.abc", "", hash]) {
-      const response = await fetchSite("/admin/", { headers: { cookie: `${COOKIE}=${value}` } });
-      expect(await response.text()).not.toContain("Secret comment");
-    }
-    const ok = await fetchSite("/admin/", { headers: { cookie: `${COOKIE}=${valid}` } });
-    expect(await ok.text()).toContain("Secret comment");
-  });
-
-  it("lists the new reports, escaped, with counts per status", async () => {
-    addReport(ID, '<script>alert("x")</script>\nSecond line');
-    addReport("22222222-2222-4333-8444-555555555555", "Already read", "read");
-    const cookie = await signIn();
-    const response = await fetchSite("/admin/", {
-      headers: { cookie, "accept-language": "fr-FR,fr;q=0.9" },
-    });
-    const body = await response.text();
-    expect(body).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;");
-    expect(body).not.toContain("<script>");
-    expect(body).not.toContain("Already read");
-    expect(body).toContain('lang="fr"');
-    expect(body).toMatch(/Nouveau <span class="admin-count">1<\/span>/);
-    expect(body).toMatch(/Tous <span class="admin-count">2<\/span>/);
-    const all = await (await fetchSite("/admin/?status=all", { headers: { cookie } })).text();
-    expect(all).toContain("Already read");
-    expect(all).toContain('lang="en"');
-  });
-
-  it("moves a report from one status to another, and refuses an unknown status", async () => {
-    addReport(ID, "A comment");
-    const cookie = await signIn();
     const moved = await post(
       "/admin/reports/status",
       { id: ID, status: "issue_opened", from: "new" },
-      { cookie },
+      auth,
     );
     expect(moved.status).toBe(303);
     expect(moved.headers.get("location")).toBe("/admin/?status=new");
-    expect(sqlite.prepare("SELECT status FROM report").get()).toEqual({ status: "issue_opened" });
+    expect(status()).toEqual({ status: "issue_opened" });
     for (const form of [
       { id: ID, status: "deleted" },
       { id: "1 OR 1=1", status: "read" },
     ]) {
-      expect((await post("/admin/reports/status", form, { cookie })).status).toBe(400);
+      expect((await post("/admin/reports/status", form, auth)).status).toBe(400);
     }
-    // Without a session, nothing moves.
-    expect((await post("/admin/reports/status", { id: ID, status: "read" })).status).toBe(403);
-    expect(sqlite.prepare("SELECT status FROM report").get()).toEqual({ status: "issue_opened" });
+    expect(status()).toEqual({ status: "issue_opened" });
   });
 
-  it("shows the classification reports as tables", async () => {
-    sqlite
-      .prepare(
-        "INSERT INTO learning_report (id, received_at, app_version, body) VALUES (?, ?, ?, ?)",
-      )
-      .run(
-        ID,
-        "2026-12-14T09:00:00.000Z",
-        "1.12.0",
-        JSON.stringify({
-          schema: 1,
-          app_version: "1.12.0",
-          agreement: [
-            {
-              proposed_kind: "cctp",
-              origin: "model",
-              model: "<model>",
-              prompt_version: "v1",
-              outcome: "confirmed",
-              confirmed_kind: "cctp",
-              files: 12,
-            },
-          ],
-          patterns: [{ position: 1, token: "CCTP", kind: "cctp" }],
-          labels: [{ label: "NOTE <word>", pieces: 3 }],
-        }),
-      );
-    sqlite
-      .prepare(
-        "INSERT INTO learning_report (id, received_at, app_version, body) VALUES (?, ?, ?, ?)",
-      )
-      .run(
-        "33333333-2222-4333-8444-555555555555",
-        "2026-12-13T09:00:00.000Z",
-        "1.12.0",
-        "{not json",
-      );
-    const cookie = await signIn();
-    const body = await (await fetchSite("/admin/classification/", { headers: { cookie } })).text();
-    expect(body).toContain("&lt;model&gt;");
-    expect(body).toContain("NOTE &lt;word&gt;");
-    expect(body).toContain("<td>12</td>");
-    expect(body).toContain("{not json");
-  });
-
-  it("answers 404 to every other spelling of the paths, with or without a session", async () => {
+  it("answers 404 to every other spelling of the paths, and 405 to other methods", async () => {
     addReport(ID, "Secret comment");
-    const cookie = await signIn();
-    const paths = [
+    const jwt = await token();
+    for (const path of [
       "/admin//",
       "/ADMIN/",
       "/%61dmin/",
@@ -307,21 +316,24 @@ describe("maintainer's screen", () => {
       "/admin/;x",
       "/admin/index.html",
       "/admin/classification//",
-      "/admin/reports/",
-    ];
-    for (const path of paths) {
-      for (const headers of [{}, { cookie }] as Record<string, string>[]) {
-        const response = await fetchSite(path, { headers });
-        expect([404, 301]).toContain(response.status);
+      "/admin/login",
+    ]) {
+      for (const value of [undefined, jwt]) {
+        const response = await get(path, value);
+        expect([403, 404, 301]).toContain(response.status);
         expect(await response.text()).not.toContain("Secret comment");
       }
     }
     for (const method of ["PUT", "DELETE", "PATCH", "OPTIONS"]) {
-      expect((await fetchSite("/admin/", { method, headers: { cookie } })).status).toBe(405);
+      const response = await fetchSite("/admin/", {
+        method,
+        headers: { "cf-access-jwt-assertion": jwt },
+      });
+      expect(response.status).toBe(405);
     }
   });
 
-  it("stops reading a sign-in body past its cap, whatever its declared length", async () => {
+  it("stops reading a form body past its cap, whatever its declared length", async () => {
     let pulled = 0;
     const chunk = new Uint8Array(1024).fill(97);
     const stream = new ReadableStream<Uint8Array>({
@@ -331,61 +343,68 @@ describe("maintainer's screen", () => {
         else controller.enqueue(chunk);
       },
     });
-    const response = await fetchSite("/admin/login", {
+    const response = await fetchSite("/admin/reports/status", {
       method: "POST",
       body: stream,
-      headers: { "content-type": "application/x-www-form-urlencoded", origin: ORIGIN },
+      headers: {
+        "content-type": "application/x-www-form-urlencoded",
+        origin: ORIGIN,
+        "cf-access-jwt-assertion": await token(),
+      },
       duplex: "half",
     } as RequestInit);
-    expect(response.status).toBe(401);
+    expect(response.status).toBe(400);
     expect(pulled).toBeLessThan(8 * 1024);
   });
 
-  it("takes only the cookie of that exact name", async () => {
-    const cookie = await signIn();
-    const value = cookie.slice(COOKIE.length + 1);
-    addReport(ID, "Secret comment");
-    const decoy = `\u00a0${COOKIE}=junk; ${COOKIE}=${value}`;
-    expect(await (await fetchSite("/admin/", { headers: { cookie: decoy } })).text()).toContain(
-      "Secret comment",
-    );
-    const lookalike = `\u00a0${COOKIE}=${value}`;
-    expect(
-      await (await fetchSite("/admin/", { headers: { cookie: lookalike } })).text(),
-    ).not.toContain("Secret comment");
-  });
-
-  it("shows a mis-shaped classification row as unreadable, and the others still", async () => {
+  it("shows the classification reports as tables, and a mis-shaped row as unreadable", async () => {
     const insert = sqlite.prepare(
       "INSERT INTO learning_report (id, received_at, app_version, body) VALUES (?, ?, '1.12.0', ?)",
     );
-    insert.run(ID, "2026-12-14T09:00:00.000Z", "null");
     insert.run(
-      "44444444-2222-4333-8444-555555555555",
-      "2026-12-14T08:00:00.000Z",
-      '{"agreement":[null]}',
-    );
-    insert.run(
-      "55555555-2222-4333-8444-555555555555",
-      "2026-12-14T07:00:00.000Z",
+      ID,
+      "2026-12-14T09:00:00.000Z",
       JSON.stringify({
         schema: 1,
-        agreement: [],
-        patterns: [{ position: 2, token: "PLAN", kind: "drawing" }],
-        labels: [],
+        app_version: "1.12.0",
+        agreement: [
+          {
+            proposed_kind: "cctp",
+            origin: "model",
+            model: "<model>",
+            prompt_version: "v1",
+            outcome: "confirmed",
+            confirmed_kind: "cctp",
+            files: 12,
+          },
+        ],
+        patterns: [{ position: 1, token: "CCTP", kind: "cctp" }],
+        labels: [{ label: "NOTE <word>", pieces: 3 }],
       }),
     );
-    const cookie = await signIn();
-    const response = await fetchSite("/admin/classification/", { headers: { cookie } });
+    insert.run("33333333-2222-4333-8444-555555555555", "2026-12-13T09:00:00.000Z", "{not json");
+    insert.run("44444444-2222-4333-8444-555555555555", "2026-12-12T09:00:00.000Z", "null");
+    insert.run(
+      "55555555-2222-4333-8444-555555555555",
+      "2026-12-11T09:00:00.000Z",
+      '{"agreement":[null]}',
+    );
+    const response = await get("/admin/classification/", await token());
     expect(response.status).toBe(200);
     const body = await response.text();
-    expect(body.match(/Unreadable content/g)).toHaveLength(2);
-    expect(body).toContain("<td>PLAN</td>");
+    expect(body).toContain("&lt;model&gt;");
+    expect(body).toContain("NOTE &lt;word&gt;");
+    expect(body).toContain("<td>12</td>");
+    expect(body).toContain("{not json");
+    expect(body.match(/Unreadable content/g)).toHaveLength(3);
   });
 
-  it("signs out by clearing the cookie", async () => {
-    const response = await post("/admin/logout", {});
-    expect(response.status).toBe(303);
-    expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
+  it("answers through adminRoute with keys given directly, without the network", async () => {
+    const jwt = await token();
+    const request = new Request(`${ORIGIN}/admin/`, {
+      headers: { "cf-access-jwt-assertion": jwt },
+    });
+    const response = await adminRoute(request, env, Date.now(), async () => jwks as never);
+    expect(response.status).toBe(200);
   });
 });
