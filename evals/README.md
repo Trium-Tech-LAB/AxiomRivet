@@ -367,6 +367,9 @@ query holds the pinned text, which comes from the target page: lexical search pl
 null result means no gain on this proxy, not that vectors are useless. Tuning on the real corpus
 is excluded: the first frozen run decides.
 
+The search screen, which step 28 did not measure, is measured on a deployment's own documents with
+questions instead of remarks by `sudo axr measure-questions` ([QUESTIONS.md](QUESTIONS.md)).
+
 A "model call" is a row without `noCandidate`: assessing a comment with no candidate fragment makes
 no call and records no duration.
 

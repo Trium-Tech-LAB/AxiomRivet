@@ -20,6 +20,7 @@ const SETTING = [
   "tests/db/reverse-questions.test.ts",
   "tests/db/arms-compare.test.ts",
   "tests/db/retrieval-bench.test.ts",
+  "tests/db/questions-measure.test.ts",
   // R119: the API's switch, the same way.
   "tests/db/api-tokens.test.ts",
   // R122: the examples of the API guide, on the demonstration project.

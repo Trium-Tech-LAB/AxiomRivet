@@ -25,6 +25,7 @@
     "eval:classification": "tsx evals/classification.ts",
     "bench:models": "tsx evals/models.ts",
     "measure": "tsx evals/measure.ts",
+    "measure:questions": "tsx scripts/measure-questions.ts",
     "gen:types": "supabase gen types typescript --schema public > src/lib/database.types.ts",
     "engine:build": "cargo build --quiet --release --manifest-path engine/Cargo.toml",
     "engine:test": "cargo test --quiet --manifest-path engine/Cargo.toml",

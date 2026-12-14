@@ -54,8 +54,13 @@ export const DIGEST_READS = new Set([
 /**
  * A fetch that lets the digest's client read only: GET and HEAD, and POST to an allowed read
  * function. Anything else throws, so the command can never write as the person it reads for.
+ * Another operator command that reads as a person passes its own read functions and name.
  */
-export function readOnlyFetch(base: typeof fetch = fetch): typeof fetch {
+export function readOnlyFetch(
+  base: typeof fetch = fetch,
+  reads: ReadonlySet<string> = DIGEST_READS,
+  name = "digest",
+): typeof fetch {
   return (input, init) => {
     // A Request carries its own method; an init's method wins over it, as in fetch (review M1).
     const method = (
@@ -68,8 +73,8 @@ export function readOnlyFetch(base: typeof fetch = fetch): typeof fetch {
     const allowed =
       method === "GET" ||
       method === "HEAD" ||
-      (method === "POST" && rpc !== undefined && DIGEST_READS.has(rpc));
-    if (!allowed) throw new Error(`digest: refused ${method} ${url.pathname}`);
+      (method === "POST" && rpc !== undefined && reads.has(rpc));
+    if (!allowed) throw new Error(`${name}: refused ${method} ${url.pathname}`);
     return base(input, init);
   };
 }
