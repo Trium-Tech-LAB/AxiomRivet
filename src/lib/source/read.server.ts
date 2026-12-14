@@ -163,7 +163,7 @@ async function sheetView(bytes: Uint8Array, target: Target, db: Db) {
   if (!wanted && target.documentId) {
     // A whole DPGF opens at its priced sheet, the one its fragments come from.
     const { data } = await db
-      .from("fragment")
+      .from("live_fragment")
       .select("sheet")
       .eq("document_id", target.documentId)
       .not("sheet", "is", null)

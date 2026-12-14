@@ -84,7 +84,7 @@ export async function proposeRequirements(
     readReferenceSettings(supabase),
     all((from, to) =>
       supabase
-        .from("fragment")
+        .from("live_fragment")
         .select("id, text, article, section_path, document_id, ordinal, document(piece_kind)")
         .eq("project_id", projectId)
         .in("phase", REQUIREMENT_PHASES)

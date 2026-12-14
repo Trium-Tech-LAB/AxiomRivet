@@ -135,7 +135,7 @@ export async function compareReturns(
     if (!found) {
       found = (async () => {
         const rows = await supabase
-          .from("fragment")
+          .from("live_fragment")
           .select("id, page, article, text, ordinal")
           .eq("document_id", documentId)
           .order("ordinal");

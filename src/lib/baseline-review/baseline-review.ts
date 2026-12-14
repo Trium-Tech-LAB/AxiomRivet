@@ -312,7 +312,7 @@ export const getPieceListSources = createServerFn({ method: "GET" })
     const ccap = pieces.filter((p) => p.piece_kind === "ccap").map((p) => p.document_id);
     const fragments = await allIn(ccap, (chunk, from, to) =>
       supabase
-        .from("fragment")
+        .from("live_fragment")
         .select("id, document_id, article, text, ordinal")
         .in("document_id", chunk)
         .order("document_id")

@@ -1208,6 +1208,28 @@ needed by the deployment; remove them only if nothing else on the server uses th
 migration was rehearsed on test servers only, not on a server running the earlier layout: back up
 first.
 
+### Long passages imported before 1.13.2
+
+Up to 1.13.1, a section of a piece was stored as one passage whatever its length, and a Word line
+break gave no text; from 1.13.2 the import cuts every passage within 2,000 characters
+(`FRAGMENT_CAP`, `src/lib/specification/split.ts`). Pieces imported before keep their long
+passages, which outrank short ones in the full-text search, are cut short by the embedding model,
+and reach the assistant's model by an excerpt only. Once, after the upgrade:
+
+```bash
+sudo axr backup
+sudo axr pnpm resplit -- --dry-run   # counts only: passages, documents, parts
+sudo axr pnpm resplit
+sudo axr pnpm search:reindex         # only with hybrid search on
+```
+
+Each long passage of a piece (contract pieces, change orders, reference texts) gets parts beside
+it that hold its exact text, cut at spaces and line ends; the passage itself is kept unchanged
+for every citation, requirement or check that points at it, and the searches, the vector index
+and the lists of passages read its parts from then on (migration `20270211103500`). The command
+prints counts only and a second run changes nothing. Parts are never removed: take the backup
+first. Words a Word line break glued together stay glued in the parts.
+
 ## Updates from the status page
 
 A deployment administrator can upgrade the server from the *Status* screen, without a terminal,

@@ -611,6 +611,8 @@ export const ARCHIVED: Record<string, readonly string[]> = {
     "cell",
     "comment_id",
     "reply_id",
+    "split_from",
+    "part",
   ],
   index_file: [
     "id",

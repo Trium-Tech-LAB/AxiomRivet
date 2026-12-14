@@ -11,6 +11,7 @@ import {
   FRAGMENT_CAP,
   type FragmentDraft,
   ImportError,
+  partsOf,
   splitSpecification,
 } from "@/lib/specification/split";
 import {
@@ -409,5 +410,27 @@ describe("cutLine and capLines", () => {
       "d".repeat(12),
       "e",
     ]);
+  });
+});
+
+describe("partsOf", () => {
+  const core = (text: string) => text.replace(/[ \t\r\n]+/g, "");
+
+  it("cuts a stored fragment into parts within the cap that give back its text", () => {
+    const text = Array.from(
+      { length: 80 },
+      (_, i) => `Ligne ${i} : débit 1\u00a0200 m3/h, texte inventé pour la longueur du test.`,
+    ).join("\n");
+    const parts = partsOf(text, 500);
+    expect(parts.length).toBeGreaterThan(5);
+    for (const part of parts) expect(part.length).toBeLessThanOrEqual(500);
+    expect(core(parts.join(""))).toBe(core(text));
+  });
+
+  it("cuts a single long line, keeping every character but the spaces at a cut", () => {
+    const text = "Phrase inventée sans retour à la ligne. ".repeat(100).trim();
+    const parts = partsOf(text, 300);
+    expect(parts.length).toBeGreaterThan(10);
+    expect(core(parts.join(""))).toBe(core(text));
   });
 });

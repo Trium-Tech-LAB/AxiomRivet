@@ -107,7 +107,7 @@ async function submittedText(supabase: Client, entryIds: string[]) {
     documents.map((d) => d.id),
     (chunk, from, to) =>
       supabase
-        .from("fragment")
+        .from("live_fragment")
         .select("document_id, text")
         .in("document_id", chunk)
         .order("document_id")

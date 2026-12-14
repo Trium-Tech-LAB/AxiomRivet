@@ -275,8 +275,10 @@ export function cutLine(line: string, cap = FRAGMENT_CAP): string[] {
       if (space >= cap / 2) at = space;
     }
     if (at < 0) at = /[\uD800-\uDBFF]/.test(rest[cap - 1] ?? "") ? cap - 1 : cap;
-    pieces.push(rest.slice(0, at).trimEnd());
-    rest = rest.slice(at).trimStart();
+    // Only the spaces at the cut are dropped, so the pieces give back the line's text with
+    // spaces set aside (what public.resplit_fragment checks).
+    pieces.push(rest.slice(0, at).replace(/ +$/, ""));
+    rest = rest.slice(at).replace(/^ +/, "");
   }
   if (rest) pieces.push(rest);
   return pieces;
@@ -507,4 +509,16 @@ export function capLines(lines: readonly string[], cap = FRAGMENT_CAP): string[]
   }
   if (group.length > 0) texts.push(group.join("\n"));
   return texts;
+}
+
+/**
+ * The parts a stored fragment is cut into (pnpm resplit): its lines, each cut within
+ * FRAGMENT_CAP, grouped as an import groups them. Their texts joined give back the fragment's,
+ * spaces and line ends set aside.
+ */
+export function partsOf(text: string, cap = FRAGMENT_CAP): string[] {
+  return capLines(
+    text.split("\n").flatMap((line) => cutLine(line, cap)),
+    cap,
+  ).filter((part) => part.trim().length > 0);
 }

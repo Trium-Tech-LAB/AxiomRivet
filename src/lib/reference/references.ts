@@ -132,7 +132,7 @@ export const typeReferenceRequirement = createServerFn({ method: "POST" })
       const passage = data.passage.normalize("NFC");
       const fragments = clause.data
         ? await supabase
-            .from("fragment")
+            .from("live_fragment")
             .select("id, text")
             .eq("document_id", clause.data.document_id)
             .eq("article", clause.data.clause)

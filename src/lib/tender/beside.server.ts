@@ -81,7 +81,7 @@ async function contractSide(supabase: Client, projectId: string, target: BesideT
   if (!order.data) return null;
   return all((from, to) =>
     supabase
-      .from("fragment")
+      .from("live_fragment")
       .select("id, article, text")
       .eq("project_id", projectId)
       .eq("document_id", target.changeOrderId)

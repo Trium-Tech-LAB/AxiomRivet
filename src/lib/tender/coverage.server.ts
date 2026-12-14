@@ -143,7 +143,7 @@ export async function runTenderCoverage(
   const [fragments, rows] = await Promise.all([
     allIn([...new Set(used.flatMap((g) => [...g.cctp, ...g.dpgf]))], (chunk, from, to) =>
       supabase
-        .from("fragment")
+        .from("live_fragment")
         .select("id, document_id, article, text, section_path, row_number")
         .in("document_id", chunk)
         .order("document_id")

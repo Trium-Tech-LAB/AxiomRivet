@@ -38,6 +38,7 @@
     "search:setup": "tsx scripts/search-setup.ts",
     "search:qdrant": "tsx scripts/qdrant.ts",
     "search:reindex": "tsx scripts/search-reindex.ts",
+    "resplit": "tsx scripts/resplit-fragments.ts",
     "search:status": "tsx scripts/search-status.ts",
     "search:questions": "tsx scripts/search-questions.ts",
     "standards:fingerprint": "tsx scripts/standards-fingerprint.ts",

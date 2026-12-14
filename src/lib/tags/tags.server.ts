@@ -166,7 +166,7 @@ export async function listings(
     ),
     allIn(pieceIds, (chunk, from, to) =>
       db
-        .from("fragment")
+        .from("live_fragment")
         .select("id, document_id, page, text")
         .in("document_id", chunk)
         .order("id")
