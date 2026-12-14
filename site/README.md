@@ -17,7 +17,7 @@ the latest, and receives the reports servers send, which only the maintainer rea
 | `/media/*` | From the R2 bucket `axiomrivet-site-media` (binaries stay out of git): the presentation video and its poster, two screenshots of the application on its demonstration project (`app-today-fr.webp`, `app-comments-fr.webp`, taken from `pnpm demo:load` with the simulated model) and the Geist font (`geist.woff2`, SIL Open Font License, from `@fontsource-variable/geist`). Byte ranges are served. |
 | `GET /api/v1/releases/latest` | The update channel: the latest published release of the public repository, read from GitHub and cached 15 minutes. |
 | `POST /api/v1/reports` | Bug reports a server sends after its administrator reviewed them; stored in the D1 database `axiomrivet-reports`. |
-| `/admin/` | The maintainer's reading screen (`src/admin.ts`): the bug reports and the classification reports received, behind a secret key. Answers 404 while the key is not configured. |
+| `/admin/` | The maintainer's reading screen (`src/admin.ts`): the bug reports and the classification reports received, behind Cloudflare Access. Answers 404 while Access is not configured. |
 | `POST /api/v1/classification-reports` | Anonymised classification reports (R136) a server sends after its administrator read them; same database, table `learning_report`. |
 
 Paths written without their final slash (`/docs`, `/api`, `/en/docs/api`) are redirected.
@@ -80,31 +80,31 @@ Deploying this endpoint needs the migration `0002_learning_report.sql` (`pnpm db
 shows each classification report as tables. Nothing else is written: a report is never edited or
 deleted by hand, the nightly purge deletes it after twelve months.
 
-Access rests on one key the maintainer holds:
+Access rests on Cloudflare Access, then on the Worker's own check:
 
-- The Worker keeps only the key's SHA-256, in the secret `ADMIN_KEY_HASH`. While that secret is
-  not set, or is not 64 hexadecimal digits, every `/admin` path answers `404`: a deployment that
-  never set it exposes nothing. The digest also signs the sessions, so it is as secret as the key
-  itself: whoever holds it can open a session. Cloudflare never shows a secret once it is set.
-- The key is generated, never chosen, and the sign-in form refuses one shorter than 32
-  characters. Sign-in attempts count in the reports' rate limit (five a minute per address).
-- A correct key opens a session of eight hours in a cookie signed with HMAC-SHA256
-  (`__Host-axr-admin`, `Secure`, `HttpOnly`, `SameSite=Strict`), holding its expiry and its
-  signature only. Signing out clears the browser's cookie; only changing the key ends every
-  session, a copied cookie included.
-- Every `POST` must carry the site's own `Origin`; the admin pages send `Referrer-Policy:
+- An Access application of the account's Zero Trust team covers `axiomrivet.trium-tech.com/admin`
+  (path `admin*`). Its policy names who may enter; the person signs in at the edge (a code sent to
+  their e-mail, or the team's identity provider) before any request reaches the Worker.
+- The Worker verifies the token Access adds to each request (`Cf-Access-Jwt-Assertion`,
+  `src/access.ts`): an RS256 signature by one of the team's keys
+  (`https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`, cached an hour, fetched again for
+  an unknown key id), the issuer, the application's audience tag, the expiry. A request without a
+  valid token gets `403` and nothing else, so a request that reaches the Worker around Access
+  (an application removed or narrowed by mistake) shows nothing.
+- The team domain and the audience tag are the variables `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD`
+  of `wrangler.jsonc` (neither is a secret). While either is missing or malformed, every
+  `/admin` path answers `404`.
+- Signing out is Access's own page, `/cdn-cgi/access/logout`. Access keeps the sign-ins in the
+  team's logs.
+- Every `POST` must also carry the site's own `Origin`; the admin pages send `Referrer-Policy:
   same-origin` so that the browser does, and a content security policy that lets forms post to
   the site only. They are never cached (`no-store`) nor indexed (`X-Robots-Tag`).
 - Reports are text written on other servers: every value is escaped, none becomes a link, and
   the pages run no script.
 
-To set or change the key (on the maintainer's machine, from `site/`):
-
-```bash
-key=$(openssl rand -base64 32 | tr -d '=' | tr '+/' '-_')
-printf '%s' "$key" | shasum -a 256 | cut -d' ' -f1 | pnpm wrangler secret put ADMIN_KEY_HASH
-echo "$key"   # into the password manager; it is shown once and stored nowhere else
-```
+To set it up once (maintainer): in Zero Trust, *Access → Applications → Add an application →
+Self-hosted*, domain `axiomrivet.trium-tech.com`, path `admin*`, a policy *Allow* naming the
+maintainer's e-mail; copy its *Application Audience (AUD) tag* into `ACCESS_AUD`, then deploy.
 
 Without the screen, the same rows are read with:
 
@@ -121,8 +121,7 @@ A report is never copied into an issue or a commit as it is (CLAUDE.md, "Continu
 cd site
 pnpm install
 pnpm wrangler d1 migrations apply axiomrivet-reports --local
-echo "ADMIN_KEY_HASH=$(printf '%s' "<a local key of 32 characters or more>" | shasum -a 256 | cut -d' ' -f1)" > .dev.vars
-pnpm dev            # http://localhost:8787, /admin/ with that local key
+pnpm dev            # http://localhost:8787 (/admin/ needs an Access token: see test/admin.test.ts)
 pnpm check && pnpm test
 ```
 
@@ -145,7 +144,7 @@ pnpm db:migrate
 pnpm deploy
 ```
 
-The reading screen also needs the secret `ADMIN_KEY_HASH` (above); it survives later deploys.
+The reading screen also needs its Access application and `ACCESS_AUD` (above).
 
 The custom domain of `wrangler.jsonc` creates the DNS record of `axiomrivet.trium-tech.com`; an
 existing A or CNAME record of that name has to be deleted first.

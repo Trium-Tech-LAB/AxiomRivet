@@ -22,8 +22,10 @@ export type Env = {
   REPORTS: D1Database;
   MEDIA: R2Bucket;
   REPORT_LIMIT: RateLimiter;
-  /** SHA-256 of the maintainer's key (a Worker secret); unset, /admin/ does not exist. */
-  ADMIN_KEY_HASH?: string;
+  /** Cloudflare Access settings of the maintainer's screen (wrangler.jsonc vars); unset, /admin/
+   * does not exist. */
+  ACCESS_TEAM_DOMAIN?: string;
+  ACCESS_AUD?: string;
 };
 
 const SECURITY_HEADERS: Record<string, string> = {

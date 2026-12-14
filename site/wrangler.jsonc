@@ -25,6 +25,13 @@
   ],
   // Deletes the reports older than twelve months, each night.
   "triggers": { "crons": ["17 3 * * *"] },
+  // The maintainer's screen /admin/ (src/admin.ts): Cloudflare Access protects it at the edge and
+  // the Worker checks the token Access adds. ACCESS_AUD is the Application Audience tag of that
+  // Access application (not a secret); left empty, every /admin path answers 404.
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "trium-tech.cloudflareaccess.com",
+    "ACCESS_AUD": ""
+  },
   // No stored request logs: `wrangler tail` shows them live when needed.
   "observability": { "enabled": false }
 }

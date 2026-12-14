@@ -24,7 +24,7 @@ specification and a flag on requests that fall outside the contract. A human val
   update button for the server's administrator alone, and the bug reports an administrator
   reviewed and chose to send; a documentation page and an API reference page generated from the
   OpenAPI document were added at the maintainer's request (2026-12-13), and a screen where the
-  maintainer alone reads the reports received, behind a secret key (2026-12-14). Version 1.11, reverse questions in AxiomRivet's own search and then
+  maintainer alone reads the reports received, behind Cloudflare Access (2026-12-14). Version 1.11, reverse questions in AxiomRivet's own search and then
   an API for an outside model in code mode (steps R115 to R124, section "Reverse questions and
   the code-mode API" of ROADMAP.md), is approved too (2026-12-11), and so is version 1.12, bulk
   upload through the screen and then the API, with learning to classify better (steps R125 to
