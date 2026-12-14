@@ -84,9 +84,14 @@ export function excerpt(text: string, terms: readonly string[], max = EXCERPT_CH
   const wanted = [...new Set(terms.map((t) => t.trim()).filter((t) => t.length > 1))];
   if (wanted.length === 0) return head;
   const found = occurrences(foldInPlace(text), wanted);
+  // Each word found gives two starts: with the text before it, and at the word itself, so that
+  // two words almost a window apart can still be sent together.
   const starts = new Set<number>([0]);
   for (const list of found)
-    for (const at of list) starts.add(snapStart(text, at - LEAD_CHARS, at - LEAD_CHARS * 2));
+    for (const at of list) {
+      starts.add(snapStart(text, at - LEAD_CHARS, at - LEAD_CHARS * 2));
+      starts.add(at);
+    }
   let best = { start: 0, distinct: -1, total: -1 };
   for (const start of [...starts].sort((a, b) => a - b)) {
     const end = start + max;

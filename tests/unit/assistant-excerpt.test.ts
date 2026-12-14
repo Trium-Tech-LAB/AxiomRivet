@@ -34,6 +34,13 @@ describe("excerpt", () => {
     expect(excerpt(text, ["dimension", "evacu"], 1000)).toContain(both);
   });
 
+  it("sends two words almost a window apart together", () => {
+    const text = `${"x ".repeat(500)}alpha ${"y ".repeat(1900)}beta ${"z ".repeat(3000)}`;
+    const shown = excerpt(text, ["alpha", "beta"], 4000);
+    expect(shown).toContain("alpha");
+    expect(shown).toContain("beta");
+  });
+
   it("matches a word at its start only", () => {
     const text = `${filler(100)}réévacuation ${filler(100)}`;
     expect(excerpt(text, ["evacu"], 500)).toBe(text.slice(0, 500));
