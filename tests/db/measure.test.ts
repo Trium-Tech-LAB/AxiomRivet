@@ -246,7 +246,8 @@ describe("pnpm measure on the fictional set", () => {
   it("measures 3 passes in place: planned calls = made calls = rows with a duration", async () => {
     run = await cli(a, ["--repeat", "3", "--max-calls", "45"]);
     runId = runIdOf(run.out);
-    expect(run.code).toBe(0);
+    // The error, if any, names the cause in the failure message.
+    expect(run.code, run.err.join("\n")).toBe(0);
     expect(run.out).toContain("calls: planned 45, made 45");
     expect(run.model.total).toBe(EXPECTED.calls);
     const rows = await runRows(a.db, runId);
@@ -491,7 +492,8 @@ describe("a project with earlier proposals, a human decision and a sample", () =
       "--max-calls",
       "100",
     ]);
-    expect(run.code).toBe(0);
+    // The error, if any, names the cause in the failure message.
+    expect(run.code, run.err.join("\n")).toBe(0);
     expect(run.out[0]).toMatch(/^plan: frame 17, humans excluded 1, sample 6, seed 42, passes 2, /);
     expect(line(run.out, "sample")).toBe("sample: 6 of 17");
     expect(line(run.out, "humans_excluded")).toBe("humans_excluded: 1");
