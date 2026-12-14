@@ -50,6 +50,9 @@
 -- A plain Postgres (the migration tests, a bare server) has no "extensions" schema yet.
 create schema if not exists extensions;
 create extension if not exists unaccent with schema extensions;
+-- The helpers below run with the caller's rights: the roles that search need the schema (Supabase
+-- grants it already; a plain Postgres does not).
+grant usage on schema extensions to authenticated, service_role;
 
 -- 1. Folding --------------------------------------------------------------------------------------
 
