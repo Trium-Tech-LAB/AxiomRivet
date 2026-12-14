@@ -21,7 +21,7 @@ export async function readExchanges(
   let query = supabase
     .from("assistant_exchange")
     .select(
-      "id, kind, question, register_entry_id, as_of, asked_at, status, fixed, model_called, prompt_version, sentences, removed, contradictions, searched, preset",
+      "id, kind, question, register_entry_id, as_of, asked_at, status, fixed, model_called, passages, prompt_version, sentences, removed, contradictions, searched, preset",
     )
     .eq("project_id", projectId)
     .eq("asked_by", userId);
@@ -41,6 +41,7 @@ export async function readExchanges(
     status: r.status as ExchangeStatus,
     fixed: r.fixed,
     modelCalled: r.model_called,
+    passagesSent: r.passages.length,
     // A model's answer is indicative until its feature version is validated; the preset list is
     // computed, not proposed, but its version is reported all the same.
     indicative: featureIndicative(

@@ -6595,6 +6595,8 @@ export const fr: Messages = {
     placeholder: "Quel est le débit nominal de la centrale de traitement d'air ?",
     ask: "Demander",
     asking: "Recherche…",
+    askingStatus:
+      "Recherche dans les pièces, puis rédaction de la réponse par le modèle. Cela peut prendre jusqu'à une minute : gardez la page ouverte.",
     asOf: "À la date du",
     phase: "Phase",
     kind: "Type de pièce",
@@ -6609,6 +6611,13 @@ export const fr: Messages = {
     none: "Aucune question posée.",
     askedOn: "Posée le {date}, à la date du {asOf}",
     notFound: "Non trouvé dans les pièces consultées.",
+    noPassage:
+      "Aucun passage de ces pièces ne contient un mot de la question. Essayez les mots qu'emploient les pièces.",
+    passagesRead: {
+      one: "{count} passage a été lu par le modèle ; aucune réponse qui le cite n'a été retenue. Essayez les mots qu'emploient les pièces, ou précisez le sens voulu.",
+      other:
+        "{count} passages ont été lus par le modèle ; aucune réponse qui les cite n'a été retenue. Essayez les mots qu'emploient les pièces, ou précisez le sens voulu.",
+    },
     error: "Le modèle n'a pas répondu. Rien n'est affiché.",
     searchedPieces: { one: "{count} pièce consultée", other: "{count} pièces consultées" },
     filters: "Limité à : {filters}",

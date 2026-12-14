@@ -185,6 +185,8 @@ async function runRows(db: Db, runId: string) {
 //  - twin: 5 of the 6 numbered-copy remarks quote a line of its own page of the numbered
 //    specification (T6 quotes nothing); annotated.pdf quotes only its own sheet title.
 //  - T6 ("?") has no candidate; neither has the injected instruction of the review sheet.
+//    annotated.pdf's remark on the boiler-room tap shares no word with the specification: its
+//    candidates come from the drawing's words around its callout (step 15), read by the local OCR.
 //  - run 1 of the script: T1, T2 justified and in scope, T3 unjustified (contract undetermined);
 //    T4 cites an invented passage, T5 writes a verdict word: both rejected by the guards.
 const EXPECTED = {
@@ -244,7 +246,8 @@ describe("pnpm measure on the fictional set", () => {
   it("measures 3 passes in place: planned calls = made calls = rows with a duration", async () => {
     run = await cli(a, ["--repeat", "3", "--max-calls", "48"]);
     runId = runIdOf(run.out);
-    expect(run.code).toBe(0);
+    // The error, if any, names the cause in the failure message.
+    expect(run.code, run.err.join("\n")).toBe(0);
     expect(run.out).toContain("calls: planned 48, made 48");
     expect(run.model.total).toBe(EXPECTED.calls);
     const rows = await runRows(a.db, runId);
@@ -489,7 +492,8 @@ describe("a project with earlier proposals, a human decision and a sample", () =
       "--max-calls",
       "100",
     ]);
-    expect(run.code).toBe(0);
+    // The error, if any, names the cause in the failure message.
+    expect(run.code, run.err.join("\n")).toBe(0);
     expect(run.out[0]).toMatch(/^plan: frame 17, humans excluded 1, sample 6, seed 42, passes 2, /);
     expect(line(run.out, "sample")).toBe("sample: 6 of 17");
     expect(line(run.out, "humans_excluded")).toBe("humans_excluded: 1");

@@ -1,6 +1,6 @@
 import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { FileSearch } from "lucide-react";
+import { FileSearch, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { VariantsNote } from "@/components/search/VariantsNote";
@@ -168,13 +168,22 @@ function QuestionForm({ data }: { data: Screen }) {
       </div>
       <OfferSourceToggle offer={data.offer} />
       <div className="flex items-center gap-3">
-        <Button type="submit" disabled={pending || !hydrated}>
+        <Button type="submit" disabled={pending || !hydrated} aria-busy={pending}>
+          {pending && <Loader2 className="animate-spin" aria-hidden="true" />}
           {pending ? t("assistant.asking") : t("assistant.ask")}
         </Button>
         <span className="text-sm text-muted-foreground">
           {t.plural("assistant.modelCalls", data.modelCalls)}
         </span>
       </div>
+      {/* A search and an answer take seconds: say that it runs, so it is not taken for a hang. */}
+      <p
+        role="status"
+        className="flex min-h-5 items-center gap-2 text-sm text-muted-foreground"
+        data-testid="assistant-pending"
+      >
+        {pending && t("assistant.askingStatus")}
+      </p>
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error === "settingOff" ? (
@@ -424,6 +433,16 @@ function NotFound({ exchange: e, data }: { exchange: Exchange; data: Screen }) {
   return (
     <div className="flex flex-col gap-1 text-sm" data-testid="assistant-not-found">
       <p>{t("assistant.notFound")}</p>
+      {/* A verdict question keeps only passages holding two of its words: no reason is given. */}
+      {e.kind === "question" &&
+        !e.fixed.includes("no_opinion") &&
+        (e.passagesSent === 0 || e.modelCalled) && (
+          <p className="text-xs text-muted-foreground" data-testid="assistant-not-found-why">
+            {e.passagesSent === 0
+              ? t("assistant.noPassage")
+              : t.plural("assistant.passagesRead", e.passagesSent)}
+          </p>
+        )}
       {s && (
         <p className="text-xs text-muted-foreground">
           {t.plural("assistant.searchedPieces", s.pieces.length)}

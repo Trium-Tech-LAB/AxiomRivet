@@ -260,6 +260,8 @@ for (const [locale, c] of [
     await page.getByRole("button", { name: c.assistant.ask }).click();
     await expect(exchanges).toHaveCount(2);
     await expect(exchanges.first().getByTestId("assistant-not-found")).toBeVisible();
+    // It says why: no passage held a word of the question, or the passages read gave no answer.
+    await expect(exchanges.first().getByTestId("assistant-not-found-why")).toBeVisible();
 
     // 8. The daily digest, sent to the local mail catcher: counts and a link, no project name,
     // no remark.

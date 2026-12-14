@@ -76,6 +76,8 @@ export type Exchange = {
   status: ExchangeStatus;
   fixed: string[];
   modelCalled: boolean;
+  /** How many passages the search found and sent, none when nothing held a word of the question. */
+  passagesSent: number;
   indicative: boolean;
   sentences: StoredSentence[];
   removed: StoredRemoval[];

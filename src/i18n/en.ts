@@ -6493,6 +6493,8 @@ export const en = {
     placeholder: "What is the nominal flow of the air handling unit?",
     ask: "Ask",
     asking: "Searching…",
+    askingStatus:
+      "Searching the pieces, then the model writes its answer. This can take up to a minute: leave the page open.",
     asOf: "At the date of",
     phase: "Phase",
     kind: "Kind of piece",
@@ -6507,6 +6509,13 @@ export const en = {
     none: "No question asked yet.",
     askedOn: "Asked on {date}, at the date of {asOf}",
     notFound: "Not found in the pieces searched.",
+    noPassage:
+      "No passage of these pieces holds a word of the question. Try the words the pieces use.",
+    passagesRead: {
+      one: "{count} passage was read by the model; no answer citing it was kept. Try the words the pieces use, or say which meaning you intend.",
+      other:
+        "{count} passages were read by the model; no answer citing them was kept. Try the words the pieces use, or say which meaning you intend.",
+    },
     error: "The model did not answer. Nothing is shown.",
     searchedPieces: { one: "{count} piece searched", other: "{count} pieces searched" },
     filters: "Limited to: {filters}",

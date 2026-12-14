@@ -104,7 +104,14 @@ describe("the retrieval bench (R118)", () => {
       TARGETED,
     ).then((all) => all.filter((f) => f.config === "none"));
     expect(none?.control).toEqual({ candidates: 20, assistant: 20, screen: 20 });
-    expect(none?.gap).toEqual({ candidates: 0, assistant: 0, screen: 0 });
+    // The set was frozen when the French search kept accents. Since 20270211103300 folds them,
+    // "Matériaux" (heading of article 4.1) is read `material`, as the English question's word: the
+    // assistant finds article 4.1 and sends beside it the passage of G048, which derogates from
+    // it. Every other gap item stays out of reach with no arm.
+    expect(none?.gap).toEqual({ candidates: 0, assistant: 1, screen: 0 });
+    expect([...(none?.found ?? [])].filter(([, hit]) => hit.assistant).map(([id]) => id)).toContain(
+      "G048",
+    );
   }, 600_000);
 
   it("replays frozen questions as they were stored, and refuses a passage it never saw", async () => {
