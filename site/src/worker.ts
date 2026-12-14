@@ -1,7 +1,9 @@
 // The public site of AxiomRivet (axiomrivet.trium-tech.com): the landing page, the documentation
 // and API pages, the update channel servers read, and the endpoints where a server sends a bug
-// report or a classification report its administrator reviewed.
+// report or a classification report its administrator reviewed, and the maintainer's screen that
+// reads those reports (src/admin.ts, under /admin/).
 // The application itself never runs here: each deployer runs it on their own server.
+import { ADMIN_CSP, adminRoute } from "./admin.ts";
 import { openapiText, renderApiPage } from "./api-page.ts";
 import type { Locale } from "./content.ts";
 import { renderDocs } from "./docs.ts";
@@ -19,6 +21,8 @@ export type Env = {
   REPORTS: D1Database;
   MEDIA: R2Bucket;
   REPORT_LIMIT: RateLimiter;
+  /** SHA-256 of the maintainer's key (a Worker secret); unset, /admin/ does not exist. */
+  ADMIN_KEY_HASH?: string;
 };
 
 const SECURITY_HEADERS: Record<string, string> = {
@@ -31,9 +35,22 @@ const SECURITY_HEADERS: Record<string, string> = {
   "cross-origin-opener-policy": "same-origin",
 };
 
-function withSecurity(response: Response): Response {
+/** A path of the maintainer's screen: its pages are never cached, indexed or framed. */
+export function isAdminPath(pathname: string): boolean {
+  return pathname === "/admin" || pathname.startsWith("/admin/");
+}
+
+export function withSecurity(response: Response, pathname = "/"): Response {
   const out = new Response(response.body, response);
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) out.headers.set(name, value);
+  if (isAdminPath(pathname)) {
+    out.headers.set("content-security-policy", ADMIN_CSP);
+    // Under no-referrer a browser posts a form with `Origin: null`, which the admin screen refuses:
+    // same-origin keeps the Origin of its own forms and still sends nothing to another site.
+    out.headers.set("referrer-policy", "same-origin");
+    out.headers.set("cache-control", "no-store");
+    out.headers.set("x-robots-tag", "noindex, nofollow");
+  }
   return out;
 }
 
@@ -171,6 +188,7 @@ export async function route(request: Request, env: Env, ctx: ExecutionContext): 
   const { pathname } = url;
   const method = request.method;
 
+  if (isAdminPath(pathname)) return adminRoute(request, env);
   if (pathname === "/api/v1/classification-reports") {
     if (method !== "POST") return json({ error: "method_not_allowed" }, 405, { allow: "POST" });
     return receiveLearningReport(request, env);
@@ -209,7 +227,7 @@ export async function route(request: Request, env: Env, ctx: ExecutionContext): 
 
 export default {
   async fetch(request, env, ctx): Promise<Response> {
-    return withSecurity(await route(request, env, ctx));
+    return withSecurity(await route(request, env, ctx), new URL(request.url).pathname);
   },
   async scheduled(_controller, env, ctx): Promise<void> {
     ctx.waitUntil(purgeReports(env.REPORTS, new Date()));

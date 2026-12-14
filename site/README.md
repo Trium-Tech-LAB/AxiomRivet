@@ -5,7 +5,8 @@
 Cloudflare, each deployer runs it on a server they control (`docs/DEPLOY.md`). The maintainer
 decided on 2026-12-11 that the site runs on Cloudflare Workers.
 
-The site does three things:
+The site does four things: it explains the tool, documents it, tells servers which release is
+the latest, and receives the reports servers send, which only the maintainer reads.
 
 | Path | What |
 | --- | --- |
@@ -16,6 +17,7 @@ The site does three things:
 | `/media/*` | From the R2 bucket `axiomrivet-site-media` (binaries stay out of git): the presentation video and its poster, two screenshots of the application on its demonstration project (`app-today-fr.webp`, `app-comments-fr.webp`, taken from `pnpm demo:load` with the simulated model) and the Geist font (`geist.woff2`, SIL Open Font License, from `@fontsource-variable/geist`). Byte ranges are served. |
 | `GET /api/v1/releases/latest` | The update channel: the latest published release of the public repository, read from GitHub and cached 15 minutes. |
 | `POST /api/v1/reports` | Bug reports a server sends after its administrator reviewed them; stored in the D1 database `axiomrivet-reports`. |
+| `/admin/` | The maintainer's reading screen (`src/admin.ts`): the bug reports and the classification reports received, behind a secret key. Answers 404 while the key is not configured. |
 | `POST /api/v1/classification-reports` | Anonymised classification reports (R136) a server sends after its administrator read them; same database, table `learning_report`. |
 
 Paths written without their final slash (`/docs`, `/api`, `/en/docs/api`) are redirected.
@@ -71,7 +73,38 @@ any free model name is refused (`400`). Answers and limits are those of bug repo
 per body and 100 reports a day in all; reports older than twelve months are deleted each night.
 Deploying this endpoint needs the migration `0002_learning_report.sql` (`pnpm db:migrate`).
 
-The maintainer reads them with:
+## The maintainer's reading screen
+
+`/admin/` lists the bug reports received, newest first, by status (`new`, `read`,
+`issue_opened`, `dismissed`), and moves a report from one status to another; `/admin/classification/`
+shows each classification report as tables. Nothing else is written: a report is never edited or
+deleted by hand, the nightly purge deletes it after twelve months.
+
+Access rests on one key the maintainer holds:
+
+- The Worker keeps only the key's SHA-256, in the secret `ADMIN_KEY_HASH`. While that secret is
+  not set, or is not 64 hexadecimal digits, every `/admin` path answers `404`: a deployment that
+  never set it exposes nothing.
+- The key is generated, never chosen, and the sign-in form refuses one shorter than 32
+  characters. Sign-in attempts count in the reports' rate limit (five a minute per address).
+- A correct key opens a session of eight hours in a cookie signed with HMAC-SHA256
+  (`__Host-axr-admin`, `Secure`, `HttpOnly`, `SameSite=Strict`), holding its expiry and its
+  signature only. Changing the key ends every session.
+- Every `POST` must carry the site's own `Origin`; the admin pages send `Referrer-Policy:
+  same-origin` so that the browser does, and a content security policy that lets forms post to
+  the site only. They are never cached (`no-store`) nor indexed (`X-Robots-Tag`).
+- Reports are text written on other servers: every value is escaped, none becomes a link, and
+  the pages run no script.
+
+To set or change the key (on the maintainer's machine, from `site/`):
+
+```bash
+key=$(openssl rand -base64 32 | tr -d '=' | tr '+/' '-_')
+printf '%s' "$key" | shasum -a 256 | cut -d' ' -f1 | pnpm wrangler secret put ADMIN_KEY_HASH
+echo "$key"   # into the password manager; it is shown once and stored nowhere else
+```
+
+Without the screen, the same rows are read with:
 
 ```bash
 pnpm wrangler d1 execute axiomrivet-reports --remote \
@@ -86,7 +119,8 @@ A report is never copied into an issue or a commit as it is (CLAUDE.md, "Continu
 cd site
 pnpm install
 pnpm wrangler d1 migrations apply axiomrivet-reports --local
-pnpm dev            # http://localhost:8787
+echo "ADMIN_KEY_HASH=$(printf '%s' "<a local key of 32 characters or more>" | shasum -a 256 | cut -d' ' -f1)" > .dev.vars
+pnpm dev            # http://localhost:8787, /admin/ with that local key
 pnpm check && pnpm test
 ```
 
@@ -108,6 +142,8 @@ pnpm wrangler r2 object put axiomrivet-site-media/presentation-fr.jpg --file pre
 pnpm db:migrate
 pnpm deploy
 ```
+
+The reading screen also needs the secret `ADMIN_KEY_HASH` (above); it survives later deploys.
 
 The custom domain of `wrangler.jsonc` creates the DNS record of `axiomrivet.trium-tech.com`; an
 existing A or CNAME record of that name has to be deleted first.

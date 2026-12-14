@@ -1115,3 +1115,144 @@ table.fields tbody th {
     transition: none;
   }
 }
+
+/* The maintainer's reading screen (src/admin.ts): plain, dense, never public. */
+.admin-page {
+  background: var(--soft);
+}
+.admin-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 1.25rem;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.admin-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.25rem;
+}
+.admin-nav a[aria-current="page"],
+.admin-tabs a[aria-current="page"] {
+  color: var(--fg);
+  font-weight: 600;
+  text-decoration: none;
+}
+.admin-nav form {
+  margin: 0;
+}
+.admin-link {
+  font: inherit;
+  color: var(--accent-ink);
+  background: none;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.admin-main {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 4rem;
+}
+.admin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 0 0 1rem;
+}
+.admin-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.admin-note {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.admin-card {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+  margin: 0 0 1rem;
+}
+.admin-card summary {
+  cursor: pointer;
+}
+.admin-card h3 {
+  margin: 1.25rem 0 0.4rem;
+  font-size: 1rem;
+}
+.admin-comment {
+  margin: 0.6rem 0 0.9rem;
+  font-size: 1.05rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.admin-card dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+}
+.admin-card dt {
+  color: var(--muted);
+}
+.admin-card dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.admin-card form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.9rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.admin-badge {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  background: var(--soft);
+  border: 1px solid var(--line);
+}
+.admin-new {
+  background: var(--gap-bg);
+  color: var(--gap);
+}
+.admin-scroll {
+  overflow-x: auto;
+}
+.admin-scroll table {
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.admin-scroll th,
+.admin-scroll td {
+  border-bottom: 1px solid var(--line);
+  padding: 0.3rem 0.6rem;
+  text-align: left;
+}
+.admin-login {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 28rem;
+}
+.admin-login input[type="password"] {
+  font: inherit;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.admin-error {
+  color: var(--gap);
+  font-weight: 600;
+}
