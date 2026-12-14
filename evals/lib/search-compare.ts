@@ -8,30 +8,18 @@ import { RRF_K, VECTOR_DEPTH } from "../../src/lib/search/config.ts";
 import { MAX_MODEL_TOKENS } from "../../src/lib/search/embedder.server.ts";
 import { collectionFor, type IndexDeps, resolveDeps } from "../../src/lib/search/index.server.ts";
 import type { Db } from "../../tests/db/helpers.ts";
+import { mcnemarOneSided } from "./mcnemar.ts";
 import { commentFacts, pinnedScope } from "./measure.ts";
 import { MeasureInputError } from "./owner-session.ts";
 import { all } from "./run.ts";
+
+export { mcnemarOneSided };
 
 /** One-sided level of the exact McNemar test: hybrid passes a project at p <= ALPHA. */
 export const ALPHA = 0.025;
 /** A pinned text shorter than this cannot pair a remark with its page (see pairTwins). */
 const LONG_QUOTE = 20;
 const CAP = 8;
-
-/** P(X >= c) for X ~ Binomial(b + c, 1/2): the chance of c or more hybrid-only wins by luck. */
-export function mcnemarOneSided(b: number, c: number): number {
-  const n = b + c;
-  if (n === 0) return 1;
-  let tail = 0n;
-  let choose = 1n; // C(n, 0)
-  for (let i = 0; i <= n; i++) {
-    if (i >= c) tail += choose;
-    choose = (choose * BigInt(n - i)) / BigInt(i + 1);
-  }
-  // Exact to 15 digits whatever n: 2 ** n overflows a double beyond 1023 pairs.
-  const SCALE = 10n ** 15n;
-  return Number((tail * SCALE) / 2n ** BigInt(n)) / 1e15;
-}
 
 export type Decision = "passes" | "does_not_pass" | "undefined";
 

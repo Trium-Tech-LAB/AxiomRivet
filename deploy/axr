@@ -49,6 +49,10 @@ usage: axr <command>
                      which SMTP server e-mail goes through; `environment` drops the server saved
                      on the mail server screen and returns to AXR_SMTP_URL and AXR_MAIL_FROM of
                      app.env (the way back when it no longer sends); enters the audit chain
+  measure-questions PROJECT_ID [SHEET.xlsx]
+                     full text against hybrid search with a person's own questions, or without
+                     a sheet a set the model writes (indicative); evals/QUESTIONS.md; reads the
+                     documents only, prints counts only
   pnpm ARGS...       run a pnpm script of the application in its container, with its environment
   compose ARGS...    docker compose with the deployment's files and settings
   selftest           check what the deployment promises (docs/DEPLOY.md, Verification)
@@ -534,6 +538,84 @@ cmd_mail_events() {
 		-e AXR_MAIL_WINDOW_MINUTES="${AXR_MAIL_WINDOW_MINUTES:-15}" app pnpm -s mail:events
 }
 
+# Full text against hybrid search on this server's own documents (evals/QUESTIONS.md), with the
+# questions a person wrote in the template, or, without a sheet, with a set the deployment's model
+# writes once from passages drawn at random (indicative only). As the digest: the signing secret
+# goes to a one-shot container alone (compose.yml, `measure`, in the application's network
+# namespace for Qdrant), never to the running application, and the command reads as the project's
+# owner through a client that cannot write. Prints counts and row numbers only; the machine set
+# and the frozen variants stay in $ETC/measure (root only), the report in a new file of /tmp
+# whose path is printed (counts only, readable without sudo).
+cmd_measure_questions() {
+	local project=${1:-} sheet=${2:-}
+	if ! [[ $project =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] ||
+		{ [ -n "$sheet" ] && [ ! -f "$sheet" ]; }; then
+		echo "usage: axr measure-questions PROJECT_ID [SHEET.xlsx]" >&2
+		exit 2
+	fi
+	local secret dir variants qset code report
+	secret=$(sed -n 's/^JWT_SECRET=//p' "$ETC/stack.env")
+	[ -n "$secret" ] || {
+		echo "axr: no JWT_SECRET in $ETC/stack.env" >&2
+		exit 1
+	}
+	dir="$ETC/measure"
+	install -d -m 700 "$dir"
+	if [ -n "$sheet" ]; then
+		variants="$dir/variants-$project.json"
+	else
+		qset="$dir/set-$project.json"
+		variants="$dir/variants-set-$project.json"
+	fi
+	measure_phase() {
+		{
+			printf '{"project":"%s"' "$project"
+			if [ -n "$sheet" ]; then
+				printf ',"sheet":"'
+				base64 -w0 "$sheet"
+				printf '"'
+			elif [ -s "$qset" ]; then
+				printf ',"set":'
+				cat "$qset"
+			fi
+			if [ -s "$variants" ]; then
+				printf ',"variants":'
+				cat "$variants"
+			fi
+			printf '}'
+		} | AXR_MEASURE_JWT_SECRET="$secret" compose run --rm --no-deps -T -e AXR_MEASURE_JWT_SECRET \
+			measure pnpm -s measure:questions "$@"
+	}
+	if [ -z "$sheet" ] && [ ! -s "$qset" ]; then
+		(
+			umask 077
+			measure_phase generate --max-calls "${AXR_MEASURE_MAX_CALLS:-200}" >"$qset.new"
+		)
+		mv "$qset.new" "$qset"
+	fi
+	code=0
+	measure_phase check || code=$?
+	if [ "$code" = 3 ]; then
+		echo "rebuilding the vector index from Postgres (once; it embeds every contract fragment)"
+		compose run --rm --no-deps -T measure pnpm -s search:reindex
+		code=0
+		measure_phase check || code=$?
+	fi
+	[ "$code" = 0 ] || exit "$code"
+	(
+		umask 077
+		measure_phase variants --max-calls "${AXR_MEASURE_MAX_CALLS:-200}" >"$variants.new"
+	)
+	mv "$variants.new" "$variants"
+	report=$(mktemp /tmp/axr-measure-questions.XXXXXX)
+	code=0
+	measure_phase search >"$report" || code=$?
+	chmod 644 "$report"
+	cat "$report"
+	echo "report: $report"
+	exit "$code"
+}
+
 command=${1:-}
 [ $# -gt 0 ] && shift
 case "$command" in
@@ -550,6 +632,7 @@ audit-export) in_app pnpm -s audit:export ;;
 audit-verify) cmd_audit_verify ;;
 digest) cmd_digest "$@" ;;
 mail-events) cmd_mail_events ;;
+measure-questions) cmd_measure_questions "$@" ;;
 second-factor) cmd_second_factor "$@" ;;
 mail-settings) cmd_mail_settings "$@" ;;
 # An upgrade replaces this file: once the agent is done, nothing more of it is read.
