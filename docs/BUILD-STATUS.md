@@ -102,6 +102,9 @@ upload with learning to classify, on fabricated data, with its limits stated in
 Release 1.13.0 holds version 1.13 below (tender pieces and a design office's deposits through the
 API), the French search that folds accents and leaves question words out, the assistant's progress
 and not-found reason, and the screens aligned on their tabs ([releases/1.13.0.md](releases/1.13.0.md)).
+Release 1.13.1 frees every PDF the server reads, so imports no longer grow its memory, and adds
+`axr measure-questions`, which measures the search on a deployment's own documents
+([releases/1.13.1.md](releases/1.13.1.md)).
 
 | R | Step | State | Notes |
 | --- | --- | --- | --- |
