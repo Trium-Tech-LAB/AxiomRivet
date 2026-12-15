@@ -51,6 +51,7 @@ const KEY: Record<string, (r: Record<string, unknown>) => unknown> = {
   member_work_package: (r) => r.work_package_id,
   document_work_package: (r) => r.document_id,
   fragment: (r) => r.document_id,
+  live_fragment: (r) => r.document_id,
   register_index_event: (r) => r.entry_id,
   register_entry_state: (r) => r.entry_id,
   review_return: (r) => r.document_id,
@@ -467,6 +468,8 @@ function do1Expected(): Record<string, string[]> {
     document_work_package: sorted([docs.cctpA, docs.drawingA]),
     // R15: the remarks of its entry's return, as fragments of phase `review`.
     fragment: sorted([docs.cctpA, ...t.a2Comments.map(() => t.returns.a2)]),
+    // The fragments without parts (migration 20270211103500): none is cut here, so the same.
+    live_fragment: sorted([docs.cctpA, ...t.a2Comments.map(() => t.returns.a2)]),
     register_entry: sorted([entries.entryA, entries.entryA2]),
     register_index_event: [entries.entryA],
     register_entry_state: sorted([entries.entryA, entries.entryA2]),

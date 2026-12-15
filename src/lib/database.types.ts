@@ -482,6 +482,12 @@ isOneToOne: false
       referencedRelation: "fragment"
       referencedColumns: ["id","project_id"]
     },{
+      foreignKeyName: "baseline_finding_source_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
+      referencedColumns: ["id","project_id"]
+    },{
       foreignKeyName: "baseline_finding_source_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
@@ -932,6 +938,12 @@ isOneToOne: false
       referencedRelation: "fragment"
       referencedColumns: ["id","project_id"]
     },{
+      foreignKeyName: "check_input_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
+      referencedColumns: ["id","project_id"]
+    },{
       foreignKeyName: "check_input_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
@@ -1146,6 +1158,12 @@ isOneToOne: false
       columns: ["fragment_id","project_id"]
 isOneToOne: false
       referencedRelation: "fragment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "citation_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
       referencedColumns: ["id","project_id"]
     },{
       foreignKeyName: "citation_project_id_fkey"
@@ -1382,6 +1400,12 @@ isOneToOne: false
       referencedRelation: "fragment"
       referencedColumns: ["id","project_id"]
     },{
+      foreignKeyName: "correspondence_row_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
+      referencedColumns: ["id","project_id"]
+    },{
       foreignKeyName: "correspondence_row_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
@@ -1488,6 +1512,12 @@ isOneToOne: false
       columns: ["fragment_id","project_id"]
 isOneToOne: false
       referencedRelation: "fragment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "datasheet_row_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
       referencedColumns: ["id","project_id"]
     },{
       foreignKeyName: "datasheet_row_project_id_fkey"
@@ -2251,14 +2281,14 @@ isOneToOne: false
                   ]
                 },"fragment": {
                   Row: {
-                    "article": string | null,"cell": string | null,"comment_id": string | null,"document_id": string,"id": string,"ordinal": number,"page": number | null,"phase": Database["public"]['Enums']["fragment_phase"],"project_id": string,"reply_id": string | null,"row_number": number | null,"search": unknown,"search_english": unknown,"section_path": (string)[],"sheet": string | null,"text": string
+                    "article": string | null,"cell": string | null,"comment_id": string | null,"document_id": string,"id": string,"ordinal": number,"page": number | null,"part": number,"phase": Database["public"]['Enums']["fragment_phase"],"project_id": string,"reply_id": string | null,"row_number": number | null,"search": unknown,"search_english": unknown,"section_path": (string)[],"sheet": string | null,"split_from": string | null,"text": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "article"?: string | null,"cell"?: string | null,"comment_id"?: string | null,"document_id": string,"id"?: string,"ordinal": number,"page"?: number | null,"phase"?: Database["public"]['Enums']["fragment_phase"],"project_id": string,"reply_id"?: string | null,"row_number"?: number | null,"search"?: never,"search_english"?: never,"section_path"?: (string)[],"sheet"?: string | null,"text": string
+                    "article"?: string | null,"cell"?: string | null,"comment_id"?: string | null,"document_id": string,"id"?: string,"ordinal": number,"page"?: number | null,"part"?: number,"phase"?: Database["public"]['Enums']["fragment_phase"],"project_id": string,"reply_id"?: string | null,"row_number"?: number | null,"search"?: never,"search_english"?: never,"section_path"?: (string)[],"sheet"?: string | null,"split_from"?: string | null,"text": string
                   }
                   Update: {
-                    "article"?: string | null,"cell"?: string | null,"comment_id"?: string | null,"document_id"?: string,"id"?: string,"ordinal"?: number,"page"?: number | null,"phase"?: Database["public"]['Enums']["fragment_phase"],"project_id"?: string,"reply_id"?: string | null,"row_number"?: number | null,"search"?: never,"search_english"?: never,"section_path"?: (string)[],"sheet"?: string | null,"text"?: string
+                    "article"?: string | null,"cell"?: string | null,"comment_id"?: string | null,"document_id"?: string,"id"?: string,"ordinal"?: number,"page"?: number | null,"part"?: number,"phase"?: Database["public"]['Enums']["fragment_phase"],"project_id"?: string,"reply_id"?: string | null,"row_number"?: number | null,"search"?: never,"search_english"?: never,"section_path"?: (string)[],"sheet"?: string | null,"split_from"?: string | null,"text"?: string
                   }
                   Relationships: [
                     {
@@ -2290,6 +2320,18 @@ isOneToOne: false
       columns: ["reply_id","project_id"]
 isOneToOne: false
       referencedRelation: "reply"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "fragment_split_from_fkey"
+      columns: ["split_from","project_id"]
+isOneToOne: false
+      referencedRelation: "fragment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "fragment_split_from_fkey"
+      columns: ["split_from","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
       referencedColumns: ["id","project_id"]
     }
                   ]
@@ -2508,6 +2550,12 @@ isOneToOne: false
       referencedRelation: "fragment"
       referencedColumns: ["id","project_id"]
     },{
+      foreignKeyName: "interface_citation_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
+      referencedColumns: ["id","project_id"]
+    },{
       foreignKeyName: "interface_citation_item_id_project_id_fkey"
       columns: ["item_id","project_id"]
 isOneToOne: false
@@ -2703,6 +2751,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "fragment"
       referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "interface_scan_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
+      referencedColumns: ["id","project_id"]
     }
                   ]
                 },"interface_status": {
@@ -2800,6 +2854,12 @@ isOneToOne: false
       columns: ["fragment_id","project_id"]
 isOneToOne: false
       referencedRelation: "fragment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "lighting_zone_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
       referencedColumns: ["id","project_id"]
     },{
       foreignKeyName: "lighting_zone_project_id_fkey"
@@ -3248,6 +3308,12 @@ isOneToOne: false
       referencedRelation: "fragment"
       referencedColumns: ["id","project_id"]
     },{
+      foreignKeyName: "note_fragment_examined_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
+      referencedColumns: ["id","project_id"]
+    },{
       foreignKeyName: "note_fragment_examined_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
@@ -3278,6 +3344,12 @@ isOneToOne: false
       columns: ["fragment_id","project_id"]
 isOneToOne: false
       referencedRelation: "fragment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "note_item_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
       referencedColumns: ["id","project_id"]
     },{
       foreignKeyName: "note_item_project_id_fkey"
@@ -3622,6 +3694,12 @@ isOneToOne: false
       referencedRelation: "fragment"
       referencedColumns: ["id","project_id"]
     },{
+      foreignKeyName: "piece_list_citation_fragment_id_project_id_fkey"
+      columns: ["citation_fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
+      referencedColumns: ["id","project_id"]
+    },{
       foreignKeyName: "piece_list_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
@@ -3802,6 +3880,12 @@ isOneToOne: false
       referencedRelation: "fragment"
       referencedColumns: ["id","project_id"]
     },{
+      foreignKeyName: "pm_answer_source_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
+      referencedColumns: ["id","project_id"]
+    },{
       foreignKeyName: "pm_answer_source_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
@@ -3862,6 +3946,12 @@ isOneToOne: false
       columns: ["fragment_id","project_id"]
 isOneToOne: false
       referencedRelation: "fragment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "pm_question_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
       referencedColumns: ["id","project_id"]
     },{
       foreignKeyName: "pm_question_project_id_fkey"
@@ -4032,6 +4122,12 @@ isOneToOne: false
       referencedRelation: "fragment"
       referencedColumns: ["id","project_id"]
     },{
+      foreignKeyName: "points_row_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
+      referencedColumns: ["id","project_id"]
+    },{
       foreignKeyName: "points_row_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
@@ -4166,6 +4262,12 @@ isOneToOne: false
       referencedRelation: "fragment"
       referencedColumns: ["id","project_id"]
     },{
+      foreignKeyName: "precedence_order_citation_fragment_id_project_id_fkey"
+      columns: ["citation_fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
+      referencedColumns: ["id","project_id"]
+    },{
       foreignKeyName: "precedence_order_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
@@ -4284,6 +4386,12 @@ isOneToOne: false
       referencedRelation: "fragment"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "project_duration_value_citation_fragment_id_fkey"
+      columns: ["citation_fragment_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "project_duration_value_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
@@ -4380,6 +4488,12 @@ isOneToOne: false
       columns: ["fragment_id","project_id"]
 isOneToOne: false
       referencedRelation: "fragment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "question_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
       referencedColumns: ["id","project_id"]
     },{
       foreignKeyName: "question_order_id_party_id_fkey"
@@ -5314,6 +5428,12 @@ isOneToOne: false
       referencedRelation: "fragment"
       referencedColumns: ["id","project_id"]
     },{
+      foreignKeyName: "requirement_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
+      referencedColumns: ["id","project_id"]
+    },{
       foreignKeyName: "requirement_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
@@ -5430,6 +5550,12 @@ isOneToOne: false
       referencedRelation: "fragment"
       referencedColumns: ["id","project_id"]
     },{
+      foreignKeyName: "requirement_scan_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
+      referencedColumns: ["id","project_id"]
+    },{
       foreignKeyName: "requirement_scan_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
@@ -5466,6 +5592,12 @@ isOneToOne: false
       columns: ["fragment_id","project_id"]
 isOneToOne: false
       referencedRelation: "fragment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "requirement_version_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
       referencedColumns: ["id","project_id"]
     },{
       foreignKeyName: "requirement_version_project_id_fkey"
@@ -5528,6 +5660,12 @@ isOneToOne: false
       columns: ["fragment_id"]
 isOneToOne: false
       referencedRelation: "fragment"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reverse_question_fragment_id_fkey"
+      columns: ["fragment_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "reverse_question_project_id_fkey"
@@ -5613,6 +5751,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "fragment"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reverse_question_call_fragment_fragment_id_fkey"
+      columns: ["fragment_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
+      referencedColumns: ["id"]
     }
                   ]
                 },"reverse_question_none": {
@@ -5644,6 +5788,12 @@ isOneToOne: false
       columns: ["fragment_id"]
 isOneToOne: false
       referencedRelation: "fragment"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reverse_question_none_fragment_id_fkey"
+      columns: ["fragment_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "reverse_question_none_project_id_fkey"
@@ -6262,6 +6412,12 @@ isOneToOne: false
       referencedRelation: "fragment"
       referencedColumns: ["id","project_id"]
     },{
+      foreignKeyName: "smoke_zone_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
+      referencedColumns: ["id","project_id"]
+    },{
       foreignKeyName: "smoke_zone_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
@@ -6454,6 +6610,12 @@ isOneToOne: false
       columns: ["fragment_id","project_id"]
 isOneToOne: false
       referencedRelation: "fragment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "sprinkler_installation_row_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
       referencedColumns: ["id","project_id"]
     },{
       foreignKeyName: "sprinkler_installation_row_project_id_fkey"
@@ -6694,6 +6856,12 @@ isOneToOne: false
       referencedRelation: "fragment"
       referencedColumns: ["id","project_id"]
     },{
+      foreignKeyName: "tender_finding_source_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
+      referencedColumns: ["id","project_id"]
+    },{
       foreignKeyName: "tender_finding_source_piece_id_project_id_fkey"
       columns: ["piece_id","project_id"]
 isOneToOne: false
@@ -6858,6 +7026,12 @@ isOneToOne: false
       columns: ["fragment_id","project_id"]
 isOneToOne: false
       referencedRelation: "fragment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "tender_item_fate_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
       referencedColumns: ["id","project_id"]
     },{
       foreignKeyName: "tender_item_fate_item_id_project_id_fkey"
@@ -8123,6 +8297,12 @@ isOneToOne: false
       referencedRelation: "fragment"
       referencedColumns: ["id","project_id"]
     },{
+      foreignKeyName: "check_input_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
+      referencedColumns: ["id","project_id"]
+    },{
       foreignKeyName: "check_input_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
@@ -8185,6 +8365,12 @@ isOneToOne: false
       columns: ["fragment_id","project_id"]
 isOneToOne: false
       referencedRelation: "fragment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "requirement_version_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
       referencedColumns: ["id","project_id"]
     },{
       foreignKeyName: "requirement_version_project_id_fkey"
@@ -8418,6 +8604,62 @@ isOneToOne: false
       referencedColumns: ["id","project_id"]
     }
                   ]
+                },"live_fragment": {
+                  Row: {
+                    "article": string | null,"cell": string | null,"comment_id": string | null,"document_id": string,"id": string,"ordinal": number,"page": number | null,"part": number,"phase": Database["public"]['Enums']["fragment_phase"],"project_id": string,"reply_id": string | null,"row_number": number | null,"search": unknown,"search_english": unknown,"section_path": (string)[],"sheet": string | null,"split_from": string | null,"text": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                           "article"?: string | null,"cell"?: string | null,"comment_id"?: string | null,"document_id"?: string | null,"id"?: string | null,"ordinal"?: number | null,"page"?: number | null,"part"?: number | null,"phase"?: Database["public"]['Enums']["fragment_phase"] | null,"project_id"?: string | null,"reply_id"?: string | null,"row_number"?: number | null,"search"?: unknown,"search_english"?: unknown,"section_path"?: (string)[] | null,"sheet"?: string | null,"split_from"?: string | null,"text"?: string | null
+                         }
+                        Update: {
+                           "article"?: string | null,"cell"?: string | null,"comment_id"?: string | null,"document_id"?: string | null,"id"?: string | null,"ordinal"?: number | null,"page"?: number | null,"part"?: number | null,"phase"?: Database["public"]['Enums']["fragment_phase"] | null,"project_id"?: string | null,"reply_id"?: string | null,"row_number"?: number | null,"search"?: unknown,"search_english"?: unknown,"section_path"?: (string)[] | null,"sheet"?: string | null,"split_from"?: string | null,"text"?: string | null
+                         }
+                        Relationships: [
+                    {
+      foreignKeyName: "fragment_comment_id_project_id_fkey"
+      columns: ["comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "comment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "fragment_comment_id_project_id_fkey"
+      columns: ["comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "remark_sort_state"
+      referencedColumns: ["comment_id","project_id"]
+    },{
+      foreignKeyName: "fragment_comment_id_project_id_fkey"
+      columns: ["comment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "remark_theme_member"
+      referencedColumns: ["comment_id","project_id"]
+    },{
+      foreignKeyName: "fragment_document_id_project_id_phase_fkey"
+      columns: ["document_id","project_id","phase"]
+isOneToOne: false
+      referencedRelation: "document"
+      referencedColumns: ["id","project_id","phase"]
+    },{
+      foreignKeyName: "fragment_reply_id_project_id_fkey"
+      columns: ["reply_id","project_id"]
+isOneToOne: false
+      referencedRelation: "reply"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "fragment_split_from_fkey"
+      columns: ["split_from","project_id"]
+isOneToOne: false
+      referencedRelation: "fragment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "fragment_split_from_fkey"
+      columns: ["split_from","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
+      referencedColumns: ["id","project_id"]
+    }
+                  ]
                 },"project_duration_current": {
                   Row: {
                     "days": number | null,"decided_at": string,"decided_by": string,"duration": Database["public"]['Enums']["project_duration"],"id": string,"project_id": string,"source": Database["public"]['Enums']["project_duration_source"]
@@ -8639,6 +8881,12 @@ isOneToOne: false
       columns: ["fragment_id","project_id"]
 isOneToOne: false
       referencedRelation: "fragment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "requirement_version_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
       referencedColumns: ["id","project_id"]
     },{
       foreignKeyName: "requirement_version_project_id_fkey"
@@ -9474,6 +9722,9 @@ isOneToOne: false
                            },
 "fragment_held":
 { Args: { "p_fragment_id": string }; Returns: boolean
+                           },
+"fragment_text_spaced":
+{ Args: { "p_text": string }; Returns: string
                            },
 "freeze_exported_due":
 { Args: { "p_comment_ids": (string)[],"p_project_id": string }; Returns: number
@@ -10433,6 +10684,14 @@ isOneToOne: false
 { Args: { "p_project_id": string,"p_today"?: string }; Returns: {
               "calibrated_level": string,"calibrated_value": number,"components": Json,"duration": Database["public"]['Enums']["project_duration"],"entered_at": string,"entered_by": string,"entered_days": number,"entered_fragment_id": string,"entered_passage": string,"entered_source": string,"excluded": number,"kind": Database["public"]['Enums']["register_kind"],"kind_n": number,"kind_total": number,"level": string,"minimum_m": number,"n": number,"open_counted": number,"override_at": string,"override_by": string,"override_id": string,"override_reason": string,"total": number,"value": number,"window_k": number,"work_package_id": string
             }[]
+                           },
+"resplit_candidates":
+{ Args: { "p_after"?: string,"p_cap": number,"p_limit"?: number }; Returns: {
+              "document_id": string,"fragment_id": string,"text": string
+            }[]
+                           },
+"resplit_fragment":
+{ Args: { "p_fragment_id": string,"p_texts": (string)[] }; Returns: number
                            },
 "restore_party_member":
 { Args: { "p_confirmed_ids"?: (string)[],"p_project_id": string,"p_user_id": string }; Returns: undefined

@@ -82,7 +82,7 @@ export const getChangeOrders = createServerFn({ method: "GET" })
         supabase
           .from("change_order")
           .select(
-            "document_id, number, created_at, document(file_name, document_work_package(work_package_id), fragment(id, ordinal, article, page, text))",
+            "document_id, number, created_at, document(file_name, document_work_package(work_package_id), fragment:live_fragment(id, ordinal, part, article, page, text))",
           )
           .eq("project_id", data.projectId)
           .order("created_at"),
@@ -175,7 +175,9 @@ export const getChangeOrders = createServerFn({ method: "GET" })
           number: o.number,
           fileName: o.document.file_name,
           workPackageIds: o.document.document_work_package.map((l) => l.work_package_id),
-          fragments: [...o.document.fragment].sort((a, b) => a.ordinal - b.ordinal),
+          fragments: [...o.document.fragment].sort(
+            (a, b) => a.ordinal - b.ordinal || a.part - b.part,
+          ),
           status: (latest?.status ?? null) as ChangeOrderStatus | null,
           effectiveOn: latest?.status === "accepted" ? latest.effective_on : null,
           history: entries.map((s) => ({

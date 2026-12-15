@@ -58,7 +58,7 @@ export const listReferences = createServerFn({ method: "GET" })
       supabase
         .from("document")
         .select(
-          "id, file_name, imported_at, piece_kind, storage_path, reference_code, reference_title, edition_on, in_force_on, withdrawn_on, reference_clause(id, clause, ordinal), fragment(count)",
+          "id, file_name, imported_at, piece_kind, storage_path, reference_code, reference_title, edition_on, in_force_on, withdrawn_on, reference_clause(id, clause, ordinal), fragment:live_fragment(count)",
         )
         .eq("project_id", data.projectId)
         .eq("phase", "reference")
@@ -132,7 +132,7 @@ export const typeReferenceRequirement = createServerFn({ method: "POST" })
       const passage = data.passage.normalize("NFC");
       const fragments = clause.data
         ? await supabase
-            .from("fragment")
+            .from("live_fragment")
             .select("id, text")
             .eq("document_id", clause.data.document_id)
             .eq("article", clause.data.clause)

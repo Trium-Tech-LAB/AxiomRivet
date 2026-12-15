@@ -179,11 +179,12 @@ export async function collect(db: Db, projectId: string, rows: string): Promise<
   );
   const fragments = await all((from, to) =>
     db
-      .from("fragment")
+      .from("live_fragment")
       .select("id, document_id, ordinal, page, text")
       .eq("project_id", projectId)
       .order("document_id")
       .order("ordinal")
+      .order("part")
       .range(from, to),
   );
   const comments = await all((from, to) =>

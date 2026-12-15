@@ -84,12 +84,13 @@ export async function indexDocument(
   // Paged: the API returns at most max_rows (1000) rows per request.
   for (let from = 0; ; from += PAGE) {
     const page = await supabase
-      .from("fragment")
+      .from("live_fragment")
       .select("id, project_id, text")
       .eq("document_id", documentId)
       // R17: no regulation or standard (phase reference) enters the index, whatever the settings.
       .in("phase", CONTRACT_PHASES)
       .order("ordinal")
+      .order("part")
       .range(from, from + PAGE - 1);
     if (page.error) throw new Error(page.error.message);
     await upsertFragments(qdrant, embedder, collection, page.data);
@@ -116,7 +117,7 @@ export async function rebuildIndex(
   let total = 0;
   for (let from = 0; ; from += PAGE) {
     const page = await db
-      .from("fragment")
+      .from("live_fragment")
       .select("id, project_id, text")
       .in("phase", CONTRACT_PHASES)
       .order("id")

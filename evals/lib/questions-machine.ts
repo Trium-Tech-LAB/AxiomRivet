@@ -122,7 +122,8 @@ export async function writeMachineSet(
   const passages: (Passage & { language: string })[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await db
-      .from("fragment")
+      // The passages a search can return: a fragment cut into parts (pnpm resplit) by its parts.
+      .from("live_fragment")
       .select("id, document_id, text, document(language)")
       .eq("project_id", projectId)
       .in("phase", CONTRACT_PHASES)
@@ -194,14 +195,15 @@ export function machineResolved(set: MachineSet): Resolved[] {
 
 /**
  * The set's passages that are no longer contract passages of the project, read as the owner: a
- * deleted or re-imported piece would count its questions as found by neither mode.
+ * deleted or re-imported piece, or a fragment since cut into parts (pnpm resplit), would count
+ * its questions as found by neither mode.
  */
 export async function missingPassages(db: Db, projectId: string, set: MachineSet): Promise<number> {
   const ids = [...new Set(set.items.map((i) => i.fragment))];
   let present = 0;
   for (let i = 0; i < ids.length; i += 100) {
     const { count, error } = await db
-      .from("fragment")
+      .from("live_fragment")
       .select("id", { count: "exact", head: true })
       .eq("project_id", projectId)
       .in("phase", CONTRACT_PHASES)

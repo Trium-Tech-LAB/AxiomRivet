@@ -68,11 +68,13 @@ export async function readChecks(supabase: SupabaseClient<Database>, projectId: 
     ).then((data) => ({ data, error: null })),
     all((from, to) =>
       supabase
-        .from("fragment")
+        // The passages to pick from: a fragment cut into parts (pnpm resplit) by its parts.
+        .from("live_fragment")
         .select("id, article, text")
         .eq("project_id", projectId)
         .order("document_id")
         .order("ordinal")
+        .order("part")
         .order("id")
         .range(from, to),
     ).then((data) => ({ data, error: null })),

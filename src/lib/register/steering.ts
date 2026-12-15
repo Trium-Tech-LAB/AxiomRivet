@@ -113,7 +113,7 @@ async function fragmentsHolding(
   const pattern = `%${passage.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
   const rows = await all((from, to) =>
     supabase
-      .from("fragment")
+      .from("live_fragment")
       .select("id, text")
       .eq("project_id", projectId)
       .in("phase", ["contract", "change_order"])

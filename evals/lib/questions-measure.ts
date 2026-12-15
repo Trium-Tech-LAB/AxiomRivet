@@ -607,7 +607,7 @@ export async function indexStatus(
   const { qdrant, embedder } = resolveDeps(deps);
   const collection = collectionFor(await embedder());
   const fragments = await service
-    .from("fragment")
+    .from("live_fragment")
     .select("id", { count: "exact", head: true })
     .eq("project_id", projectId)
     .in("phase", CONTRACT_PHASES);

@@ -111,7 +111,7 @@ export async function contractCounts(db: Db, projectId: string): Promise<Contrac
   );
   const fragments = await all<{ id: string; document_id: string }>((from, to) =>
     db
-      .from("fragment")
+      .from("live_fragment")
       .select("id, document_id")
       .eq("project_id", projectId)
       .order("id")

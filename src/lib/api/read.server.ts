@@ -57,6 +57,7 @@ const REMARK_TABLES = [
   "current_validation",
   "document",
   "fragment",
+  "live_fragment",
   "precedence_order",
   "precedence_rank",
   "remark_due_rule",
@@ -105,6 +106,7 @@ const STEERING_TABLES = [
   "equipment_line",
   "equipment_supply",
   "fragment",
+  "live_fragment",
   "index_file",
   "interface_citation",
   "interface_due_current",
@@ -197,7 +199,7 @@ export const READ_ENDPOINTS: Endpoint[] = [
     query: searchSchema,
     // `fragment` and `document`: the hybrid mode reads its vector hits' rows (hybrid.server.ts).
     allow: allow(
-      ["project", "fragment", "document"],
+      ["project", "fragment", "live_fragment", "document"],
       [
         "search_arms",
         "search_project_fragments",
@@ -289,6 +291,7 @@ export const READ_ENDPOINTS: Endpoint[] = [
         "displayed_check_result",
         "requirement_decision",
         "fragment",
+        "live_fragment",
         "document",
         "reference_clause",
         "requirement_class",
@@ -341,6 +344,7 @@ export const READ_ENDPOINTS: Endpoint[] = [
     allow: allow(
       [
         "fragment",
+        "live_fragment",
         "document",
         "current_requirement",
         "requirement_scan",

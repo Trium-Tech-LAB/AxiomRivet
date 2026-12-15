@@ -65,7 +65,7 @@ export async function vectorCandidates(
     if (project.error) throw new Error(project.error.message);
     if (!project.data) return [];
     const fragments = await serviceClient()
-      .from("fragment")
+      .from("live_fragment")
       .select("id", { count: "exact", head: true })
       .eq("project_id", projectId)
       .in("phase", CONTRACT_PHASES);
@@ -83,7 +83,7 @@ export async function vectorCandidates(
     const hits = await qdrant.search(collection, projectId, vector ?? [], VECTOR_DEPTH);
     if (hits.length === 0) return [];
     const rows = await supabase
-      .from("fragment")
+      .from("live_fragment")
       .select(
         "id, section_path, article, page, text, sheet, row_number, phase, document_id, document(piece_kind)",
       )

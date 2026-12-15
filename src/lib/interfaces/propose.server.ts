@@ -200,13 +200,14 @@ export async function proposeInterfaces(
         ),
     all((from, to) =>
       supabase
-        .from("fragment")
+        .from("live_fragment")
         .select("id, text, article, section_path, document_id, document(piece_kind)")
         // R17: a reference text never reaches this path (contract_source_only refuses it too).
         .eq("project_id", projectId)
         .in("phase", ["contract", "change_order"])
         .order("document_id")
         .order("ordinal")
+        .order("part")
         .range(from, to),
     ),
     all((from, to) =>

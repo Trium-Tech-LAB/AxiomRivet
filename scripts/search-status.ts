@@ -33,7 +33,7 @@ async function main(): Promise<number> {
       const collection = collectionFor(embedder);
       const db = serviceClient();
       const fragments = await db
-        .from("fragment")
+        .from("live_fragment")
         .select("id", { count: "exact", head: true })
         .in("phase", CONTRACT_PHASES);
       const points = (await qdrant.exists(collection))

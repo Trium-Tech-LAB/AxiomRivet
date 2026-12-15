@@ -270,11 +270,12 @@ type PassOutcome =
 async function fragmentsOf(user: Client, documentIds: string[]) {
   return allIn(documentIds, (chunk, from, to) =>
     user
-      .from("fragment")
+      .from("live_fragment")
       .select("id, document_id, ordinal, article, section_path, page, sheet, row_number, text")
       .in("document_id", chunk)
       .order("document_id")
       .order("ordinal")
+      .order("part")
       .range(from, to),
   );
 }
@@ -348,7 +349,7 @@ async function readingPass(ctx: Context): Promise<PassOutcome> {
     : null;
   for (const doc of docs) {
     const count = await ctx.user
-      .from("fragment")
+      .from("live_fragment")
       .select("id", { count: "exact", head: true })
       .eq("document_id", doc.id);
     const fragments = count.count ?? 0;
