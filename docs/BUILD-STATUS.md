@@ -105,6 +105,9 @@ and not-found reason, and the screens aligned on their tabs ([releases/1.13.0.md
 Release 1.13.1 frees every PDF the server reads, so imports no longer grow its memory, and adds
 `axr measure-questions`, which measures the search on a deployment's own documents
 ([releases/1.13.1.md](releases/1.13.1.md)).
+Release 1.13.2 cuts long sections at import, sends the assistant's model the part of a passage that
+holds the question, ranks first the passages that hold the most of its words, and adds
+`pnpm resplit`, which cuts the long passages imported before ([releases/1.13.2.md](releases/1.13.2.md)).
 
 | R | Step | State | Notes |
 | --- | --- | --- | --- |
