@@ -96,7 +96,7 @@ const en: ApiContent = {
   intro:
     "Under /api/v1, a person's token reads what that person reads on the screens, asks for the same analyses, and can send a large folder into a project's import. It is built for code that a model writes (“code mode”) as much as for a script. It never validates, decides or sends.",
   version:
-    "The API ships from release 1.12.0 (versions 1.11 and 1.12); 1.13.0 adds tender pieces and design office deposits (1.13). The reference below is generated from the OpenAPI document of release 1.13.1.",
+    "The API ships from release 1.12.0 (versions 1.11 and 1.12); 1.13.0 adds tender pieces and design office deposits (1.13). The reference below is generated from the OpenAPI document of release 1.13.2.",
   toc: "On this page",
   sections: [
     {
@@ -212,7 +212,7 @@ const en: ApiContent = {
     colon: ": ",
     title: "Reference",
     intro:
-      "Generated from the OpenAPI document of release 1.13.1: every operation, its parameters, its body and the fields of its answer. All paths are below /api/v1.",
+      "Generated from the OpenAPI document of release 1.13.2: every operation, its parameters, its body and the fields of its answer. All paths are below /api/v1.",
     download: "Download the OpenAPI document",
     scope: "Scope",
     parameters: "Parameters",
@@ -250,7 +250,7 @@ const fr: ApiContent = {
   intro:
     "Sous /api/v1, le jeton d'une personne lit ce que cette personne lit à l'écran, demande les mêmes analyses, et peut envoyer un gros dossier dans l'import d'un projet. Elle est faite pour du code qu'écrit un modèle (« code mode ») autant que pour un script. Elle ne valide, ne décide et n'envoie jamais rien.",
   version:
-    "L'API est livrée à partir de la version 1.12.0 (versions 1.11 et 1.12) ; la 1.13.0 ajoute les pièces de chiffrage et les dépôts d'un bureau d'études (1.13). La référence ci-dessous est générée depuis le document OpenAPI de la version 1.13.1.",
+    "L'API est livrée à partir de la version 1.12.0 (versions 1.11 et 1.12) ; la 1.13.0 ajoute les pièces de chiffrage et les dépôts d'un bureau d'études (1.13). La référence ci-dessous est générée depuis le document OpenAPI de la version 1.13.2.",
   toc: "Sur cette page",
   sections: [
     {
@@ -369,7 +369,7 @@ const fr: ApiContent = {
     colon: " : ",
     title: "Référence",
     intro:
-      "Générée depuis le document OpenAPI de la version 1.13.1 : chaque opération, ses paramètres, son corps et les champs de sa réponse. Tous les chemins sont sous /api/v1. Les descriptions détaillées et celles des champs viennent du document, en anglais.",
+      "Générée depuis le document OpenAPI de la version 1.13.2 : chaque opération, ses paramètres, son corps et les champs de sa réponse. Tous les chemins sont sous /api/v1. Les descriptions détaillées et celles des champs viennent du document, en anglais.",
     download: "Télécharger le document OpenAPI",
     scope: "Portée",
     parameters: "Paramètres",

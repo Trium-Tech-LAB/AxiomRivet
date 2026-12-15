@@ -347,8 +347,8 @@ installed.
 
 Research preview, built in the order of [docs/ROADMAP.md](docs/ROADMAP.md); the state of each
 step is in [docs/BUILD-STATUS.md](docs/BUILD-STATUS.md). Scope and acceptance criteria:
-[docs/PRD.md](docs/PRD.md). The latest published release is 1.13.1
-([notes](docs/releases/1.13.1.md), after [1.13.0](docs/releases/1.13.0.md)), which holds versions 1.11 (reverse questions and the API),
+[docs/PRD.md](docs/PRD.md). The latest published release is 1.13.2
+([notes](docs/releases/1.13.2.md), after [1.13.1](docs/releases/1.13.1.md) and [1.13.0](docs/releases/1.13.0.md)), which holds versions 1.11 (reverse questions and the API),
 1.12 (bulk upload and learning to classify) and 1.13 (tender pieces and deposits through the API). The project's public
 site, [axiomrivet.trium-tech.com](https://axiomrivet.trium-tech.com), presents the tool, its
 documentation and the API reference, and is the update channel servers read
