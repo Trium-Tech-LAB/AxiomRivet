@@ -108,6 +108,8 @@ Release 1.13.1 frees every PDF the server reads, so imports no longer grow its m
 Release 1.13.2 cuts long sections at import, sends the assistant's model the part of a passage that
 holds the question, ranks first the passages that hold the most of its words, and adds
 `pnpm resplit`, which cuts the long passages imported before ([releases/1.13.2.md](releases/1.13.2.md)).
+Release 1.13.3 has `axr measure-questions` say where an unexpected error came from, never its
+message ([releases/1.13.3.md](releases/1.13.3.md)).
 
 | R | Step | State | Notes |
 | --- | --- | --- | --- |

@@ -50,7 +50,7 @@ const en: DocsContent = {
   intro:
     "Everything the tool does, and how to use it, in one page. For the operator's details, each section links to the guides of the repository.",
   version:
-    "This page describes release 1.13.2, which holds versions 1.11 to 1.13 (search options, the API, bulk upload, tender pieces and deposits through the API).",
+    "This page describes release 1.13.3, which holds versions 1.11 to 1.13 (search options, the API, bulk upload, tender pieces and deposits through the API).",
   toc: "On this page",
   sections: [
     {
@@ -415,7 +415,7 @@ const fr: DocsContent = {
   intro:
     "Tout ce que fait l'outil, et comment s'en servir, sur une seule page. Pour le détail de l'exploitation, chaque partie renvoie aux guides du dépôt (en anglais).",
   version:
-    "Cette page décrit la version 1.13.2, qui contient les versions 1.11 à 1.13 (options de recherche, API, envoi en masse, pièces de chiffrage et dépôts par l'API).",
+    "Cette page décrit la version 1.13.3, qui contient les versions 1.11 à 1.13 (options de recherche, API, envoi en masse, pièces de chiffrage et dépôts par l'API).",
   toc: "Sur cette page",
   sections: [
     {
