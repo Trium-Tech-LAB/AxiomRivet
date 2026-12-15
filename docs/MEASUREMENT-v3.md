@@ -1541,8 +1541,8 @@ classified by the rules or a pattern, every file as meant.
 
 ### The maintainer's real data, before any pattern is validated (2026-12-15)
 
-The maintainer's own files, in the one project of the maintainer's server (on v1.12.0, `062bf1d9`,
-when read). The counts below are the ones behind Settings > Classification (R131), read on
+The maintainer's own files, in the one project of the maintainer's server, staged on 2026-12-11 in
+24 drops by the version installed then (before v1.12.0, the version on the server when read). The counts below are the ones behind Settings > Classification (R131), read on
 2026-12-15 in one read-only transaction with the administrator's claims, with the maintainer's
 OK; only counts are recorded here. A content is counted once, by its last staging, and not at all
 when its document was already there before: the 343 staged rows give 319 files.
@@ -1565,9 +1565,9 @@ more documents were imported outside this count), so few labels are shared by se
 
 - **The rules held on these names**: 2 corrections in 235 proposals. They leave 84 files
   (26.3 %) with no kind; of the 76 of these already confirmed, 57 went under `other`.
-- **The model proposed nothing.** These counts do not tell whether the model was configured on
-  this server, stopped by its cap, or called and answered no kind; the model-call journal was not
-  read. The model's share on real files is therefore not measured.
+- **The model was not asked.** A provider was saved on this server before the first drop, but the
+  call journal holds no classification call. Why is not established: the server's log of that day
+  was not read. The model's share on real files is therefore not measured.
 - One project of one office: the figures say how the rules read this naming, not how
   they read another office's.
 
@@ -1577,7 +1577,7 @@ more documents were imported outside this count), so few labels are shared by se
   files nothing distinguishes; a set whose text carries the kind would measure whether the
   examples help where help is possible.
 - **The maintainer's real data after patterns**: the same counts once patterns are validated
-  (5 proposed) and further files imported, and the model's share once it is known whether it ran.
+  (5 proposed) and further files imported, and the model's share once it has been asked.
   Not run.
 
 ## Contradictions under reverse questions (section 11 of `evals/RETRIEVAL.md`)
