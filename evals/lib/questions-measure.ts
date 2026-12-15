@@ -651,7 +651,12 @@ export function describeUnexpected(error: unknown): string[] {
   else lines.push(`  kind: ${KINDS.find(([re]) => re.test(message))?.[1] ?? "unknown"}`);
   const code = (error as { code?: unknown }).code ?? (error.cause as { code?: unknown })?.code;
   if (typeof code === "string" && /^[A-Za-z0-9_]{1,32}$/.test(code)) lines.push(`  code: ${code}`);
-  const frames = (error.stack ?? "")
+  // The stack begins with "Name: message", and a message may span lines that look like frames:
+  // the frames are read only after that header, and none at all when the stack does not begin
+  // with it.
+  const stack = error.stack ?? "";
+  const header = message === "" ? error.name : `${error.name}: ${message}`;
+  const frames = (stack.startsWith(header) ? stack.slice(header.length) : "")
     .split("\n")
     .map((l) => l.trim())
     .map((l) =>

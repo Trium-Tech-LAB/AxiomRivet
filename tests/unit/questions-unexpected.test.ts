@@ -46,4 +46,21 @@ describe("describeUnexpected", () => {
     odd.stack = "";
     expect(describeUnexpected(odd)).toEqual(["unexpected Error", "  kind: unknown"]);
   });
+
+  it("reads no frame out of a message that spans lines shaped like frames", () => {
+    const message =
+      'syntax error in tsquery: "\nat FABRICATED_PASSAGE (/app/src/fabricated.ts:12:34)\n"';
+    const error = new Error(message);
+    error.stack = `Error: ${message}\n    at must (/app/src/lib/assistant/assistant.server.ts:40:11)`;
+    const lines = describeUnexpected(error);
+    expect(lines.join("\n")).not.toContain("FABRICATED");
+    expect(lines).toEqual([
+      "unexpected Error",
+      "  kind: tsquery_syntax",
+      "  at must src/lib/assistant/assistant.server.ts:40",
+    ]);
+    const other = new Error("x");
+    other.stack = "at FABRICATED (/app/src/fabricated.ts:1:1)";
+    expect(describeUnexpected(other).join("\n")).not.toContain("FABRICATED");
+  });
 });
