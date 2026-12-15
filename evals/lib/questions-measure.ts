@@ -615,3 +615,53 @@ export async function indexStatus(
   const points = (await qdrant.exists(collection)) ? await qdrant.count(collection, projectId) : 0;
   return { fragments: fragments.count ?? 0, points };
 }
+
+// ---------------------------------------------------------------------------------------------
+// An unexpected failure, described without the deployment's content
+// ---------------------------------------------------------------------------------------------
+
+/** Our own refusal text (readOnlyFetch): a method and a path of the API, no content. */
+const REFUSED = /^measure: refused [A-Z]+ \/rest\/v1\/[a-z_/]+$/;
+
+/** Known kinds of failure, matched on the message, which is never printed itself. */
+const KINDS: readonly [RegExp, string][] = [
+  [/statement timeout|canceling statement/i, "statement_timeout"],
+  [/second factor/i, "second_factor"],
+  [/API token is not live/i, "api_session"],
+  [/jwt|jws|token/i, "token"],
+  [/tsquery/i, "tsquery_syntax"],
+  [/permission denied|insufficient|not allowed|row-level security/i, "permission"],
+  [/fetch failed|ECONN|ENOTFOUND|socket|network/i, "network"],
+  [/qdrant/i, "qdrant"],
+  [/out of memory|heap/i, "memory"],
+  [/timed? ?out|abort/i, "timeout"],
+];
+
+/**
+ * Lines that say where an unexpected error came from: its class, a kind matched on its message
+ * (never the message, which might quote a passage or a question), a code that is an identifier,
+ * and the frames of the stack, which hold file names, line numbers and function names of the
+ * code only.
+ */
+export function describeUnexpected(error: unknown): string[] {
+  if (!(error instanceof Error)) return [`unexpected ${typeof error}`];
+  const lines = [`unexpected ${error.name}`];
+  const message = error.message ?? "";
+  if (REFUSED.test(message)) lines.push(`  refused: ${message.slice("measure: refused ".length)}`);
+  else lines.push(`  kind: ${KINDS.find(([re]) => re.test(message))?.[1] ?? "unknown"}`);
+  const code = (error as { code?: unknown }).code ?? (error.cause as { code?: unknown })?.code;
+  if (typeof code === "string" && /^[A-Za-z0-9_]{1,32}$/.test(code)) lines.push(`  code: ${code}`);
+  const frames = (error.stack ?? "")
+    .split("\n")
+    .map((l) => l.trim())
+    .map((l) =>
+      l.match(/^at (?:([\w$.<> ]{1,80}) )?\(?((?:file:\/\/)?\/[\w./@+-]+):(\d+):(\d+)\)?$/),
+    )
+    .filter((m): m is RegExpMatchArray => m !== null && !m[2]?.includes("node_modules"))
+    .slice(0, 8)
+    .map(
+      (m) =>
+        `  at ${m[1] ? `${m[1]} ` : ""}${(m[2] ?? "").replace(/^.*?\/(src|evals|scripts)\//, "$1/")}:${m[3]}`,
+    );
+  return [...lines, ...frames];
+}

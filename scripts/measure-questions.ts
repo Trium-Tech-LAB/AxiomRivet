@@ -21,6 +21,7 @@ import {
   writeMachineSet,
 } from "../evals/lib/questions-machine.ts";
 import {
+  describeUnexpected,
   FallbackError,
   formatFigures,
   indexStatus,
@@ -208,6 +209,9 @@ main()
   .catch((error: Error) => {
     if (error instanceof FallbackError) fail(2, error.message);
     if (error instanceof QuestionsInputError) fail(2, error.message);
-    // An unexpected error: its class only, a message might quote the deployment's content.
-    fail(2, `unexpected ${error.name}`);
+    // An unexpected error: never its message, which might quote the deployment's content.
+    const [first, ...rest] = describeUnexpected(error);
+    console.error(`measure-questions: ${first}`);
+    for (const line of rest) console.error(line);
+    process.exit(2);
   });
