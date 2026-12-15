@@ -1438,7 +1438,7 @@ confirms every file whatever the model proposes.
 - A push over a real network and the reverse proxy, and the model on scans that carry text it
   could classify.
 
-## R135 — Measurement M-classification (fabricated runs done, simulated and real model; real data pending)
+## R135 — Measurement M-classification (fabricated runs done, simulated and real model; real data read before any pattern)
 
 Every figure below is from one run of `pnpm eval:classification --files 300`
 (`evals/classification.ts`) on 2026-12-12, with the simulated model, on two generated fabricated
@@ -1539,14 +1539,46 @@ classified by the rules or a pattern, every file as meant.
 - As in R130, the run does not count a model call that failed apart from one that answered no
   kind, and the provider's spend was not read.
 
+### The maintainer's real data, before any pattern is validated (2026-12-15)
+
+The maintainer's own files, in the one project of the maintainer's server (on v1.12.0, `062bf1d9`,
+when read). The counts below are the ones behind Settings > Classification (R131), read on
+2026-12-15 in one read-only transaction with the administrator's claims, with the maintainer's
+OK; only counts are recorded here. A content is counted once, by its last staging, and not at all
+when its document was already there before: the 343 staged rows give 319 files.
+
+| | Files |
+|---|---|
+| Files counted | 319 |
+| Classified without correction | 233 (73.0 %, Wilson 95 % [67.9 %, 77.6 %]) |
+| by the built-in rules | 233 of 235 proposed (99.1 %, [97.0 %, 99.8 %]) |
+| by a naming pattern | 0 (none validated) |
+| by the model | 0 proposed |
+| Proposed and corrected | 2 (both by a rule, set to `other` by the person) |
+| Not proposed, kind set by the person | 76 (57 `other`, 10 technical notes, 9 drawings) |
+| Not proposed, not confirmed yet | 8 |
+
+Of the 311 files confirmed, 233 (74.9 %, [69.8 %, 79.4 %]) were classified without correction.
+Patterns proposed from the corrections (R133): 5, none validated. Distinct labels typed for the
+pieces filed as `other` across the deployment (R134): 61, for 61 counted files filed so (at most 12
+more documents were imported outside this count), so few labels are shared by several pieces.
+
+- **The rules held on these names**: 2 corrections in 235 proposals. They leave 84 files
+  (26.3 %) with no kind; of the 76 of these already confirmed, 57 went under `other`.
+- **The model proposed nothing.** These counts do not tell whether the model was configured on
+  this server, stopped by its cap, or called and answered no kind; the model-call journal was not
+  read. The model's share on real files is therefore not measured.
+- One project of one office: the figures say how the rules read this naming, not how
+  they read another office's.
+
 ### Pending
 
 - **The model with confirmed examples on files it can tell apart**: this set gives the model only
   files nothing distinguishes; a set whose text carries the kind would measure whether the
   examples help where help is possible.
-- **The maintainer's real data**: the share classified without correction on his own projects,
-  read from Settings > Classification (R131, counts only) before and after patterns are validated
-  there. Not run; no figure is written here until it is.
+- **The maintainer's real data after patterns**: the same counts once patterns are validated
+  (5 proposed) and further files imported, and the model's share once it is known whether it ran.
+  Not run.
 
 ## Contradictions under reverse questions (section 11 of `evals/RETRIEVAL.md`)
 
