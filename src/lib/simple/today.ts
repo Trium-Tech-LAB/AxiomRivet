@@ -24,7 +24,9 @@ export const OPEN_STEPS = Object.keys(STEP_ROLES) as OpenStep[];
 export type TodayCard =
   | { kind: "sort"; count: number }
   | { kind: "revalidate"; count: number }
-  | { kind: "step"; step: OpenStep; rows: RegisterRow[]; late: number };
+  | { kind: "step"; step: OpenStep; rows: RegisterRow[]; late: number }
+  /** Calculation notes at verification whose values a producer confirms and sets checks up for. */
+  | { kind: "compute"; rows: RegisterRow[]; late: number };
 
 /** Whether one of the person's roles may act on a register step. */
 export function mayAct(step: OpenStep, roles: readonly ProjectRole[]): boolean {
@@ -57,25 +59,48 @@ export function todayCards(input: {
   toRevalidate: number;
   /** R12: the entries an external design office produces (the register's `offices`). */
   external: Readonly<Record<string, unknown>>;
+  /** `entryId/index` of the indices this person verified: they do not approve them. */
+  verifiedByMe?: ReadonlySet<string>;
+  /** `entryId/index` of the calculation notes with values still open. */
+  notesOpen?: ReadonlySet<string>;
 }): TodayCard[] {
+  const key = (r: RegisterRow) => `${r.entryId}/${r.index ?? ""}`;
+  const ordered = (rows: RegisterRow[]) => {
+    const late = rows.filter((r) => isLate(r, input.today));
+    return { rows: [...late, ...rows.filter((r) => !isLate(r, input.today))], late: late.length };
+  };
   const cards: TodayCard[] = [];
   if (input.toSort > 0) cards.push({ kind: "sort", count: input.toSort });
   if (input.toRevalidate > 0) cards.push({ kind: "revalidate", count: input.toRevalidate });
   for (const step of OPEN_STEPS) {
     if (!mayAct(step, input.roles)) continue;
-    const mine = input.rows.filter((r) => r.step === step && ours(r, input.external));
+    const mine = input.rows.filter(
+      (r) =>
+        r.step === step &&
+        ours(r, input.external) &&
+        // The four-eyes rule: an index this person verified waits for another approver.
+        !(step === "approval" && input.verifiedByMe?.has(key(r))),
+    );
     if (mine.length === 0) continue;
     // Late first, then the register's own order (its ranking, D7).
-    const late = mine.filter((r) => isLate(r, input.today));
-    const rows = [...late, ...mine.filter((r) => !isLate(r, input.today))];
-    cards.push({ kind: "step", step, rows, late: late.length });
+    cards.push({ kind: "step", step, ...ordered(mine) });
   }
-  const lateOf = (c: TodayCard) => (c.kind === "step" ? c.late : 0);
+  // A producer who does not check: the notes whose values wait for their word or their check.
+  if (input.roles.includes("producer") && !input.roles.includes("checker")) {
+    const toCompute = input.rows.filter(
+      (r) => r.step === "verification" && r.holder === "us" && input.notesOpen?.has(key(r)),
+    );
+    if (toCompute.length > 0) cards.push({ kind: "compute", ...ordered(toCompute) });
+  }
+  const lateOf = (c: TodayCard) => (c.kind === "step" || c.kind === "compute" ? c.late : 0);
   // A stable sort: equal cards keep the order above.
   return cards.sort((a, b) => Number(lateOf(b) > 0) - Number(lateOf(a) > 0));
 }
 
 /** How many things the person has to do: entries, remarks and checks, each counted once. */
 export function todayCount(cards: readonly TodayCard[]): number {
-  return cards.reduce((n, c) => n + (c.kind === "step" ? c.rows.length : c.count), 0);
+  return cards.reduce(
+    (n, c) => n + (c.kind === "step" || c.kind === "compute" ? c.rows.length : c.count),
+    0,
+  );
 }

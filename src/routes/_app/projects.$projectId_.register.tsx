@@ -40,7 +40,7 @@ import {
 } from "@/lib/register/rank";
 import { getRegister } from "@/lib/register/register";
 import { keptByReviewer, reviewerFilterSchema } from "@/lib/reviewers/reviewers";
-import { getProjectPeople } from "@/lib/simple/people";
+import { getEntryDocuments, getMyWork, getProjectPeople } from "@/lib/simple/people";
 import { SIMPLE_DECISION_STEPS } from "@/lib/simple/today";
 import { cn } from "@/lib/utils";
 
@@ -63,18 +63,21 @@ export const Route = createFileRoute("/_app/projects/$projectId_/register")({
     // The simple interface decides one entry at a time, beside its document: it reads the note
     // of the entry and the members who did each step (docs/UI-SIMPLE.md).
     const simple = context.preferences.uiMode === "simple" && deps.entry && !deps.full;
-    const [project, register, links, added, analyses, notes, people] = await Promise.all([
-      getProject({ data }),
-      getRegister({ data: { ...data, entryId: deps.entry } }),
-      deps.entry ? getEntryLinks({ data: { ...data, entryId: deps.entry } }) : null,
-      // R143: the entries design offices added, to confirm or refuse.
-      getAddedEntries({ data }),
-      // R143: the analyses run on their deposits without a click.
-      getArrivalAnalyses({ data }),
-      simple ? getNotes({ data }) : null,
-      simple ? getProjectPeople({ data }) : null,
-    ]);
-    return { project, register, links, added, analyses, notes, people };
+    const [project, register, links, added, analyses, notes, people, documents, work] =
+      await Promise.all([
+        getProject({ data }),
+        getRegister({ data: { ...data, entryId: deps.entry } }),
+        deps.entry ? getEntryLinks({ data: { ...data, entryId: deps.entry } }) : null,
+        // R143: the entries design offices added, to confirm or refuse.
+        getAddedEntries({ data }),
+        // R143: the analyses run on their deposits without a click.
+        getArrivalAnalyses({ data }),
+        simple ? getNotes({ data }) : null,
+        simple ? getProjectPeople({ data }) : null,
+        simple && deps.entry ? getEntryDocuments({ data: { entryId: deps.entry } }) : null,
+        simple ? getMyWork({ data }) : null,
+      ]);
+    return { project, register, links, added, analyses, notes, people, documents, work };
   },
   component: RegisterScreen,
 });
@@ -89,7 +92,8 @@ const PANELS = [
 function RegisterScreen() {
   const t = useT();
   const locale = useLocale();
-  const { project, register, links, added, analyses, notes, people } = Route.useLoaderData();
+  const { project, register, links, added, analyses, notes, people, documents, work } =
+    Route.useLoaderData();
   const search = Route.useSearch();
   const { uiMode } = Route.useRouteContext().preferences;
   const decided = register.entry;
@@ -110,6 +114,8 @@ function RegisterScreen() {
         entry={decided}
         notes={notes}
         people={people}
+        documents={documents ?? []}
+        verifiedByMe={work?.verified ?? []}
         acted={actedHere}
         onActed={(kind) => setActed({ entryId: decided.row.entryId, kind })}
       />

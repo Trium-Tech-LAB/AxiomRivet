@@ -9,7 +9,7 @@ import { ArrowLeft, Check, CircleAlert } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
-import { Refusal } from "@/components/register/RegisterParts";
+import { NoteChecks, Refusal } from "@/components/register/RegisterParts";
 import { SourceViewer } from "@/components/source/SourceViewer";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,12 +28,12 @@ import {
 import { otherReading } from "@/lib/calc-note/numbers";
 import { runCheckFn } from "@/lib/checks/checks";
 import { inputLabel, RULES, type RuleId, ruleInputs } from "@/lib/checks/rules";
-import { returnIndex } from "@/lib/office/office";
+import { readDepositFn, returnIndex } from "@/lib/office/office";
 import { markChecklistItemFn } from "@/lib/recurring/recurring";
 import { CAUSES } from "@/lib/refusals/list";
 import { isLate, type RegisterRow } from "@/lib/register/rank";
 import { type getRegister, recordIndexEvent } from "@/lib/register/register";
-import type { getProjectPeople } from "@/lib/simple/people";
+import type { getEntryDocuments, getProjectPeople } from "@/lib/simple/people";
 import { cn, selectClass } from "@/lib/utils";
 import type { ProjectRole } from "@/lib/workflow/workflow";
 
@@ -43,6 +43,8 @@ type Notes = Awaited<ReturnType<typeof getNotes>>;
 type Note = Notes["notes"][number];
 type Item = Note["items"][number];
 type People = Awaited<ReturnType<typeof getProjectPeople>>;
+type Documents = Awaited<ReturnType<typeof getEntryDocuments>>;
+type DepositFile = Entry["exchange"]["files"][number];
 type Source = Parameters<typeof SourceViewer>[0]["source"];
 
 const has = (roles: ProjectRole[], ...wanted: ProjectRole[]) =>
@@ -50,7 +52,7 @@ const has = (roles: ProjectRole[], ...wanted: ProjectRole[]) =>
 
 const card = "flex flex-col gap-4 rounded-2xl border bg-card p-5 shadow-xs sm:p-6";
 
-export type Acted = "verified" | "approved";
+export type Acted = "verified" | "approved" | "returned";
 
 /** The act just recorded, and the next entry waiting at the same step. */
 function Done({
@@ -63,6 +65,15 @@ function Done({
   next: RegisterRow | undefined;
 }) {
   const t = useT();
+  if (acted === "returned")
+    return (
+      <div className={card} role="status" data-testid="simple-returned">
+        <h2 className="text-xl font-semibold">{t("simple.decision.returned")}</h2>
+        <div>
+          <NextLink projectId={projectId} next={next} />
+        </div>
+      </div>
+    );
   return acted === "verified" ? (
     <div className={card} role="status" data-testid="simple-verified">
       <h2 className="text-xl font-semibold">{t("simple.decision.verify.done")}</h2>
@@ -89,6 +100,8 @@ export function SimpleDecision({
   entry,
   notes,
   people,
+  documents,
+  verifiedByMe,
   acted,
   onActed,
 }: {
@@ -97,6 +110,10 @@ export function SimpleDecision({
   entry: Entry;
   notes: Notes | null;
   people: People | null;
+  /** The documents read for the entry, oldest first (getEntryDocuments). */
+  documents: Documents;
+  /** `entryId/index` of the indices this person verified (getMyWork). */
+  verifiedByMe: string[];
   /** The act this person just recorded on this entry: shown until they leave, whatever reloads. */
   acted: Acted | null;
   onActed: (kind: Acted) => void;
@@ -104,24 +121,37 @@ export function SimpleDecision({
   const t = useT();
   const { row } = entry;
   const office = register.offices[row.entryId]?.name ?? null;
-  // The note read at the current index, when the entry is a calculation note.
+  // The latest file deposited at the current index (a returned index may be deposited again
+  // under the same label) and the latest document read for it, in-house files included.
+  const file = entry.exchange.files.filter((f) => f.index === row.index).at(-1);
+  const unread = file?.read === false ? file : null;
+  const document = documents.filter((d) => d.index_label === row.index).at(-1);
+  // The note read from that document, when the entry is a calculation note and its file was read.
   const note =
-    row.kind === "calculation_note"
-      ? (notes?.notes.find((n) => n.entry_id === row.entryId && n.index_label === row.index) ??
-        null)
+    row.kind === "calculation_note" && document && !unread
+      ? (notes?.notes.find((n) => n.document_id === document.id) ?? null)
       : null;
-  // The file of the current index: a design office's deposit, else the note read for it.
-  const file = entry.exchange.files.find((f) => f.index === row.index);
   const documentSource: Source | null = file
     ? { indexFileId: file.id }
-    : note
-      ? { documentId: note.document_id }
+    : document
+      ? { documentId: document.id }
       : null;
   // The next entry waiting at the same step on our side, late first as on To do. After an act,
   // the step the person was deciding, not the one the entry moved to.
-  const step = acted === "verified" ? "verification" : acted === "approved" ? "approval" : row.step;
+  const step =
+    acted === "verified" || (acted === "returned" && row.step !== "approval")
+      ? "verification"
+      : acted
+        ? "approval"
+        : row.step;
+  const mine = new Set(verifiedByMe);
   const waiting = register.rows.filter(
-    (r) => r.step === step && r.entryId !== row.entryId && r.holder === "us",
+    (r) =>
+      r.step === step &&
+      r.entryId !== row.entryId &&
+      r.holder === "us" &&
+      // The four-eyes rule: an index this person verified waits for another approver.
+      !(step === "approval" && mine.has(`${r.entryId}/${r.index ?? ""}`)),
   );
   const next = waiting.find((r) => isLate(r, register.today)) ?? waiting[0];
   const who = office ? t("simple.decision.byOffice", { office }) : t("simple.decision.byUs");
@@ -164,6 +194,7 @@ export function SimpleDecision({
           requirements={notes?.requirements ?? []}
           canCheck={notes?.canCheck ?? false}
           documentSource={documentSource}
+          unread={unread}
           office={office}
           onActed={onActed}
         />
@@ -175,6 +206,7 @@ export function SimpleDecision({
           people={people}
           documentSource={documentSource}
           office={office}
+          next={next}
           onActed={onActed}
         />
       )}
@@ -188,7 +220,7 @@ function Split({ source, children }: { source: Source | null; children: ReactNod
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       <section
-        className="h-[60vh] min-h-80 overflow-hidden rounded-2xl border bg-card lg:sticky lg:top-4 lg:h-[calc(100vh-8rem)]"
+        className="h-[45vh] min-h-72 overflow-hidden rounded-2xl border bg-card lg:sticky lg:top-4 lg:h-[calc(100vh-8rem)]"
         aria-label={t("simple.decision.document")}
       >
         {source ? (
@@ -290,6 +322,7 @@ function Verify({
   requirements,
   canCheck,
   documentSource,
+  unread,
   office,
   onActed,
 }: {
@@ -301,27 +334,37 @@ function Verify({
   requirements: Notes["requirements"];
   canCheck: boolean;
   documentSource: Source | null;
+  unread: DepositFile | null;
   office: string | null;
   onActed: (kind: Acted) => void;
 }) {
   const t = useT();
   const { row } = entry;
   const checker = has(roles, "checker");
+  // A producer confirms the values and sets their checks up too (require_note_checker); only a
+  // checker verifies the index.
+  const decides = checker || (row.kind === "calculation_note" && has(roles, "producer"));
   const proposed = note?.items.filter((i) => i.state === "proposed") ?? [];
   // Values confirmed whose calculation is still open: the database refuses to verify the note
   // until each one is computed by the engine or settled by a person with a reason (AR070).
   const open = note?.items.filter((i) => i.state !== "proposed" && isPending(i.state)) ?? [];
   const toMark = entry.checklist.filter((c) => c.mark === null);
   const [skipChecklist, setSkipChecklist] = useState(false);
+  const [skipRead, setSkipRead] = useState(false);
+  // Passages with a number the model has not examined yet: the reading goes on in batches.
+  const unexamined = note ? note.passages.withNumber - note.passages.examined : 0;
   const steps: MessageKey[] = [
     ...(note
       ? (["simple.decision.verify.steps.values", "simple.decision.verify.steps.calcs"] as const)
       : []),
-    ...(entry.checklist.length > 0 ? (["simple.decision.verify.steps.checklist"] as const) : []),
+    ...(entry.checklist.length > 0 && checker
+      ? (["simple.decision.verify.steps.checklist"] as const)
+      : []),
     "simple.decision.verify.steps.decide",
   ];
-  const stage =
-    note && (proposed.length > 0 || note.items.length === 0)
+  const stage = unread
+    ? "read"
+    : note && (proposed.length > 0 || note.items.length === 0 || (unexamined > 0 && !skipRead))
       ? "values"
       : open.length > 0
         ? "calcs"
@@ -334,7 +377,7 @@ function Verify({
   const source: Source | null =
     shown && !external ? { fragmentId: shown.fragment_id, passage: shown.passage } : documentSource;
 
-  if (!checker)
+  if (!decides)
     return (
       <Split source={documentSource}>
         <div className={card}>
@@ -346,9 +389,17 @@ function Verify({
 
   return (
     <Split source={source}>
-      <Steps steps={steps} at={Math.max(at, 0)} />
+      {stage !== "read" && <Steps steps={steps} at={Math.max(at, 0)} />}
+      {stage === "read" && unread && <ReadDeposit file={unread} />}
       {stage === "values" && note && (
-        <Values note={note} first={first} external={external} projectId={projectId} />
+        <Values
+          note={note}
+          first={first}
+          external={external}
+          projectId={projectId}
+          unexamined={unexamined}
+          onSkip={() => setSkipRead(true)}
+        />
       )}
       {stage === "calcs" && note && open[0] && (
         <Calcs
@@ -361,16 +412,47 @@ function Verify({
         />
       )}
       {stage === "checklist" && <Checklist entry={entry} onSkip={() => setSkipChecklist(true)} />}
-      {stage === "decide" && (
-        <VerifyDecision
-          projectId={projectId}
-          entry={entry}
-          note={note}
-          office={office}
-          onActed={onActed}
-        />
+      {stage === "decide" &&
+        (checker ? (
+          <VerifyDecision projectId={projectId} entry={entry} note={note} onActed={onActed} />
+        ) : (
+          <div className={card} data-testid="simple-producer-done">
+            <p className="text-[0.9375rem]">{t("simple.decision.verify.producerDone")}</p>
+          </div>
+        ))}
+      {checker && (
+        // The index can be given back at every step, not only once everything is decided.
+        <div className={card}>
+          <GiveBack entry={entry} kind="verification_returned" office={office} onActed={onActed} />
+        </div>
       )}
     </Split>
+  );
+}
+
+/** A deposit not read yet: its values and checks exist only once our side reads it (R15). */
+function ReadDeposit({ file }: { file: DepositFile }) {
+  const t = useT();
+  const read = useServerFn(readDepositFn);
+  const { run, error, busy } = useAction();
+  return (
+    <div className={card} data-testid="simple-unread">
+      <h2 className="text-xl font-semibold">{t("simple.decision.verify.unread")}</h2>
+      <p className="text-[0.9375rem] text-muted-foreground">
+        {t("simple.decision.verify.unreadDetail", { file: file.fileName })}
+      </p>
+      {file.canRead && (
+        <Button
+          size="lg"
+          className="w-fit"
+          disabled={busy}
+          onClick={() => void run(() => read({ data: { fileId: file.id } }))}
+        >
+          {t("simple.decision.verify.readDeposit")}
+        </Button>
+      )}
+      <Refusal error={error} />
+    </div>
   );
 }
 
@@ -507,7 +589,11 @@ function Calcs({
           >
             <div className="flex flex-col gap-1">
               <Label htmlFor="simple-requirement">{t("notes.requirement")}</Label>
-              <select id="simple-requirement" name="requirement" className={selectClass}>
+              <select
+                id="simple-requirement"
+                name="requirement"
+                className={cn(selectClass, "w-full max-w-full")}
+              >
                 {requirements.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.text}
@@ -523,7 +609,7 @@ function Calcs({
                 name="rule"
                 value={rule}
                 onChange={(event) => setRule(event.target.value as RuleId)}
-                className={selectClass}
+                className={cn(selectClass, "w-full max-w-full")}
               >
                 {RULES.map((r) => (
                   <option key={r} value={r}>
@@ -534,7 +620,11 @@ function Calcs({
             </div>
             <div className="flex flex-col gap-1">
               <Label htmlFor="simple-input">{t("notes.inputName")}</Label>
-              <select id="simple-input" name="input" className={selectClass}>
+              <select
+                id="simple-input"
+                name="input"
+                className={cn(selectClass, "w-full max-w-full")}
+              >
                 {[...spec.required, ...spec.optional].map((name) => (
                   <option key={name} value={name}>
                     {inputLabel(t, name)}
@@ -585,46 +675,64 @@ function Values({
   first,
   external,
   projectId,
+  unexamined,
+  onSkip,
 }: {
   note: Note;
   first: Item | undefined;
   external: boolean;
   projectId: string;
+  unexamined: number;
+  onSkip: () => void;
 }) {
   const t = useT();
   const locale = useLocale();
   const { act, busy, errorAlert } = useAction(noteRefusal);
   const read = useServerFn(proposeInventory);
-  const [run, setRun] = useState<{ remaining: number; next: number } | null>(null);
+  const [run, setRun] = useState<{ remaining: number } | null>(null);
   const [correcting, setCorrecting] = useState(false);
-  const propose = (from: number) =>
-    void act(() => read({ data: { documentId: note.document_id, from } })).then((outcome) => {
-      if (outcome.ok) setRun({ remaining: outcome.remaining, next: outcome.next });
+  // Each run reads the passages with a number that no run examined yet, in one batch.
+  const propose = () =>
+    void act(() => read({ data: { documentId: note.document_id, from: 0 } })).then((outcome) => {
+      if (outcome.ok) setRun({ remaining: outcome.remaining });
     });
 
-  if (!first)
-    // Nothing read yet: the model reads the note's passages that hold a number, in batches.
+  if (!first) {
+    // Nothing read yet, or passages with a number left to read: the model reads them in batches.
+    const started = note.items.length > 0;
+    const left = run ? run.remaining : unexamined;
     return (
       <div className={card} data-testid="simple-read-note">
-        <h2 className="text-xl font-semibold">{t("simple.decision.verify.noInventory")}</h2>
+        <h2 className="text-xl font-semibold">
+          {started
+            ? t.plural("simple.decision.verify.moreToRead", left)
+            : t("simple.decision.verify.noInventory")}
+        </h2>
         <p className="text-[0.9375rem] text-muted-foreground">
           {t("simple.decision.verify.readDetail")}
         </p>
         <div className="flex flex-wrap gap-2">
-          <Button size="lg" disabled={busy} onClick={() => propose(run?.next ?? 0)}>
-            {run && run.remaining > 0
-              ? t.plural("simple.decision.verify.readMore", run.remaining)
+          <Button size="lg" disabled={busy} onClick={propose}>
+            {started || (run && run.remaining > 0)
+              ? t.plural("simple.decision.verify.readMore", left)
               : t("simple.decision.verify.read")}
           </Button>
+          {started && (
+            <Button size="lg" variant="ghost" disabled={busy} onClick={onSkip}>
+              {t("simple.decision.verify.readLater")}
+            </Button>
+          )}
         </div>
-        {run && run.remaining === 0 && (
+        {run && run.remaining === 0 && note.items.length === 0 && (
           <p className="text-[0.9375rem]" role="status">
             {t("simple.decision.verify.nothingRead")}
           </p>
         )}
         {errorAlert}
+        <FullLink projectId={projectId} entryId="" notes />
       </div>
     );
+  }
 
   const decided = note.items.filter((i) => i.state !== "proposed").length;
   // A "1,200" or a "1.200": the person says which value the note means (AR112).
@@ -652,9 +760,11 @@ function Values({
           first.anchor.cell &&
           ` · ${t("notes.cell", { sheet: first.anchor.sheet, cell: first.anchor.cell })}`}
       </p>
-      <span className="w-fit rounded-full border border-dashed border-amber-500 px-2.5 py-0.5 text-sm text-amber-800 dark:text-amber-300">
-        {t("simple.decision.verify.readByModel")} · {t("notes.indicative")}
-      </span>
+      {first.origin !== "manual" && (
+        <span className="w-fit rounded-full border border-dashed border-amber-500 px-2.5 py-0.5 text-sm text-amber-800 dark:text-amber-300">
+          {t("simple.decision.verify.readByModel")} · {t("notes.indicative")}
+        </span>
+      )}
       <div className="flex flex-col gap-1">
         <h2 className="text-lg font-semibold">{first.quantity}</h2>
         <p className="text-3xl font-bold tracking-tight" data-testid="simple-value-read">
@@ -790,13 +900,11 @@ function VerifyDecision({
   projectId,
   entry,
   note,
-  office,
   onActed,
 }: {
   projectId: string;
   entry: Entry;
   note: Note | null;
-  office: string | null;
   onActed: (kind: Acted) => void;
 }) {
   const t = useT();
@@ -808,19 +916,15 @@ function VerifyDecision({
   // Values confirmed or carried whose check is still to set up, run or run again: the producer's
   // work on the complete notes screen, never hidden behind a count of nothing.
   const waiting =
-    note?.items.filter(
-      (i) => i.state !== "proposed" && (PENDING_STATES as readonly string[]).includes(i.state),
-    ).length ?? 0;
-  const verify = async () => {
-    if (
-      await run(() =>
+    note?.items.filter((i) => i.state !== "proposed" && isPending(i.state)).length ?? 0;
+  const verify = () =>
+    void run(
+      () =>
         record({
           data: { entryId: row.entryId, kind: "verified", ...(reason.trim() && { reason }) },
         }),
-      )
-    )
-      onActed("verified");
-  };
+      () => onActed("verified"),
+    );
   return (
     <>
       {note && (
@@ -843,15 +947,17 @@ function VerifyDecision({
             <ul className="flex flex-col gap-3">
               {withCheck.map((i) => (
                 <li key={i.row_id} className="flex flex-col gap-0.5 text-[0.9375rem]">
-                  <span className="font-medium">
-                    {i.quantity} : {i.value} {i.unit}
-                  </span>
+                  <span className="font-medium">{i.quantity}</span>
                   <span>
+                    {i.value} {i.unit}
+                  </span>
+                  <span className="text-muted-foreground">
                     {t("notes.checkLabel", {
                       rule: t(`checks.rules.${i.rule as RuleId}`),
                       object: i.object_label ?? "",
                     })}
-                    {": "}
+                  </span>
+                  <span>
                     {i.result_state
                       ? t(`checks.states.${i.result_state as "satisfied"}`)
                       : t("checks.noResult")}
@@ -870,9 +976,6 @@ function VerifyDecision({
               {t.plural("simple.decision.verify.waiting", waiting)}
             </p>
           )}
-          {(withCheck.length > 0 || waiting > 0) && (
-            <FullLink projectId={projectId} entryId="" notes />
-          )}
           {note.passages.withNumber > 0 && note.passages.examined < note.passages.withNumber && (
             <p className="text-[0.9375rem]" data-testid="simple-coverage">
               {t("notes.coverageLeft", {
@@ -882,6 +985,8 @@ function VerifyDecision({
             </p>
           )}
           <FireSafetyStatement />
+          {/* Lines carried over from the previous index, added values and checks stay there. */}
+          <FullLink projectId={projectId} entryId="" notes />
         </div>
       )}
       <div className={card}>
@@ -897,11 +1002,10 @@ function VerifyDecision({
             />
           </div>
         )}
-        <Button size="lg" disabled={busy} onClick={() => void verify()}>
+        <Button size="lg" disabled={busy} onClick={verify}>
           {t("simple.decision.verify.verify")}
         </Button>
         <Refusal error={error} />
-        <GiveBack entry={entry} kind="verification_returned" office={office} />
       </div>
     </>
   );
@@ -912,12 +1016,13 @@ function GiveBack({
   entry,
   kind,
   office,
-  to,
+  onActed,
 }: {
   entry: Entry;
   kind: "verification_returned" | "approval_returned";
+  /** The external office the index goes back to, if any; else it goes back to drafting. */
   office: string | null;
-  to?: string | null;
+  onActed: (kind: Acted) => void;
 }) {
   const t = useT();
   const send = useServerFn(returnIndex);
@@ -928,12 +1033,16 @@ function GiveBack({
   const [remarks, setRemarks] = useState("");
   const label = office
     ? t("simple.decision.returnTo", { who: office })
-    : to
-      ? t("simple.decision.returnTo", { who: to })
-      : t("simple.decision.returnIt");
+    : t("simple.decision.returnIt");
   return (
-    <div className="flex flex-col gap-3 border-t pt-4">
-      <Button variant="outline" size="lg" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+    <div className="flex flex-col gap-3">
+      <Button
+        variant="outline"
+        size="lg"
+        aria-expanded={open}
+        disabled={busy}
+        onClick={() => setOpen((o) => !o)}
+      >
         {label}
       </Button>
       {open && (
@@ -946,16 +1055,18 @@ function GiveBack({
               .split("\n")
               .map((l) => l.trim())
               .filter(Boolean);
-            void run(() =>
-              send({
-                data: {
-                  entryId: entry.row.entryId,
-                  kind,
-                  cause: cause as (typeof CAUSES.index_returned)[number],
-                  reason,
-                  remarks: lines,
-                },
-              }),
+            void run(
+              () =>
+                send({
+                  data: {
+                    entryId: entry.row.entryId,
+                    kind,
+                    cause: cause as (typeof CAUSES.index_returned)[number],
+                    reason,
+                    remarks: lines,
+                  },
+                }),
+              () => onActed("returned"),
             );
           }}
         >
@@ -963,7 +1074,7 @@ function GiveBack({
             <Label htmlFor="simple-return-cause">{t("refusals.columns.cause")}</Label>
             <select
               id="simple-return-cause"
-              className={selectClass}
+              className={cn(selectClass, "w-full max-w-full")}
               required
               value={cause}
               onChange={(e) => setCause(e.target.value)}
@@ -1018,6 +1129,7 @@ function Approve({
   people,
   documentSource,
   office,
+  next,
   onActed,
 }: {
   projectId: string;
@@ -1026,6 +1138,7 @@ function Approve({
   people: People | null;
   documentSource: Source | null;
   office: string | null;
+  next: RegisterRow | undefined;
   onActed: (kind: Acted) => void;
 }) {
   const t = useT();
@@ -1048,11 +1161,12 @@ function Approve({
     (p) => p.roles.includes("approver") && !checkers.has(p.userId),
   );
   const approver = has(roles, "approver");
-  const counts = Object.entries(noteChecks.counts).filter(([, n]) => n > 0);
   const checkerEmail = verified ? (emailOf.get(verified.author_id) ?? null) : null;
   const approve = async () => {
-    if (await run(() => record({ data: { entryId: row.entryId, kind: "approved" } })))
-      onActed("approved");
+    await run(
+      () => record({ data: { entryId: row.entryId, kind: "approved" } }),
+      () => onActed("approved"),
+    );
   };
 
   return (
@@ -1087,28 +1201,8 @@ function Approve({
         </li>
       </ol>
       {row.kind === "calculation_note" && (
-        <div className={card} data-testid="simple-note-checks">
-          <h2 className="text-xl font-semibold">{t("simple.decision.approve.checks")}</h2>
-          {counts.length === 0 ? (
-            <p className="text-[0.9375rem] text-muted-foreground">
-              {t("simple.decision.verify.noChecks")}
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-1 text-[0.9375rem]">
-              {counts.map(([state, n]) => (
-                <li key={state}>
-                  {t(`checks.states.${state as "satisfied"}`)} : {n}
-                </li>
-              ))}
-            </ul>
-          )}
-          {noteChecks.blocking > 0 && (
-            <p className="flex items-start gap-2 text-[0.9375rem] font-medium text-destructive">
-              <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-              {t.plural("simple.decision.approve.blocking", noteChecks.blocking)}
-            </p>
-          )}
-          <p className="text-sm text-muted-foreground">{t("notes.indicative")}</p>
+        <div className="flex flex-col gap-3" data-testid="simple-note-checks">
+          <NoteChecks projectId={projectId} index={row.index} checks={noteChecks} />
           <FireSafetyStatement />
           <FullLink projectId={projectId} entryId="" notes />
         </div>
@@ -1132,14 +1226,31 @@ function Approve({
             ) : (
               <p className="text-[0.9375rem] font-medium">{t("simple.decision.approve.noOther")}</p>
             )}
+            <div>
+              <NextLink projectId={projectId} next={next} />
+            </div>
           </div>
         ) : (
           <>
-            <Button size="lg" disabled={busy} onClick={() => void approve()}>
-              {t("simple.decision.approve.approve")}
-            </Button>
+            {noteChecks.blocking > 0 ? (
+              // The database refuses the approval while a check shows a gap or is to run again
+              // (AR114): the derogation or the new run is decided on the checks screen.
+              <p
+                className="flex items-start gap-2 text-[0.9375rem] font-medium text-destructive"
+                data-testid="simple-blocked"
+              >
+                <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+                {t.plural("simple.decision.approve.blocking", noteChecks.blocking)}
+              </p>
+            ) : (
+              <Button size="lg" disabled={busy} onClick={() => void approve()}>
+                {t("simple.decision.approve.approve")}
+              </Button>
+            )}
             <Refusal error={error} />
-            <GiveBack entry={entry} kind="approval_returned" office={office} to={checkerEmail} />
+            <div className="border-t pt-4">
+              <GiveBack entry={entry} kind="approval_returned" office={office} onActed={onActed} />
+            </div>
           </>
         )}
       </div>

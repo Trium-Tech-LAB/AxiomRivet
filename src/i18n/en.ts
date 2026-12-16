@@ -5320,6 +5320,7 @@ export const en = {
       openNotes: "Open the calculation notes screen",
       returnTo: "Send it back to {who}",
       returnIt: "Send it back for rework",
+      returned: "Sent back. The index returns to drafting with your cause, reason and remarks.",
       remarks: "What to rework, one point per line",
       verify: {
         title: "Check a document",
@@ -5349,6 +5350,17 @@ export const en = {
         saveCorrection: "Save the corrected value",
         notInNote: "This value is not in the note",
         noUnconfirmed: "No calculation starts from a value nobody confirmed.",
+        producerDone:
+          "Every value of this note is decided and has its calculation. A checker verifies the note.",
+        unread: "The file deposited for this index has not been read yet",
+        unreadDetail:
+          "{file}: its values and checks appear once it is read. A file deposited again after a return is read again.",
+        readDeposit: "Read the file",
+        moreToRead: {
+          one: "{count} passage with a number not read yet",
+          other: "{count} passages with a number not read yet",
+        },
+        readLater: "Go on without reading them",
         calcPosition: "Calculation {position} of {total}",
         calcQuestion: "How is this value checked?",
         calcEngine: "Have the rule engine compute it",
@@ -5420,6 +5432,10 @@ export const en = {
         },
         detail: "Their inputs changed since they were computed.",
         action: "Look again",
+      },
+      compute: {
+        one: "Have the values of {count} calculation note computed",
+        other: "Have the values of {count} calculation notes computed",
       },
       steps: {
         drafting: { one: "Draft {count} document", other: "Draft {count} documents" },

@@ -5410,6 +5410,8 @@ export const fr: Messages = {
       openNotes: "Ouvrir l'écran des notes de calcul",
       returnTo: "Renvoyer à {who}",
       returnIt: "Renvoyer pour reprise",
+      returned:
+        "Renvoyé. L'indice revient en rédaction avec votre cause, votre motif et vos remarques.",
       remarks: "Ce qu'il faut reprendre, un point par ligne",
       verify: {
         title: "Vérifier un document",
@@ -5439,6 +5441,17 @@ export const fr: Messages = {
         saveCorrection: "Enregistrer la valeur corrigée",
         notInNote: "Cette valeur n'est pas dans la note",
         noUnconfirmed: "Aucun calcul ne part d'une valeur que personne n'a confirmée.",
+        producerDone:
+          "Chaque valeur de cette note est décidée et a son calcul. Un vérificateur vérifie la note.",
+        unread: "Le fichier déposé pour cet indice n'a pas encore été lu",
+        unreadDetail:
+          "{file} : ses valeurs et ses contrôles apparaissent une fois qu'il est lu. Un fichier redéposé après un renvoi est relu.",
+        readDeposit: "Lire le fichier",
+        moreToRead: {
+          one: "{count} passage chiffré pas encore lu",
+          other: "{count} passages chiffrés pas encore lus",
+        },
+        readLater: "Continuer sans les lire",
         calcPosition: "Calcul {position} sur {total}",
         calcQuestion: "Comment cette valeur est-elle vérifiée ?",
         calcEngine: "La faire calculer par le moteur de règles",
@@ -5514,6 +5527,10 @@ export const fr: Messages = {
         },
         detail: "Leurs valeurs ont changé depuis le calcul.",
         action: "Revoir",
+      },
+      compute: {
+        one: "Faire calculer les valeurs de {count} note de calcul",
+        other: "Faire calculer les valeurs de {count} notes de calcul",
       },
       steps: {
         drafting: { one: "Rédiger {count} document", other: "Rédiger {count} documents" },

@@ -165,12 +165,12 @@ test("a note verified value by value, then approved by another person (fr)", asy
   }
   await expect(verified).toBeVisible();
 
-  // The same person cannot approve it: the screen says so and names who can.
+  // The same person cannot approve it: To do leaves it out, and the entry says so and names who
+  // can.
   await page.goto(`/projects/${projectId}/today`);
-  await page
-    .getByTestId("simple-card-step-approval")
-    .getByRole("link", { name: t("simple.today.open") })
-    .click();
+  await expect(page.getByTestId("simple-count")).toBeVisible();
+  await expect(page.getByTestId("simple-card-step-approval")).toHaveCount(0);
+  await page.goto(`/projects/${projectId}/register?entry=${entryId}`);
   const fourEyes = page.getByTestId("simple-four-eyes");
   await expect(fourEyes).toBeVisible();
   await expect(fourEyes.getByText(approver.email)).toBeVisible();
@@ -199,4 +199,50 @@ test("a note verified value by value, then approved by another person (fr)", asy
   // The complete screen stays one link away, with the act recorded.
   await page.goto(`/projects/${projectId}/register?entry=${entryId}&full=true`);
   await expect(page.getByTestId("simple-decision")).toHaveCount(0);
+});
+
+test("an index given back at the first step, with a cause, a reason and remarks (en)", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const locale = "en";
+  const t = (key: Parameters<typeof translate>[1], values?: Record<string, string | number>) =>
+    translate(locale, key, values);
+  const [owner, checker] = await Promise.all([newUser(), newUser()]);
+  const { projectId } = await projectWithAirVelocity(owner.db);
+  const granted = await owner.db.rpc("grant_role", {
+    p_project_id: projectId,
+    p_email: checker.email,
+    p_role: "checker",
+  });
+  if (granted.error) throw new Error(granted.error.message);
+  const entryId = await newEntry(owner.db, projectId, "NDC-BACK", { kind: "calculation_note" });
+  const drafted = await event(owner.db, entryId, "drafted", { index: "A" });
+  if (drafted.error) throw new Error(drafted.error.message);
+  const bytes = new Uint8Array(
+    readFileSync(fileURLToPath(new URL(`../fixtures/files/${NOTE_PDF.file}`, import.meta.url))),
+  );
+  const imported = await importExecutionFile(
+    owner.db,
+    projectId,
+    { name: NOTE_PDF.file, type: "application/pdf", bytes },
+    { entryId, index: "A" },
+  );
+  if (!imported.ok) throw new Error(imported.error);
+  await simple(checker);
+
+  await signIn(page, locale, checker);
+  await page.goto(`/projects/${projectId}/register?entry=${entryId}`);
+  const screen = page.getByTestId("simple-decision");
+  // Nothing read yet, and the document is already beside the decision (an in-house file).
+  await expect(screen.getByTestId("simple-read-note")).toBeVisible();
+  await expect(page.getByTestId("simple-no-file")).toHaveCount(0);
+  await screen.getByRole("button", { name: t("simple.decision.returnIt") }).click();
+  const form = screen.getByTestId("simple-return");
+  await form.getByLabel(t("refusals.columns.cause")).selectOption("incomplete");
+  await form.getByLabel(t("register.actions.reason")).fill("The pressure drop sheet is missing.");
+  await form.getByLabel(t("simple.decision.remarks")).fill("Add the pressure drop sheet.");
+  await form.getByRole("button", { name: t("register.actions.returnIt") }).click();
+  await expect(screen.getByTestId("simple-returned")).toBeVisible();
+  await expectAccessible(page);
 });

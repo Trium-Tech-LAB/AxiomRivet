@@ -16,19 +16,25 @@ export function useAction<E extends string = string>(messageKey?: (error: E) => 
   const hydrated = useHydrated();
   const [error, setError] = useState<E | null>(null);
   const [pending, setPending] = useState(false);
-  const act = async <T extends Outcome<E>>(call: () => Promise<T>) => {
+  // `done` runs on success before the page data reloads: a screen that the reload would replace
+  // records the act first.
+  const act = async <T extends Outcome<E>>(call: () => Promise<T>, done?: () => void) => {
     setPending(true);
     setError(null);
     try {
       const outcome = await call();
       if (!outcome.ok) setError(outcome.error);
-      else await router.invalidate();
+      else {
+        done?.();
+        await router.invalidate();
+      }
       return outcome;
     } finally {
       setPending(false);
     }
   };
-  const run = async (call: () => Promise<Outcome<E>>) => (await act(call)).ok;
+  const run = async (call: () => Promise<Outcome<E>>, done?: () => void) =>
+    (await act(call, done)).ok;
   const errorAlert = error && messageKey && (
     <Alert variant="destructive">
       <AlertDescription>{t(messageKey(error))}</AlertDescription>

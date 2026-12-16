@@ -59,6 +59,8 @@ export function SimpleToday({
   toSort,
   toRevalidate,
   external,
+  verifiedByMe,
+  notesOpen,
 }: {
   project: { id: string; name: string };
   rows: RegisterRow[];
@@ -67,12 +69,23 @@ export function SimpleToday({
   roles: ProjectRole[];
   toSort: number;
   toRevalidate: number;
+  verifiedByMe: string[];
+  notesOpen: string[];
 }) {
   const t = useT();
   const locale = useLocale();
   const params = { projectId: project.id };
   const [showAll, setShowAll] = useState(false);
-  const cards = todayCards({ rows, today, roles, toSort, toRevalidate, external });
+  const cards = todayCards({
+    rows,
+    today,
+    roles,
+    toSort,
+    toRevalidate,
+    external,
+    verifiedByMe: new Set(verifiedByMe),
+    notesOpen: new Set(notesOpen),
+  });
   const open = rows.filter((r) => r.step !== "done");
   const late = rows.filter((r) => isLate(r, today));
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "full", timeZone: "Europe/Paris" });
@@ -113,12 +126,16 @@ export function SimpleToday({
       );
     const [firstRow] = c.rows;
     const one = c.rows.length === 1 && firstRow;
-    const decidedOneByOne = (SIMPLE_DECISION_STEPS as readonly string[]).includes(c.step);
+    const step = c.kind === "compute" ? "verification" : c.step;
+    const decidedOneByOne = (SIMPLE_DECISION_STEPS as readonly string[]).includes(step);
+    const id = c.kind === "compute" ? "compute" : `step-${c.step}`;
     return (
-      <li key={`step-${c.step}`} className={card} data-testid={`simple-card-step-${c.step}`}>
+      <li key={id} className={card} data-testid={`simple-card-${id}`}>
         <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1">
           <h2 className="text-lg font-semibold sm:text-xl">
-            {t.plural(`simple.today.steps.${c.step}`, c.rows.length)}
+            {c.kind === "compute"
+              ? t.plural("simple.today.compute", c.rows.length)
+              : t.plural(`simple.today.steps.${c.step}`, c.rows.length)}
           </h2>
           <p className="text-[0.9375rem] text-muted-foreground">
             {firstRow && (
@@ -142,7 +159,7 @@ export function SimpleToday({
             // Checking and approving go one entry at a time, beside the document.
             one || (decidedOneByOne && firstRow)
               ? { entry: (one || firstRow)?.entryId }
-              : { holder: c.step === "drafting" ? "design_office" : "us" }
+              : { holder: step === "drafting" ? "design_office" : "us" }
           }
           primary={primary}
         >
