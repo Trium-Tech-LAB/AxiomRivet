@@ -55,8 +55,11 @@ export const Route = createFileRoute("/_app")({
   component: AppLayout,
 });
 
-/** The current project, and the others one click away. */
-function ProjectSwitcher({ projectId }: { projectId: string }) {
+/**
+ * The current project, and the others one click away: on their "To do" in the simple interface,
+ * which opens on it (docs/UI-SIMPLE.md), on the project page in the complete one.
+ */
+function ProjectSwitcher({ projectId, simple = false }: { projectId: string; simple?: boolean }) {
   const t = useT();
   const projects = Route.useLoaderData();
   const current = projects.find((p) => p.id === projectId);
@@ -75,7 +78,7 @@ function ProjectSwitcher({ projectId }: { projectId: string }) {
         {projects.map((p) => (
           <Link
             key={p.id}
-            to="/projects/$projectId"
+            to={simple ? "/projects/$projectId/today" : "/projects/$projectId"}
             params={{ projectId: p.id }}
             onClick={close}
             className="truncate rounded-md px-3 py-2 text-sm hover:bg-muted aria-[current=page]:font-semibold"
@@ -154,7 +157,7 @@ function AppLayout() {
       <SimpleShell
         projectId={projectId}
         deploymentAdmin={deploymentAdmin}
-        switcher={projectId && <ProjectSwitcher projectId={projectId} />}
+        switcher={projectId && <ProjectSwitcher projectId={projectId} simple />}
       >
         <Outlet />
       </SimpleShell>
