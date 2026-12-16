@@ -6,6 +6,7 @@
 
 import { isLate, type RegisterRow, type Step } from "../register/rank";
 import type { ProjectRole } from "../workflow/workflow";
+import { QUEUES, type QueueCount, type QueueKind } from "./queues";
 
 /** A register step on our side and the roles that may act on it (register_record_event, sort_remarks). */
 export const STEP_ROLES = {
@@ -26,7 +27,9 @@ export type TodayCard =
   | { kind: "revalidate"; count: number }
   | { kind: "step"; step: OpenStep; rows: RegisterRow[]; late: number }
   /** Calculation notes at verification whose values a producer confirms and sets checks up for. */
-  | { kind: "compute"; rows: RegisterRow[]; late: number };
+  | { kind: "compute"; rows: RegisterRow[]; late: number }
+  /** A decision outside the register: findings, proposals, additions, questions, supplies, snags. */
+  | { kind: "queue"; queue: QueueKind; count: number; late: number };
 
 /** Whether one of the person's roles may act on a register step. */
 export function mayAct(step: OpenStep, roles: readonly ProjectRole[]): boolean {
@@ -63,6 +66,8 @@ export function todayCards(input: {
   verifiedByMe?: ReadonlySet<string>;
   /** `entryId/index` of the calculation notes with values still open. */
   notesOpen?: ReadonlySet<string>;
+  /** The decisions outside the register this person may take (readQueues). */
+  queues?: Partial<Record<QueueKind, QueueCount>>;
 }): TodayCard[] {
   const key = (r: RegisterRow) => `${r.entryId}/${r.index ?? ""}`;
   const ordered = (rows: RegisterRow[]) => {
@@ -92,7 +97,12 @@ export function todayCards(input: {
     );
     if (toCompute.length > 0) cards.push({ kind: "compute", ...ordered(toCompute) });
   }
-  const lateOf = (c: TodayCard) => (c.kind === "step" || c.kind === "compute" ? c.late : 0);
+  for (const queue of QUEUES) {
+    const q = input.queues?.[queue];
+    if (q && q.count > 0) cards.push({ kind: "queue", queue, ...q });
+  }
+  const lateOf = (c: TodayCard) =>
+    c.kind === "step" || c.kind === "compute" || c.kind === "queue" ? c.late : 0;
   // A stable sort: equal cards keep the order above.
   return cards.sort((a, b) => Number(lateOf(b) > 0) - Number(lateOf(a) > 0));
 }

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { z } from "zod";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
+import { SimpleFindings } from "@/components/simple/SimpleFindings";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -50,6 +51,8 @@ const search = z.object({
   review: z.uuid().optional(),
   doc: z.uuid().optional(),
   status: z.enum(TRIAGE_STATUSES).optional(),
+  // The complete screen, from the simple interface (docs/UI-SIMPLE.md).
+  full: z.boolean().optional(),
 });
 
 export const Route = createFileRoute("/_app/projects/$projectId_/baseline-review")({
@@ -68,6 +71,12 @@ type Loaded = Extract<Awaited<ReturnType<typeof getBaselineReview>>, { readable:
 function BaselineReviewScreen() {
   const t = useT();
   const data = Route.useLoaderData();
+  const { full, review } = Route.useSearch();
+  const { projectId } = Route.useParams();
+  const { uiMode } = Route.useRouteContext().preferences;
+  // The simple interface sorts the findings one at a time; the review itself runs here.
+  if (uiMode === "simple" && !full && !review && data.readable)
+    return <SimpleFindings projectId={projectId} run={data.run} />;
   return (
     <section className="flex max-w-6xl flex-col gap-6 px-5 pt-2 pb-10">
       <header className="flex flex-col gap-1">

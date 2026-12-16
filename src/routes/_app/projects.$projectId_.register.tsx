@@ -20,6 +20,7 @@ import {
 } from "@/components/register/RegisterParts";
 import { SteeringPanel } from "@/components/register/Steering";
 import { ReviewerFilter } from "@/components/reviewers/ReviewerFilter";
+import { SimpleAdditions } from "@/components/simple/SimpleAdditions";
 import { type Acted, SimpleDecision } from "@/components/simple/SimpleDecision";
 import { SimpleFind } from "@/components/simple/SimpleFind";
 import { buttonVariants } from "@/components/ui/button";
@@ -54,11 +55,13 @@ const searchSchema = z.object({
   reviewer: reviewerFilterSchema.optional(),
   /** The simple interface opens an entry's complete view with this (docs/UI-SIMPLE.md). */
   full: z.boolean().optional(),
+  /** The simple interface's list of the documents design offices added, one at a time (R143). */
+  added: z.boolean().optional(),
 });
 
 export const Route = createFileRoute("/_app/projects/$projectId_/register")({
   validateSearch: searchSchema,
-  loaderDeps: ({ search }) => ({ entry: search.entry, full: search.full }),
+  loaderDeps: ({ search }) => ({ entry: search.entry, full: search.full, added: search.added }),
   loader: async ({ params, deps, context }) => {
     const data = { projectId: params.projectId };
     // The simple interface decides one entry at a time, beside its document: it reads the note
@@ -78,7 +81,34 @@ export const Route = createFileRoute("/_app/projects/$projectId_/register")({
         simple && deps.entry ? getEntryDocuments({ data: { entryId: deps.entry } }) : null,
         simple ? getMyWork({ data }) : null,
       ]);
-    return { project, register, links, added, analyses, notes, people, documents, work };
+    // The additions decided one at a time: the latest documents read for each, beside it.
+    const addedDocuments =
+      context.preferences.uiMode === "simple" && deps.added && !deps.full && !deps.entry
+        ? Object.fromEntries(
+            await Promise.all(
+              added.entries
+                .filter((e) => e.decision === null)
+                // The first fifty; any beyond open from the complete register.
+                .slice(0, 50)
+                .map(
+                  async (e) =>
+                    [e.entryId, await getEntryDocuments({ data: { entryId: e.entryId } })] as const,
+                ),
+            ),
+          )
+        : null;
+    return {
+      project,
+      register,
+      links,
+      added,
+      analyses,
+      notes,
+      people,
+      documents,
+      work,
+      addedDocuments,
+    };
   },
   component: RegisterScreen,
 });
@@ -93,8 +123,18 @@ const PANELS = [
 function RegisterScreen() {
   const t = useT();
   const locale = useLocale();
-  const { project, register, links, added, analyses, notes, people, documents, work } =
-    Route.useLoaderData();
+  const {
+    project,
+    register,
+    links,
+    added,
+    analyses,
+    notes,
+    people,
+    documents,
+    work,
+    addedDocuments,
+  } = Route.useLoaderData();
   const search = Route.useSearch();
   const { uiMode } = Route.useRouteContext().preferences;
   const decided = register.entry;
@@ -103,6 +143,15 @@ function RegisterScreen() {
   // The step it was decided at is kept: a return moves the entry back to drafting.
   const [acted, setActed] = useState<{ entryId: string; kind: Acted; step: string } | null>(null);
   const actedHere = acted && decided && acted.entryId === decided.row.entryId ? acted : null;
+  if (addedDocuments && search.added)
+    return (
+      <SimpleAdditions
+        projectId={project.id}
+        added={added}
+        analyses={analyses}
+        documents={addedDocuments}
+      />
+    );
   if (
     uiMode === "simple" &&
     !search.full &&

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { Hint } from "@/components/Hint";
 import { FragmentLocation, PieceKind } from "@/components/project/piece";
+import { SimpleRequirements } from "@/components/simple/SimpleRequirements";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -35,10 +36,13 @@ import {
 import { cn, selectClass } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/requirements")({
-  validateSearch: (search: Record<string, unknown>): { asOf?: string } =>
-    typeof search.asOf === "string" && !Number.isNaN(Date.parse(search.asOf))
+  // `full` opens the complete screen from the simple interface (docs/UI-SIMPLE.md).
+  validateSearch: (search: Record<string, unknown>): { asOf?: string; full?: boolean } => ({
+    ...(typeof search.asOf === "string" && !Number.isNaN(Date.parse(search.asOf))
       ? { asOf: new Date(search.asOf).toISOString() }
-      : {},
+      : {}),
+    ...(search.full === true || search.full === "true" ? { full: true } : {}),
+  }),
   loaderDeps: ({ search }) => ({ asOf: search.asOf }),
   loader: async ({ params, deps }) => {
     const data = { projectId: params.projectId };
@@ -48,8 +52,18 @@ export const Route = createFileRoute("/_app/projects/$projectId_/requirements")(
     ]);
     return { project, register, reading: deps.asOf ?? null };
   },
-  component: RequirementsPage,
+  component: RequirementsScreen,
 });
+
+/** The simple interface decides the proposals one at a time; `full` and a past date open this one. */
+function RequirementsScreen() {
+  const { project, register, reading } = Route.useLoaderData();
+  const search = Route.useSearch();
+  const { uiMode } = Route.useRouteContext().preferences;
+  if (uiMode === "simple" && !search.full && !reading)
+    return <SimpleRequirements projectId={project.id} requirements={register.requirements} />;
+  return <RequirementsPage />;
+}
 
 type Draft = {
   text: string;
@@ -203,7 +217,12 @@ function RequirementsPage() {
         onSubmit={(event) => {
           event.preventDefault();
           const value = String(new FormData(event.currentTarget).get("asOf") ?? "");
-          void navigate({ search: value ? { asOf: new Date(`${value}Z`).toISOString() } : {} });
+          void navigate({
+            search: (prev) => ({
+              full: prev.full,
+              ...(value ? { asOf: new Date(`${value}Z`).toISOString() } : {}),
+            }),
+          });
         }}
       >
         <div className="flex flex-col gap-1">

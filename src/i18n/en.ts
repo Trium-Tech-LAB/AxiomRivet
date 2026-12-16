@@ -5655,6 +5655,121 @@ export const en = {
       others: "With the others",
       othersHint: "What waits on the design office, on the project manager, and what is late.",
       site: "See the whole job",
+      queues: {
+        findings: {
+          title: {
+            one: "Sort {count} finding of the contract review",
+            other: "Sort {count} findings of the contract review",
+          },
+          detail:
+            "One at a time, beside the pieces it cites: dismiss it with a reason, or ask the project manager.",
+          action: "Start",
+        },
+        requirements: {
+          title: {
+            one: "Validate or reject {count} proposed requirement",
+            other: "Validate or reject {count} proposed requirements",
+          },
+          detail:
+            "One at a time, beside the passage it comes from. Only a validated requirement feeds a check.",
+          action: "Start",
+        },
+        interfaces: {
+          title: {
+            one: "Validate or reject {count} proposed interface",
+            other: "Validate or reject {count} proposed interfaces",
+          },
+          detail: "What two work packages owe each other, beside the passages of each side.",
+          action: "Start",
+        },
+        siteDecisions: {
+          title: {
+            one: "Validate or reject {count} decision read in the minutes",
+            other: "Validate or reject {count} decisions read in the minutes",
+          },
+          detail:
+            "Decisions and actions the model read in the meeting minutes, beside their passage.",
+          action: "Start",
+        },
+        additions: {
+          title: {
+            one: "Confirm or refuse {count} document a design office added",
+            other: "Confirm or refuse {count} documents a design office added",
+          },
+          detail: "Beside its file and what the server found on its arrival.",
+          action: "Start",
+        },
+        pmQuestions: {
+          title: {
+            one: "Follow {count} question to the project manager",
+            other: "Follow {count} questions to the project manager",
+          },
+          detail:
+            "To send, past their answer date, or answered with a change to the contract and no change order yet.",
+          action: "See the list",
+        },
+        supplies: {
+          title: {
+            one: "Order {count} long-lead supply",
+            other: "Order {count} long-lead supplies",
+          },
+          detail: "Its latest order date has passed or is near.",
+          action: "See the list",
+        },
+        snags: {
+          title: { one: "Clear {count} snag", other: "Clear {count} snags" },
+          detail: "Listed by the project manager at the handover, not cleared yet.",
+          action: "See the list",
+        },
+      },
+    },
+    queue: {
+      sources: "Sources",
+      noSource: "No document to show for this item.",
+      position: "{index} of {total}",
+      previous: "Previous",
+      next: "Next",
+      recorded: "Recorded. Here is the next one.",
+      passage: "Passage",
+      cancel: "Cancel",
+      requirements: {
+        kind: "A requirement to validate or reject",
+        none: "No requirement waits for a decision.",
+        hint: "Validate keeps it as written. To correct its text, its passage or its value, open the complete screen.",
+        classOnFull: "A class requirement is decided on the complete screen.",
+        full: "Open the complete screen of requirements",
+      },
+      interfaces: {
+        kind: "An interface to validate or reject between {a} and {b}",
+        none: "No interface waits for a decision.",
+        hint: "Validate keeps it as written. To correct it or join it to another item, open the complete screen.",
+        full: "Open the complete screen of interfaces",
+      },
+      siteDecisions: {
+        kind: {
+          decision: "A decision to validate or reject",
+          action: "An action to validate or reject",
+        },
+        none: "No decision of a meeting waits for a decision.",
+        hint: "Validate keeps it as written. To correct it, or follow an action up, open the complete screen.",
+        full: "Open the complete screen of site decisions",
+      },
+      findings: {
+        kind: "A finding of the contract review to sort",
+        none: "No finding waits to be sorted.",
+        hint: "Ask the project manager, or dismiss it with a reason. To decide it through a requirement you validated, open the complete screen.",
+        question: "Ask the project manager",
+        dismissOpen: "Dismiss",
+        dismiss: "Dismiss with this reason",
+        full: "Open the complete screen of the contract review",
+      },
+      additions: {
+        kind: "A document added by {party}",
+        none: "No document a design office added waits for a decision.",
+        addedOn: "Added by {party} on {date}",
+        hint: "Confirm it to take it into the register; only a confirmed document goes on a submission to the project manager. A refusal says why.",
+        full: "Open the complete register",
+      },
     },
   },
   today: {
