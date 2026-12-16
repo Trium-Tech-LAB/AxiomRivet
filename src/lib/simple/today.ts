@@ -37,6 +37,9 @@ export function mayAct(step: OpenStep, roles: readonly ProjectRole[]): boolean {
  * produces the entry, as the register's own row action lets a producer record it then. Sending
  * an external office the remarks to rework stays on the register's screen.
  */
+/** The register steps the simple interface decides one entry at a time, beside the document. */
+export const SIMPLE_DECISION_STEPS = ["verification", "approval"] as const;
+
 function ours(row: RegisterRow, external: Readonly<Record<string, unknown>>): boolean {
   if (row.step === "drafting") return !(row.entryId in external);
   return row.holder === "us";

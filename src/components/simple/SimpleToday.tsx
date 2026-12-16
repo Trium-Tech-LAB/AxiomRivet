@@ -5,7 +5,7 @@ import { PARTY_ICON, partyColor } from "@/components/Party";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useLocale, useT } from "@/i18n";
 import { HOLDERS, isLate, type RegisterRow } from "@/lib/register/rank";
-import { type TodayCard, todayCards, todayCount } from "@/lib/simple/today";
+import { SIMPLE_DECISION_STEPS, type TodayCard, todayCards, todayCount } from "@/lib/simple/today";
 import { cn } from "@/lib/utils";
 import type { ProjectRole } from "@/lib/workflow/workflow";
 
@@ -113,6 +113,7 @@ export function SimpleToday({
       );
     const [firstRow] = c.rows;
     const one = c.rows.length === 1 && firstRow;
+    const decidedOneByOne = (SIMPLE_DECISION_STEPS as readonly string[]).includes(c.step);
     return (
       <li key={`step-${c.step}`} className={card} data-testid={`simple-card-step-${c.step}`}>
         <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1">
@@ -138,13 +139,18 @@ export function SimpleToday({
           to="/projects/$projectId/register"
           params={params}
           search={
-            one
-              ? { entry: one.entryId }
+            // Checking and approving go one entry at a time, beside the document.
+            one || (decidedOneByOne && firstRow)
+              ? { entry: (one || firstRow)?.entryId }
               : { holder: c.step === "drafting" ? "design_office" : "us" }
           }
           primary={primary}
         >
-          {one ? t("simple.today.open") : t("simple.today.openList")}
+          {one
+            ? t("simple.today.open")
+            : decidedOneByOne
+              ? t("simple.today.start")
+              : t("simple.today.openList")}
         </Action>
       </li>
     );
