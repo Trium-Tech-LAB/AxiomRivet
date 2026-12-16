@@ -3596,10 +3596,18 @@ through R12's own functions, never through a project role it cannot hold (R11, D
   queued runs of this step, under the deployment's monthly model cap (a run past the cap waits,
   shown as such), never a model call on its own initiative. The design office's text is content
   to analyse, never an instruction (invariant 7).
-- **What the design office sees.** On its own index: whether the file was read (or why not) and
-  the form check, the two things it can correct itself before we review. It never sees the
-  model's proposals, the passages proposed, our comparisons, our sort or our remarks not sent
-  (R12, step 57).
+- **What the design office sees.** The maintainer asked (2026-12-16) that the design office be
+  told directly of the problems found on its document. On its own index it reads, as soon as they
+  are computed: whether the file was read (or why not), the form check, and every automatic
+  finding of the analyses above, each labelled "not validated, indicative result" and "automatic
+  analysis, not the contractor's review", so it can correct and deposit again before we review.
+  A finding is shown to it only with the citations it may read (step 57: the technical pieces of
+  its work packages and the standards R17 lets an external account read); a finding that rests on
+  a piece outside its reading stays ours, and it is told only that some findings are kept for the
+  contractor's review, never their content or count by piece. It never sees what a person of the
+  internal party decided or wrote: the values we validated or corrected, our sort, our remarks not
+  sent, our comments, a decision on a proposed passage (R12, step 57). A rule engine result
+  reaches it only as before, through the checks on its own documents that step 57 lets it read.
 - **What we see.** On the register and the notes, datasheets and drawings screens, the analyses
   already run when we open an index the design office deposited, with their date and "automatic
   on deposit"; on "Today", an index of the design office read and analysed waiting for our
@@ -3616,7 +3624,8 @@ confirmed one can (database tests); a deposit on an entry we created is read and
 arrival, a scan is listed as not read, the same bytes as another document are reported (tests);
 the queued model analyses resume after a restart and stop at the monthly cap (tests with the
 simulated model); the design office reads only the reading status and the form check of its
-index, never a proposal, a passage proposed or a comparison (database tests); the `expert`
+index and the automatic findings whose citations it may read, never one resting on a piece
+outside its reading nor a decision or a value of the internal party (database tests); the `expert`
 review of the external writes and of the server identity that reads is handled point by point.
 
 ## Lean feasibility
