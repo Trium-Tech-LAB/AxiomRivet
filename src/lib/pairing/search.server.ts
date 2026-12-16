@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { searchCandidates } from "../assessment/assess.server";
+import { quotedArticles, searchCandidates } from "../assessment/assess.server";
 import type { Database } from "../database.types";
 import { databaseArms, type SearchArm } from "../search/arms";
 import { searchArmsInForce } from "../search/arms.server";
@@ -44,7 +44,8 @@ export function fullTextQuery(text: string, words = FULL_TEXT_WORDS): string {
   const kept: string[] = [];
   for (const word of text.match(/[\p{L}\p{N}](?:[\p{L}\p{N}.'’-]*[\p{L}\p{N}])?/gu) ?? []) {
     const key = word.toLocaleLowerCase("fr");
-    if (key.length < 2 || seen.has(key)) continue;
+    // A one-letter word is noise; a one-digit number may be an article ("article 4").
+    if ((key.length < 2 && !/^\p{N}$/u.test(key)) || seen.has(key)) continue;
     seen.add(key);
     kept.push(word);
     if (kept.length >= words) break;
@@ -82,6 +83,8 @@ export async function searchSourcesFor(
     deps: options.deps,
     arms,
     vectorQuery: text,
+    // The articles the whole passage quotes, not only its first distinct words.
+    articles: quotedArticles(text),
   });
   const { data, error } = await supabase.rpc("search_reference_passages", {
     p_project_id: projectId,

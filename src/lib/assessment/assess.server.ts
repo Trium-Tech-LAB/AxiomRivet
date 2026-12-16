@@ -175,10 +175,15 @@ export async function searchCandidates(
      * shortened form of it (a deliverable's passage). The assessment never passes it.
      */
     vectorQuery?: string;
+    /**
+     * R142 only: the articles quoted by the whole passage, when `comment` is a shortened form of
+     * it. The assessment never passes them.
+     */
+    articles?: readonly string[];
   } = {},
 ): Promise<{ candidates: CandidateFragment[]; search: SearchInfo }> {
   const mode = options.mode ?? searchMode();
-  const articles = quotedArticles(comment);
+  const articles = options.articles ? [...options.articles] : quotedArticles(comment);
   const query = pinnedText ? `${comment}\n${pinnedText}` : comment;
   // R115-R117: the arms switched on for the deployment, unless the caller names them. The
   // reformulation is not used for a remark's candidates until R118 shows a gain there.

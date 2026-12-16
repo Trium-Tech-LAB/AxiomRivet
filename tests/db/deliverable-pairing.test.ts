@@ -346,6 +346,14 @@ describe("passages proposed for a deliverable (R142)", () => {
       "l'air",
       "gaines",
     ]);
+    // A one-digit article number is kept; a one-letter word is not.
+    expect(fullTextQuery("Voir l article 4 du CCTP").split(" ")).toEqual([
+      "Voir",
+      "article",
+      "4",
+      "du",
+      "CCTP",
+    ]);
     const words = Array.from({ length: 900 }, (_, i) => `mot${i}`);
     expect(fullTextQuery(words.join(" ")).split(" ")).toHaveLength(FULL_TEXT_WORDS);
     // 7,000 contract passages and a passage of 5,000 characters sharing their words.
