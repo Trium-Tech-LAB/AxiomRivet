@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { type MessageKey, useDateFormat, useT } from "@/i18n";
 import {
+  type ConfirmedSource,
   decidePairing,
   getDeliverablePassages,
   type ProposedPassage,
@@ -163,8 +164,10 @@ function PassageRow({
   const t = useT();
   const [open, setOpen] = useState(false);
   // The confirmed sources as listed, kept in step with the decisions taken below.
-  const [confirmed, setConfirmed] = useState(passage.confirmed);
-  const onDecided = (source: SourcePassage, decision: Decision) =>
+  const [confirmed, setConfirmed] = useState<ConfirmedSource[]>(passage.confirmed);
+  // Bumped when a confirmed source is rejected from the list, so the proposals read it again.
+  const [reread, setReread] = useState(0);
+  const onDecided = (source: ConfirmedSource, decision: Decision) =>
     setConfirmed((list) => [
       ...list.filter((x) => x.fragmentId !== source.fragmentId),
       ...(decision === "confirmed" ? [source] : []),
@@ -196,16 +199,22 @@ function PassageRow({
           <span className="font-medium">{t("pairing.confirmed")}</span>
           <ul className="flex flex-col gap-1">
             {confirmed.map((source) => (
-              <li key={source.fragmentId} className="flex items-start gap-2">
-                <SourceLabel source={source} />
-                <SourceButton source={{ fragmentId: source.fragmentId }} />
-              </li>
+              <ConfirmedRow
+                key={source.fragmentId}
+                source={source}
+                canPair={canPair}
+                onRejected={() => {
+                  onDecided(source, "rejected");
+                  setReread((n) => n + 1);
+                }}
+              />
             ))}
           </ul>
         </div>
       )}
       {open ? (
         <Proposals
+          key={reread}
           fragmentId={passage.id}
           canPair={canPair}
           onHide={() => setOpen(false)}
@@ -217,6 +226,64 @@ function PassageRow({
             {t("pairing.propose")}
           </Button>
         </div>
+      )}
+    </li>
+  );
+}
+
+/**
+ * A source confirmed for the passage, which a person may still reject even when the latest search
+ * no longer proposes it: the decision goes through the proposal it was confirmed on.
+ */
+function ConfirmedRow({
+  source,
+  canPair,
+  onRejected,
+}: {
+  source: ConfirmedSource;
+  canPair: boolean;
+  onRejected: () => void;
+}) {
+  const t = useT();
+  const decide = useServerFn(decidePairing);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<PairingRefusal | null>(null);
+  const reject = async () => {
+    setPending(true);
+    setError(null);
+    try {
+      const result = await decide({
+        data: { candidateId: source.candidateId, decision: "rejected" },
+      });
+      if (result.ok) onRejected();
+      else setError(result.error);
+    } catch {
+      setError("failed");
+    } finally {
+      setPending(false);
+    }
+  };
+  return (
+    <li className="flex flex-col gap-1" data-testid="pairing-confirmed">
+      <div className="flex items-start gap-2">
+        <SourceLabel source={source} />
+        <SourceButton source={{ fragmentId: source.fragmentId }} />
+        {canPair && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={pending}
+            onClick={() => void reject()}
+          >
+            {t("pairing.reject")}
+          </Button>
+        )}
+      </div>
+      {error && (
+        <Alert variant="destructive">
+          <AlertDescription>{t(errorKey(error))}</AlertDescription>
+        </Alert>
       )}
     </li>
   );
@@ -245,7 +312,7 @@ function Proposals({
   fragmentId: string;
   canPair: boolean;
   onHide: () => void;
-  onDecided: (source: SourcePassage, decision: Decision) => void;
+  onDecided: (source: ConfirmedSource, decision: Decision) => void;
 }) {
   const t = useT();
   const date = useDateFormat({ dateStyle: "short", timeStyle: "short" });
@@ -277,7 +344,7 @@ function Proposals({
 
   const decided = (candidateId: string, decision: Decision) => {
     const row = proposal?.proposed.find((x) => x.candidateId === candidateId);
-    if (row) onDecided(row.source, decision);
+    if (row) onDecided({ ...row.source, candidateId }, decision);
     setProposal((p) =>
       p
         ? {

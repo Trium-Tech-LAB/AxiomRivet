@@ -86,4 +86,15 @@ test("a contract passage is proposed for a note's passage and confirmed (fr)", a
   await expect(page.getByLabel(t("language.label"))).toBeEnabled();
   await panel.getByText(t("pairing.title")).click();
   await expect(passage.getByText(t("pairing.confirmed"))).toBeVisible();
+  // A confirmed source is rejected from the list itself, whatever the latest search proposes.
+  await passage
+    .getByTestId("pairing-confirmed")
+    .getByRole("button", { name: t("pairing.reject"), exact: true })
+    .click();
+  await expect(passage.getByTestId("pairing-confirmed")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByLabel(t("language.label"))).toBeEnabled();
+  await panel.getByText(t("pairing.title")).click();
+  await expect(passage).toHaveCount(1);
+  await expect(passage.getByTestId("pairing-confirmed")).toHaveCount(0);
 });

@@ -78,6 +78,14 @@ export async function readSources(
   return read;
 }
 
+type LatestDecision = {
+  /** The proposal the decision was taken on: a later decision on the same pair goes through it. */
+  candidateId: string;
+  fragmentId: string;
+  sourceFragmentId: string;
+  decision: Decision;
+};
+
 /**
  * The decision that holds on each pair of passages whose deliverable passage is among
  * `fragmentIds` (`current_pairing_decision`: the latest per pair, the earlier ones stay readable
@@ -86,20 +94,18 @@ export async function readSources(
 export async function latestDecisions(
   supabase: Client,
   fragmentIds: readonly string[],
-): Promise<Map<string, { fragmentId: string; sourceFragmentId: string; decision: Decision }>> {
-  const latest = new Map<
-    string,
-    { fragmentId: string; sourceFragmentId: string; decision: Decision }
-  >();
+): Promise<Map<string, LatestDecision>> {
+  const latest = new Map<string, LatestDecision>();
   for (let i = 0; i < fragmentIds.length; i += CHUNK) {
     const { data, error } = await supabase
       .from("current_pairing_decision")
-      .select("fragment_id, source_fragment_id, decision")
+      .select("candidate_id, fragment_id, source_fragment_id, decision")
       .in("fragment_id", fragmentIds.slice(i, i + CHUNK));
     if (error) throw new Error(error.message);
     for (const d of data) {
-      if (!d.fragment_id || !d.source_fragment_id) continue;
+      if (!d.candidate_id || !d.fragment_id || !d.source_fragment_id) continue;
       latest.set(`${d.fragment_id}/${d.source_fragment_id}`, {
+        candidateId: d.candidate_id,
         fragmentId: d.fragment_id,
         sourceFragmentId: d.source_fragment_id,
         decision: d.decision === "confirmed" ? "confirmed" : "rejected",

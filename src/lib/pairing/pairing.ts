@@ -87,13 +87,16 @@ export const getDeliverablePassages = createServerFn({ method: "GET" })
         text: r.text as string,
         confirmed: [...decisions.values()]
           .filter((x) => x.fragmentId === r.id && x.decision === "confirmed")
-          .flatMap((x) => {
+          .flatMap((x): ConfirmedSource[] => {
             const source = sources.get(x.sourceFragmentId);
-            return source ? [source] : [];
+            return source ? [{ ...source, candidateId: x.candidateId }] : [];
           }),
       })),
     };
   });
+
+/** A source a person confirmed, with the proposal a later decision on the pair goes through. */
+export type ConfirmedSource = SourcePassage & { candidateId: string };
 
 export type ProposedPassage = {
   candidateId: string;
