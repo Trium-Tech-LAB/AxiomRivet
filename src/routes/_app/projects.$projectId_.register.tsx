@@ -99,8 +99,9 @@ function RegisterScreen() {
   const decided = register.entry;
   // The act just recorded in the simple interface: the entry has moved on to its next step, and
   // the person still sees what they did and the next entry to decide.
-  const [acted, setActed] = useState<{ entryId: string; kind: Acted } | null>(null);
-  const actedHere = acted && decided && acted.entryId === decided.row.entryId ? acted.kind : null;
+  // The step it was decided at is kept: a return moves the entry back to drafting.
+  const [acted, setActed] = useState<{ entryId: string; kind: Acted; step: string } | null>(null);
+  const actedHere = acted && decided && acted.entryId === decided.row.entryId ? acted : null;
   if (
     uiMode === "simple" &&
     !search.full &&
@@ -116,8 +117,9 @@ function RegisterScreen() {
         people={people}
         documents={documents ?? []}
         verifiedByMe={work?.verified ?? []}
-        acted={actedHere}
-        onActed={(kind) => setActed({ entryId: decided.row.entryId, kind })}
+        acted={actedHere?.kind ?? null}
+        actedAt={actedHere?.step ?? null}
+        onActed={(kind) => setActed({ entryId: decided.row.entryId, kind, step: decided.row.step })}
       />
     );
   const { rows, today, workPackages, roles } = register;

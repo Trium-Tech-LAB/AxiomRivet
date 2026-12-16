@@ -103,6 +103,7 @@ export function SimpleDecision({
   documents,
   verifiedByMe,
   acted,
+  actedAt,
   onActed,
 }: {
   projectId: string;
@@ -116,6 +117,8 @@ export function SimpleDecision({
   verifiedByMe: string[];
   /** The act this person just recorded on this entry: shown until they leave, whatever reloads. */
   acted: Acted | null;
+  /** The step the entry was at when that act was recorded. */
+  actedAt: string | null;
   onActed: (kind: Acted) => void;
 }) {
   const t = useT();
@@ -137,13 +140,17 @@ export function SimpleDecision({
       ? { documentId: document.id }
       : null;
   // The next entry waiting at the same step on our side, late first as on To do. After an act,
-  // the step the person was deciding, not the one the entry moved to.
+  // the step the person was deciding, recorded with the act: a return moves the entry to drafting.
   const step =
-    acted === "verified" || (acted === "returned" && row.step !== "approval")
+    acted === "verified"
       ? "verification"
-      : acted
+      : acted === "approved"
         ? "approval"
-        : row.step;
+        : acted === "returned"
+          ? actedAt === "approval"
+            ? "approval"
+            : "verification"
+          : row.step;
   const mine = new Set(verifiedByMe);
   const waiting = register.rows.filter(
     (r) =>

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireUser } from "../supabase.server";
+import { all } from "../tags/tags.server";
 import type { ProjectRole } from "../workflow/workflow";
 
 /**
@@ -33,22 +34,31 @@ export const getMyWork = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid() }))
   .handler(async ({ data }) => {
     const { supabase, user } = await requireUser();
+    // Paged in a stable order: a page past the server's row limit would hide an index this
+    // person verified, and offer it to them for approval.
     const [verified, notes] = await Promise.all([
-      supabase
-        .from("register_index_event")
-        .select("entry_id, index_label")
-        .eq("project_id", data.projectId)
-        .eq("kind", "verified")
-        .eq("author_id", user.id),
-      supabase.rpc("note_list", { p_project_id: data.projectId }),
+      all((from, to) =>
+        supabase
+          .from("register_index_event")
+          .select("entry_id, index_label")
+          .eq("project_id", data.projectId)
+          .eq("kind", "verified")
+          .eq("author_id", user.id)
+          .order("id")
+          .range(from, to),
+      ),
+      all((from, to) =>
+        supabase
+          .rpc("note_list", { p_project_id: data.projectId })
+          .order("document_id")
+          .range(from, to),
+      ),
     ]);
-    if (verified.error) throw new Error(verified.error.message);
-    if (notes.error) throw new Error(notes.error.message);
     return {
-      verified: [...new Set((verified.data ?? []).map((v) => `${v.entry_id}/${v.index_label}`))],
+      verified: [...new Set(verified.map((v) => `${v.entry_id}/${v.index_label}`))],
       notesOpen: [
         ...new Set(
-          (notes.data ?? [])
+          notes
             .filter((n) => n.entry_id && n.index_label && n.pending > 0)
             .map((n) => `${n.entry_id}/${n.index_label}`),
         ),

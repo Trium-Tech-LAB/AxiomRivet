@@ -253,5 +253,9 @@ test("an index given back at the first step, with a cause, a reason and remarks 
   await form.getByLabel(t("simple.decision.remarks")).fill("Add the pressure drop sheet.");
   await form.getByRole("button", { name: t("register.actions.returnIt") }).click();
   await expect(screen.getByTestId("simple-returned")).toBeVisible();
+  // The entry is back in drafting; the screen still names the step the person decided at.
+  await expect(
+    screen.getByText(t("simple.decision.verify.titleNote"), { exact: true }),
+  ).toBeVisible();
   await expectAccessible(page);
 });
