@@ -323,6 +323,16 @@ batch after 72 hours, with no action to discard it sooner; only the sender sees 
 files (no shared queue); the other imports (remark sheets, BCF topics, calculation notes,
 datasheets, execution documents, site minutes) keep their screens.
 
+## 1.14 — Validated memory of the job (R140, R141)
+
+Specified in `docs/ROADMAP.md`, section "Validated memory of the job" (maintainer, 2026-12-16).
+Built in the cloud on fabricated data.
+
+| Step | Content | State | Notes |
+|---|---|---|---|
+| R140 | What people validated, beside each answer of the assistant | built | Migration `20270211103900`: `project_memory(exchange ids, per kind)`, security invoker, no model. For each free question of an internal account, the validated replies (R47's definition), the requirements whose applicable decision is validated (`requirement_version_applicable`) and the validated, non-cancelled site decisions (R141) that hold at least two of the question's words (all when it has fewer), ranked by the share of words held, three per kind with the total. Never sent to the model, never cited by the answer; the assistant screen shows it apart ("Already validated in this project") with author, date, and "validated after your question" where it applies. Today's state, not the question's. Test `tests/db/project-memory.test.ts` (4). |
+| R141 | Decisions and actions of site meetings, as a register | built, proposal `not_validated` | Migrations `20270211103700` (enum values) and `20270211103800`: `site_decision`, `_version`, `_citation`, `_due`, `_status`, `_scan`, insert-only and audited; one decision per dated minutes, every citation an exact passage of those minutes (23514), AR261 for its rules. Model task `site_decision_proposal` (prompt `sitedecision-1`, 20 passages per click, passages over 6,000 characters counted `too_long`, never cut), checked by the server (`guardSiteDecision`) and the database. Screen Steering > Site decisions (`/projects/$projectId/site-decisions`): propose, validate, correct or reject, record by hand from a passage, status and due date. Feedback, sampled audit (`audit_population`) and the archive's JSON lines. Test `tests/db/site-decisions.test.ts` (11). |
+
 ## Model spend
 
 Hard cap set by the maintainer: 5 EUR prepaid on OpenRouter for real model calls during the build

@@ -22,6 +22,7 @@ export const COPIES: readonly {
     columns: ["requirement_passage"],
   },
   { table: "interface_citation", via: { fragment: "fragment_id" }, columns: ["passage"] },
+  { table: "site_decision_citation", via: { fragment: "fragment_id" }, columns: ["passage"] },
   { table: "lighting_zone", via: { fragment: "fragment_id" }, columns: ["passage"] },
   { table: "note_item", via: { fragment: "fragment_id" }, columns: ["passage"] },
   { table: "piece_list", via: { fragment: "citation_fragment_id" }, columns: ["citation_passage"] },

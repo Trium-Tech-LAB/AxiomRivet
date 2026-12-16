@@ -10,8 +10,9 @@ exchanges") was approved on 2026-12-09, and so were the calculation models after
 (R106 to R114). Version 1.11 (R115 to R124, section "Reverse questions and the code-mode API")
 was approved on 2026-12-11 and version 1.12 (R125 to R136, section "Bulk upload through the
 screen and the API") on 2026-12-12. Version 1.13 (R137 and R138, section "Tender pieces and
-design office deposits through the API") was asked for on 2026-12-14, and step R139 (section
-"Reference texts in the vector index") on 2026-12-16. This document
+design office deposits through the API") was asked for on 2026-12-14, step R139 (section
+"Reference texts in the vector index") on 2026-12-16, and steps R140 and R141 (section
+"Validated memory of the job") the same day. This document
 reorders and extends [PLAN-v3.md](PLAN-v3.md) and changes no decision D1 to D12. A step's text
 is the step of [PLAN-v2.md](PLAN-v2.md) or [PLAN-v3.md](PLAN-v3.md) it comes from (correspondence
 table at the end), amended by what this document says; a new step is specified here.
@@ -201,6 +202,7 @@ gate, if it has one, has run.
 | 1.12 | Bulk upload through the screen and the API, learning to classify | R125 to R136 | M-upload (R130), M-classification (R135) |
 | 1.13 | Tender pieces and design office deposits through the API | R137, R138 | — (no rule, no model call) |
 | 1.13 | Reference texts in the vector index | R139 | — (no rule, no model call) |
+| 1.14 | Validated memory of the job | R140, R141 | — (no rule; R141's proposal ships `not_validated`) |
 
 ### 0.5 — Shared server (R1 to R5b)
 
@@ -3528,6 +3530,103 @@ vector alone, with the filter `reference` and without filter, and never with the
 `contract`; a remark's candidates never hold it; a reference text not indexed yet makes only the
 unfiltered screen fall back, until `--missing` completes the index; a point without a phase counts
 as a contract point (database tests).
+
+## Validated memory of the job (maintainer, 2026-12-16)
+
+**Status.** Asked by the maintainer on 2026-12-16 in the project chat. He asked whether the tool
+keeps a memory of what is validated as the job goes on; he was told that every validation is
+recorded, dated and never rewritten, that the reply library (R47) reuses validated replies, and
+that two gaps remain: the assistant (R43) does not draw on validated replies or past decisions,
+and decisions taken in site meetings are kept only as documents. He answered "ok lance le
+chantier" (go ahead), for both. Small choices were left to the build, taken at the most cautious
+setting and recorded below. Step R139 is taken by "Reference texts in the vector index" (same
+day), so these steps are R140 and R141.
+
+| R | Step | Depends on | Model call | Human gate |
+|---|---|---|---|---|
+| R140 | What people validated, shown beside each answer of the assistant | R43, R47, R35, R141 | no | no |
+| R141 | Decisions and actions of site meetings, as a register | R43 (dated minutes), R38 | proposal only | each proposal validated by a person |
+
+### R140 — Validated memory beside the assistant (new)
+
+- **What is listed.** Under each answer to a free question, without a model, the items people
+  of the same project validated that share words with the question: replies a person validated
+  to remarks (R47's definition: the latest assessment, validated, by a person, with a reply),
+  matched on the remark's text; requirements whose decision that applies today is validated
+  (`requirement_version_applicable`, R35), matched on their text; site decisions (R141) whose
+  latest version is validated and that are not cancelled. Each line names who validated it and
+  when, and a decision its meeting date.
+- **Never part of the answer.** The list is not sent to the model and the answer never cites it:
+  the answer still rests only on the passages of the pieces (invariant 2), and the stored
+  exchange is unchanged. The screen shows the list apart, as recorded by people, and says that
+  each line is to be checked against what applies now.
+- **Today's state.** The list is computed when the screen is read, never as of the question's
+  date: bitemporal reading stays limited to the contract baseline. A line validated after the
+  question was asked says so.
+- **Matching.** As the assistant's search: the question's words (accents folded, without the
+  question words) against an item in French, its English lexemes against an item in English (the
+  language of the item's document). An item holds at least two of the question's words (all of
+  them when it has fewer), ranked by the share of the question's words it holds; three per kind
+  are shown with the total found. Stored vectors for remarks and decisions; a requirement's vector
+  is computed once per read.
+- **Who reads it.** The caller's own rights (security invoker): an internal account only (an
+  external account asks no free question), the remarks, requirements and decisions it reads; a
+  requirement whose source passage the caller does not read is left out.
+
+**Done when**: a validated reply, a validated requirement and a validated site decision sharing
+words with a question are listed under it, with their author and date; a proposed or rejected
+item, a cancelled decision, another project's item and an item without a shared word are not; a
+limited account sees only the decisions of minutes it reads, an external account and another
+project's owner see nothing (database tests).
+
+### R141 — Site decisions register (new)
+
+- **What it is.** A decision a site meeting took, or an action it asked someone to do, read from
+  that meeting's minutes: a document of type `site_minutes` with a meeting date confirmed at
+  import. Minutes without a date are not read and are counted on the screen. One decision, one
+  meeting: every citation of every version is an exact passage of those minutes (invariant 2), so
+  a decision is read whole or not at all and has one date.
+- **The model proposes, a person decides.** On "Propose decisions from the minutes", the model
+  reads the passages of dated minutes not read yet for the current prompt version, twenty per
+  click, and proposes decisions and actions, each with its passage and, only when the passage
+  names it, a work package. The server checks the passage, the absence of verdict words and the
+  package; the database checks the passage (exact, at least ten characters) and the package again. A passage longer than the model is sent is marked and
+  counted, never cut. The model writes no due date and no status. A person validates, corrects or
+  rejects each proposal, or records a decision directly from a passage.
+- **Two axes.** The review of the content (`proposed`, `validated`, `rejected`) and the follow-up
+  of a validated decision (`open`, `done`, `cancelled`), with a due date for an action entered by a
+  person; `done` is for an action only, a decision stays in force until cancelled, and a
+  cancellation needs a reason. Every row is inserted, never updated (invariant 6), and recorded in
+  the audit chain.
+- **Continuous improvement.** The proposal is a model-based feature (`site_decision_proposal`):
+  `not_validated` until a person's recorded review, "not validated, indicative result" on every
+  proposal, a feedback button, and its proposals in the sampled audit.
+- **Who reads and writes.** As the interface register (R38): an internal account reads the
+  decisions of a project it reads in full, or of minutes it reads; an external account reads
+  none; a change manager or an approver writes, with the second factor.
+- **Where.** A tab "Site decisions" in Steering; the project archive (R103) holds the register as
+  JSON lines.
+
+**Done when**: a proposal from dated minutes is recorded with its exact passage and labelled not
+validated; undated minutes, other documents, an invented passage and a checker's or an external
+account's write are refused; a validation, a correction and a rejection are new versions and a
+stale one is refused; an action takes a due date and `done`, a decision neither; a cancellation
+needs a reason; nothing is updated or deleted; an external account reads nothing and a limited
+account only the decisions of minutes it reads (database tests).
+
+### Decisions recorded for this section
+
+- The maintainer's "ok lance le chantier" of 2026-12-16, for both gaps.
+- Cautious settings taken by the build: the validated memory is shown beside the answer, never
+  given to the model nor cited by it, so the answer's citations stay the pieces' passages;
+  feeding it to the model is left for a later decision.
+- The memory shows today's state, not the state at the question's date.
+- A site decision belongs to one meeting; a decision taken again at a later meeting is recorded
+  again from those minutes.
+- No due date or status is ever written by the model; a deadline written in the minutes stays in
+  the quoted passage until a person enters it.
+- The site decisions are not a workbook sheet of the archive's registers (JSON lines only); adding
+  a sheet is left for a later decision.
 
 ## Lean feasibility
 
