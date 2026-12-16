@@ -9,6 +9,7 @@ import { serviceClient } from "../service.server";
 import { isExternalAccount as isExternal } from "../shell.server";
 import { readUpload, sha256 } from "../specification/import.server";
 import { requireUser } from "../supabase.server";
+import { all } from "../tags/tags.server";
 import { cleanText } from "../text";
 import { outcome } from "../workflow/workflow";
 import type {
@@ -59,13 +60,19 @@ export const getOfficeWork = createServerFn({ method: "GET" })
         depositsWaiting(supabase, data.projectId),
         // R143: the server's reading of each deposit, the entries the office added, and the work
         // packages it may add an entry on.
-        supabase.rpc("design_office_readings", { p_project_id: data.projectId }),
-        supabase.rpc("design_office_additions", { p_project_id: data.projectId }),
+        // Every page: the API returns 1,000 rows at most, and each function orders its rows fully.
+        all((from, to) =>
+          supabase.rpc("design_office_readings", { p_project_id: data.projectId }).range(from, to),
+        ),
+        all((from, to) =>
+          supabase.rpc("design_office_additions", { p_project_id: data.projectId }).range(from, to),
+        ),
         officePackages(supabase, data.projectId),
         // Every automatic finding on its own indices (R143), never a decision of ours.
-        supabase.rpc("design_office_findings", { p_project_id: data.projectId }),
+        all((from, to) =>
+          supabase.rpc("design_office_findings", { p_project_id: data.projectId }).range(from, to),
+        ),
       ]);
-    for (const r of [readings, additions, analyses]) if (r.error) throw new Error(r.error.message);
     const hours = hoursOffered(orders);
     for (const r of [entries, deposited]) if (r.error) throw new Error(r.error.message);
     const entriesOf = work.data.map((w) => {
@@ -85,7 +92,7 @@ export const getOfficeWork = createServerFn({ method: "GET" })
             : nextIndexName(w.index_label),
         exchange: exchanges.get(w.entry_id) ?? noExchange(),
         hours: hours.has(w.entry_id),
-        readings: (readings.data ?? [])
+        readings: readings
           .filter((r) => r.entry_id === w.entry_id)
           .map((r) => ({
             index: r.index_label,
@@ -95,8 +102,8 @@ export const getOfficeWork = createServerFn({ method: "GET" })
             formCheck: r.form_check as FormCheck | null,
             at: r.read_at,
           })),
-        added: addedState(additions.data ?? [], w.entry_id),
-        analyses: (analyses.data ?? [])
+        added: addedState(additions, w.entry_id),
+        analyses: analyses
           .filter((a) => a.entry_id === w.entry_id && a.state !== "superseded")
           .map(
             (a): OfficeAnalysis => ({
@@ -105,6 +112,7 @@ export const getOfficeWork = createServerFn({ method: "GET" })
               kind: a.kind as AnalysisKind,
               state: a.state as AnalysisState,
               checks: (a.counts as { checks?: number }).checks ?? null,
+              notRun: (a.counts as { notRun?: number }).notRun ?? 0,
               gaps: a.findings as unknown as TableGap[],
               items: a.items as unknown as ProposedItem[],
               occurrences: a.occurrences,
@@ -126,7 +134,7 @@ export const getOfficeWork = createServerFn({ method: "GET" })
       };
     });
     // An entry we refused leaves the office's work; it reads the refusal and its reason here.
-    const refused = (additions.data ?? [])
+    const refused = additions
       .filter((a) => a.decision === "refused")
       .map((a) => ({ entryId: a.entry_id, code: a.code, title: a.title, reason: a.reason ?? "" }));
     return { orders, entries: entriesOf, refused, packages };

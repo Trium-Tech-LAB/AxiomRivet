@@ -54,6 +54,9 @@ function AnalysisBody({ analysis: a }: { analysis: OfficeAnalysis }) {
           {t("office.analyses.checks", { checks: a.checks ?? 0, gaps: a.gaps.length })}
         </p>
       )}
+      {a.state === "done" && a.notRun > 0 && (
+        <p data-testid="office-analysis-not-run">{t.plural("office.analyses.notRun", a.notRun)}</p>
+      )}
       {a.gaps.length > 0 && (
         <ul className="flex flex-col gap-2" data-testid="office-gaps">
           {a.gaps.map((g, i) => (
@@ -198,6 +201,9 @@ export function ArrivalAnalysesPanel({ analyses }: { analyses: Ours }) {
             </p>
             {a.kind === "note_tables" && a.state === "done" && a.gaps.length > 0 && (
               <p>{t("office.analyses.checks", { checks: a.checks, gaps: a.gaps.length })}</p>
+            )}
+            {a.state === "done" && a.notRun > 0 && (
+              <p>{t.plural("office.analyses.notRun", a.notRun)}</p>
             )}
             {a.gaps.map((g) => (
               <div key={g.id} className="flex flex-col gap-1">

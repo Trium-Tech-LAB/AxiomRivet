@@ -71,6 +71,7 @@ export const getArrivalAnalyses = createServerFn({ method: "GET" })
           kind: a.kind as AnalysisKind,
           state: last ? (STATE[last.outcome] ?? "failed") : ("running" as AnalysisState),
           checks: Number((last?.counts as { checks?: number } | undefined)?.checks ?? 0),
+          notRun: Number((last?.counts as { notRun?: number } | undefined)?.notRun ?? 0),
           gaps: findings
             .filter((f) => f.analysis_id === a.id)
             .map((f) => ({ id: f.id, ...(f as unknown as TableGap) })),

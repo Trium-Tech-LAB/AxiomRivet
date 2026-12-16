@@ -303,7 +303,7 @@ language sql stable security definer set search_path = '' as $$
     and public.access_level(p_project_id) = 'external'
     and a.party_id = public.my_party(p_project_id)
     and public.in_scope(p_project_id, e.work_package_id)
-  order by a.created_at desc;
+  order by a.created_at desc, e.id;
 $$;
 
 -- 5. Our decision ---------------------------------------------------------------------------------
@@ -419,6 +419,7 @@ declare
   v_latest uuid;
   v_work_package uuid;
   v_document uuid;
+  v_same uuid;
 begin
   select * into v_file from public.index_file f where f.id = p_file_id;
   if not found then
@@ -447,9 +448,17 @@ begin
     raise exception 'the deposit was read' using errcode = 'AR005';
   end if;
   if p_outcome = 'read' then
+    select d.id into v_same from public.document d
+    where d.project_id = v_file.project_id and d.sha256 = v_file.sha256;
+    -- The same bytes deposited again under the same index (after a return): this index's own
+    -- document, read again, as the "Read" button accepts it (R15).
+    if v_same is not null and exists (
+        select 1 from public.document d
+        where d.id = v_same and d.type = 'execution_document'
+          and d.register_entry_id = v_file.entry_id and d.index_label = v_file.index_label) then
+      v_document := v_same;
     -- The bytes are another document of the project: recorded as such, never imported twice.
-    if exists (select 1 from public.document d
-               where d.project_id = v_file.project_id and d.sha256 = v_file.sha256) then
+    elsif v_same is not null then
       p_outcome := 'same_as_other';
     else
       select e.work_package_id into v_work_package from public.register_entry e

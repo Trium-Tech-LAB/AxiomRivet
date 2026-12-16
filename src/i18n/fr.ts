@@ -4194,6 +4194,11 @@ export const fr: Messages = {
       },
       values: "Valeurs lues : {values}",
       items: { one: "{count} calcul proposé :", other: "{count} calculs proposés :" },
+      notRun: {
+        one: "{count} vérification n’a pas été faite : cette analyse ne couvre la note qu’en partie.",
+        other:
+          "{count} vérifications n’ont pas été faites : cette analyse ne couvre la note qu’en partie.",
+      },
       item: "{quantity} : {value} {unit}",
       flags: { gap: "Écart", to_compare: "À comparer" },
       difference:

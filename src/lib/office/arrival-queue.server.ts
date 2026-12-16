@@ -284,7 +284,8 @@ async function tablesRun(db: Client, run: Claimed, deadline: number): Promise<En
     noGap: 0,
     notVerifiable: 0,
     uncited: 0,
-    notRun: 0,
+    // Checks past the first 500 are not run: counted, so the run never reads as complete.
+    notRun: Math.max(0, checks.length - 500),
   };
   const findings: Json[] = [];
   const bounded = checks.slice(0, 500);
@@ -292,7 +293,7 @@ async function tablesRun(db: Client, run: Claimed, deadline: number): Promise<En
     // Past the step's time the run ends with what it found: the lease outlasts the step, and
     // the checks left are counted, never said to find nothing.
     if (Date.now() > deadline) {
-      counts.notRun = bounded.length - i;
+      counts.notRun += bounded.length - i;
       break;
     }
     const cites = citeTableCheck(check, reading, fragments, run.document_id);

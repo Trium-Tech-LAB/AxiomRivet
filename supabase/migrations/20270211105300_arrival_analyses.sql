@@ -295,6 +295,15 @@ for each row execute function public.queue_arrival_analyses();
 
 -- 6. The server's queue ---------------------------------------------------------------------------
 
+/** Whether the entry's latest deposit read is another document than `p_document_id`. */
+create function public.arrival_superseded(p_entry_id uuid, p_document_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce((
+    select r.document_id is distinct from p_document_id from public.deposit_reading r
+    where r.entry_id = p_entry_id and r.outcome = 'read'
+    order by r.seq desc limit 1), false);
+$$;
+
 /**
  * Claims the oldest run that may go now, under a lease of `p_seconds`: never run, run again in
  * parts, asked again by us, a lease expired (recorded as a failure), a failure retried after a
@@ -352,13 +361,9 @@ begin
        or (v_latest.outcome = 'started' and v_latest.lease_until > now()) then
       continue;
     end if;
-    -- A later deposit of the entry: its own analyses run, this one is left.
-    if exists (
-      select 1 from public.index_file f
-      join public.register_index_event e on e.id = f.event_id
-      join public.index_file mine on mine.id = v_candidate.file_id
-      join public.register_index_event me on me.id = mine.event_id
-      where f.entry_id = v_candidate.entry_id and e.seq > me.seq) then
+    -- A later deposit of the entry was read as another document: its own analyses run, this one
+    -- is left. The same bytes deposited again read as this very document, whose runs go on.
+    if public.arrival_superseded(v_candidate.entry_id, v_candidate.document_id) then
       insert into public.arrival_attempt (project_id, analysis_id, entry_id, outcome)
       values (v_candidate.project_id, v_candidate.id, v_candidate.entry_id, 'superseded');
       continue;
@@ -856,12 +861,16 @@ language sql stable security definer set search_path = '' as $$
       when l.outcome = 'superseded' then 'superseded'
       else 'failed'
     end,
-    -- Checks run and gaps found; never how many found none.
-    case when l.outcome = 'done' and a.kind = 'note_tables'
+    -- Checks run and gaps found, only once a gap was found: never how many found none. The
+    -- checks left unrun are always said, so a run never reads as complete when it was not.
+    (case when l.outcome = 'done' and a.kind = 'note_tables'
         and coalesce((l.counts ->> 'gaps')::integer, 0) > 0 then jsonb_build_object(
         'checks', coalesce((l.counts ->> 'checks')::integer, 0),
         'gaps', coalesce((l.counts ->> 'gaps')::integer, 0))
-      else '{}'::jsonb end,
+      else '{}'::jsonb end)
+    || (case when l.outcome = 'done' and coalesce((l.counts ->> 'notRun')::integer, 0) > 0
+      then jsonb_build_object('notRun', (l.counts ->> 'notRun')::integer)
+      else '{}'::jsonb end),
     coalesce((select jsonb_agg(jsonb_build_object('detail', x.detail, 'sources', x.sources)
         order by x.ordinal)
       from public.arrival_finding x where x.analysis_id = a.id), '[]'::jsonb),
@@ -896,7 +905,10 @@ language sql stable security definer set search_path = '' as $$
   where a.project_id = p_project_id
     and public.access_level(p_project_id) = 'external'
     and a.entry_id in (select public.readable_entries())
-  order by a.created_at, a.kind;
+    -- Only the document its latest deposit read: an earlier file's findings are not shown
+    -- beside the corrected one's.
+    and not public.arrival_superseded(a.entry_id, a.document_id)
+  order by a.created_at, a.kind, a.id;
 $$;
 
 -- 10. A design office reads of its notes the items as they were proposed, never our decisions ------
@@ -1074,7 +1086,7 @@ revoke execute on function public.arrival_finding_guard, public.arrival_model_on
   public.insert_tag_reading, public.record_arrival_tag_reading,
   public.insert_datasheet_comparison, public.record_arrival_datasheet_comparison,
   public.request_arrival_analysis, public.design_office_findings,
-  public.arrival_depositor_reads, public.arrival_readable_documents
+  public.arrival_depositor_reads, public.arrival_readable_documents, public.arrival_superseded
   from public, anon, authenticated, service_role;
 grant execute on function public.claim_arrival_analysis, public.finish_arrival_analysis,
   public.arrival_readable_documents,

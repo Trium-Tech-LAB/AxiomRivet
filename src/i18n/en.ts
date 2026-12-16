@@ -4132,6 +4132,10 @@ export const en = {
       },
       values: "Values read: {values}",
       items: { one: "{count} calculation proposed:", other: "{count} calculations proposed:" },
+      notRun: {
+        one: "{count} check was not run: this analysis covers the note only in part.",
+        other: "{count} checks were not run: this analysis covers the note only in part.",
+      },
       item: "{quantity}: {value} {unit}",
       flags: { gap: "Gap", to_compare: "To compare" },
       difference:

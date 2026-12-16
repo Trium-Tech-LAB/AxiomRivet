@@ -9796,6 +9796,9 @@ isOneToOne: false
 "arrival_readable_documents":
 { Args: { "p_analysis_id": string,"p_document_ids": (string)[],"p_token": string }; Returns: string[]
                            },
+"arrival_superseded":
+{ Args: { "p_document_id": string,"p_entry_id": string }; Returns: boolean
+                           },
 "ask_question":
 { Args: { "p_body": string,"p_due_on": string,"p_entry_id"?: string,"p_fragment_id"?: string,"p_order_id"?: string,"p_party_id": string,"p_passage"?: string }; Returns: string
                            },

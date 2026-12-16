@@ -48,6 +48,8 @@ export type OfficeAnalysis = {
   kind: AnalysisKind;
   state: AnalysisState;
   checks: number | null;
+  /** Checks the run left unrun (past its bound or its time): said, never taken as none found. */
+  notRun: number;
   gaps: TableGap[];
   items: ProposedItem[];
   occurrences: number | null;

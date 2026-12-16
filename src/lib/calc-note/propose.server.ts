@@ -146,14 +146,25 @@ export async function proposeNoteInventory(
         .order("ordinal")
         .range(from, to),
     ),
-    supabase
-      .from("note_item")
-      .select("fragment_id, origin, passage, value")
-      .eq("document_id", documentId),
+    // Every page: past 1,000 rows a run would otherwise examine the same passages again.
+    all((from, to) =>
+      supabase
+        .from("note_item")
+        .select("fragment_id, origin, passage, value")
+        .eq("document_id", documentId)
+        .order("id")
+        .range(from, to),
+    ),
     // The passages an earlier run examined, whether they gave an item or not (audit lot 4).
-    supabase.from("note_fragment_examined").select("fragment_id").eq("document_id", documentId),
+    all((from, to) =>
+      supabase
+        .from("note_fragment_examined")
+        .select("fragment_id")
+        .eq("document_id", documentId)
+        .order("fragment_id")
+        .range(from, to),
+    ),
   ]);
-  for (const r of [items, examined]) if (r.error) throw new Error(r.error.message);
   const language: NoteLanguage = document.data.language === "english" ? "en" : "fr";
   // R23: the calculations a note of its package's trade usually states; none without a package.
   const hints = dictionaryOf([
@@ -161,8 +172,8 @@ export async function proposeNoteInventory(
   ]).inventoryHints;
   // A passage cited only by a line carried over from the previous index is still examined (R96):
   // the line carried is one value of it, and the model is not asked for that value again.
-  const cited = (items.data ?? []).filter((i) => i.origin !== "carried_over");
-  const carried = (items.data ?? []).filter((i) => i.origin === "carried_over");
+  const cited = items.filter((i) => i.origin !== "carried_over");
+  const carried = items.filter((i) => i.origin === "carried_over");
   // The same value on the same fragment, quoted a little longer or shorter: the carried line.
   const isCarried = (fragmentId: string, passage: string, value: string) =>
     carried.some(
@@ -171,7 +182,7 @@ export async function proposeNoteInventory(
         c.value === value &&
         (c.passage.includes(passage) || passage.includes(c.passage)),
     );
-  const done = new Set([...cited, ...(examined.data ?? [])].map((i) => i.fragment_id));
+  const done = new Set([...cited, ...examined].map((i) => i.fragment_id));
   const todo = fragments.filter((f) => f.ordinal >= from && /\d/.test(f.text) && !done.has(f.id));
   const batch = todo.slice(0, MAX_FRAGMENTS_PER_RUN);
   const run: InventoryRun = {
