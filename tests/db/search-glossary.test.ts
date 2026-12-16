@@ -265,4 +265,15 @@ describe("the glossary and the switches", () => {
       ownerSql(`delete from public.search_glossary_term where id = '${seeded}'`),
     ).toThrow();
   });
+
+  it("computes the screen's query once per search, not once per passage", () => {
+    // An inlined CTE ran the glossary rewrite for each passage: 33 s on 6,700 passages.
+    const definition = ownerSql(
+      `select pg_get_functiondef('public.search_project_fragments(uuid, text,
+        public.fragment_phase, uuid, public.piece_kind, date, integer,
+        public.search_arm[])'::regprocedure)`,
+    );
+    expect(definition.split("with terms as materialized (").length - 1).toBe(2);
+    expect(definition).not.toContain("with terms as (");
+  });
 });
