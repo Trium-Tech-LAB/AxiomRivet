@@ -33,6 +33,9 @@ specification and a flag on requests that fall outside the contract. A human val
   "Tender pieces and design office deposits through the API" of ROADMAP.md, 2026-12-14), and so
   is step R139, the reference texts in the vector index (section "Reference texts in the vector
   index" of ROADMAP.md, 2026-12-16). Nothing else beyond 1.13 is approved.
+- The simple interface ([docs/UI-SIMPLE.md](docs/UI-SIMPLE.md)) is approved too (maintainer,
+  2026-12-16): a task-first interface switchable with the complete one in each person's settings,
+  simple by default for new accounts, under the rules of that file.
 - Earlier plans: [docs/PLAN.md](docs/PLAN.md) (v0) and [docs/PLAN-v1.md](docs/PLAN-v1.md) (v1) are delivered and
   measured in [docs/MEASUREMENT-v0.md](docs/MEASUREMENT-v0.md) and
   [docs/MEASUREMENT-v1.md](docs/MEASUREMENT-v1.md); steps 20 to 27 of v2 are delivered on fabricated

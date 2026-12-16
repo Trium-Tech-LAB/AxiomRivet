@@ -1,0 +1,241 @@
+import { Link } from "@tanstack/react-router";
+import { ArrowRight, Plus } from "lucide-react";
+import { PARTY_ICON, partyColor } from "@/components/Party";
+import { buttonVariants } from "@/components/ui/button";
+import { useLocale, useT } from "@/i18n";
+import { HOLDERS, isLate, type RegisterRow } from "@/lib/register/rank";
+import { type TodayCard, todayCards, todayCount } from "@/lib/simple/today";
+import { cn } from "@/lib/utils";
+import type { ProjectRole } from "@/lib/workflow/workflow";
+
+// The simple interface's home (docs/UI-SIMPLE.md): one card per kind of action this person can
+// take now, the most urgent first, then what waits on the others. The complete interface's
+// "Today" reads the same lists.
+
+const card =
+  "flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border bg-card px-5 py-4 sm:px-6 sm:py-5";
+
+function Action({
+  to,
+  params,
+  search,
+  primary,
+  children,
+}: {
+  to:
+    | "/projects/$projectId/review"
+    | "/projects/$projectId/checks"
+    | "/projects/$projectId/register";
+  params: { projectId: string };
+  search?: { holder?: "us"; entry?: string };
+  primary: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      to={to}
+      params={params}
+      search={search}
+      className={cn(
+        buttonVariants({ size: "lg", variant: primary ? "default" : "outline" }),
+        "min-h-12 px-5 text-base",
+      )}
+    >
+      {children}
+      <ArrowRight aria-hidden />
+    </Link>
+  );
+}
+
+export function SimpleToday({
+  project,
+  rows,
+  today,
+  roles,
+  toSort,
+  toRevalidate,
+}: {
+  project: { id: string; name: string };
+  rows: RegisterRow[];
+  today: string;
+  roles: ProjectRole[];
+  toSort: number;
+  toRevalidate: number;
+}) {
+  const t = useT();
+  const locale = useLocale();
+  const params = { projectId: project.id };
+  const cards = todayCards({ rows, today, roles, toSort, toRevalidate });
+  const open = rows.filter((r) => r.step !== "done");
+  const late = rows.filter((r) => isLate(r, today));
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: "full", timeZone: "Europe/Paris" });
+
+  const describe = (c: TodayCard, i: number) => {
+    const primary = i === 0;
+    if (c.kind === "sort")
+      return (
+        <li key="sort" className={card} data-testid="simple-card-sort">
+          <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1">
+            <h2 className="text-lg font-semibold sm:text-xl">
+              {t.plural("simple.today.sort.title", c.count)}
+            </h2>
+            <p className="text-[0.9375rem] text-muted-foreground">
+              {t("simple.today.sort.detail")}
+            </p>
+          </div>
+          <Action to="/projects/$projectId/review" params={params} primary={primary}>
+            {t("simple.today.sort.action")}
+          </Action>
+        </li>
+      );
+    if (c.kind === "revalidate")
+      return (
+        <li key="revalidate" className={card} data-testid="simple-card-revalidate">
+          <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1">
+            <h2 className="text-lg font-semibold sm:text-xl">
+              {t.plural("simple.today.revalidate.title", c.count)}
+            </h2>
+            <p className="text-[0.9375rem] text-muted-foreground">
+              {t("simple.today.revalidate.detail")}
+            </p>
+          </div>
+          <Action to="/projects/$projectId/checks" params={params} primary={primary}>
+            {t("simple.today.revalidate.action")}
+          </Action>
+        </li>
+      );
+    const [firstRow] = c.rows;
+    const one = c.rows.length === 1 && firstRow;
+    return (
+      <li key={c.step} className={card} data-testid={`simple-card-${c.step}`}>
+        <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1">
+          <h2 className="text-lg font-semibold sm:text-xl">
+            {t.plural(`simple.today.steps.${c.step}`, c.rows.length)}
+          </h2>
+          <p className="text-[0.9375rem] text-muted-foreground">
+            {firstRow && (
+              <>
+                {firstRow.title}
+                {firstRow.index && ` · ${t("today.index", { index: firstRow.index })}`}
+              </>
+            )}
+            {c.late > 0 && (
+              <span className="font-semibold text-destructive">
+                {" · "}
+                {t.plural("simple.today.late", c.late)}
+              </span>
+            )}
+          </p>
+        </div>
+        <Action
+          to="/projects/$projectId/register"
+          params={params}
+          search={one ? { entry: one.entryId } : { holder: "us" }}
+          primary={primary}
+        >
+          {one ? t("simple.today.open") : t("simple.today.openList")}
+        </Action>
+      </li>
+    );
+  };
+
+  return (
+    <section className="flex flex-col gap-8 px-4 pt-8 pb-12 sm:px-6 md:pt-10">
+      <div className="flex flex-col gap-1.5">
+        <p className="text-[0.9375rem] text-muted-foreground">
+          {project.name} · {date.format(new Date(`${today}T12:00:00Z`))}
+        </p>
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl" data-testid="simple-count">
+          {cards.length === 0
+            ? t("simple.today.nothing")
+            : t.plural("simple.today.count", todayCount(cards))}
+        </h1>
+      </div>
+
+      {rows.length === 0 && (
+        <div className={cn(card, "border-dashed border-link/40")} data-testid="simple-empty">
+          <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1">
+            <h2 className="text-lg font-semibold sm:text-xl">{t("simple.today.empty.title")}</h2>
+            <p className="text-[0.9375rem] text-muted-foreground">
+              {t("simple.today.empty.detail")}
+            </p>
+          </div>
+          <Link
+            to="/projects/$projectId"
+            params={params}
+            className={cn(buttonVariants({ size: "lg" }), "min-h-12 px-5 text-base")}
+          >
+            <Plus aria-hidden />
+            {t("simple.nav.add")}
+          </Link>
+        </div>
+      )}
+
+      {roles.length === 0 && (
+        <p
+          className="rounded-2xl border bg-card px-5 py-4 text-[0.9375rem]"
+          data-testid="simple-no-role"
+        >
+          {t("simple.today.noRole")}
+        </p>
+      )}
+
+      {cards.length > 0 && <ul className="flex flex-col gap-3">{cards.map(describe)}</ul>}
+
+      {open.length > 0 && (
+        <section aria-labelledby="simple-others" className="flex flex-col gap-3">
+          <div className="flex flex-col gap-0.5">
+            <h2 id="simple-others" className="text-xl font-semibold">
+              {t("simple.today.others")}
+            </h2>
+            <p className="text-sm text-muted-foreground">{t("simple.today.othersHint")}</p>
+          </div>
+          <ul className="grid gap-3 sm:grid-cols-3">
+            {HOLDERS.filter((h) => h !== "us").map((holder) => {
+              const Icon = PARTY_ICON[holder];
+              return (
+                <li key={holder}>
+                  <Link
+                    to="/projects/$projectId/register"
+                    params={params}
+                    search={{ holder }}
+                    className="flex min-h-11 flex-col gap-1 rounded-2xl border bg-card p-4 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    <span className="text-3xl font-semibold tabular-nums">
+                      {open.filter((r) => r.holder === holder).length}
+                    </span>
+                    <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                      <Icon aria-hidden className="size-4" style={{ color: partyColor(holder) }} />
+                      {t(`today.holders.${holder}`)}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+            <li>
+              <Link
+                to="/projects/$projectId/register"
+                params={params}
+                search={{ status: "late" }}
+                className={cn(
+                  "flex min-h-11 flex-col gap-1 rounded-2xl border bg-card p-4 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring",
+                  late.length > 0 && "border-destructive",
+                )}
+              >
+                <span className="text-3xl font-semibold tabular-nums">{late.length}</span>
+                <span className="text-sm text-muted-foreground">{t("today.late")}</span>
+              </Link>
+            </li>
+          </ul>
+          <Link
+            to="/projects/$projectId/steering"
+            params={params}
+            className="self-start text-[0.9375rem] font-semibold text-link underline-offset-4 hover:underline"
+          >
+            {t("simple.today.site")}
+          </Link>
+        </section>
+      )}
+    </section>
+  );
+}

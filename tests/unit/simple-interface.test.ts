@@ -1,0 +1,95 @@
+import { describe, expect, it } from "vitest";
+import type { RegisterRow } from "@/lib/register/rank";
+import { mayAct, todayCards, todayCount } from "@/lib/simple/today";
+import { defaultUiMode, resolveUiMode } from "@/lib/ui-mode";
+
+// The simple interface (docs/UI-SIMPLE.md): which interface a person gets, and the cards of its
+// "To do" screen, from fabricated register rows.
+
+const TODAY = "2026-06-15";
+const row = (entryId: string, over: Partial<RegisterRow>) =>
+  ({
+    entryId,
+    code: entryId,
+    title: entryId,
+    step: "verification",
+    holder: "us",
+    plannedOn: null,
+    recordedStatus: null,
+    derivedStatus: "in_progress",
+    ...over,
+  }) as RegisterRow;
+
+describe("interface mode", () => {
+  it("defaults to simple unless the deployment says full", () => {
+    expect(defaultUiMode({})).toBe("simple");
+    expect(defaultUiMode({ AXR_DEFAULT_INTERFACE: "full" })).toBe("full");
+    expect(defaultUiMode({ AXR_DEFAULT_INTERFACE: " full " })).toBe("full");
+    expect(defaultUiMode({ AXR_DEFAULT_INTERFACE: "expert" })).toBe("simple");
+  });
+
+  it("keeps a person's own choice over the deployment's default", () => {
+    expect(resolveUiMode("full", {})).toBe("full");
+    expect(resolveUiMode("simple", { AXR_DEFAULT_INTERFACE: "full" })).toBe("simple");
+    expect(resolveUiMode(null, { AXR_DEFAULT_INTERFACE: "full" })).toBe("full");
+    expect(resolveUiMode("something else", {})).toBe("simple");
+  });
+});
+
+describe("To do cards", () => {
+  it("shows a register step only to the roles that may record its act", () => {
+    expect(mayAct("verification", ["checker"])).toBe(true);
+    expect(mayAct("verification", ["approver"])).toBe(false);
+    expect(mayAct("approval", ["approver"])).toBe(true);
+    expect(mayAct("drafting", ["producer"])).toBe(true);
+    expect(mayAct("deposit", ["change_manager"])).toBe(true);
+    expect(mayAct("deposit", ["management"])).toBe(false);
+  });
+
+  it("gives one card per step, only for entries we hold, late entries first", () => {
+    const rows = [
+      row("a", {}),
+      row("b", { plannedOn: "2026-06-01" }),
+      row("c", { step: "approval" }),
+      row("d", { holder: "design_office" }),
+      row("e", { step: "done" }),
+    ];
+    const cards = todayCards({
+      rows,
+      today: TODAY,
+      roles: ["checker"],
+      toSort: 0,
+      toRevalidate: 0,
+    });
+    expect(cards).toHaveLength(1);
+    const [card] = cards;
+    expect(card?.kind === "step" && card.rows.map((r) => r.entryId)).toEqual(["b", "a"]);
+    expect(card?.kind === "step" && card.late).toBe(1);
+  });
+
+  it("puts a card holding a late entry first, then remarks and checks", () => {
+    const rows = [row("a", { step: "approval" }), row("b", { plannedOn: "2026-06-01" })];
+    const cards = todayCards({
+      rows,
+      today: TODAY,
+      roles: ["checker", "approver"],
+      toSort: 3,
+      toRevalidate: 2,
+    });
+    expect(cards.map((c) => (c.kind === "step" ? c.step : c.kind))).toEqual([
+      "verification",
+      "sort",
+      "revalidate",
+      "approval",
+    ]);
+    expect(todayCount(cards)).toBe(7);
+  });
+
+  it("has no card for an account without a role, except what the server counted for it", () => {
+    const rows = [row("a", {})];
+    expect(todayCards({ rows, today: TODAY, roles: [], toSort: 0, toRevalidate: 0 })).toEqual([]);
+    expect(todayCards({ rows, today: TODAY, roles: [], toSort: 2, toRevalidate: 0 })).toEqual([
+      { kind: "sort", count: 2 },
+    ]);
+  });
+});
