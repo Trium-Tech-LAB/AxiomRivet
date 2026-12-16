@@ -596,8 +596,8 @@ cmd_measure_questions() {
 	code=0
 	measure_phase check || code=$?
 	if [ "$code" = 3 ]; then
-		echo "rebuilding the vector index from Postgres (once; it embeds every contract fragment)"
-		compose run --rm --no-deps -T measure pnpm -s search:reindex
+		echo "completing the vector index from Postgres (once; it embeds the fragments it misses)"
+		compose run --rm --no-deps -T measure pnpm -s search:reindex --missing
 		code=0
 		measure_phase check || code=$?
 	fi

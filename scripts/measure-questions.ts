@@ -9,7 +9,7 @@
 // client that can only read (readOnlyFetch). `variants` prints the frozen variants as JSON on
 // standard output; check and search print counts, ratios and row numbers of the sheet only.
 // Exit codes: 0 measured or checked; 1 the sheet needs its author (rows listed); 2 cannot
-// measure; 3 the vector index does not hold the project's fragments (sudo axr pnpm search:reindex).
+// measure; 3 the vector index does not hold the project's fragments (sudo axr pnpm search:reindex --missing).
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { createClient } from "@supabase/supabase-js";
@@ -158,7 +158,7 @@ async function main(): Promise<number> {
       `machine set (indicative): passages drawn ${set.drawn}, questions ${set.items.length}, without a question ${set.without_question}`,
     );
     console.log(
-      `vector index: ${index.points} points for ${index.fragments} contract-phase fragments`,
+      `vector index: ${index.points} points for ${index.fragments} indexed fragments (contract, change orders, reference texts)`,
     );
     return index.points === index.fragments ? 0 : 3;
   }
@@ -181,7 +181,7 @@ async function main(): Promise<number> {
         `  row ${u.row}, location ${u.location}: ${u.reason === "file" ? "no document of that name" : "no passage at that page, article or row"}`,
       );
     console.log(
-      `vector index: ${index.points} points for ${index.fragments} contract-phase fragments`,
+      `vector index: ${index.points} points for ${index.fragments} indexed fragments (contract, change orders, reference texts)`,
     );
     if (rejects.length > 0 || found.unresolved.length > 0) return 1;
     return index.points === index.fragments ? 0 : 3;
