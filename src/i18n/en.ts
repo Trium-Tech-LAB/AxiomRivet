@@ -826,6 +826,8 @@ export const en = {
   },
   import: {
     errors: {
+      sameAsDeposit:
+        "These bytes are already a document deposited by a design office, read as its index: a contract piece is imported from its own file.",
       reviewerNotOffered:
         "The reviewer chosen is withdrawn or is not of this project: nothing was imported.",
       otherReviewer:

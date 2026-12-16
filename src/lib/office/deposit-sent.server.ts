@@ -6,13 +6,7 @@ import { serviceClient } from "../service.server";
 import { purgeExpiredUploads, receivedBytes } from "../upload/batch.server";
 import { outcome } from "../workflow/workflow";
 import { readDepositOnArrival } from "./arrival.server";
-
-/** The type a deposited file is stored with, from its name; the bytes are what they are. */
-const TYPES: Record<string, string> = {
-  pdf: "application/pdf",
-  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-};
+import { depositContentType } from "./content-type";
 
 /**
  * Deposits a file the person sent through the API, as the index its manifest named. The database
@@ -61,13 +55,12 @@ export async function depositSent(
   if (!file) return { ok: false as const, error: "wrongStage" as const };
   const bytes = await receivedBytes(file.batch_id, file.ordinal, file.sha256);
   if (!bytes) return { ok: false as const, error: "sentFileGone" as const };
-  const extension = /\.([^./]{1,5})$/.exec(file.path)?.[1]?.toLowerCase() ?? "";
   // The service role writes the bytes only, at the digest the server checked, as a deposit from
   // the screen does.
   const stored = await serviceClient()
     .storage.from("documents")
     .upload(`${projectId}/${file.sha256}`, bytes, {
-      contentType: TYPES[extension] ?? "application/octet-stream",
+      contentType: depositContentType(file.path),
     });
   if (stored.error && !/exists/i.test(stored.error.message)) throw new Error(stored.error.message);
   const { error } = await supabase.rpc("deposit_uploaded_file", {

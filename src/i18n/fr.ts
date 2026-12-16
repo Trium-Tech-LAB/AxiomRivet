@@ -833,6 +833,8 @@ export const fr: Messages = {
   },
   import: {
     errors: {
+      sameAsDeposit:
+        "Ce fichier est déjà un document déposé par un BE, lu comme son indice : une pièce du marché s'importe depuis son propre fichier.",
       reviewerNotOffered:
         "Le viseur choisi est retiré ou n'est pas de ce projet : rien n'a été importé.",
       otherReviewer:

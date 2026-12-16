@@ -5,7 +5,7 @@ import { NOTE_PDF } from "../fixtures/calc-notes";
 import { addExternal } from "./access-setup";
 import { depositFile, fixtureBytes } from "./deposit-setup";
 import { digest, newUser, ownerSql, serviceClient } from "./helpers";
-import { must, newEntry, registerTeam } from "./register-setup";
+import { event, must, newEntry, registerTeam } from "./register-setup";
 
 // R143: a design office adds an entry of its own with its first index; we confirm or refuse it;
 // only a confirmed entry goes on a submission; the server reads every deposit of a design office
@@ -113,16 +113,36 @@ describe("a design office adds an entry", () => {
   it("is refused outside the office's packages, for a taken code and for our own accounts", async () => {
     expect((await add("BE-PL-002", { wp: t.other })).error?.code).toBe("AR280");
     await must(add("BE-PL-003"));
-    expect((await add("BE-PL-003")).error?.code).toBe("AR282");
+    // A taken code is answered as such, not raised, and counts in the day's limit (no probing).
+    expect(await must(add("BE-PL-003"))).toMatchObject({ entry_id: null, code_taken: true });
     await newEntry(t.owner.db, t.projectId, "OURS-001", { work_package_id: t.wp });
-    expect((await add("OURS-001")).error?.code).toBe("AR282");
+    expect((await must(add("OURS-001"))).code_taken).toBe(true);
+    // A code a submission took, with no entry behind it, is taken too.
+    expect(
+      (
+        await serviceClient()
+          .from("submission")
+          .insert({ project_id: t.projectId, document_code: "SUB-ONLY-001", revision: "A" })
+      ).error,
+    ).toBeNull();
+    expect((await must(add("SUB-ONLY-001"))).code_taken).toBe(true);
+    expect(
+      Number(
+        ownerSql(
+          `select count(*) from public.register_entry_code_refusal where party_id = '${t.party}'`,
+        ),
+      ),
+    ).toBe(3);
     expect((await add("BE-PL-004", { db: t.owner.db })).error?.code).toBe("42501");
     expect((await add("BE-PL-005", { db: t.outsider.db })).error?.code).toBe("42501");
   });
 
   it("stops at 50 additions in 24 hours for a party", async () => {
     const before = Number(
-      ownerSql(`select count(*) from public.register_entry_addition where party_id = '${t.party}'`),
+      ownerSql(
+        `select (select count(*) from public.register_entry_addition where party_id = '${t.party}')
+              + (select count(*) from public.register_entry_code_refusal where party_id = '${t.party}')`,
+      ),
     );
     for (let i = before; i < 50; i++) await must(add(`BE-LIM-${i}`));
     expect((await add("BE-LIM-OVER")).error?.code).toBe("AR281");
@@ -171,7 +191,9 @@ describe("our decision on an added entry", () => {
       "x.pdf",
       new Uint8Array([1]),
     );
-    expect(again.error?.code).toMatch(/AR005|42501/);
+    expect(again.error?.code).toMatch(/AR005|AR285|42501/);
+    // Nor any other event on it.
+    expect((await event(t.checker.db, entryId, "verified")).error?.code).toMatch(/AR005|AR285/);
     // The owner takes it back: the latest decision stands.
     await must(decide(t.owner.db, entryId, "confirmed"));
     expect(
@@ -201,6 +223,20 @@ describe("our decision on an added entry", () => {
     await must(decide(t.owner.db, pending, "confirmed"));
     expect((await insert("BE-SUB-001")).error).toBeNull();
     expect((await decide(t.owner.db, pending, "refused", "Too late")).error?.code).toBe("AR284");
+  });
+
+  it("is not taken back once a submission took the code of a refused entry", async () => {
+    const refused = (await must(add("BE-SUB-002"))).entry_id;
+    await must(decide(t.owner.db, refused, "refused", "Not ordered"));
+    // Its code may name a submission of ours, which is not this entry's.
+    expect(
+      (
+        await serviceClient()
+          .from("submission")
+          .insert({ project_id: t.projectId, document_code: "BE-SUB-002", revision: "A" })
+      ).error,
+    ).toBeNull();
+    expect((await decide(t.owner.db, refused, "confirmed")).error?.code).toBe("AR284");
   });
 });
 
@@ -247,6 +283,22 @@ describe("a deposit read on arrival", () => {
     const reading = readings.find((r) => r.entry_id === added.entry_id);
     expect(reading?.outcome).toBe("not_read");
     expect(reading?.reason).toMatch(/^[a-zA-Z]+$/);
+  });
+
+  it("records a failed reading, and shows the office nothing of a file not read yet", async () => {
+    // No stored bytes at the recorded digest: the server records a failure, never throws.
+    const added = await must(add("BE-FAIL-01"));
+    await readDepositOnArrival(added.entry_id, "A");
+    const readings = await must(
+      t.office.db.rpc("design_office_readings", { p_project_id: t.projectId }),
+    );
+    const failed = readings.find((r) => r.entry_id === added.entry_id);
+    expect(failed).toMatchObject({ outcome: "waiting", reason: null, form_check: null });
+    expect(
+      await must(
+        t.owner.db.from("deposit_reading").select("outcome").eq("entry_id", added.entry_id),
+      ),
+    ).toEqual([{ outcome: "failed" }]);
   });
 
   it("is recorded by the service role alone", async () => {

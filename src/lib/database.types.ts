@@ -4821,6 +4821,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"register_entry_code_refusal": {
+                  Row: {
+                    "author_id": string,"created_at": string,"id": string,"party_id": string,"project_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id"?: string,"created_at"?: string,"id"?: string,"party_id": string,"project_id": string
+                  }
+                  Update: {
+                    "author_id"?: string,"created_at"?: string,"id"?: string,"party_id"?: string,"project_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "register_entry_code_refusal_party_id_project_id_fkey"
+      columns: ["party_id","project_id"]
+isOneToOne: false
+      referencedRelation: "party"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "register_entry_code_refusal_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"register_entry_decision": {
                   Row: {
                     "author_id": string,"created_at": string,"decision": string,"entry_id": string,"id": string,"project_id": string,"reason": string | null,"seq": number
@@ -4838,6 +4864,12 @@ isOneToOne: false
       columns: ["entry_id"]
 isOneToOne: false
       referencedRelation: "register_entry_addition"
+      referencedColumns: ["entry_id"]
+    },{
+      foreignKeyName: "register_entry_decision_entry_id_fkey"
+      columns: ["entry_id"]
+isOneToOne: false
+      referencedRelation: "register_entry_addition_current"
       referencedColumns: ["entry_id"]
     },{
       foreignKeyName: "register_entry_decision_project_id_fkey"
@@ -8796,6 +8828,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"register_entry_addition_current": {
+                  Row: {
+                    "created_at": string,"decided_at": string | null,"decision": string | null,"entry_id": string,"party_id": string,"project_id": string,"reason": string | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "register_entry_addition_entry_id_project_id_fkey"
+      columns: ["entry_id","project_id"]
+isOneToOne: false
+      referencedRelation: "register_entry"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "register_entry_addition_entry_id_project_id_fkey"
+      columns: ["entry_id","project_id"]
+isOneToOne: false
+      referencedRelation: "register_entry_state"
+      referencedColumns: ["entry_id","project_id"]
+    },{
+      foreignKeyName: "register_entry_addition_party_id_project_id_fkey"
+      columns: ["party_id","project_id"]
+isOneToOne: false
+      referencedRelation: "party"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "register_entry_addition_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"register_entry_state": {
                   Row: {
                     "code": string,"created_at": string,"deposited_on": string | null,"derived_reason": string | null,"derived_status": Database["public"]['Enums']["register_status"] | null,"entry_id": string,"holder": string | null,"index_label": string | null,"kind": Database["public"]['Enums']["register_kind"],"last_event": Database["public"]['Enums']["index_event_kind"] | null,"latest_code": string | null,"latest_reviewer_id": string | null,"latest_revision": string | null,"next_index": boolean | null,"open_rework": number | null,"pin_reason": string | null,"pinned_by": string | null,"pinned_position": number | null,"planned_on": string | null,"planned_source": string | null,"project_id": string,"recorded_by": string | null,"recorded_reason": string | null,"recorded_status": Database["public"]['Enums']["register_status"] | null,"return_count": number | null,"return_document_id": string | null,"return_id": string | null,"return_reviewer_id": string | null,"returns_to_send": number | null,"step": string | null,"title": string,"to_sort": number | null,"work_package_id": string | null
@@ -9173,7 +9237,7 @@ isOneToOne: false
                            },
 "add_design_office_entry":
 { Args: { "p_byte_size": number,"p_code": string,"p_file_name": string,"p_index": string,"p_kind": Database["public"]['Enums']["register_kind"],"p_project_id": string,"p_sha256": string,"p_title": string,"p_work_package_id": string }; Returns: {
-              "entry_id": string,"file_id": string
+              "code_taken": boolean,"entry_id": string,"file_id": string
             }[]
                            },
 "add_party_member":
@@ -9184,6 +9248,9 @@ isOneToOne: false
                            },
 "add_search_glossary_term":
 { Args: { "p_equivalent": string,"p_language": Database["public"]['Enums']["document_language"],"p_term": string }; Returns: string
+                           },
+"added_entry_decision":
+{ Args: { "p_entry_id": string }; Returns: string
                            },
 "administers_project":
 { Args: { "p_project_id": string }; Returns: boolean
@@ -9754,9 +9821,6 @@ isOneToOne: false
 "enter_check_label":
 { Args: { "p_check_id": string,"p_fragment_id"?: string,"p_label": string,"p_name": string,"p_note"?: string,"p_passage"?: string,"p_source": Database["public"]['Enums']["value_source"] }; Returns: string
                            },
-"entry_awaits_confirmation":
-{ Args: { "p_entry_id": string }; Returns: boolean
-                           },
 "entry_check_states":
 { Args: { "p_entry_id": string }; Returns: {
               "blocking": number,"checks": number,"index_label": string,"state": string
@@ -9783,6 +9847,9 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
+"entry_has_submission":
+{ Args: { "p_entry_id": string }; Returns: boolean
+                           },
 "entry_party":
 { Args: { "p_entry_id": string }; Returns: string
                            },

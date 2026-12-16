@@ -6,9 +6,11 @@ import { z } from "zod";
 import { serviceClient } from "../service.server";
 import { readUpload, sha256 } from "../specification/import.server";
 import { requireUser } from "../supabase.server";
+import { all, allIn } from "../tags/tags.server";
 import { cleanText } from "../text";
 import { outcome } from "../workflow/workflow";
 import { readDepositOnArrival } from "./arrival.server";
+import { depositContentType } from "./content-type";
 
 /** The kinds a design office adds: never a control points list, which is ours (R100). */
 export const ADDED_KINDS = [
@@ -47,13 +49,22 @@ export const addDesignOfficeEntry = createServerFn({ method: "POST" })
     if (!fields.success) return { ok: false as const, error: "invalid" as const };
     const upload = await readUpload(data);
     if (upload.error !== null) return { ok: false as const, error: upload.error };
+    // Nothing is stored for an account that may not add here: a design office of the project,
+    // on a package of its own. The database checks it again, with the code and the day's limit.
+    const [level, packages] = await Promise.all([
+      supabase.rpc("access_level", { p_project_id: upload.projectId }),
+      supabase.rpc("my_work_packages", { p_project_id: upload.projectId }),
+    ]);
+    if (level.data !== "external") return { ok: false as const, error: "forbidden" as const };
+    if (!((packages.data ?? []) as string[]).includes(fields.data.workPackageId))
+      return { ok: false as const, error: "notOurPackage" as const };
     const digest = sha256(upload.bytes);
     // The service role writes the bytes only, at the digest the server computed: the office has
     // no Storage write of its own, and no object can be planted under another name.
     const stored = await serviceClient()
       .storage.from("documents")
       .upload(`${upload.projectId}/${digest}`, upload.bytes, {
-        contentType: upload.file.type || "application/octet-stream",
+        contentType: depositContentType(upload.file.name),
       });
     if (stored.error && !/exists/i.test(stored.error.message))
       throw new Error(stored.error.message);
@@ -72,6 +83,9 @@ export const addDesignOfficeEntry = createServerFn({ method: "POST" })
       })
       .single();
     if (added.error) return outcome(added.error);
+    // A taken code is answered, not raised, so the attempt counts against the day's limit.
+    if (added.data.code_taken || !added.data.entry_id)
+      return { ok: false as const, error: "codeTaken" as const };
     await readDepositOnArrival(added.data.entry_id, index);
     return { ok: true as const };
   });
@@ -81,43 +95,54 @@ export const getAddedEntries = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    const [added, decisions, owner, roles] = await Promise.all([
-      supabase
-        .from("register_entry_addition")
-        .select(
-          "entry_id, created_at, register_entry!inner(code, title, kind, work_package_id), party(name)",
-        )
-        .eq("project_id", data.projectId)
-        .order("created_at", { ascending: false })
-        .limit(500),
-      supabase
-        .from("register_entry_decision")
-        .select("entry_id, decision, reason, created_at, seq")
-        .eq("project_id", data.projectId)
-        .order("seq", { ascending: false })
-        .limit(2000),
+    const [added, owner, roles] = await Promise.all([
+      all((from, to) =>
+        supabase
+          .from("register_entry_addition_current")
+          .select("entry_id, created_at, decision, reason, party_id")
+          .eq("project_id", data.projectId)
+          .or("decision.is.null,decision.eq.refused")
+          .order("created_at", { ascending: false })
+          .order("entry_id")
+          .range(from, to),
+      ),
       supabase.rpc("owns_project", { p_project_id: data.projectId }),
       supabase.rpc("my_roles", { p_project_id: data.projectId }),
     ]);
-    if (added.error) throw new Error(added.error.message);
-    if (decisions.error) throw new Error(decisions.error.message);
-    const latest = new Map<string, { decision: string; reason: string | null }>();
-    for (const d of decisions.data) if (!latest.has(d.entry_id)) latest.set(d.entry_id, d);
-    const entries = added.data
-      .map((a) => ({
-        entryId: a.entry_id,
-        code: a.register_entry.code,
-        title: a.register_entry.title,
-        kind: a.register_entry.kind,
-        party: a.party?.name ?? "",
-        addedAt: a.created_at,
-        decision: (latest.get(a.entry_id)?.decision ?? null) as "confirmed" | "refused" | null,
-        reason: latest.get(a.entry_id)?.reason ?? null,
-      }))
-      .filter((e) => e.decision !== "confirmed");
+    const ids = added.map((a) => a.entry_id as string);
+    const [entries, parties] = await Promise.all([
+      allIn(ids, (chunk, from, to) =>
+        supabase
+          .from("register_entry")
+          .select("id, code, title, kind")
+          .in("id", chunk)
+          .order("id")
+          .range(from, to),
+      ),
+      supabase.from("party").select("id, name").eq("project_id", data.projectId),
+    ]);
+    if (parties.error) throw new Error(parties.error.message);
+    const entryOf = new Map(entries.map((e) => [e.id, e]));
+    const partyOf = new Map(parties.data.map((p) => [p.id, p.name ?? ""]));
+    const shown = added.flatMap((a) => {
+      const e = entryOf.get(a.entry_id as string);
+      if (!e) return [];
+      return [
+        {
+          entryId: e.id,
+          code: e.code,
+          title: e.title,
+          kind: e.kind,
+          party: partyOf.get(a.party_id as string) ?? "",
+          addedAt: a.created_at as string,
+          decision: (a.decision ?? null) as "refused" | null,
+          reason: a.reason,
+        },
+      ];
+    });
     const canDecide =
       owner.data === true || ((roles.data ?? []) as string[]).includes("change_manager");
-    return { entries, canDecide };
+    return { entries: shown, canDecide };
   });
 
 export const decideAddedEntryFn = createServerFn({ method: "POST" })

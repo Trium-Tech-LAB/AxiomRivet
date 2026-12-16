@@ -19,6 +19,7 @@ type Outcome = "read" | "not_read" | "failed";
  */
 export async function readDepositOnArrival(entryId: string, index: string): Promise<void> {
   const db = serviceClient();
+  let fileId: string | null = null;
   try {
     const latest = await db
       .from("index_file")
@@ -31,6 +32,7 @@ export async function readDepositOnArrival(entryId: string, index: string): Prom
       (a, b) => b.register_index_event.seq - a.register_index_event.seq,
     )[0];
     if (!file) return;
+    fileId = file.id;
     const entry = await db.from("register_entry").select("kind").eq("id", entryId).single();
     if (entry.error) throw new Error(entry.error.code);
     const record = (
@@ -89,6 +91,12 @@ export async function readDepositOnArrival(entryId: string, index: string): Prom
     // A database code is logged as it is; any other message could hold a file's words.
     const code = error instanceof Error && /^[A-Z0-9]{5}$/.test(error.message) ? error.message : "";
     console.warn(`deposit reading: ${error instanceof Error ? error.name : "error"} ${code}`);
+    // Both sides see that the reading failed; our "Read" button stays for it.
+    if (fileId)
+      await db.rpc("read_deposit_on_arrival", { p_file_id: fileId, p_outcome: "failed" }).then(
+        () => undefined,
+        () => undefined,
+      );
   }
 }
 

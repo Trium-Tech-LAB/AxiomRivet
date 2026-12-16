@@ -187,6 +187,8 @@ function do1Expected(): Record<string, string[]> {
     // office reads its own through functions (design-office-additions.test.ts).
     "deposit_reading",
     "register_entry_addition",
+    "register_entry_addition_current",
+    "register_entry_code_refusal",
     "register_entry_decision",
     // R12: rows of the entries its party produces; this fixture has none (design-office.test.ts).
     "index_file",

@@ -12,6 +12,7 @@ import { requireUser } from "../supabase.server";
 import { cleanText } from "../text";
 import { outcome } from "../workflow/workflow";
 import { readDepositOnArrival } from "./arrival.server";
+import { depositContentType } from "./content-type";
 import { depositSent, depositsWaiting } from "./deposit-sent.server";
 import { noExchange, officePackages, readExchanges } from "./office.server";
 
@@ -135,7 +136,7 @@ export const depositIndex = createServerFn({ method: "POST" })
     const stored = await serviceClient()
       .storage.from("documents")
       .upload(`${upload.projectId}/${digest}`, upload.bytes, {
-        contentType: upload.file.type || "application/octet-stream",
+        contentType: depositContentType(upload.file.name),
       });
     if (stored.error && !/exists/i.test(stored.error.message))
       throw new Error(stored.error.message);

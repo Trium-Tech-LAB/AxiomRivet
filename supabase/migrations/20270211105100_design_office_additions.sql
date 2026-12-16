@@ -20,10 +20,15 @@
 --   (R15); a design office never supplies the text read from its own file. The design office
 --   reads the outcome of its own deposits through `design_office_readings`, never the document.
 --
+-- A code is free when no entry and no submission of the project holds it. A code found taken is
+-- answered without raising and counted with the additions, so a design office cannot probe the
+-- codes of entries it does not read beyond the day's 50 attempts.
+--
 -- Error codes: AR280 (not a work package of the caller's design office), AR281 (the day's
--- additions are used up), AR282 (the code is taken in the project), AR283 (not an entry a design
--- office added), AR284 (the entry went on a submission: it is not refused), AR285 (an entry a
--- design office added goes on a submission only once confirmed).
+-- additions are used up), AR283 (not an entry a design office added), AR284 (the entry went on a
+-- submission: it is neither refused nor taken back), AR285 (an entry a design office added goes
+-- on a submission only once confirmed; nothing is recorded on an entry we refused). A taken code
+-- is the answer `code_taken`, not an error.
 
 -- 1. Tables ---------------------------------------------------------------------------------------
 
@@ -41,6 +46,18 @@ create table public.register_entry_addition (
 );
 create index register_entry_addition_party_idx
   on public.register_entry_addition (project_id, party_id, created_at desc);
+
+-- An addition refused for a taken code: counted with the additions of the day, never shown.
+create table public.register_entry_code_refusal (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null references public.project (id) on delete cascade,
+  party_id uuid not null,
+  author_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  foreign key (party_id, project_id) references public.party (id, project_id)
+);
+create index register_entry_code_refusal_party_idx
+  on public.register_entry_code_refusal (project_id, party_id, created_at desc);
 
 create table public.register_entry_decision (
   id uuid primary key default gen_random_uuid(),
@@ -92,7 +109,7 @@ declare
   t text;
 begin
   foreach t in array array['register_entry_addition', 'register_entry_decision',
-    'deposit_reading']
+    'deposit_reading', 'register_entry_code_refusal']
   loop
     execute format('create trigger %1$s_refuse_update before update on public.%1$s
       for each row execute function public.refuse_update()', t);
@@ -105,6 +122,9 @@ begin
     execute format('alter table public.%I enable row level security', t);
     execute format('create policy second_factor on public.%I as restrictive for all to authenticated '
       'using ((select public.require_aal2())) with check ((select public.require_aal2()))', t);
+    execute format('create policy api_projects on public.%I as restrictive for all '
+      'using ((select not public.is_api_session()) or public.api_reaches(project_id)) '
+      'with check ((select not public.is_api_session()) or public.api_reaches(project_id))', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
     execute format('revoke insert, update, delete, truncate on public.%I from service_role', t);
   end loop;
@@ -147,15 +167,39 @@ language sql stable security definer set search_path = '' as $$
   ), false);
 $$;
 
-/** Whether an entry was added by a design office and is not confirmed by our latest decision. */
-create function public.entry_awaits_confirmation(p_entry_id uuid) returns boolean
+/** Our latest decision on an entry a design office added: confirmed, refused, or none yet. */
+create function public.added_entry_decision(p_entry_id uuid) returns text
 language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.register_entry_addition a where a.entry_id = p_entry_id)
-    and coalesce((
+  select case when not exists (
+      select 1 from public.register_entry_addition a where a.entry_id = p_entry_id) then null
+    else coalesce((
       select d.decision from public.register_entry_decision d
       where d.entry_id = p_entry_id order by d.seq desc limit 1
-    ), 'none') is distinct from 'confirmed';
+    ), 'none') end;
 $$;
+
+/** Whether a submission of the project holds the entry's code. */
+create function public.entry_has_submission(p_entry_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.submission s join public.register_entry e
+      on e.project_id = s.project_id and e.code = s.document_code
+    where e.id = p_entry_id
+  );
+$$;
+
+-- What we and the design offices read of the additions: each with our latest decision, in one
+-- set (the screens page it, never cut at a fixed count).
+create view public.register_entry_addition_current with (security_invoker = true) as
+select a.entry_id, a.project_id, a.party_id, a.created_at, d.decision, d.reason,
+  d.created_at as decided_at
+from public.register_entry_addition a
+left join lateral (
+  select x.decision, x.reason, x.created_at from public.register_entry_decision x
+  where x.entry_id = a.entry_id order by x.seq desc limit 1
+) d on true;
+revoke all on public.register_entry_addition_current from anon, authenticated;
+grant select on public.register_entry_addition_current to authenticated;
 
 -- 3. A refused entry leaves the register's state ---------------------------------------------------
 
@@ -185,7 +229,7 @@ $$;
 create function public.add_design_office_entry(p_project_id uuid, p_work_package_id uuid,
   p_code text, p_title text, p_kind public.register_kind, p_index text, p_file_name text,
   p_sha256 text, p_byte_size bigint)
-returns table (entry_id uuid, file_id uuid)
+returns table (entry_id uuid, file_id uuid, code_taken boolean)
 language plpgsql security definer set search_path = '' as $$
 declare
   v_party uuid;
@@ -216,12 +260,22 @@ begin
   perform public.lock_project_access(p_project_id);
   if (select count(*) from public.register_entry_addition a
       where a.project_id = p_project_id and a.party_id = v_party
-        and a.created_at > now() - interval '24 hours') >= 50 then
+        and a.created_at > now() - interval '24 hours')
+     + (select count(*) from public.register_entry_code_refusal r
+        where r.project_id = p_project_id and r.party_id = v_party
+          and r.created_at > now() - interval '24 hours') >= 50 then
     raise exception 'the day''s additions are used up' using errcode = 'AR281';
   end if;
+  -- Taken by an entry, or by a submission recorded without one (a return imported for a code):
+  -- answered, recorded and counted, never raised, so the attempt counts.
   if exists (select 1 from public.register_entry e
-             where e.project_id = p_project_id and e.code = v_code) then
-    raise exception 'the code is taken in the project' using errcode = 'AR282';
+             where e.project_id = p_project_id and e.code = v_code)
+     or exists (select 1 from public.submission s
+                where s.project_id = p_project_id and s.document_code = v_code) then
+    insert into public.register_entry_code_refusal (project_id, party_id)
+    values (p_project_id, v_party);
+    return query select null::uuid, null::uuid, true;
+    return;
   end if;
   insert into public.register_entry (project_id, work_package_id, code, title, kind)
   values (p_project_id, p_work_package_id, v_code, v_title, p_kind)
@@ -231,7 +285,7 @@ begin
   insert into public.register_entry_addition (entry_id, project_id, party_id)
   values (v_entry, p_project_id, v_party);
   return query select v_entry, public.deposit_index_file(v_entry, p_index, p_file_name, p_sha256,
-    p_byte_size, null);
+    p_byte_size, null), false;
 end;
 $$;
 
@@ -241,14 +295,10 @@ returns table (entry_id uuid, code text, title text, kind public.register_kind,
   work_package_id uuid, added_at timestamptz, decision text, reason text, decided_at timestamptz)
 language sql stable security definer set search_path = '' as $$
   select public.require_aal2();
-  select e.id, e.code, e.title, e.kind, e.work_package_id, a.created_at, d.decision, d.reason,
-    d.created_at
-  from public.register_entry_addition a
+  select e.id, e.code, e.title, e.kind, e.work_package_id, a.created_at, a.decision, a.reason,
+    a.decided_at
+  from public.register_entry_addition_current a
   join public.register_entry e on e.id = a.entry_id
-  left join lateral (
-    select x.decision, x.reason, x.created_at from public.register_entry_decision x
-    where x.entry_id = a.entry_id order by x.seq desc limit 1
-  ) d on true
   where a.project_id = p_project_id
     and public.access_level(p_project_id) = 'external'
     and a.party_id = public.my_party(p_project_id)
@@ -291,12 +341,13 @@ begin
     raise exception 'a refusal states its reason' using errcode = 'invalid_parameter_value';
   end if;
   perform public.lock_project_access(v_project);
-  if p_decision = 'refused' and exists (
-    select 1 from public.submission s join public.register_entry e
-      on e.project_id = s.project_id and e.code = s.document_code
-    where e.id = p_entry_id
-  ) then
-    raise exception 'the entry went on a submission' using errcode = 'AR284';
+  -- Against a deposit or a return recorded at the same time (both lock the entry row first).
+  perform 1 from public.register_entry e where e.id = p_entry_id for no key update;
+  -- A submitted entry is never refused; a refused entry whose code a submission took meanwhile
+  -- is not taken back over it.
+  if public.entry_has_submission(p_entry_id) and (p_decision = 'refused'
+      or public.added_entry_decision(p_entry_id) = 'refused') then
+    raise exception 'the entry''s code went on a submission' using errcode = 'AR284';
   end if;
   insert into public.register_entry_decision (project_id, entry_id, decision, reason)
   values (v_project, p_entry_id, p_decision, case when p_decision = 'refused' then v_reason end)
@@ -311,16 +362,34 @@ create function public.submission_of_confirmed_entry() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare
   v_entry uuid;
+  v_decision text;
 begin
   if tg_table_name = 'submission' then
     select e.id into v_entry from public.register_entry e
     where e.project_id = new.project_id and e.code = new.document_code;
-  elsif new.kind = 'deposited' then
+    -- Against a refusal recorded at the same time (decide_added_entry locks the row first).
+    perform 1 from public.register_entry e where e.id = v_entry for share;
+  else
     v_entry := new.entry_id;
   end if;
-  if v_entry is not null and public.entry_awaits_confirmation(v_entry) then
-    raise exception 'an entry a design office added goes on a submission once confirmed'
-      using errcode = 'AR285';
+  v_decision := public.added_entry_decision(v_entry);
+  if v_decision is null or v_decision = 'confirmed' then
+    return new;
+  end if;
+  -- An entry we refused takes no further index, verification, approval or deposit; its code may
+  -- still name a submission of ours or the project manager's, which is not this entry's.
+  if tg_table_name = 'register_index_event' and v_decision = 'refused' then
+    raise exception 'nothing is recorded on an entry we refused' using errcode = 'AR285';
+  end if;
+  if v_decision = 'none' then
+    -- `kind` is read only on an event: a submission row has no such field.
+    if tg_table_name = 'submission' then
+      raise exception 'an entry a design office added goes on a submission once confirmed'
+        using errcode = 'AR285';
+    elsif new.kind = 'deposited' then
+      raise exception 'an entry a design office added goes on a submission once confirmed'
+        using errcode = 'AR285';
+    end if;
   end if;
   return new;
 end;
@@ -354,6 +423,15 @@ begin
   select * into v_file from public.index_file f where f.id = p_file_id;
   if not found then
     raise exception 'no such deposit' using errcode = 'P0002';
+  end if;
+  -- A deposit of an external design office: its entry's producing party is not ours.
+  if not exists (
+    select 1 from public.party y
+    where y.id = (select r.party_id from public.register_entry_party r
+                  where r.entry_id = v_file.entry_id order by r.seq desc limit 1)
+      and y.kind <> 'internal'
+  ) then
+    raise exception 'not a deposit of a design office' using errcode = 'insufficient_privilege';
   end if;
   perform 1 from public.register_entry e where e.id = v_file.entry_id for no key update;
   select f.id into v_latest
@@ -423,7 +501,12 @@ language sql stable security definer set search_path = '' as $$
   select public.require_aal2();
   select distinct on (r.file_id) r.entry_id, r.index_label, r.file_id,
     case when r.outcome in ('read', 'not_read') then r.outcome else 'waiting' end,
-    r.reason, r.not_read_count, r.form_check, r.created_at
+    -- Waiting tells nothing more: whether the bytes are another document of the project or the
+    -- reading failed is ours to know.
+    case when r.outcome in ('read', 'not_read') then r.reason end,
+    case when r.outcome in ('read', 'not_read') then r.not_read_count end,
+    case when r.outcome in ('read', 'not_read') then r.form_check end,
+    r.created_at
   from public.deposit_reading r
   where r.project_id = p_project_id
     and public.access_level(p_project_id) = 'external'
@@ -433,7 +516,8 @@ $$;
 
 -- 8. Grants ---------------------------------------------------------------------------------------
 
-revoke execute on function public.entry_refused, public.entry_awaits_confirmation,
+revoke execute on function public.entry_refused, public.added_entry_decision,
+  public.entry_has_submission,
   public.add_design_office_entry, public.design_office_additions, public.decide_added_entry,
   public.submission_of_confirmed_entry, public.read_deposit_on_arrival,
   public.design_office_readings

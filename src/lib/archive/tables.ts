@@ -1882,6 +1882,8 @@ export const LEFT_OUT: Record<string, LeftOutReason> = {
   note_carry_setting: "deployment",
   person_preference: "deployment",
   reference_setting: "deployment",
+  // R143: a code a design office asked for that was taken, counted in its daily limit.
+  register_entry_code_refusal: "deployment",
   // R116: questions written per passage, derived from the fragments and written again on demand.
   reverse_question: "derivedIndex",
   reverse_question_call: "derivedIndex",
