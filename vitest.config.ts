@@ -1,6 +1,9 @@
 import { defineConfig } from "vitest/config";
 
 const TIMING = "tests/db/access-timing.test.ts";
+// R104 at the cap is bounded by the statement timeout too: it runs alone, before the timing, and
+// never beside the Lean tests, which compile on every core of the CI runner at once.
+const SNAG_CAP = "tests/db/snags-cap.test.ts";
 // The sampled audit enables a made-up later version of a rule for the time of one test: every
 // other result of that rule is then to revalidate ("the rule was revised"). It runs by itself.
 const CATALOG = "tests/db/sampled-audit.test.ts";
@@ -60,7 +63,7 @@ export default defineConfig({
         test: {
           name: "main",
           include: ["tests/unit/**/*.test.ts", "tests/db/**/*.test.ts"],
-          exclude: [TIMING, CATALOG, ...SETTING],
+          exclude: [TIMING, SNAG_CAP, CATALOG, ...SETTING],
           sequence: { groupOrder: 0 },
         },
       },
@@ -83,9 +86,17 @@ export default defineConfig({
       {
         extends: true,
         test: {
+          name: "snag-cap",
+          include: [SNAG_CAP],
+          sequence: { groupOrder: SETTING.length + 2 },
+        },
+      },
+      {
+        extends: true,
+        test: {
           name: "timing",
           include: [TIMING],
-          sequence: { groupOrder: SETTING.length + 2 },
+          sequence: { groupOrder: SETTING.length + 3 },
         },
       },
     ],
