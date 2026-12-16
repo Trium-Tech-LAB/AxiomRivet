@@ -5630,6 +5630,7 @@ export const fr: Messages = {
         saveCorrection: "Enregistrer la valeur corrigée",
         notInNote: "Cette valeur n'est pas dans la note",
         noUnconfirmed: "Aucun calcul ne part d'une valeur que personne n'a confirmée.",
+        draftedByYou: "Vous avez rédigé cet indice : une autre personne le vérifie ou le renvoie.",
         producerDone:
           "Chaque valeur de cette note est décidée et a son calcul. Un vérificateur vérifie la note.",
         unread: "Le fichier déposé pour cet indice n'a pas encore été lu",

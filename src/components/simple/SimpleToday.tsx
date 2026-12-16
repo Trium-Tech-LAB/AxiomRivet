@@ -151,6 +151,7 @@ export function SimpleToday({
   toRevalidate,
   external,
   verifiedByMe,
+  draftedByMe,
   notesOpen,
   queues,
 }: {
@@ -162,6 +163,7 @@ export function SimpleToday({
   toSort: number;
   toRevalidate: number;
   verifiedByMe: string[];
+  draftedByMe: string[];
   notesOpen: string[];
   queues: Partial<Record<QueueKind, QueueCount>>;
 }) {
@@ -177,6 +179,7 @@ export function SimpleToday({
     toRevalidate,
     external,
     verifiedByMe: new Set(verifiedByMe),
+    draftedByMe: new Set(draftedByMe),
     notesOpen: new Set(notesOpen),
     queues,
   });

@@ -5542,6 +5542,7 @@ export const en = {
         saveCorrection: "Save the corrected value",
         notInNote: "This value is not in the note",
         noUnconfirmed: "No calculation starts from a value nobody confirmed.",
+        draftedByYou: "You drafted this index: another person verifies it, or gives it back.",
         producerDone:
           "Every value of this note is decided and has its calculation. A checker verifies the note.",
         unread: "The file deposited for this index has not been read yet",

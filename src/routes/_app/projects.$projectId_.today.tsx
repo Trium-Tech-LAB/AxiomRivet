@@ -74,6 +74,7 @@ function TodayScreen() {
         toSort={toSort}
         toRevalidate={toRevalidate}
         verifiedByMe={work?.verified ?? []}
+        draftedByMe={work?.drafted ?? []}
         notesOpen={work?.notesOpen ?? []}
         queues={queues}
       />

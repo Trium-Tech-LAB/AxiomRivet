@@ -64,6 +64,8 @@ export function todayCards(input: {
   external: Readonly<Record<string, unknown>>;
   /** `entryId/index` of the indices this person verified: they do not approve them. */
   verifiedByMe?: ReadonlySet<string>;
+  /** `entryId/index` of the indices this person drafted: they do not verify them. */
+  draftedByMe?: ReadonlySet<string>;
   /** `entryId/index` of the calculation notes with values still open. */
   notesOpen?: ReadonlySet<string>;
   /** The decisions outside the register this person may take (readQueues). */
@@ -84,7 +86,9 @@ export function todayCards(input: {
         r.step === step &&
         ours(r, input.external) &&
         // The four-eyes rule: an index this person verified waits for another approver.
-        !(step === "approval" && input.verifiedByMe?.has(key(r))),
+        !(step === "approval" && input.verifiedByMe?.has(key(r))) &&
+        // Nor does the person who drafted an index verify it.
+        !(step === "verification" && input.draftedByMe?.has(key(r))),
     );
     if (mine.length === 0) continue;
     // Late first, then the register's own order (its ranking, D7).

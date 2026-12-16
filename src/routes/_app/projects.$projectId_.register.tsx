@@ -167,6 +167,7 @@ function RegisterScreen() {
         people={people}
         documents={documents ?? []}
         verifiedByMe={work?.verified ?? []}
+        draftedByMe={work?.drafted ?? []}
         acted={actedHere?.kind ?? null}
         actedAt={actedHere?.step ?? null}
         onActed={(kind) => setActed({ entryId: decided.row.entryId, kind, step: decided.row.step })}
