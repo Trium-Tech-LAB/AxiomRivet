@@ -3570,9 +3570,9 @@ through R12's own functions, never through a project role it cannot hold (R11, D
   readable to us. Until confirmed, the entry is read and analysed like any other (below): the
   confirmation is about the register, never a gate on the reading. Only an entry we confirmed can
   be put on a submission to the project manager (R10, R102).
-- **Limits.** A design office party adds at most 50 entries in 24 hours, and every deposit stays within R8's file limits. A design office
-  account cannot change the code, title, kind or package of an entry once added; a new index is
-  its only further write on it, as on any of its entries.
+- **Limits.** A design office party adds at most 50 entries in 24 hours, and every deposit stays
+  within R8's file limits. A design office account cannot change the code, title, kind or package
+  of an entry once added; a new index is its only further write on it, as on any of its entries.
 - **Read on arrival.** Once a deposit of a design office is recorded, on an entry it added or on
   one we created, the server imports the file as the execution document of that index (R15), as
   our "Read" button did, with the same refusals (a scan is listed as not read, the same bytes as
