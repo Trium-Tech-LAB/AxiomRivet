@@ -59,8 +59,8 @@ describe("a deposited calculation note", () => {
     const first = await deposit(t.note, "A", NOTE_PDF.file);
     expect((await exchange(t.note)).map((f) => [f.read, f.canRead])).toEqual([[false, true]]);
     expect((await event(t.checker.db, t.note, "verified")).error?.code).toBe(NOTE_UNSETTLED);
-    // Only the project owner imports: the checker's read is refused before anything is stored.
-    expect((await readDepositFile(t.checker.db, first)).ok).toBe(false);
+    // Only a producer or a lead imports: an approver's read is refused before anything is stored.
+    expect((await readDepositFile(t.approver.db, first)).ok).toBe(false);
     expect((await exchange(t.note))[0]?.read).toBe(false);
     const firstNote = await readAndSettle(t.owner.db, t.checker.db, first);
     expect((await exchange(t.note))[0]?.read).toBe(true);

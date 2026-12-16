@@ -3825,6 +3825,40 @@ index and every automatic finding on it, each resting only on pieces it reads, n
 or a value of the internal party (database tests); the `expert`
 review of the external writes and of the server identity that reads is handled point by point.
 
+## Fewer roles (maintainer, 2026-12-16)
+
+The seven profiles of step 24 of [PLAN-v2.md](PLAN-v2.md) are granted as three roles and a
+reader, and the four-eyes rule asks for two persons on both circuits. Migration
+`20270211107000_role_bundles.sql`.
+
+| Role shown | Database values written together | What it does |
+| --- | --- | --- |
+| Project lead | `administrator`, `change_manager` | Organises the project: members, design offices, work packages, contract baseline, change orders, orders and deposits; reads every work package |
+| Contributor | `producer`, `checker` | Produces, and checks other people's work, never their own |
+| Approver | `approver` | Approves, grants derogations, signs the fire safety acknowledgement, validates requirements |
+| Reader | no role | Reads its work packages, and the dashboard when it reads them all |
+
+- The values of `project_role` stay; triggers on `project_member` write and remove a bundle's rows
+  together, whichever function writes them. `compliance_officer` and `management` are no longer
+  granted; existing rows became `approver` and no role. A change manager who was not an
+  administrator became a contributor: nobody is promoted to administrator by the migration.
+- Four eyes: whoever checks produced nothing of it, whoever approves did not check it. On a
+  revision the checker is no author and the approver is not the checker (an author may approve
+  once another person checked); a derogation and the fire safety acknowledgement still come from a
+  person who neither produced nor checked the revision. On an index the author does not verify it
+  (nor tick its checklist, nor return it at verification) and the checker does not approve it.
+- An administrator may now check and approve; the owner of a new project holds the three roles,
+  so that two persons can run a project. Nobody grants a role to themself.
+- The dashboard opens to every account of the contractor that reads every work package.
+- Unchanged: parties (an external design office holds no role and never reads the tender file nor
+  our returns), the work packages an account reads, the trades of an account, the named readers
+  of the tender file, the deployment administrator, the validators of rules, the API scopes.
+
+**Done when**: database tests prove the bundles on every write path, the migration of existing
+rows, the two-person rule on revisions and indexes with error `AR002`, and the dashboard's
+readers; the members screen and the invitation offer the three roles and the reader; the `expert`
+review of the change is handled.
+
 ## Lean feasibility
 
 | Form | Examples | Lean without mathlib |

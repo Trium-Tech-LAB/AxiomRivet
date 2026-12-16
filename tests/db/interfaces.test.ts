@@ -117,7 +117,15 @@ beforeAll(async () => {
     owner.db.rpc("grant_role", {
       p_project_id: projectId,
       p_email: limited.email,
-      p_role: "change_manager",
+      p_role: "producer",
+    }),
+  );
+  // Proposing interfaces is a lead's or an approver's, and a lead reads every work package.
+  await must(
+    owner.db.rpc("grant_role", {
+      p_project_id: projectId,
+      p_email: limited.email,
+      p_role: "approver",
     }),
   );
   const party = await must(

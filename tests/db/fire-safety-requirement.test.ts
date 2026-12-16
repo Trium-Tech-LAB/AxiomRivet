@@ -497,13 +497,21 @@ describe("who marks a requirement", () => {
     ofPackageB = await requirement("Débit de la centrale CTA 5", FLOW, t.wp.B);
   });
 
-  it("lets a producer say a requirement is a fire safety one, not lift it", async () => {
+  it("lets a contributor say a requirement is a fire safety one, and lift it with a reason", async () => {
+    // A contributor holds the producer and the checker roles together, so it lifts a mark too
+    // (the function names `checker` among the roles that lift). An account with no role does
+    // neither.
+    const reader = await newUser();
+    await must(
+      t.owner.db.rpc("add_party_member", { p_party_id: t.parties.internal, p_email: reader.email }),
+    );
+    expect((await mark(reader.db, requirementId, true)).error?.code).toBe(FORBIDDEN);
+    expect((await mark(reader.db, requirementId, false, REASON)).error?.code).toBe(FORBIDDEN);
+    expect((await mark(reader.db, requirementId, null, REASON)).error?.code).toBe(FORBIDDEN);
     expect((await mark(producer.db, requirementId, true)).error).toBeNull();
-    expect((await mark(producer.db, requirementId, false, REASON)).error?.code).toBe(FORBIDDEN);
-    expect((await mark(producer.db, requirementId, null, REASON)).error?.code).toBe(FORBIDDEN);
-    // Taking back a person's "yes" is a lift too: a reason, and not the producer.
-    expect((await mark(t.checker.db, requirementId, null)).error?.code).toBe("23514");
-    expect((await mark(t.checker.db, requirementId, null, REASON)).error).toBeNull();
+    // Taking back a person's "yes" is a lift too: it needs a reason.
+    expect((await mark(producer.db, requirementId, null)).error?.code).toBe("23514");
+    expect((await mark(producer.db, requirementId, null, REASON)).error).toBeNull();
     // Every mark stays, in order, with its author.
     const rows = ok(
       await t.owner.db
@@ -514,7 +522,7 @@ describe("who marks a requirement", () => {
     );
     expect(rows).toEqual([
       { fire_safety: true, author_id: producer.userId, reason: null },
-      { fire_safety: null, author_id: t.checker.userId, reason: REASON },
+      { fire_safety: null, author_id: producer.userId, reason: REASON },
     ]);
   });
 

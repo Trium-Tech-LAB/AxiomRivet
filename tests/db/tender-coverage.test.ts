@@ -6,7 +6,7 @@ import { readTenderCoverage, runTenderCoverage } from "@/lib/tender/coverage.ser
 import { importTenderDrop, type TenderDecision } from "@/lib/tender/import.server";
 import { exportTenderQuestions, triageTenderFinding } from "@/lib/tender/register.server";
 import { buildCoverageFile, COVERAGE, withoutIds } from "../fixtures/tender";
-import { type AccessProject, accessProject } from "./access-setup";
+import { type AccessProject, accessProject, leaveApproverOnly } from "./access-setup";
 import { ownerSql, serviceClient } from "./helpers";
 import { must } from "./register-setup";
 
@@ -72,6 +72,7 @@ async function run() {
 
 beforeAll(async () => {
   t = await accessProject();
+  await leaveApproverOnly(t);
   files = await buildCoverageFile();
   workPackage = await must(
     t.owner.db.rpc("create_work_package", {

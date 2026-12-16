@@ -7,20 +7,20 @@ import { seedComparison, signIn } from "./tender-seed";
 
 // R89b: the sampled audit of the tender file's findings, on fabricated pieces. The account that
 // owns the project draws a campaign, reviews the drawn findings and reads the counts; the page
-// says that it measures no miss; a regulatory officer, who runs the project's own sampled audit
-// and does not read the tender file, gets no such screen and no entry in the menu.
+// says that it measures no miss; an approver, who reads the project and neither reads the tender
+// file nor runs an audit, gets no such screen and no entry in the menu.
 
 for (const locale of ["en", "fr"] as const) {
   test(`sampled audit of the tender file (${locale})`, async ({ page }) => {
     test.setTimeout(240_000);
     const t = (key: Parameters<typeof translate>[1], values?: Record<string, string | number>) =>
       translate(locale, key, values);
-    const [owner, officer] = await Promise.all([newUser(), newUser()]);
+    const [owner, approver] = await Promise.all([newUser(), newUser()]);
     const projectId = await seedComparison(owner, "CVC89B");
     const granted = await owner.db.rpc("grant_role", {
       p_project_id: projectId,
-      p_email: officer.email,
-      p_role: "compliance_officer",
+      p_email: approver.email,
+      p_role: "approver",
     });
     if (granted.error) throw new Error(granted.error.message);
 
@@ -81,16 +81,16 @@ for (const locale of ["en", "fr"] as const) {
     await expect(page.getByTestId("tender-audit-empty")).toHaveText(t("tender.audit.empty"));
     await expect(items).toHaveCount(0);
 
-    // The regulatory officer runs the project's sampled audit and does not read the tender file:
-    // no screen, no entry in the menu, and the project's own audit shows no finding of it.
-    await signIn(page, officer, locale);
+    // The approver reads the project, not the tender file, and runs no audit: no screen, no
+    // entry in the menu, and the project's own audit screen refuses it.
+    await signIn(page, approver, locale);
     await page.goto(`/projects/${projectId}/tender-audit`);
     await expect(page.getByText("Not Found")).toBeVisible();
     await expect(page.getByRole("heading", { name: t("tender.audit.title") })).toHaveCount(0);
     await expect(items).toHaveCount(0);
     await page.goto(`/projects/${projectId}/audit`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("sampledAudit.title"));
-    await expect(page.getByText(t("sampledAudit.none"))).toBeVisible();
+    await expect(page.getByText(t("sampledAudit.forbidden"))).toBeVisible();
     await expandMenu(page, { name: t("contract.open"), exact: true });
     // No entry leads to the tender file's section, so none of its tabs can be reached.
     await expect(page.locator('a[data-section="tender"]')).toHaveCount(0);

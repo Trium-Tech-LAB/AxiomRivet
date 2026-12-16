@@ -26,12 +26,15 @@ import { must } from "./register-setup";
 // R90b: the sampled audit of the offer assumptions a model proposes. A campaign of the tender
 // file draws each proposed item as the model wrote it, and the fragments the model was sent and
 // kept nothing of, which is where a miss hides; an item a person entered is never drawn; each
-// result is in one campaign only; and none of it is read or run outside the administrators and
-// regulatory officers who read the tender file.
+// result is in one campaign only; and none of it is read or run outside the administrators, who
+// read the tender file and run the audits.
 
 let t: AccessProject;
 let admin: Account;
+/** An administrator who did not create the project: reads the tender file, runs the audits. */
 let officer: Account;
+/** An approver and nothing else: reads the project, not the tender file, runs no audit. */
+let approver: Account;
 let pieces: string[];
 let hand: string;
 let corrected: string;
@@ -115,14 +118,18 @@ beforeAll(async () => {
   admin = await newUser();
   ownerSql(`insert into public.deployment_admin_grant (user_id, action, display_name,
     granted_by_name) values ('${admin.userId}', 'grant', 'Fabricated Admin', 'Test operator')`);
-  officer = await newUser();
-  await must(
-    t.owner.db.rpc("grant_role", {
-      p_project_id: t.projectId,
-      p_email: officer.email,
-      p_role: "compliance_officer",
-    }),
-  );
+  [officer, approver] = await Promise.all([newUser(), newUser()]);
+  for (const [who, role] of [
+    [officer, "administrator"],
+    [approver, "approver"],
+  ] as const)
+    await must(
+      t.owner.db.rpc("grant_role", {
+        p_project_id: t.projectId,
+        p_email: who.email,
+        p_role: role,
+      }),
+    );
   // The checker reads the tender file and runs no audit.
   await ok(
     t.owner.db.rpc("grant_tender_reader", {
@@ -441,14 +448,14 @@ describe("a campaign over what a model proposed", () => {
     });
   });
 
-  it("gives nothing to a reader who runs no audit, to an officer who does not read the tender file, nor to the server's own key", async () => {
+  it("gives nothing to a reader who runs no audit, to an approver who does not read the tender file, nor to the server's own key", async () => {
     // A named reader without an audit role reads the register, and no campaign.
     expect((await offerItems(t.checker.db, t.projectId)).length).toBeGreaterThan(0);
     expect(await readTenderAudits(t.checker.db, t.projectId)).toEqual({ allowed: false });
-    // A regulatory officer who is not named: no campaign, no draw, no verdict.
-    expect(await readTenderAudits(officer.db, t.projectId)).toEqual({ allowed: false });
+    // An approver, who is not named: no campaign, no draw, no verdict.
+    expect(await readTenderAudits(approver.db, t.projectId)).toEqual({ allowed: false });
     const item = (await campaign(first)).proposals[0]?.id as string;
-    for (const db of [t.checker.db, officer.db, t.limited.db, t.do1.db, t.revoked.db]) {
+    for (const db of [t.checker.db, approver.db, t.limited.db, t.do1.db, t.revoked.db]) {
       expect(await createTenderAudit(db, t.projectId)).toEqual({ ok: false, error: "forbidden" });
       expect(await recordTenderVerdict(db, item, "agreed")).toEqual({
         ok: false,
@@ -465,13 +472,7 @@ describe("a campaign over what a model proposed", () => {
       const read = await service.from(table).select("id").eq("project_id", t.projectId);
       expect(read.error?.code).toBe("42501");
     }
-    // Named as a reader, the officer runs the audit.
-    await ok(
-      t.owner.db.rpc("grant_tender_reader", {
-        p_project_id: t.projectId,
-        p_user_id: officer.userId,
-      }),
-    );
+    // An administrator reads the tender file without being named, and runs the audit.
     expect((await campaign(first, officer.db)).proposals.length).toBeGreaterThan(0);
   });
 

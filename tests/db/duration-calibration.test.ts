@@ -525,15 +525,17 @@ describe("R40 durations calibrated on the project's history", () => {
     const order = rank(rows.filter((r) => r.entryId === P || r.entryId === Q)).map((r) => r.code);
     expect(order).toEqual(["A-DRW-P", "B-DS-Q"]);
     // One entry's own value wins for it alone and moves its margin: (2 - 1) x (30 + 10).
-    await must(
-      p.limited.db.rpc("set_duration_override", {
+    // Whoever may set its needed-by date, which is a lead's: not the limited contributor.
+    const entryOverride = (db: Db) =>
+      db.rpc("set_duration_override", {
         p_project_id: p.projectId,
         p_duration: "client_review",
         p_value: 30,
         p_reason: "Fire safety review by a second office",
         p_entry_id: P,
-      }),
-    );
+      });
+    expect(code(await entryOverride(p.limited.db))).toBe("42501");
+    await must(entryOverride(p.owner.db));
     const calibration = await readCalibration(p.owner.db, p.projectId);
     const own = forEntry(
       new DurationTable(calibration.rows),

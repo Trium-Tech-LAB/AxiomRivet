@@ -31,6 +31,15 @@ class Counting extends SimulatedModel {
 let t: AccessProject;
 beforeAll(async () => {
   t = await accessProject();
+  // The proposals of requirements are a lead's or an approver's: the limited account, a
+  // contributor, holds the approver role too, so that what it sends the model can be measured.
+  await must(
+    t.owner.db.rpc("grant_role", {
+      p_project_id: t.projectId,
+      p_email: t.limited.email,
+      p_role: "approver",
+    }),
+  );
 }, 120_000);
 
 describe("model calls and the access model", () => {

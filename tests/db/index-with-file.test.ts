@@ -66,7 +66,8 @@ describe("an index recorded with its file", () => {
 
   it("records nothing for an account that may not import", async () => {
     const entryId = await newEntry(t.owner.db, t.projectId, "NDC-05", { kind: "calculation_note" });
-    await expect(draft(t.checker.db, t.projectId, entryId, note)).resolves.toEqual({
+    // An approver is no producer: it imports no file and records no index.
+    await expect(draft(t.approver.db, t.projectId, entryId, note)).resolves.toEqual({
       ok: false,
       error: "forbidden",
     });

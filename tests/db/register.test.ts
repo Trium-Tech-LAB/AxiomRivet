@@ -168,11 +168,14 @@ describe("lifecycle of a deliverable, index by index", () => {
 
   it("gives each act to its role, and returns an index to the design office with a reason", async () => {
     const entryId = await newEntry(t.owner.db, t.projectId, "CVC-PLN-030", { kind: "drawing" });
-    expect((await event(t.checker.db, entryId, "drafted", { index: "A" })).error?.code).toBe(
+    // Drafting is the producer's: an approver, who is no producer, does not draft.
+    expect((await event(t.approver.db, entryId, "drafted", { index: "A" })).error?.code).toBe(
       PERMISSION_DENIED,
     );
     expect((await event(t.owner.db, entryId, "drafted", { index: "A" })).error).toBeNull();
-    expect((await event(t.owner.db, entryId, "verified")).error?.code).toBe(PERMISSION_DENIED);
+    // The owner holds the checker role too, and drafted this index: it does not verify it.
+    expect((await event(t.owner.db, entryId, "verified")).error?.code).toBe(SEPARATION);
+    // Verifying is the checker's: an approver, who is no checker, does not verify.
     expect((await event(t.approver.db, entryId, "verified")).error?.code).toBe(PERMISSION_DENIED);
     expect((await event(t.checker.db, entryId, "verification_returned")).error).not.toBeNull();
     expect(
@@ -307,10 +310,11 @@ describe("rows that record decisions", () => {
         .from("register_entry")
         .insert({ project_id: t.projectId, code: `X-${Math.random()}`, title: "X", kind: "other" });
     expect((await insertEntry(t.outsider.db)).error?.code).toBe(PERMISSION_DENIED);
-    expect((await insertEntry(t.checker.db)).error?.code).toBe(PERMISSION_DENIED);
+    // An approver, who is no producer and no lead, writes none of them.
+    expect((await insertEntry(t.approver.db)).error?.code).toBe(PERMISSION_DENIED);
     expect(
       (
-        await t.checker.db
+        await t.approver.db
           .from("review_code_meaning")
           .insert({ project_id: t.projectId, code: "X", meaning: "accepted" })
       ).error?.code,

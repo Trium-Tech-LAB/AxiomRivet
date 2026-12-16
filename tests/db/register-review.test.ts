@@ -80,8 +80,8 @@ describe("review of the register (R10)", () => {
       "in_progress",
       "no_code",
     ]);
-    // A checker does not import a client's return, an outsider reads nothing of the project.
-    expect((await code(t.checker.db, entryId, "VSO")).error?.code).toBe(PERMISSION_DENIED);
+    // An approver does not import a client's return, an outsider reads nothing of the project.
+    expect((await code(t.approver.db, entryId, "VSO")).error?.code).toBe(PERMISSION_DENIED);
     expect((await code(t.outsider.db, entryId, "VSO")).error?.code).toBe(PERMISSION_DENIED);
     expect((await code(t.owner.db, entryId, "  ")).error?.code).toBe("22023");
     // A code the project does not map is kept, and the entry still waits.
@@ -221,7 +221,7 @@ describe("review of the register (R10)", () => {
     });
     const good = { comment: { column: "C", header: "Remarque" } };
     expect(
-      (await t.checker.db.from("review_sheet_mapping").insert(mapping(good))).error?.code,
+      (await t.approver.db.from("review_sheet_mapping").insert(mapping(good))).error?.code,
     ).toBe(PERMISSION_DENIED);
     expect(
       (await t.owner.db.from("review_sheet_mapping").insert(mapping(good, t.checker.userId))).error

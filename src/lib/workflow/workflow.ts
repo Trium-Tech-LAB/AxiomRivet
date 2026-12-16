@@ -13,6 +13,30 @@ export const PROJECT_ROLES = [
 ] as const;
 export type ProjectRole = (typeof PROJECT_ROLES)[number];
 
+/**
+ * The roles a person is granted, each standing for its bundle (the database writes the bundle,
+ * role_bundle): project lead = administrator + change manager, contributor = producer + checker,
+ * approver. A member with no role reads. compliance_officer and management are no longer granted.
+ */
+export const GRANTED_ROLES = ["administrator", "producer", "approver"] as const;
+export type GrantedRole = (typeof GRANTED_ROLES)[number];
+
+/** The granted role whose bundle holds this role, or null for a retired role. */
+export function bundleOf(role: ProjectRole): GrantedRole | null {
+  switch (role) {
+    case "administrator":
+    case "change_manager":
+      return "administrator";
+    case "producer":
+    case "checker":
+      return "producer";
+    case "approver":
+      return "approver";
+    default:
+      return null;
+  }
+}
+
 /** A database refusal, as a code the screen translates. */
 function refusal(code: string | undefined) {
   switch (code) {
@@ -128,7 +152,7 @@ export const getWorkflow = createServerFn({ method: "GET" })
   });
 
 export const grantRole = createServerFn({ method: "POST" })
-  .validator(z.object({ projectId: z.uuid(), email: z.email(), role: z.enum(PROJECT_ROLES) }))
+  .validator(z.object({ projectId: z.uuid(), email: z.email(), role: z.enum(GRANTED_ROLES) }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
     const { error } = await supabase.rpc("grant_role", {
@@ -139,7 +163,7 @@ export const grantRole = createServerFn({ method: "POST" })
     return outcome(error);
   });
 
-/** Removes a role from a member (administrators; nobody removes their own administrator role). */
+/** Removes a role's bundle from a member (leads; nobody removes their own lead role). */
 export const revokeRole = createServerFn({ method: "POST" })
   .validator(z.object({ projectId: z.uuid(), userId: z.uuid(), role: z.enum(PROJECT_ROLES) }))
   .handler(async ({ data }) => {

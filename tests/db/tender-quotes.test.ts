@@ -173,12 +173,14 @@ beforeAll(async () => {
   ])
     requirements[key] = await writeRequirement(owner.db, cctp, key, wp);
 
+  // Neither writes the tender file: an approver is no producer, no lead and not the owner (a
+  // checker would be: it holds the producer role in its bundle).
   for (const role of [reader, member]) {
     await must(
       owner.db.rpc("grant_role", {
         p_project_id: projectId,
         p_email: role.email,
-        p_role: "checker",
+        p_role: "approver",
       }),
     );
   }

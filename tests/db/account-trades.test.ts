@@ -6,7 +6,8 @@ import { must, newEntry } from "./register-setup";
 // Trades per account (maintainer, 2026-12-07): a deployment administrator gives an account its
 // trade domains; on a project where it reads every work package, it then reads only those of its
 // domains (later ones included) and the common rows. The owner, an account holding a role that
-// needs the full view, an account with an explicit list and an external account are unchanged.
+// needs the full view (a lead), an account with an explicit list and an external account are
+// unchanged.
 
 type Account = Awaited<ReturnType<typeof newUser>>;
 
@@ -205,12 +206,14 @@ describe("account trade domains", () => {
     );
   });
 
-  it("keep a narrowed change manager's writes within its domains", async () => {
+  it("keep a narrowed contributor's writes within its domains", async () => {
+    // A lead (administrator, change manager) reads every work package and is never narrowed; a
+    // contributor is, and writes only inside its domains.
     await ok(
       owner.db.rpc("grant_role", {
         p_project_id: projectId,
         p_email: cvcd.email,
-        p_role: "change_manager",
+        p_role: "producer",
       }),
     );
     const outside = await cvcd.db.from("register_entry").insert({

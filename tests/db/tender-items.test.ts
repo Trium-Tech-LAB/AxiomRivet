@@ -24,7 +24,13 @@ import { OFFER_ITEMS_PROMPT_VERSION } from "@/lib/tender/items-prompt";
 import { simulatedOfferItems } from "@/lib/tender/items-simulated";
 import { exportTenderHandover, readTenderHandover } from "@/lib/tender/register.server";
 import { AMOUNT_CASES, buildOfferFile, OFFER_ITEMS } from "../fixtures/tender";
-import { type AccessProject, type Account, accessProject, ok } from "./access-setup";
+import {
+  type AccessProject,
+  type Account,
+  accessProject,
+  leaveApproverOnly,
+  ok,
+} from "./access-setup";
 import { type Db, newUser, ownerSql, serviceClient } from "./helpers";
 import { must } from "./register-setup";
 
@@ -115,6 +121,7 @@ async function cells(file: { base64: string }) {
 
 beforeAll(async () => {
   t = await accessProject();
+  await leaveApproverOnly(t);
   admin = await newUser();
   ownerSql(`insert into public.deployment_admin_grant (user_id, action, display_name,
     granted_by_name) values ('${admin.userId}', 'grant', 'Fabricated Admin', 'Test operator')`);

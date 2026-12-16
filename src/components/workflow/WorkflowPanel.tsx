@@ -9,11 +9,13 @@ import { type MessageKey, useT } from "@/i18n";
 import { selectClass } from "@/lib/utils";
 import {
   acknowledgeFireSafety,
+  bundleOf,
   decideRevision,
+  GRANTED_ROLES,
+  type GrantedRole,
   type getWorkflow,
   grantDerogation,
   grantRole,
-  PROJECT_ROLES,
   type ProjectRole,
   revokeRole,
   submitRevision,
@@ -218,7 +220,24 @@ function Decision({
   );
 }
 
-/** Members and roles; administrators grant roles. */
+/**
+ * One line per member and role bundle: the database writes a bundle's rows together, so a
+ * member's rows show as the granted role of each bundle (a retired role shows as itself).
+ */
+function memberBundles(members: Workflow["members"]) {
+  const seen = new Set<string>();
+  const lines: (Workflow["members"][number] & { role: ProjectRole })[] = [];
+  for (const m of members) {
+    const role = bundleOf(m.role) ?? m.role;
+    const key = `${m.user_id}-${role}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    lines.push({ ...m, role });
+  }
+  return lines;
+}
+
+/** Members and roles; project leads grant roles. */
 export function MembersPanel({
   projectId,
   ownerId,
@@ -239,7 +258,7 @@ export function MembersPanel({
         {t("workflow.members")}
       </h2>
       <ul className="text-sm">
-        {workflow.members.map((m) => (
+        {memberBundles(workflow.members).map((m) => (
           <li
             key={`${m.user_id}-${m.role}`}
             className="flex flex-wrap items-center gap-2"
@@ -287,7 +306,7 @@ export function MembersPanel({
                 data: {
                   projectId,
                   email: String(form.get("email")),
-                  role: String(form.get("role")) as ProjectRole,
+                  role: String(form.get("role")) as GrantedRole,
                 },
               }),
             );
@@ -300,7 +319,7 @@ export function MembersPanel({
           <div className="flex flex-col gap-1">
             <Label htmlFor="member-role">{t("workflow.role")}</Label>
             <select id="member-role" name="role" className={selectClass}>
-              {PROJECT_ROLES.map((role) => (
+              {GRANTED_ROLES.map((role) => (
                 <option key={role} value={role}>
                   {t(`workflow.roles.${role}`)}
                 </option>
@@ -313,6 +332,14 @@ export function MembersPanel({
           <p className="basis-full text-xs text-muted-foreground" data-testid="no-self-grant">
             {t("workflow.noSelfGrant")}
           </p>
+          <ul className="basis-full text-xs text-muted-foreground" data-testid="role-help">
+            <li>{t("workflow.roleHelp.lead")}</li>
+            <li>{t("workflow.roleHelp.contributor")}</li>
+            <li>{t("workflow.roleHelp.approver")}</li>
+            <li>{t("workflow.roleHelp.reader")}</li>
+            <li>{t("workflow.ownerHasAll")}</li>
+            <li>{t("workflow.revokeExpels")}</li>
+          </ul>
         </form>
       )}
       {errorAlert}
