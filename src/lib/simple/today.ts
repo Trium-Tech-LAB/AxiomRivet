@@ -7,14 +7,15 @@
 import { isLate, type RegisterRow, type Step } from "../register/rank";
 import type { ProjectRole } from "../workflow/workflow";
 
-/** A register step on our side and the roles that may record its act (register_record_event). */
+/** A register step on our side and the roles that may act on it (register_record_event, sort_remarks). */
 export const STEP_ROLES = {
   drafting: ["producer"],
   verification: ["checker"],
   approval: ["approver"],
   deposit: ["producer", "change_manager"],
   visa: ["producer", "change_manager"],
-  sort: ["producer", "change_manager"],
+  // sort_remarks also lets a checker and an approver sort the remarks of a returned file.
+  sort: ["producer", "change_manager", "checker", "approver"],
   code: ["producer", "change_manager"],
 } as const satisfies Record<Exclude<Step, "done">, readonly ProjectRole[]>;
 export type OpenStep = keyof typeof STEP_ROLES;
