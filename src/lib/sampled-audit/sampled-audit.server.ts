@@ -317,6 +317,7 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
   const pairingSources = await readSources(
     db,
     pairingRows.map((p) => p.source_fragment_id),
+    { changeOrders: "all" },
   );
   const pairing = new Map(
     pairingRows.map((p) => [

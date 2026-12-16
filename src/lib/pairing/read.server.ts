@@ -23,19 +23,44 @@ const CHUNK = 200;
 export async function readSources(
   supabase: Client,
   ids: Iterable<string>,
+  options: { changeOrders?: "in_force_now" | "all" } = {},
 ): Promise<Map<string, SourcePassage>> {
   const wanted = [...new Set(ids)];
   const read = new Map<string, SourcePassage>();
+  const now = new Date();
+  const inForce = new Map<string, boolean>();
   for (let i = 0; i < wanted.length; i += CHUNK) {
     const { data, error } = await supabase
       .from("fragment")
       .select(
-        "id, phase, article, section_path, page, sheet, row_number, text, document(file_name, piece_kind)",
+        "id, phase, document_id, article, section_path, page, sheet, row_number, text, document(file_name, piece_kind)",
       )
       .in("phase", ["contract", "change_order", "reference"])
       .in("id", wanted.slice(i, i + CHUNK));
     if (error) throw new Error(error.message);
-    for (const f of data)
+    // As the search and the database (pairing_source_readable): a change order's passage only
+    // while that order is in force. A withdrawn order's pairing is neither shown nor actionable;
+    // the sampled audit reads it as it was proposed (`all`).
+    if (options.changeOrders !== "all")
+      for (const id of new Set(
+        data.filter((f) => f.phase === "change_order").map((f) => f.document_id),
+      )) {
+        if (inForce.has(id)) continue;
+        const check = await supabase.rpc("change_order_in_force", {
+          p_document_id: id,
+          p_effective_on: now.toISOString().slice(0, 10),
+          p_recorded_at: now.toISOString(),
+        });
+        if (check.error) throw new Error(check.error.message);
+        inForce.set(id, check.data === true);
+      }
+    for (const f of data) {
+      if (
+        f.phase === "change_order" &&
+        options.changeOrders !== "all" &&
+        !inForce.get(f.document_id)
+      )
+        continue;
       read.set(f.id, {
         fragmentId: f.id,
         side: f.phase === "reference" ? "reference" : "contract",
@@ -48,6 +73,7 @@ export async function readSources(
         rowNumber: f.row_number,
         text: f.text,
       });
+    }
   }
   return read;
 }

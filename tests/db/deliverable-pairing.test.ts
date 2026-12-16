@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Database } from "@/lib/database.types";
+import { readSources } from "@/lib/pairing/read.server";
 import { FULL_TEXT_WORDS, fullTextQuery, searchSourcesFor } from "@/lib/pairing/search.server";
 import { importReferenceFile } from "@/lib/reference/import.server";
 import { collectionFor, indexDocument } from "@/lib/search/index.server";
@@ -295,6 +296,47 @@ describe("passages proposed for a deliverable (R142)", () => {
     } finally {
       await off();
     }
+  });
+
+  it("hides and refuses a change order's passage once the order is withdrawn", async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const orderId = await must(
+      p.owner.db.rpc("import_change_order", {
+        p_project_id: p.projectId,
+        p_file_name: "fm-r142.pdf",
+        ...storedAt(p.projectId),
+        p_fragments: [{ ordinal: 0, article: "2.1", page: 1, text: `${TERM} amended.` }],
+        p_number: `FM-${randomUUID().slice(0, 8)}`,
+      }),
+    );
+    const orderPassage = await fragmentOf(p.owner.db, orderId);
+    const status = (value: "submitted" | "accepted" | "withdrawn") =>
+      must(
+        p.owner.db.rpc("record_change_order_status", {
+          p_document_id: orderId,
+          p_status: value,
+          p_reason: `Recorded ${value}`,
+          ...(value === "accepted" && { p_effective_on: today }),
+        }),
+      );
+    await status("submitted");
+    await status("accepted");
+    const [candidate] = await must(record(p.checker.db, [orderPassage], []));
+    if (!candidate) throw new Error("no candidate");
+    expect((await readSources(p.checker.db, [orderPassage])).size).toBe(1);
+    await status("withdrawn");
+    expect((await readSources(p.checker.db, [orderPassage])).size).toBe(0);
+    // The sampled audit still reads it as it was proposed.
+    expect((await readSources(p.checker.db, [orderPassage], { changeOrders: "all" })).size).toBe(1);
+    expect(code(await record(p.checker.db, [orderPassage], []))).toBe("AR271");
+    expect(
+      code(
+        await p.checker.db.rpc("decide_pairing", {
+          p_candidate_id: candidate.candidate_id,
+          p_decision: "rejected",
+        }),
+      ),
+    ).toBe("AR272");
   });
 
   it("searches a long passage in full text by its first distinct words, under the timeout", async () => {
