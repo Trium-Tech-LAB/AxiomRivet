@@ -8,14 +8,18 @@ the simple interface covers what it does.
 
 ## What a person sees
 
-- **Four entries and one button**: To do, Documents, Ask, The job, and "Add documents". On a
-  phone, the same entries sit in a bar at the bottom of the screen.
+- **Two entries and one button**: To do, Documents, and "Add documents" (maintainer, 2026-12-16,
+  after the user journeys were mapped onto the screens). On a phone, the same three sit in a bar
+  at the bottom of the screen. The state of the job, as counts that each open their list, is the
+  foot of To do, right under its title for an account with no action of its own; search and the
+  assistant live in Documents, behind one search box, and the assistant runs only when its own
+  button is pressed. Until Documents holds that box, the account menu links to the search screen.
 - **To do** is the home: one card per kind of action the person can take now, the cards holding a
   late entry first. A card appears only for an action one of the person's roles allows (the
   register's acts: drafting for a producer, verification for a checker, approval for an approver,
   the other steps for a producer or a change manager; remarks and checks as the server counts them
-  for the caller). The database refuses an act whatever the screen shows: the cards are a reading,
-  never a right.
+  for the caller). At most five cards show; the others wait behind one link. The database refuses
+  an act whatever the screen shows: the cards are a reading, never a right.
 - **One thing at a time**: the screens that follow (sort a remark, check a calculation note value
   by value, approve, add files) show one item and its decision, never a table of all of them.
 - The rare and setup screens (tender file, standards, per-trade calculations, audit, project and

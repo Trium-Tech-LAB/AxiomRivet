@@ -64,7 +64,7 @@ test("the simple interface, switched on and off in the settings (fr)", async ({ 
   await expect(page.locator("[data-interface=simple]")).toBeVisible();
   await expect(page.getByRole("radio", { name: t("appearance.uis.simple") })).toBeChecked();
 
-  // The project opens on "To do": four entries, the add button, and the cards of the owner.
+  // The project opens on "To do": two entries, the add button, and the cards of the owner.
   await page.getByLabel(t("simple.account"), { exact: true }).click();
   await page.getByRole("link", { name: t("simple.nav.projects"), exact: true }).click();
   await page.getByRole("main").getByRole("link").first().click();
@@ -76,8 +76,8 @@ test("the simple interface, switched on and off in the settings (fr)", async ({ 
     "aria-current",
     "page",
   );
-  for (const key of ["simple.nav.documents", "simple.nav.ask", "simple.nav.site"] as const)
-    await expect(nav.getByRole("link", { name: t(key) })).toBeVisible();
+  await expect(nav.getByRole("link")).toHaveCount(2);
+  await expect(nav.getByRole("link", { name: t("simple.nav.documents") })).toBeVisible();
   await expect(page.getByRole("link", { name: t("simple.nav.add") })).toBeVisible();
   await expect(page.getByTestId("simple-count")).toBeVisible();
   // The demonstration's remarks are imported and not sorted yet.

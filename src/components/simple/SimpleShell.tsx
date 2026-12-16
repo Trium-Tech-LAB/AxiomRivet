@@ -2,7 +2,6 @@ import { Link, useHydrated, useLocation, useRouter } from "@tanstack/react-route
 import { useServerFn } from "@tanstack/react-start";
 import {
   CalendarClock,
-  ChartNoAxesColumn,
   CircleUser,
   FolderOpen,
   LayoutGrid,
@@ -40,7 +39,13 @@ const close = (event: React.MouseEvent<HTMLElement>) =>
   event.currentTarget.closest("details")?.removeAttribute("open");
 
 /** The account menu: settings, language, the way back to the complete interface, sign out. */
-function AccountMenu({ deploymentAdmin }: { deploymentAdmin: boolean }) {
+function AccountMenu({
+  deploymentAdmin,
+  projectId,
+}: {
+  deploymentAdmin: boolean;
+  projectId?: string;
+}) {
   const t = useT();
   const router = useRouter();
   const hydrated = useHydrated();
@@ -64,6 +69,19 @@ function AccountMenu({ deploymentAdmin }: { deploymentAdmin: boolean }) {
           <LayoutGrid aria-hidden />
           {t("simple.nav.projects")}
         </Link>
+        {projectId && (
+          // Until Documents holds the search box (docs/UI-SIMPLE.md), search and the assistant
+          // are one click away here.
+          <Link
+            to="/projects/$projectId/search"
+            params={{ projectId }}
+            onClick={close}
+            className={menuItem}
+          >
+            <MessageCircleQuestion aria-hidden />
+            {t("simple.searchOrAsk")}
+          </Link>
+        )}
         <Link to="/deadlines" onClick={close} className={menuItem}>
           <CalendarClock aria-hidden />
           {t("simple.deadlines")}
@@ -145,12 +163,6 @@ export function SimpleShell({
             <Link to="/projects/$projectId/register" params={params} className={entry}>
               {t("simple.nav.documents")}
             </Link>
-            <Link to="/projects/$projectId/search" params={params} className={entry}>
-              {t("simple.nav.ask")}
-            </Link>
-            <Link to="/projects/$projectId/steering" params={params} className={entry}>
-              {t("simple.nav.site")}
-            </Link>
           </nav>
         ) : (
           <span className="hidden flex-1 lg:block" />
@@ -168,7 +180,7 @@ export function SimpleShell({
           </Link>
         )}
         <BugButton iconOnly />
-        <AccountMenu deploymentAdmin={deploymentAdmin} />
+        <AccountMenu deploymentAdmin={deploymentAdmin} projectId={params?.projectId} />
       </header>
       <SourceProvider>
         <main
@@ -191,14 +203,6 @@ export function SimpleShell({
           <Link to="/projects/$projectId/register" params={params} className={phoneEntry}>
             <FolderOpen aria-hidden />
             {t("simple.nav.documents")}
-          </Link>
-          <Link to="/projects/$projectId/search" params={params} className={phoneEntry}>
-            <MessageCircleQuestion aria-hidden />
-            {t("simple.nav.ask")}
-          </Link>
-          <Link to="/projects/$projectId/steering" params={params} className={phoneEntry}>
-            <ChartNoAxesColumn aria-hidden />
-            {t("simple.nav.site")}
           </Link>
           <Link
             to="/projects/$projectId"

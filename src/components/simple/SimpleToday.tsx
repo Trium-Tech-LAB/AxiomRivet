@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, Plus } from "lucide-react";
+import { useState } from "react";
 import { PARTY_ICON, partyColor } from "@/components/Party";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { useLocale, useT } from "@/i18n";
 import { HOLDERS, isLate, type RegisterRow } from "@/lib/register/rank";
 import { type TodayCard, todayCards, todayCount } from "@/lib/simple/today";
@@ -11,6 +12,9 @@ import type { ProjectRole } from "@/lib/workflow/workflow";
 // The simple interface's home (docs/UI-SIMPLE.md): one card per kind of action this person can
 // take now, the most urgent first, then what waits on the others. The complete interface's
 // "Today" reads the same lists.
+
+/** A short list is read; a long one is skimmed: the rest of the cards wait behind a link. */
+const SHOWN = 5;
 
 const card =
   "flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border bg-card px-5 py-4 sm:px-6 sm:py-5";
@@ -67,6 +71,7 @@ export function SimpleToday({
   const t = useT();
   const locale = useLocale();
   const params = { projectId: project.id };
+  const [showAll, setShowAll] = useState(false);
   const cards = todayCards({ rows, today, roles, toSort, toRevalidate, external });
   const open = rows.filter((r) => r.step !== "done");
   const late = rows.filter((r) => isLate(r, today));
@@ -186,7 +191,21 @@ export function SimpleToday({
         </p>
       )}
 
-      {cards.length > 0 && <ul className="flex flex-col gap-3">{cards.map(describe)}</ul>}
+      {cards.length > 0 && (
+        <ul className="flex flex-col gap-3">
+          {(showAll ? cards : cards.slice(0, SHOWN)).map(describe)}
+        </ul>
+      )}
+      {!showAll && cards.length > SHOWN && (
+        <Button
+          variant="link"
+          className="-mt-4 self-start px-0 text-base"
+          onClick={() => setShowAll(true)}
+          data-testid="simple-more"
+        >
+          {t.plural("simple.today.more", cards.length - SHOWN)}
+        </Button>
+      )}
 
       {open.length > 0 && (
         <section aria-labelledby="simple-others" className="flex flex-col gap-3">
