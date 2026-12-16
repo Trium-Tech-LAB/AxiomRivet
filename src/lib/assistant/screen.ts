@@ -2,16 +2,18 @@
 // exchanges back. Every read and write goes through the caller's client, under row-level security.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { CallCapError, NoProviderError } from "../llm";
+import { CallCapError, type CallCapUsage, NoProviderError } from "../llm";
 import { resolveModel } from "../model-settings/settings.server";
 import type { Variants } from "../search/reformulation";
 import { requireUser } from "../supabase.server";
 import { all } from "../tags/tags.server";
+import { featureIndicative, validatedFeatures } from "../validation/features";
 import { askPreset, askQuestion } from "./assistant.server";
 import { readExchanges } from "./exchanges.server";
 import { readMemory } from "./memory.server";
 import {
   ASSISTANT_PHASES,
+  ASSISTANT_VERSION,
   type ExchangeStatus,
   MAX_QUESTION_CHARS,
   type StoredContradiction,
@@ -149,32 +151,94 @@ export const assistantScreen = createServerFn({ method: "GET" })
 
 export type AskError = "noProvider" | "callCap" | "forbidden";
 
+type AskData = z.infer<typeof askSchema>;
+
+const questionOf = (data: AskData) => ({
+  reformulate: () => resolveModel("reformulation"),
+  projectId: data.projectId,
+  question: data.question,
+  asOf: data.asOf,
+  filters: {
+    ...(data.phase ? { phase: [data.phase] } : {}),
+    ...(data.pieceKind ? { pieceKind: [data.pieceKind] } : {}),
+    ...(data.workPackageId ? { workPackageId: data.workPackageId } : {}),
+  },
+});
+
+/** The refusals a question gets before any answer; anything else is thrown. */
+function askRefusal(error: unknown) {
+  if (error instanceof NoProviderError)
+    return { ok: false as const, error: "noProvider" as AskError };
+  if (error instanceof CallCapError)
+    return { ok: false as const, error: "callCap" as AskError, usage: error.usage };
+  if ((error as { code?: string }).code === "42501")
+    return { ok: false as const, error: "forbidden" as AskError };
+  return null;
+}
+
 export const askFn = createServerFn({ method: "POST" })
   .validator(askSchema)
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
     try {
-      const id = await askQuestion(supabase, () => resolveModel("assistant"), {
-        reformulate: () => resolveModel("reformulation"),
-        projectId: data.projectId,
-        question: data.question,
-        asOf: data.asOf,
-        filters: {
-          ...(data.phase ? { phase: [data.phase] } : {}),
-          ...(data.pieceKind ? { pieceKind: [data.pieceKind] } : {}),
-          ...(data.workPackageId ? { workPackageId: data.workPackageId } : {}),
-        },
-      });
+      const id = await askQuestion(supabase, () => resolveModel("assistant"), questionOf(data));
       return { ok: true as const, id };
     } catch (error) {
-      if (error instanceof NoProviderError)
-        return { ok: false as const, error: "noProvider" as AskError };
-      if (error instanceof CallCapError)
-        return { ok: false as const, error: "callCap" as AskError, usage: error.usage };
-      if ((error as { code?: string }).code === "42501")
-        return { ok: false as const, error: "forbidden" as AskError };
+      const refusal = askRefusal(error);
+      if (refusal) return refusal;
       throw error;
     }
+  });
+
+/**
+ * What the streamed question sends, in order: each sentence once it is whole and checked, then
+ * the stored exchange's id, or the refusal. A sentence shown early is provisional: the screen
+ * replaces them all with the stored exchange, which alone is kept.
+ */
+export type AskEvent =
+  | { kind: "start"; indicative: boolean }
+  | { kind: "sentence"; sentence: StoredSentence }
+  | { kind: "done"; id: string }
+  | { kind: "refused"; error: AskError; usage?: CallCapUsage | null }
+  | { kind: "failed" };
+
+/** The same question as `askFn`, its answer streamed sentence by sentence. */
+export const askStreamFn = createServerFn({ method: "POST" })
+  .validator(askSchema)
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return new ReadableStream<AskEvent>({
+      async start(controller) {
+        try {
+          // The label every sentence of a model's answer carries until its version is validated.
+          const validated = await validatedFeatures(supabase);
+          controller.enqueue({
+            kind: "start",
+            indicative: featureIndicative(validated, "assistant", ASSISTANT_VERSION),
+          });
+          const id = await askQuestion(
+            supabase,
+            () => resolveModel("assistant"),
+            questionOf(data),
+            (sentence) => controller.enqueue({ kind: "sentence", sentence }),
+          );
+          controller.enqueue({ kind: "done", id });
+        } catch (error) {
+          const refusal = askRefusal(error);
+          if (refusal)
+            controller.enqueue({
+              kind: "refused",
+              error: refusal.error,
+              usage: "usage" in refusal ? refusal.usage : null,
+            });
+          else {
+            console.error("assistant question failed", error);
+            controller.enqueue({ kind: "failed" });
+          }
+        }
+        controller.close();
+      },
+    });
   });
 
 export const presetFn = createServerFn({ method: "POST" })

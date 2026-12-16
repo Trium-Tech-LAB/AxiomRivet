@@ -10,8 +10,9 @@ import { databaseArms, type SearchArm } from "../search/arms";
 import { searchArmsInForce } from "../search/arms.server";
 import type { Variants } from "../search/reformulation";
 import { fuseById, variantsOf } from "../search/reformulation.server";
-import { type KeptAnswer, keepAnswer, type SentPassage } from "./answer";
+import { checkSentence, type KeptAnswer, keepAnswer, type SentPassage } from "./answer";
 import { EXCERPT_CHARS, excerpt } from "./excerpt";
+import { completedSentences } from "./partial";
 import { asCandidates, assistantPrompt } from "./prompt";
 import {
   ASSISTANT_VERSION,
@@ -245,6 +246,12 @@ export async function askQuestion(
   db: Db,
   resolve: () => Promise<AssistantModel>,
   q: Question,
+  /**
+   * Called with each sentence of the model's answer as soon as it is whole and passes the checks
+   * the final answer gets (invariant 2: its citations are exact passages of fragments sent). The
+   * stored exchange is still built from the final answer alone, which may end in an error.
+   */
+  onSentence?: (sentence: StoredSentence) => void,
 ): Promise<string> {
   const g = await gatherQuestion(db, q);
   const recordedAt = g.recordedAt;
@@ -269,16 +276,25 @@ export async function askQuestion(
       const sent = rows.map((row) => withExcerpt(sentOf(row), terms));
       const client = await resolve();
       model = client.model;
+      const sentById = new Map(sent.map((p) => [p.id, p]));
+      let read = 0;
+      const onText =
+        onSentence &&
+        ((text: string) => {
+          const whole = completedSentences(text);
+          for (; read < whole.length; read++) {
+            const sentence = whole[read];
+            const checked = sentence && checkSentence(sentence, sentById);
+            if (checked) onSentence(checked);
+          }
+        });
       try {
         const proposal = await client.answerQuestion(
           assistantPrompt(q.question, sent),
           asCandidates(sent),
+          onText,
         );
-        kept = keepAnswer(
-          proposal,
-          new Map(sent.map((p) => [p.id, p])),
-          await precedenceAt(db, q.projectId, recordedAt),
-        );
+        kept = keepAnswer(proposal, sentById, await precedenceAt(db, q.projectId, recordedAt));
         status = kept.sentences.length > 0 ? "answered" : "not_found";
       } catch (error) {
         if (error instanceof CallCapError) throw error;

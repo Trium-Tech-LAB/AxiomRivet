@@ -237,6 +237,16 @@ for (const locale of ["en", "fr"] as const) {
     await expect(short).toHaveCount(1);
     await column.getByRole("button", { name: t("source.zoomIn") }).click();
     await expect(column.getByTestId("source-zoom")).toHaveText("125 %");
+    // Ctrl + wheel zooms the document in its box, one step per 60 px of wheel, not the page.
+    await column.getByTestId("source-pdf-box").hover();
+    await page.keyboard.down("Control");
+    await page.mouse.wheel(0, -60);
+    await page.keyboard.up("Control");
+    await expect(column.getByTestId("source-zoom")).toHaveText("150 %");
+    await page.keyboard.down("Control");
+    await page.mouse.wheel(0, 60);
+    await page.keyboard.up("Control");
+    await expect(column.getByTestId("source-zoom")).toHaveText("125 %");
     await column.getByRole("searchbox", { name: t("source.find") }).fill("m3/h");
     await column.getByRole("searchbox", { name: t("source.find") }).press("Enter");
     await expect(column.getByTestId("source-hits")).toHaveText("1 / 1");

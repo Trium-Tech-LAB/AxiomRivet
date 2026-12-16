@@ -108,6 +108,27 @@ function sentenceFault(
   return { citations, from };
 }
 
+/**
+ * One sentence as the final answer would keep it, or null when it would be removed: the same
+ * checks as `keepAnswer`, for a sentence shown while the answer is still being written.
+ * Contradictions are only computed on the final answer.
+ */
+export function checkSentence(
+  sentence: AssistantProposal["sentences"][number],
+  sent: Map<string, SentPassage>,
+): StoredSentence | null {
+  const fault = sentenceFault(sentence, sent);
+  if (typeof fault === "string") return null;
+  return {
+    lead: sentence.lead.trim(),
+    text: composeText(
+      sentence.lead,
+      fault.citations.map((c) => c.passage),
+    ),
+    citations: fault.citations,
+  };
+}
+
 export function keepAnswer(
   proposal: AssistantProposal,
   sent: Map<string, SentPassage>,
