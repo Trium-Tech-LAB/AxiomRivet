@@ -295,8 +295,9 @@ declare
   v_code text := btrim(p_code);
   v_title text := btrim(p_title);
 begin
+  perform public.require_aal2();
   v_party := public.check_design_office_addition(p_project_id, p_work_package_id, v_code,
-    v_title, p_kind);
+    v_title, p_kind, p_index);
   perform public.lock_project_access(p_project_id);
   -- Counted again under the project's lock: two requests at once never pass the limit.
   if public.design_office_additions_used(p_project_id, v_party) >= 50 then
