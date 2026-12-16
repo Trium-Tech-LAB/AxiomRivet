@@ -893,6 +893,7 @@ type ChatCompletion = {
 /**
  * Reads a chat completion streamed as server-sent events into the shape of one completion:
  * the text of every delta in order, the last finish reason, and the usage of the final chunk.
+ * A stream that ends without a finish reason is refused, as an early end of the body.
  */
 export async function readChatStream(
   body: ReadableStream<Uint8Array>,
@@ -934,6 +935,9 @@ export async function readChatStream(
   }
   pending += decoder.decode();
   if (pending) line(pending);
+  // A body that closes before any finish reason was cut: the text may parse, but the
+  // generation never ended, so the truncation and refusal checks could not run.
+  if (!finish) throw new LlmError("stream ended before the completion finished");
   return { choices: [{ finish_reason: finish, message: { content: text } }], usage };
 }
 

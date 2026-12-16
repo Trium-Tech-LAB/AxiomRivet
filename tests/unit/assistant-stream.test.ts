@@ -132,6 +132,13 @@ describe("a chat completion read from its event stream", () => {
       readChatStream(body([sse([{ error: { message: "x" } }])]), () => {}),
     ).rejects.toThrow(LlmError);
   });
+
+  it("refuses a body that ends before any finish reason, even when its text parses", async () => {
+    const cut = `data: ${JSON.stringify({ choices: [{ delta: { content: '{"sentences":[]}' } }] })}\n\n`;
+    await expect(readChatStream(body([cut]), () => {})).rejects.toThrow(
+      "stream ended before the completion finished",
+    );
+  });
 });
 
 const streamed = (text: string, finish = "stop") =>
