@@ -721,6 +721,10 @@ export const en = {
       graphite_lime: "Graphite and lime",
     },
     failed: "Your choice could not be saved. Try again.",
+    ui: "Interface",
+    uiHelp:
+      "Simple shows what you have to do, one thing at a time. Complete shows every screen and tab. Both read the same data with the same rights.",
+    uis: { simple: "Simple", full: "Complete" },
   },
   notifications: {
     title: "E-mails",
@@ -5278,6 +5282,79 @@ export const en = {
       callCap:
         "The server's monthly cap on model calls is reached: it counts every call of every project, account and function, not only yours. No further call is made this month. A server administrator can raise or remove the cap in Model settings.",
       invalid: "Refused.",
+    },
+  },
+  simple: {
+    nav: {
+      label: "Main navigation",
+      phone: "Shortcuts",
+      today: "To do",
+      documents: "Documents",
+      add: "Add documents",
+      addShort: "Add",
+      projects: "Projects",
+    },
+    account: "Your account",
+    searchOrAsk: "Search the documents or ask the assistant",
+    settings: "My settings",
+    serverSettings: "Server settings",
+    deadlines: "Deadlines of every project",
+    toFull: "Switch to the complete interface",
+    offer: {
+      label: "A simpler interface",
+      text: "A simpler interface is available: what you have to do, one thing at a time. You can come back to this one from your settings at any time.",
+      try: "Try it",
+      dismiss: "No thanks",
+    },
+    today: {
+      count: { one: "{count} thing to do", other: "{count} things to do" },
+      nothing: "Nothing waits on you today.",
+      noRole:
+        "You hold no role on this project yet, so no action is yours: ask its administrator for one. Until then you can read everything you are allowed to.",
+      empty: {
+        title: "Start with your documents",
+        detail:
+          "Add the contract pieces, the drawings and the calculation notes: the tool proposes a kind for each file and you confirm it.",
+      },
+      sort: {
+        title: { one: "Sort {count} client remark", other: "Sort {count} client remarks" },
+        detail:
+          "One at a time: what the client wrote, what the contract says and a reply to check.",
+        action: "Start",
+      },
+      revalidate: {
+        title: {
+          one: "Look again at {count} check",
+          other: "Look again at {count} checks",
+        },
+        detail: "Their inputs changed since they were computed.",
+        action: "Look again",
+      },
+      steps: {
+        drafting: { one: "Draft {count} document", other: "Draft {count} documents" },
+        verification: { one: "Check {count} document", other: "Check {count} documents" },
+        approval: { one: "Approve {count} document", other: "Approve {count} documents" },
+        deposit: { one: "Deposit {count} document", other: "Deposit {count} documents" },
+        visa: {
+          one: "Follow the client's review of {count} document",
+          other: "Follow the client's review of {count} documents",
+        },
+        sort: {
+          one: "Sort the return of {count} document",
+          other: "Sort the returns of {count} documents",
+        },
+        code: {
+          one: "Enter the client's code of {count} document",
+          other: "Enter the client's codes of {count} documents",
+        },
+      },
+      late: { one: "{count} late", other: "{count} late" },
+      open: "Open",
+      openList: "See the list",
+      more: { one: "See {count} more card", other: "See {count} more cards" },
+      others: "With the others",
+      othersHint: "What waits on the design office, on the project manager, and what is late.",
+      site: "See the whole job",
     },
   },
   today: {

@@ -4,6 +4,7 @@ import { ACCENTS, parseAppearance, THEMES } from "./appearance";
 import { MAIL_EVENT_KINDS } from "./mail-events/build";
 import { rememberOnDevice } from "./preferences.server";
 import { requireUser } from "./supabase.server";
+import { UI_MODES } from "./ui-mode";
 
 export const savePreferences = createServerFn({ method: "POST" })
   .validator(
@@ -12,6 +13,8 @@ export const savePreferences = createServerFn({ method: "POST" })
         theme: z.enum(THEMES),
         accent: z.enum(ACCENTS),
         guideHidden: z.boolean(),
+        uiMode: z.enum(UI_MODES),
+        uiOfferHidden: z.boolean(),
       })
       .partial(),
   )
@@ -28,6 +31,9 @@ export const savePreferences = createServerFn({ method: "POST" })
         accent: data.accent ?? current.data?.accent,
       }),
       guide_hidden: data.guideHidden ?? current.data?.guide_hidden ?? false,
+      // Choosing an interface answers the offer of the simple one too.
+      ...(data.uiMode ? { ui_mode: data.uiMode, ui_offer_hidden: true } : {}),
+      ...(data.uiOfferHidden !== undefined ? { ui_offer_hidden: data.uiOfferHidden } : {}),
     };
     const { error } = await supabase
       .from("person_preference")

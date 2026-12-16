@@ -3,6 +3,7 @@ import { FolderUp } from "lucide-react";
 import { Hint } from "@/components/Hint";
 import { PARTY_ICON, partyColor } from "@/components/Party";
 import { HolderChip } from "@/components/register/Lifecycle";
+import { SimpleToday } from "@/components/simple/SimpleToday";
 import { buttonVariants } from "@/components/ui/button";
 import { useLocale, useT } from "@/i18n";
 import { getDashboard } from "@/lib/dashboard/dashboard";
@@ -11,6 +12,7 @@ import { HOLDERS, isLate, type RegisterRow, STEPS } from "@/lib/register/rank";
 import { getRegister } from "@/lib/register/register";
 import { countRemarksToDecide } from "@/lib/review";
 import { cn } from "@/lib/utils";
+import { getMyRoles } from "@/lib/workflow/workflow";
 
 // The "Today" screen of the mockup (audit of 1.2): what waits on our side, with the design office
 // and with the project manager, what is late, our work by step, and the first entries to act on.
@@ -20,13 +22,15 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/_app/projects/$projectId_/today")({
   loader: async ({ params }) => {
     const data = { projectId: params.projectId };
-    const [project, register, dashboard, toSort] = await Promise.all([
+    const [project, register, dashboard, toSort, roles] = await Promise.all([
       getProject({ data }),
       getRegister({ data }),
       // The counts of checks: an account without a role on them is not allowed and has none.
       getDashboard({ data }),
       // Remarks no person decided yet; an account that does not sort them has none.
       countRemarksToDecide({ data }),
+      // The simple interface shows only the cards of the caller's own roles.
+      getMyRoles({ data }),
     ]);
     const count = (metric: string, key: string) =>
       dashboard.allowed
@@ -38,12 +42,32 @@ export const Route = createFileRoute("/_app/projects/$projectId_/today")({
       project,
       register,
       toSort,
+      roles,
       // Checks whose inputs changed since they were computed.
       toRevalidate: count("to_revalidate", "check"),
     };
   },
-  component: TodayPage,
+  component: TodayScreen,
 });
+
+/** The interface the person chose: the simple one's home, or the complete "Today". */
+function TodayScreen() {
+  const { uiMode } = Route.useRouteContext().preferences;
+  const { project, register, toSort, toRevalidate, roles } = Route.useLoaderData();
+  if (uiMode === "simple")
+    return (
+      <SimpleToday
+        project={project}
+        rows={register.rows}
+        external={register.offices}
+        today={register.today}
+        roles={roles}
+        toSort={toSort}
+        toRevalidate={toRevalidate}
+      />
+    );
+  return <TodayPage />;
+}
 
 /** Our steps, in the order the work goes. */
 const OUR_STEPS = STEPS.filter((s) => s !== "done");
