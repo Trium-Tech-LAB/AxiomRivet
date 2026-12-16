@@ -2,6 +2,7 @@ import { createFileRoute, Link, useHydrated, useRouter } from "@tanstack/react-r
 import { useServerFn } from "@tanstack/react-start";
 import { FileSearch, Loader2 } from "lucide-react";
 import { useState } from "react";
+import { z } from "zod";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { VariantsNote } from "@/components/search/VariantsNote";
 import { useOpenSource } from "@/components/source/SourceViewer";
@@ -34,6 +35,9 @@ import { askOfferFn, getOfferAssistant, type OfferAskError } from "@/lib/tender/
 import { selectClass } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/assistant")({
+  // The question written in the simple interface's Documents box: put in the box, never asked
+  // until the person presses Ask.
+  validateSearch: z.object({ q: z.string().max(MAX_QUESTION_CHARS).optional() }),
   loader: async ({ params }) => {
     // R92b: the offer's source group, null for an account that does not read the tender file.
     const [screen, offer] = await Promise.all([
@@ -160,6 +164,7 @@ function QuestionForm({ data }: { data: Screen }) {
         required
         maxLength={MAX_QUESTION_CHARS}
         placeholder={t("assistant.placeholder")}
+        defaultValue={Route.useSearch().q}
       />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         <span className="flex items-center gap-2">

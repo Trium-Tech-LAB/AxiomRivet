@@ -1,0 +1,178 @@
+import { fileURLToPath } from "node:url";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "@playwright/test";
+import { type Locale, translate } from "../../src/i18n";
+import { projectWithAirVelocity } from "../db/checks-setup";
+import { type Db, newUser } from "../db/helpers";
+import { CHANGE_ORDER_DOCX } from "../fixtures/baseline";
+import { passSecondFactor } from "./second-factor";
+
+// The simple interface's "Add documents" and "Documents" (docs/UI-SIMPLE.md, part 4): the origin
+// is asked first and leads to the import screens of that origin; a change order is added with the
+// status it has today; Documents holds one box, whose search runs without a model and whose
+// assistant button only writes the question in the assistant's box. Accessibility is checked on a
+// desktop and on a phone.
+
+test.skip(process.env.E2E_BASE_URL !== undefined, "seeds accounts and reads the local database");
+
+type Who = { email: string; password: string; secret: string; db: Db };
+
+const fixture = (name: string) =>
+  fileURLToPath(new URL(`../fixtures/files/${name}`, import.meta.url));
+
+async function signIn(page: Page, locale: Locale, who: Who) {
+  const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
+  await page.context().clearCookies();
+  await page.goto("/login");
+  const language = page.getByLabel(translate("en", "language.label"));
+  await expect(language).toBeEnabled();
+  await language.selectOption(locale);
+  await expect(page.locator("html")).toHaveAttribute("lang", locale);
+  await page.getByLabel(t("auth.email")).fill(who.email);
+  await page.getByLabel(t("auth.password")).fill(who.password);
+  await page.getByRole("button", { name: t("auth.signIn"), exact: true }).click();
+  await passSecondFactor(page, locale, who.secret);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("projects.title"));
+}
+
+/** WCAG 2.1 A and AA rules on the whole page: no violation. */
+async function expectAccessible(page: Page) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
+}
+
+/** On a desktop, then on a phone, then back. */
+async function accessibleEverywhere(page: Page) {
+  await expectAccessible(page);
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectAccessible(page);
+  if (size) await page.setViewportSize(size);
+}
+
+async function simple(who: Who) {
+  const { error } = await who.db
+    .from("person_preference")
+    .upsert({ ui_mode: "simple" }, { onConflict: "user_id" });
+  if (error) throw new Error(error.message);
+}
+
+test("documents added under their origin, a change order with its status (fr)", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  const locale = "fr";
+  const t = (key: Parameters<typeof translate>[1], values?: Record<string, string | number>) =>
+    translate(locale, key, values);
+  const owner = await newUser();
+  const { projectId } = await projectWithAirVelocity(owner.db);
+  await simple(owner);
+  await signIn(page, locale, owner);
+
+  // The "Add" entry of the bar opens the origin question.
+  await page.goto(`/projects/${projectId}/today`);
+  await page
+    .getByRole("navigation", { name: t("simple.nav.label") })
+    .locator("xpath=..")
+    .getByRole("link", { name: t("simple.nav.add") })
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("simple.add.title"));
+  await expect(page.getByRole("heading", { name: t("simple.add.question") })).toBeVisible();
+  await accessibleEverywhere(page);
+
+  // Contract pieces and standards: the pieces' import, a change order, the standards' screen.
+  await page.getByTestId("simple-origin-contract").click();
+  await expect(page).toHaveURL(/origin=contract/);
+  await expect(page.getByRole("heading", { name: t("specification.title") })).toBeVisible();
+  await expect(page.getByRole("link", { name: t("simple.add.standards.open") })).toHaveAttribute(
+    "href",
+    `/projects/${projectId}/references`,
+  );
+  const order = page.getByTestId("simple-change-order");
+  await order.getByLabel(t("changeOrders.file")).setInputFiles(fixture(CHANGE_ORDER_DOCX.file));
+  await order.getByLabel(t("changeOrders.number")).fill(CHANGE_ORDER_DOCX.number);
+  const accepted = order.getByRole("button", { name: t("simple.add.changeOrder.status.accepted") });
+  await accepted.click();
+  await expect(accepted).toHaveAttribute("aria-pressed", "true");
+  await expect(order.getByLabel(t("simple.add.changeOrder.effectiveOn"))).toBeVisible();
+  await order.getByLabel(t("simple.add.changeOrder.reason")).fill("Courrier du 12 décembre");
+  await accessibleEverywhere(page);
+  await order.getByRole("button", { name: t("simple.add.changeOrder.submit") }).click();
+  await expect(
+    order.getByText(
+      t("simple.add.changeOrder.done.accepted", { number: CHANGE_ORDER_DOCX.number }),
+    ),
+  ).toBeVisible();
+
+  // The change orders screen shows it accepted, both statuses recorded with the reason.
+  await order.getByRole("link", { name: t("simple.add.changeOrder.open") }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("changeOrders.title"));
+  await expect(page.getByText(t("changeOrders.statuses.accepted")).first()).toBeVisible();
+  const { data: statuses, error } = await owner.db
+    .from("change_order_status_entry")
+    .select("status, reason")
+    .eq("project_id", projectId)
+    .order("seq");
+  if (error) throw new Error(error.message);
+  expect(statuses.map((s) => s.status)).toEqual(["submitted", "accepted"]);
+  expect(new Set(statuses.map((s) => s.reason))).toEqual(new Set(["Courrier du 12 décembre"]));
+
+  // The project manager: review sheets and annotated drawings, visa returns, site minutes.
+  await page.goto(`/projects/${projectId}?origin=manager`);
+  await expect(page.getByRole("heading", { name: t("comments.title") })).toBeVisible();
+  await expect(page.getByRole("form", { name: t("phaseSources.minutes") })).toBeVisible();
+  await expect(page.getByRole("form", { name: t("phaseSources.execution") })).toHaveCount(0);
+  await accessibleEverywhere(page);
+
+  // The design office: its indices go through Documents, its execution documents here.
+  await page.getByRole("link", { name: t("simple.add.change") }).click();
+  await page.getByTestId("simple-origin-office").click();
+  await expect(page.getByTestId("simple-add-index")).toBeVisible();
+  await expect(page.getByRole("form", { name: t("phaseSources.execution") })).toBeVisible();
+  await expect(page.getByRole("form", { name: t("phaseSources.minutes") })).toHaveCount(0);
+  await accessibleEverywhere(page);
+
+  // Not sure: examples of each origin, nothing guessed by the tool.
+  await page.getByRole("link", { name: t("simple.add.change") }).click();
+  await page.getByTestId("simple-origin-unknown").click();
+  await expect(page.getByTestId("simple-add-unknown")).toBeVisible();
+  await accessibleEverywhere(page);
+
+  // The complete screen stays one link away.
+  await page.getByRole("link", { name: t("simple.add.openFull") }).click();
+  await expect(page.getByTestId("simple-add")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: t("specification.title") })).toBeVisible();
+});
+
+test("documents: one box, search without a model, the assistant on its button (en)", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const locale = "en";
+  const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
+  const owner = await newUser();
+  const { projectId } = await projectWithAirVelocity(owner.db);
+  await simple(owner);
+  await signIn(page, locale, owner);
+
+  await page.goto(`/projects/${projectId}/register`);
+  const box = page.getByTestId("simple-find");
+  await expect(box.getByRole("button", { name: t("simple.find.search") })).toBeEnabled();
+  await box.getByLabel(t("simple.find.label")).fill("gaines");
+  await accessibleEverywhere(page);
+  await box.getByRole("button", { name: t("simple.find.search") }).click();
+  await expect(page).toHaveURL(/\/search\?q=gaines/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("simple.nav.documents"));
+  await expect(page.getByRole("status").first()).toBeVisible();
+  // The filters are folded away under "Refine".
+  await expect(page.getByText(t("simple.find.refine"))).toBeVisible();
+  await expect(page.getByLabel(t("search.query"))).toBeHidden();
+  await accessibleEverywhere(page);
+
+  // The assistant opens with the question written, not asked.
+  await page.getByTestId("simple-find-ask").click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("assistant.title"));
+  await expect(page.getByLabel(t("assistant.question"))).toHaveValue("gaines");
+});

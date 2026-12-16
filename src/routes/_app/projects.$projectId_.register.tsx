@@ -21,6 +21,7 @@ import {
 import { SteeringPanel } from "@/components/register/Steering";
 import { ReviewerFilter } from "@/components/reviewers/ReviewerFilter";
 import { type Acted, SimpleDecision } from "@/components/simple/SimpleDecision";
+import { SimpleFind } from "@/components/simple/SimpleFind";
 import { buttonVariants } from "@/components/ui/button";
 import { useLocale, useT } from "@/i18n";
 import { getNotes } from "@/lib/calc-note/notes";
@@ -140,6 +141,11 @@ function RegisterScreen() {
     >
       <FormChecks>
         <section className="flex max-w-6xl flex-col gap-6 px-5 pt-2 pb-10">
+          {uiMode === "simple" && !search.full && (
+            <div className="pt-6">
+              <SimpleFind projectId={project.id} />
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-4">
             <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
               {t("register.title")}

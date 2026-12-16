@@ -36,6 +36,19 @@ the simple interface covers what it does.
   draft of the index is told they cannot approve it and who can (the four-eyes rule, which the
   database enforces). After the act, the screen says what was recorded and links to the next
   entry waiting at the same step.
+- **Adding documents** opens on the project's own address (`/projects/$projectId`;
+  `?full=true` shows the complete import screen). It asks where the files come from first: the
+  design office (its indices go through Documents, its execution documents and orders are a click
+  away), the project manager (review sheets, annotated drawings, BCF topics, visa returns, site
+  minutes) or the contract and standards (the pieces' intake, a change order, the standards'
+  screen), each origin showing the same import panels as the complete interface. "I don't know"
+  gives examples of each origin: no server function guesses a file's origin yet, so the person
+  chooses it. A change order is added with the status it has today: submitted, accepted (with its
+  effective date) or refused, recorded in the order the database allows (submitted first) with the
+  person's own reason for each.
+- **Documents** is the register with one box on top. "Search" runs the full-text and vector search
+  of the search screen, without a model, its filters folded under "Refine". The assistant starts
+  only from its own button, which writes the question in the assistant's box; the person asks it.
 - **The assistant's answer arrives sentence by sentence** (maintainer, 2026-12-16), in both
   interfaces. The model's answer is streamed to the server; each sentence is shown as soon as it is
   whole and passes the checks the final answer gets (its citations exact passages of the fragments

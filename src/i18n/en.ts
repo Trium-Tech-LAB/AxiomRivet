@@ -5302,6 +5302,100 @@ export const en = {
     serverSettings: "Server settings",
     deadlines: "Deadlines of every project",
     toFull: "Switch to the complete interface",
+    find: {
+      label: "Search a document or a passage, or ask a question",
+      search: "Search",
+      ask: "Ask the assistant",
+      ai: "AI",
+      hint: '"Search" finds the documents and passages, without AI. The assistant starts only from its own button: it writes an answer and cites its sources.',
+      refine: "Refine",
+    },
+    add: {
+      title: "Add documents",
+      question: "Where do these documents come from?",
+      origins: {
+        office: {
+          tag: "Design office",
+          title: "From the design office",
+          detail:
+            "Calculation notes, execution drawings, datasheets. In-house or external: the same follow-up, each index checked then approved.",
+        },
+        manager: {
+          tag: "Project manager",
+          title: "From the project manager",
+          detail: "Review sheets, annotated drawings, BCF topics, site meeting minutes.",
+        },
+        contract: {
+          tag: "Contract and standards",
+          title: "Contract pieces, standards",
+          detail:
+            "Every piece of the signed contract (written clauses, price breakdown, drawings), its change orders, and the standards and regulations of reference.",
+        },
+        unknown: { tag: "Origin to find" },
+      },
+      mixed: "A mixed folder, or you are not sure?",
+      unknownLink: "I don't know",
+      change: "Change the origin",
+      openFull: "Open the complete import screen",
+      standards: {
+        title: "Standards and regulations",
+        text: "The texts of standards and regulations are imported on their own screen, with their edition.",
+        open: "Open standards and regulations",
+      },
+      visa: {
+        title: "A visa return on a document of the register?",
+        text: "Open the document in Documents: its return is recorded on its index, with its review code.",
+        open: "Open Documents",
+      },
+      index: {
+        title: "A new index of a document of the register?",
+        text: "Open the document in Documents: our design office records the index with its file there, and an external design office deposits it from its own screen.",
+        open: "Open Documents",
+      },
+      order: {
+        title: "Order a document from a design office",
+        text: "An order lists the deliverables, their due dates and the pieces sent with them.",
+        open: "Open the orders",
+      },
+      unknown: {
+        title: "Choose the origin of each group of files",
+        text: "The tool does not yet guess where a file comes from. Add each group of files under its origin: these examples help to choose.",
+        examples: {
+          office:
+            "A calculation note, an execution drawing, an equipment datasheet sent for approval.",
+          manager:
+            "A review sheet with remarks, an annotated drawing, BCF topics, the minutes of a site meeting.",
+          contract:
+            "A piece of the signed contract, a change order, a standard or regulation the contract refers to.",
+        },
+        choose: "Choose this origin",
+      },
+      changeOrder: {
+        title: "A change order?",
+        text: "Add it here with where it stands today. Its text is read like any contract piece; the requirements it amends are then reviewed on the change orders screen.",
+        where: "Where does it stand?",
+        status: { submitted: "Submitted", accepted: "Accepted", refused: "Refused" },
+        statusHint: {
+          submitted: "Submitted to the project manager, no answer yet.",
+          accepted:
+            "Accepted: it enters the contract baseline on its effective date. It is recorded as submitted, then accepted, with your reason.",
+          refused: "Refused: it is recorded as submitted, then refused, with your reason.",
+        },
+        effectiveOn: "In force from",
+        reason: "On what grounds? (for example, the project manager's letter of 12 December)",
+        submit: "Add the change order",
+        done: {
+          submitted: "Change order {number} added, submitted.",
+          accepted: "Change order {number} added, accepted.",
+          refused: "Change order {number} added, refused.",
+        },
+        duplicate:
+          "This file was already imported: its status is recorded on the change orders screen.",
+        statusFailed:
+          "Change order {number} was added, but its status could not be recorded: record it on the change orders screen.",
+        open: "Open the change orders",
+      },
+    },
     offer: {
       label: "A simpler interface",
       text: "A simpler interface is available: what you have to do, one thing at a time. You can come back to this one from your settings at any time.",
