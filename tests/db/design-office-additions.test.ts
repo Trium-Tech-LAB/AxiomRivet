@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
-import { readDepositOnArrival } from "@/lib/office/arrival.server";
-import { NOTE_PDF } from "../fixtures/calc-notes";
+import { readDepositFile } from "@/lib/execution/import.server";
+import { readDepositOnArrival, recordOurDepositReading } from "@/lib/office/arrival.server";
+import { NOTE_PDF, NOTE_XLSX } from "../fixtures/calc-notes";
 import { addExternal } from "./access-setup";
 import { depositFile, fixtureBytes } from "./deposit-setup";
 import { digest, newUser, ownerSql, serviceClient } from "./helpers";
@@ -144,8 +145,31 @@ describe("a design office adds an entry", () => {
               + (select count(*) from public.register_entry_code_refusal where party_id = '${t.party}')`,
       ),
     );
+    const check = () =>
+      t.office.db.rpc("check_design_office_addition", {
+        p_project_id: t.projectId,
+        p_work_package_id: t.wp,
+        p_code: "BE-LIM-OVER",
+        p_title: "Document",
+        p_kind: "drawing",
+      });
+    // Asked before the file is stored: within the limit, the office's party is answered.
+    expect(await must(check())).toBe(t.party);
     for (let i = before; i < 50; i++) await must(add(`BE-LIM-${i}`));
     expect((await add("BE-LIM-OVER")).error?.code).toBe("AR281");
+    // Past the limit, the check refuses too, so the screen stores no more bytes.
+    expect((await check()).error?.code).toBe("AR281");
+    expect(
+      (
+        await t.office.db.rpc("check_design_office_addition", {
+          p_project_id: t.projectId,
+          p_work_package_id: t.other,
+          p_code: "BE-LIM-OTHER",
+          p_title: "Document",
+          p_kind: "drawing",
+        })
+      ).error?.code,
+    ).toBe("AR280");
   }, 120_000);
 });
 
@@ -300,6 +324,52 @@ describe("a deposit read on arrival", () => {
       ),
     ).toEqual([{ outcome: "failed" }]);
   });
+
+  it("goes on with its analyses once one of ours read a deposit whose reading failed", async () => {
+    // The bytes are stored after the deposit: the reading on arrival fails, our "Read" recovers.
+    const bytes = fixtureBytes(NOTE_XLSX.file);
+    const sha = createHash("sha256").update(bytes).digest("hex");
+    const added = await must(add("NDC-REC-01", { kind: "calculation_note", sha }));
+    await readDepositOnArrival(added.entry_id, "A");
+    const outcomes = async () =>
+      (
+        await must(
+          t.owner.db
+            .from("deposit_reading")
+            .select("outcome")
+            .eq("entry_id", added.entry_id)
+            .order("seq"),
+        )
+      ).map((r) => r.outcome);
+    expect(await outcomes()).toEqual(["failed"]);
+    await stored(bytes);
+    const file = await must(
+      t.owner.db.from("index_file").select("id").eq("entry_id", added.entry_id).single(),
+    );
+    expect((await readDepositFile(t.owner.db, file.id)).ok).toBe(true);
+    await recordOurDepositReading(file.id);
+    expect(await outcomes()).toEqual(["failed", "read"]);
+    const readings = await must(
+      t.office.db.rpc("design_office_readings", { p_project_id: t.projectId }),
+    );
+    expect(readings.find((r) => r.entry_id === added.entry_id)?.outcome).toBe("read");
+    // The analyses are queued on the document our "Read" imported, as on arrival.
+    const documents = await must(
+      t.owner.db.from("document").select("id").eq("register_entry_id", added.entry_id),
+    );
+    expect(documents).toHaveLength(1);
+    const kinds = await must(
+      t.owner.db
+        .from("arrival_analysis")
+        .select("kind, document_id")
+        .eq("entry_id", added.entry_id),
+    );
+    expect(kinds.map((k) => k.kind)).toContain("note_tables");
+    expect(new Set(kinds.map((k) => k.document_id))).toEqual(new Set([documents[0]?.id]));
+    // Once read, recording it again changes nothing.
+    await recordOurDepositReading(file.id);
+    expect(await outcomes()).toEqual(["failed", "read"]);
+  }, 120_000);
 
   it("is recorded by the service role alone", async () => {
     const added = await must(add("BE-RPC-01"));

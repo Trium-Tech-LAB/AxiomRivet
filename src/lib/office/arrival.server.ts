@@ -112,6 +112,26 @@ export async function readDepositOnArrival(entryId: string, index: string): Prom
   }
 }
 
+/**
+ * After one of ours read a design office's deposit with the "Read" button (R15), the server records
+ * that reading for the office and queues its analyses, as on arrival, when the reading on arrival
+ * had failed. The server reads the stored bytes again itself and finds this index's document, now
+ * imported. A deposit with no reading on arrival (one of ours, or older than R143), or one whose
+ * reading ended otherwise, is left as it is.
+ */
+export async function recordOurDepositReading(fileId: string): Promise<void> {
+  const db = serviceClient();
+  const readings = await db.from("deposit_reading").select("outcome").eq("file_id", fileId);
+  if (readings.error || !readings.data?.length) return;
+  if (readings.data.some((r) => r.outcome !== "failed")) return;
+  const file = await db
+    .from("index_file")
+    .select("entry_id, index_label")
+    .eq("id", fileId)
+    .maybeSingle();
+  if (file.data) await readDepositOnArrival(file.data.entry_id, file.data.index_label);
+}
+
 /** A deposit already read, or no longer the latest, is left as it is (AR005). */
 async function done(result: { error: { code: string } | null }) {
   if (result.error && result.error.code !== "AR005") throw new Error(result.error.code);

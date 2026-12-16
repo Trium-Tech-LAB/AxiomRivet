@@ -425,6 +425,7 @@ describe("the catalog (design test 2)", () => {
         // the owner or a change manager who reads it, and what the office reads of both and of
         // the server's readings of its deposits.
         "add_design_office_entry",
+        "check_design_office_addition",
         "decide_added_entry",
         "design_office_additions",
         "design_office_readings",

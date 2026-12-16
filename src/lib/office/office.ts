@@ -20,7 +20,7 @@ import type {
   ProposedItem,
   TableGap,
 } from "./analyses";
-import { readDepositOnArrival } from "./arrival.server";
+import { readDepositOnArrival, recordOurDepositReading } from "./arrival.server";
 import { advanceArrivalsSoon } from "./arrival-queue.server";
 import { depositContentType } from "./content-type";
 import { depositSent, depositsWaiting } from "./deposit-sent.server";
@@ -278,7 +278,11 @@ export const readDepositFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
     const result = await readDepositFile(supabase, data.fileId);
-    if (result.ok) return { ok: true as const };
+    if (result.ok) {
+      // A design office's deposit whose reading on arrival failed: its reading and analyses go on.
+      await recordOurDepositReading(data.fileId);
+      return { ok: true as const };
+    }
     return {
       ok: false as const,
       error: result.error === "unknownEntry" ? ("wrongStage" as const) : result.error,

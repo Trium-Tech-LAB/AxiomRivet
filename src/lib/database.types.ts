@@ -10119,6 +10119,9 @@ isOneToOne: false
 "check_approval_hold":
 { Args: { "p_check_id": string }; Returns: string
                            },
+"check_design_office_addition":
+{ Args: { "p_code": string,"p_kind": Database["public"]['Enums']["register_kind"],"p_project_id": string,"p_title": string,"p_work_package_id": string }; Returns: string
+                           },
 "check_fire_safety":
 { Args: { "p_deliverable_id": string,"p_requirement_id": string,"p_version_id"?: string }; Returns: string
                            },
@@ -10384,6 +10387,9 @@ isOneToOne: false
 { Args: { "p_project_id": string }; Returns: {
               "added_at": string,"code": string,"decided_at": string,"decision": string,"entry_id": string,"kind": Database["public"]['Enums']["register_kind"],"reason": string,"title": string,"work_package_id": string
             }[]
+                           },
+"design_office_additions_used":
+{ Args: { "p_party_id": string,"p_project_id": string }; Returns: number
                            },
 "design_office_findings":
 { Args: { "p_project_id": string }; Returns: {

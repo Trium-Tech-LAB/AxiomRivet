@@ -226,14 +226,30 @@ $$;
  * active member of an external party of the project holding the work package; the code is free in
  * the project. The deposit is R12's own function, so its checks hold as for any entry.
  */
-create function public.add_design_office_entry(p_project_id uuid, p_work_package_id uuid,
-  p_code text, p_title text, p_kind public.register_kind, p_index text, p_file_name text,
-  p_sha256 text, p_byte_size bigint)
-returns table (entry_id uuid, file_id uuid, code_taken boolean)
+/** The additions a party made on a project in the last 24 hours, codes taken included. */
+create function public.design_office_additions_used(p_project_id uuid, p_party_id uuid)
+returns bigint
+language sql stable security definer set search_path = '' as $$
+  select (select count(*) from public.register_entry_addition a
+          where a.project_id = p_project_id and a.party_id = p_party_id
+            and a.created_at > now() - interval '24 hours')
+       + (select count(*) from public.register_entry_code_refusal r
+          where r.project_id = p_project_id and r.party_id = p_party_id
+            and r.created_at > now() - interval '24 hours');
+$$;
+
+/**
+ * Every check of an addition but the code's: the screen asks it before the server stores the file,
+ * so that a refused addition, the day's limit reached included, stores no bytes. Whether a code is
+ * taken is never answered here: that answer is recorded and counted by `add_design_office_entry`
+ * alone. Returns the caller's party.
+ */
+create function public.check_design_office_addition(p_project_id uuid, p_work_package_id uuid,
+  p_code text, p_title text, p_kind public.register_kind)
+returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare
   v_party uuid;
-  v_entry uuid;
   v_code text := btrim(p_code);
   v_title text := btrim(p_title);
 begin
@@ -257,13 +273,29 @@ begin
      or v_title is null or char_length(v_title) not between 1 and 500 then
     raise exception 'a code and a title are named' using errcode = 'invalid_parameter_value';
   end if;
+  if public.design_office_additions_used(p_project_id, v_party) >= 50 then
+    raise exception 'the day''s additions are used up' using errcode = 'AR281';
+  end if;
+  return v_party;
+end;
+$$;
+
+create function public.add_design_office_entry(p_project_id uuid, p_work_package_id uuid,
+  p_code text, p_title text, p_kind public.register_kind, p_index text, p_file_name text,
+  p_sha256 text, p_byte_size bigint)
+returns table (entry_id uuid, file_id uuid, code_taken boolean)
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_party uuid;
+  v_entry uuid;
+  v_code text := btrim(p_code);
+  v_title text := btrim(p_title);
+begin
+  v_party := public.check_design_office_addition(p_project_id, p_work_package_id, v_code,
+    v_title, p_kind);
   perform public.lock_project_access(p_project_id);
-  if (select count(*) from public.register_entry_addition a
-      where a.project_id = p_project_id and a.party_id = v_party
-        and a.created_at > now() - interval '24 hours')
-     + (select count(*) from public.register_entry_code_refusal r
-        where r.project_id = p_project_id and r.party_id = v_party
-          and r.created_at > now() - interval '24 hours') >= 50 then
+  -- Counted again under the project's lock: two requests at once never pass the limit.
+  if public.design_office_additions_used(p_project_id, v_party) >= 50 then
     raise exception 'the day''s additions are used up' using errcode = 'AR281';
   end if;
   -- Taken by an entry, or by a submission recorded without one (a return imported for a code):
@@ -529,10 +561,12 @@ revoke execute on function public.entry_refused, public.added_entry_decision,
   public.entry_has_submission,
   public.add_design_office_entry, public.design_office_additions, public.decide_added_entry,
   public.submission_of_confirmed_entry, public.read_deposit_on_arrival,
-  public.design_office_readings
+  public.design_office_readings, public.design_office_additions_used,
+  public.check_design_office_addition
   from public, anon, authenticated, service_role;
 -- The view of the register's state calls it as its reader.
 grant execute on function public.entry_refused to authenticated, service_role;
 grant execute on function public.add_design_office_entry, public.design_office_additions,
-  public.decide_added_entry, public.design_office_readings to authenticated;
+  public.decide_added_entry, public.design_office_readings, public.check_design_office_addition
+  to authenticated;
 grant execute on function public.read_deposit_on_arrival to service_role;

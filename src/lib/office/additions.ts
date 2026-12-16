@@ -49,15 +49,17 @@ export const addDesignOfficeEntry = createServerFn({ method: "POST" })
     if (!fields.success) return { ok: false as const, error: "invalid" as const };
     const upload = await readUpload(data);
     if (upload.error !== null) return { ok: false as const, error: upload.error };
-    // Nothing is stored for an account that may not add here: a design office of the project,
-    // on a package of its own. The database checks it again, with the code and the day's limit.
-    const [level, packages] = await Promise.all([
-      supabase.rpc("access_level", { p_project_id: upload.projectId }),
-      supabase.rpc("my_work_packages", { p_project_id: upload.projectId }),
-    ]);
-    if (level.data !== "external") return { ok: false as const, error: "forbidden" as const };
-    if (!((packages.data ?? []) as string[]).includes(fields.data.workPackageId))
-      return { ok: false as const, error: "notOurPackage" as const };
+    // Nothing is stored for an addition the database would refuse: a design office of the
+    // project, on a package of its own, within the day's limit. It checks all of it again, with
+    // the code, when it records the addition.
+    const checked = await supabase.rpc("check_design_office_addition", {
+      p_project_id: upload.projectId,
+      p_work_package_id: fields.data.workPackageId,
+      p_code: fields.data.code.normalize("NFC"),
+      p_title: fields.data.title.normalize("NFC"),
+      p_kind: fields.data.kind,
+    });
+    if (checked.error) return outcome(checked.error);
     const digest = sha256(upload.bytes);
     // The service role writes the bytes only, at the digest the server computed: the office has
     // no Storage write of its own, and no object can be planted under another name.
