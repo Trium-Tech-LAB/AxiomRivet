@@ -830,6 +830,8 @@ export const en = {
   },
   import: {
     errors: {
+      sameAsDeposit:
+        "These bytes are already a document deposited by a design office, read as its index: a contract piece is imported from its own file.",
       reviewerNotOffered:
         "The reviewer chosen is withdrawn or is not of this project: nothing was imported.",
       otherReviewer:
@@ -1774,6 +1776,14 @@ export const en = {
         "Passages of this calculation note that hold a number were examined by no run. Continue its inventory on the Calculation notes screen, or verify with the reason for leaving them out.",
       noteNotSettled:
         "A calculation note of this index has not been read, has no inventory, or has items still pending: read the deposit, then settle its items on the Calculation notes screen.",
+      notOurPackage: "This work package is not one of your design office's.",
+      additionsUsedUp:
+        "Your design office added 50 documents in the last 24 hours: add this one later.",
+      codeTaken: "This code is already in the project's register: choose another one.",
+      notAnAddition: "This document was not added by a design office.",
+      entrySubmitted: "This document already went to the project manager: it is no longer refused.",
+      notConfirmed:
+        "A document a design office added goes to the project manager once confirmed: confirm it first, on the Register screen.",
       noAccount: "No account has this e-mail.",
       invalid: "This action was refused.",
     },
@@ -2415,6 +2425,7 @@ export const en = {
       load_reconciliation_item: "Electrical loads reconciliation item",
       points_reconciliation_item: "Control points list reconciliation item",
       baseline_finding: "Finding of a baseline review",
+      arrival_finding: "Possible gap found on a design office deposit",
       tender_finding: "Finding of the tender file",
       tender_item: "Proposed item of the offer assumptions register",
       tender_quote_row: "Row of the comparison of a quote of the tender file",
@@ -3644,6 +3655,17 @@ export const en = {
     },
   },
   register: {
+    additions: {
+      title: "Documents added by design offices",
+      intro:
+        "A design office added these documents itself, with their first index; the server read them on arrival. Confirm one to keep it in the register and let it go to the project manager later; refuse one, with its reason, to take it out of the register. The design office reads your decision and its reason.",
+      item: "{code} {title} ({kind}), added by {party}",
+      pending: "To confirm",
+      refusedBadge: "Refused: {reason}",
+      confirm: "Confirm",
+      refuse: "Refuse",
+      reason: "Reason for refusing",
+    },
     indexReturns: {
       title: {
         one: "File returned for this index",
@@ -4024,6 +4046,14 @@ export const en = {
       prerequisiteItemNotValidated: "Only a validated interface item can wait on a document.",
       prerequisiteWithdrawn: "This prerequisite is already withdrawn.",
       citationNotFound: "This passage is not in any contract piece you read, word for word.",
+      notOurPackage: "This work package is not one of your design office's.",
+      additionsUsedUp:
+        "Your design office added 50 documents in the last 24 hours: add this one later.",
+      codeTaken: "This code is already in the project's register: choose another one.",
+      notAnAddition: "This document was not added by a design office.",
+      entrySubmitted: "This document already went to the project manager: it is no longer refused.",
+      notConfirmed:
+        "A document a design office added goes to the project manager once confirmed: confirm it first, on the Register screen.",
       citationAmbiguous: "This passage is in several places of the contract: quote more of it.",
     },
     office: {
@@ -4047,6 +4077,99 @@ export const en = {
     },
   },
   office: {
+    add: {
+      open: "Add a document",
+      intro:
+        "A document that is not in the contractor's register yet. The server reads and checks it as soon as it arrives; the contractor confirms it afterwards. Nothing goes to the project manager without the contractor.",
+      code: "Code",
+      title: "Title",
+      kind: "Type",
+      workPackage: "Work package",
+      index: "First index",
+      submit: "Add and deposit",
+      noPackage:
+        "No work package is assigned to your account on this project: nothing can be added.",
+      done: "Document added and deposited.",
+    },
+    added: {
+      pending: "Added by you, awaiting the contractor's confirmation",
+      confirmed: "Added by you, confirmed by the contractor",
+      refusedTitle: "Documents refused by the contractor",
+      refused: "{code} {title}: {reason}",
+    },
+    arrivalSetting: {
+      title: "Analyses with a model on the design office's deposits",
+      intro:
+        "Each deposit of a design office is read and checked on arrival. With this switch on, the model also proposes a note's calculations and compares a datasheet with the validated requirements; each call counts against the monthly limit.",
+      on: "On.",
+      off: "Off: the reading, the form check, the tags and the table checks go on.",
+      turnOn: "Turn on",
+      turnOff: "Turn off",
+      errors: { forbidden: "Only a deployment administrator changes this setting." },
+    },
+    analyses: {
+      title: "Automatic analyses of index {index}",
+      kinds: {
+        tags: "Equipment tags of the drawing",
+        note_tables: "Totals, balances and velocities of the note's tables",
+        note_inventory: "Calculations of the note proposed by the model",
+        datasheet_comparison: "Datasheet against the validated requirements",
+      },
+      states: {
+        running: "In progress.",
+        done: "Done.",
+        not_applicable: "Nothing to analyse here.",
+        waiting: "Waiting: this month's limit of model calls is reached.",
+        failed: "Failed; the contractor can run it again.",
+        superseded: "Replaced by a later index.",
+      },
+      tags: { one: "{count} equipment tag read.", other: "{count} equipment tags read." },
+      checks: "Checks run: {checks}. Possible gaps: {gaps}.",
+      checkKinds: {
+        table_total: "Total against its parts",
+        table_velocity: "Stated duct velocity",
+        table_balance: "Supply against extract",
+      },
+      gap: "{check}: the values read give {computed}, against {comparator} {threshold} {unit}.",
+      gapAssurance: {
+        formal_proof: "Recomputed and proved by Lean.",
+        calculation: "Recomputed by the engine.",
+      },
+      values: "Values read: {values}",
+      items: { one: "{count} calculation proposed:", other: "{count} calculations proposed:" },
+      notRun: {
+        one: "{count} check was not run: this analysis covers the note only in part.",
+        other: "{count} checks were not run: this analysis covers the note only in part.",
+      },
+      item: "{quantity}: {value} {unit}",
+      flags: { gap: "Gap", to_compare: "To compare" },
+      difference:
+        "{flag}: the datasheet states {value} {unit}; the requirement asks {comparator} {threshold} {thresholdUnit}.",
+      tolerance: "Tolerance: {tolerance}.",
+      contract: "Contract: “{passage}”",
+      comparators: { le: "≤", lt: "<", ge: "≥", gt: ">", eq: "=" },
+      quote: "“{passage}”",
+      auto: "Automatic on deposit",
+      runAgain: "Run again",
+      ours: "Automatic analyses of the design office's deposits",
+      oursIntro:
+        "Run on the design office's deposits without a click; their results are on the notes, datasheets and drawings screens, marked automatic on deposit.",
+      errors: {
+        forbidden: "Your role does not let you run it again.",
+        notRunnable: "Only an analysis that failed or waited can be run again.",
+      },
+    },
+    reading: {
+      title: "Automatic reading of index {index}",
+      label: "Automatic analysis, not the contractor's review. Not validated, indicative result.",
+      read: "Read on arrival.",
+      notReadItems: {
+        one: "Read on arrival; {count} item could not be read.",
+        other: "Read on arrival; {count} items could not be read.",
+      },
+      not_read: "Not read: {reason}",
+      waiting: "Not read automatically: the contractor will read it.",
+    },
     title: "Deliverables",
     empty: "No deliverable is assigned to you on this project.",
     deposit: "Deposit index {index}",

@@ -1,0 +1,7 @@
+[Unit]
+Description=AxiomRivet analyses of the design office's deposits
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/axr arrivals

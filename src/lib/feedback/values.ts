@@ -26,6 +26,7 @@ export const RESULT_KINDS = [
   "points_reconciliation_item",
   "deliverable_pairing",
   "site_decision_version",
+  "arrival_finding",
 ] as const;
 /** Results computed when read, reported through send_item_feedback with what was displayed. */
 export const COMPUTED_KINDS = [

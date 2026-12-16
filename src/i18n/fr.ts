@@ -837,6 +837,8 @@ export const fr: Messages = {
   },
   import: {
     errors: {
+      sameAsDeposit:
+        "Ce fichier est déjà un document déposé par un BE, lu comme son indice : une pièce du marché s'importe depuis son propre fichier.",
       reviewerNotOffered:
         "Le viseur choisi est retiré ou n'est pas de ce projet : rien n'a été importé.",
       otherReviewer:
@@ -1796,6 +1798,14 @@ export const fr: Messages = {
         "Des passages chiffrés de cette note de calcul n'ont été examinés par aucun passage du modèle. Poursuivez son inventaire sur l'écran Notes de calcul, ou vérifiez en donnant le motif pour lequel vous les laissez de côté.",
       noteNotSettled:
         "Une note de calcul de cet indice n'a pas été lue, n'a pas d'inventaire ou a encore des calculs en attente : lisez le dépôt, puis traitez ses calculs sur l'écran Notes de calcul.",
+      notOurPackage: "Ce lot n'est pas un lot de votre BE.",
+      additionsUsedUp:
+        "Votre BE a ajouté 50 documents ces dernières 24 heures : ajoutez celui-ci plus tard.",
+      codeTaken: "Ce code existe déjà dans le registre du projet : choisissez-en un autre.",
+      notAnAddition: "Ce document n'a pas été ajouté par un BE.",
+      entrySubmitted: "Ce document est déjà parti au MOE : il ne peut plus être refusé.",
+      notConfirmed:
+        "Un document ajouté par un BE part au MOE une fois confirmé : confirmez-le d'abord, sur l'écran Registre.",
       noAccount: "Aucun compte n'a cet e-mail.",
       invalid: "Cette action a été refusée.",
     },
@@ -2451,6 +2461,7 @@ export const fr: Messages = {
       load_reconciliation_item: "Élément du rapprochement des puissances électriques",
       points_reconciliation_item: "Élément du rapprochement de la liste de points",
       baseline_finding: "Constat d'une revue de la base marché",
+      arrival_finding: "Écart possible trouvé sur un dépôt du BE",
       tender_finding: "Constat du dossier d'offre",
       tender_item: "Élément proposé du registre des hypothèses de l'offre",
       tender_quote_row: "Ligne de la comparaison d'un devis du dossier d'offre",
@@ -3706,6 +3717,17 @@ export const fr: Messages = {
     },
   },
   register: {
+    additions: {
+      title: "Documents ajoutés par les BE",
+      intro:
+        "Un BE a ajouté lui-même ces documents, avec leur premier indice ; le serveur les a lus à l'arrivée. Confirmez-en un pour le garder au registre et lui permettre de partir plus tard au MOE ; refusez-en un, avec sa raison, pour le retirer du registre. Le BE lit votre décision et sa raison.",
+      item: "{code} {title} ({kind}), ajouté par {party}",
+      pending: "À confirmer",
+      refusedBadge: "Refusé : {reason}",
+      confirm: "Confirmer",
+      refuse: "Refuser",
+      reason: "Raison du refus",
+    },
     indexReturns: {
       title: {
         one: "Fichier retourné pour cet indice",
@@ -4087,6 +4109,14 @@ export const fr: Messages = {
       prerequisiteWithdrawn: "Ce préalable est déjà retiré.",
       citationNotFound:
         "Ce passage ne figure mot pour mot dans aucune pièce du marché que vous lisez.",
+      notOurPackage: "Ce lot n'est pas un lot de votre BE.",
+      additionsUsedUp:
+        "Votre BE a ajouté 50 documents ces dernières 24 heures : ajoutez celui-ci plus tard.",
+      codeTaken: "Ce code existe déjà dans le registre du projet : choisissez-en un autre.",
+      notAnAddition: "Ce document n'a pas été ajouté par un BE.",
+      entrySubmitted: "Ce document est déjà parti au MOE : il ne peut plus être refusé.",
+      notConfirmed:
+        "Un document ajouté par un BE part au MOE une fois confirmé : confirmez-le d'abord, sur l'écran Registre.",
       citationAmbiguous: "Ce passage figure à plusieurs endroits du marché : citez-en davantage.",
     },
     office: {
@@ -4110,6 +4140,99 @@ export const fr: Messages = {
     },
   },
   office: {
+    add: {
+      open: "Ajouter un document",
+      intro:
+        "Un document qui n'est pas encore au registre de l'entreprise. Le serveur le lit et le contrôle dès son arrivée ; l'entreprise le confirme ensuite. Rien ne part au MOE sans l'entreprise.",
+      code: "Code",
+      title: "Titre",
+      kind: "Type",
+      workPackage: "Lot",
+      index: "Premier indice",
+      submit: "Ajouter et déposer",
+      noPackage: "Aucun lot n'est confié à votre compte sur ce projet : rien ne peut être ajouté.",
+      done: "Document ajouté et déposé.",
+    },
+    added: {
+      pending: "Ajouté par vous, en attente de confirmation par l'entreprise",
+      confirmed: "Ajouté par vous, confirmé par l'entreprise",
+      refusedTitle: "Documents refusés par l'entreprise",
+      refused: "{code} {title} : {reason}",
+    },
+    arrivalSetting: {
+      title: "Analyses avec modèle sur les dépôts du BE",
+      intro:
+        "Chaque dépôt d’un bureau d’études est lu et contrôlé à son arrivée. Avec ce réglage actif, le modèle propose aussi les calculs d’une note et compare une fiche technique aux exigences validées ; chaque appel compte dans la limite mensuelle.",
+      on: "Actif.",
+      off: "Inactif : la lecture, le contrôle de forme, les repères et les contrôles des tableaux continuent.",
+      turnOn: "Activer",
+      turnOff: "Désactiver",
+      errors: { forbidden: "Seul un administrateur du déploiement modifie ce réglage." },
+    },
+    analyses: {
+      title: "Analyses automatiques de l’indice {index}",
+      kinds: {
+        tags: "Repères d’équipements du plan",
+        note_tables: "Totaux, bilans et vitesses des tableaux de la note",
+        note_inventory: "Calculs de la note proposés par le modèle",
+        datasheet_comparison: "Fiche technique face aux exigences validées",
+      },
+      states: {
+        running: "En cours.",
+        done: "Terminée.",
+        not_applicable: "Rien à analyser ici.",
+        waiting: "En attente : la limite mensuelle d’appels au modèle est atteinte.",
+        failed: "Échec ; l’entreprise peut la relancer.",
+        superseded: "Remplacée par un indice plus récent.",
+      },
+      tags: { one: "{count} repère d’équipement lu.", other: "{count} repères d’équipements lus." },
+      checks: "Contrôles faits : {checks}. Écarts possibles : {gaps}.",
+      checkKinds: {
+        table_total: "Total face à ses composantes",
+        table_velocity: "Vitesse de gaine annoncée",
+        table_balance: "Soufflage face à reprise",
+      },
+      gap: "{check} : les valeurs lues donnent {computed}, face à {comparator} {threshold} {unit}.",
+      gapAssurance: {
+        formal_proof: "Recalculé et prouvé par Lean.",
+        calculation: "Recalculé par le moteur.",
+      },
+      values: "Valeurs lues : {values}",
+      items: { one: "{count} calcul proposé :", other: "{count} calculs proposés :" },
+      notRun: {
+        one: "{count} vérification n’a pas été faite : cette analyse ne couvre la note qu’en partie.",
+        other:
+          "{count} vérifications n’ont pas été faites : cette analyse ne couvre la note qu’en partie.",
+      },
+      item: "{quantity} : {value} {unit}",
+      flags: { gap: "Écart", to_compare: "À comparer" },
+      difference:
+        "{flag} : la fiche indique {value} {unit} ; l’exigence demande {comparator} {threshold} {thresholdUnit}.",
+      tolerance: "Tolérance : {tolerance}.",
+      contract: "Marché : « {passage} »",
+      comparators: { le: "≤", lt: "<", ge: "≥", gt: ">", eq: "=" },
+      quote: "« {passage} »",
+      auto: "Automatique au dépôt",
+      runAgain: "Relancer",
+      ours: "Analyses automatiques des dépôts du BE",
+      oursIntro:
+        "Faites sans clic sur les dépôts du bureau d’études ; leurs résultats sont sur les écrans des notes, des fiches techniques et des plans, marqués automatiques au dépôt.",
+      errors: {
+        forbidden: "Votre rôle ne permet pas de la relancer.",
+        notRunnable: "Seule une analyse en échec ou en attente peut être relancée.",
+      },
+    },
+    reading: {
+      title: "Lecture automatique de l'indice {index}",
+      label: "Analyse automatique, pas la revue de l'entreprise. Non validé, résultat indicatif.",
+      read: "Lu à l'arrivée.",
+      notReadItems: {
+        one: "Lu à l'arrivée ; {count} élément n'a pas pu être lu.",
+        other: "Lu à l'arrivée ; {count} éléments n'ont pas pu être lus.",
+      },
+      not_read: "Non lu : {reason}",
+      waiting: "Non lu automatiquement : l'entreprise le lira.",
+    },
     title: "Livrables",
     empty: "Aucun livrable ne vous est confié sur ce projet.",
     deposit: "Déposer l'indice {index}",

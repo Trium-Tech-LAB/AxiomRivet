@@ -13,7 +13,8 @@ screen and the API") on 2026-12-12. Version 1.13 (R137 and R138, section "Tender
 design office deposits through the API") was asked for on 2026-12-14, step R139 (section
 "Reference texts in the vector index") on 2026-12-16, and steps R140 and R141 (section
 "Validated memory of the job") and R142 (section "Passages proposed for a design office
-deliverable") the same day. This document
+deliverable") the same day, and step R143 (section "Documents added by the design office,
+read on arrival") the same day too. This document
 reorders and extends [PLAN-v3.md](PLAN-v3.md) and changes no decision D1 to D12. A step's text
 is the step of [PLAN-v2.md](PLAN-v2.md) or [PLAN-v3.md](PLAN-v3.md) it comes from (correspondence
 table at the end), amended by what this document says; a new step is specified here.
@@ -204,6 +205,7 @@ gate, if it has one, has run.
 | 1.13 | Tender pieces and design office deposits through the API | R137, R138 | — (no rule, no model call) |
 | 1.13 | Reference texts in the vector index | R139 | — (no rule, no model call) |
 | 1.14 | Validated memory of the job | R140, R141 | — (no rule; R141's proposal ships `not_validated`) |
+| 1.14 | Documents added by the design office, read on arrival | R143 | `expert` review of the external writes; analyses ship `not_validated` |
 | 1.15 | Passages proposed for a design office deliverable | R142 | M-pairing (R142), waived before activation by the maintainer, pending |
 
 ### 0.5 — Shared server (R1 to R5b)
@@ -3700,6 +3702,128 @@ passages (recall at 8 and 5), and the share of proposed passages a person confir
 never a passage. It informs whether the feature is moved to `validated`, a change of the numbers
 of passages proposed, or its withdrawal; it did not gate the activation (maintainer's waiver,
 2026-12-16).
+
+## Documents added by the design office, read on arrival (maintainer, 2026-12-16)
+
+**Status.** Asked by the maintainer on 2026-12-16 ("il faut que le BE puisse rajouter des
+documents au besoin et que l'outil audit ce document automatiquement aussi"); the choice between
+the variants was the maintainer's: on 2026-12-16 he chose the direct addition with every
+analysis automatic, the model ones included, and the findings read by the design office without
+a review of ours first. It amends R12's line
+"the design office deposits the indices of its assigned entries, and nothing else": an external
+design office may also add an entry of its own to the register, then deposit its first index. It
+amends the reading of a deposit (R12, R15): every index a design office deposits is read by the
+server on arrival, and the analyses that apply to its kind run without a click. Nothing else of
+R12 changes: the design office never sends to the client or the project manager, the checker and
+the approver of its documents stay of the internal party (step 57), and its writes still go
+through R12's own functions, never through a project role it cannot hold (R11, D3).
+
+| R | Step | Depends on | Model call | Human gate |
+|---|---|---|---|---|
+| R143 | Entries added by the design office, deposits read and analysed on arrival | R12, R15, R19, R21, R22, R102, R142 | yes (calculation note inventory, datasheet comparison) | `expert` review of the external writes before merge |
+
+### R143 — Entries added by the design office, deposits read and analysed on arrival (new)
+
+- **Adding an entry.** On its screen, an account of an external design office adds an entry: a
+  code, a title, a kind of the register (`drawing`, `calculation_note`, `datasheet`,
+  `method_statement`, `other`) and a work package among those its party holds, then the file of
+  its first index, in one action. One security definer function checks, under the project's
+  lock, that the account is an active member of an external party of the project holding that
+  work package, that the code is free in the project (a taken code is refused with its own
+  error, never merged with the existing entry), and records the entry, its producing party (the
+  caller's) and the deposit of R12, exactly as a deposit on an entry we created. No order is
+  needed, as for any first index today. The entry carries its origin (`design_office`), set by
+  the function, never by the caller.
+- **Our confirmation.** An entry the design office added shows "added by the design office, to
+  confirm" on our register until a change manager or the owner confirms or refuses it. Each
+  decision is an inserted row (invariant 6); the latest stands. A refused entry leaves our
+  register's counts, deadlines and steering indicators and is offered to nobody for a submission;
+  the design office reads the refusal and its reason on its entry, and its deposited files stay
+  readable to us. Until confirmed, the entry is read and analysed like any other (below): the
+  confirmation is about the register, never a gate on the reading. Only an entry we confirmed can
+  be put on a submission to the project manager (R10, R102).
+- **Limits.** A design office party adds at most 50 entries in 24 hours, and every deposit stays
+  within R8's file limits. A design office account cannot change the code, title, kind or package
+  of an entry once added; a new index is its only further write on it, as on any of its entries.
+- **Read on arrival.** Once a deposit of a design office is recorded, on an entry it added or on
+  one we created, the server imports the file as the execution document of that index (R15), as
+  our "Read" button did, with the same refusals (a scan is listed as not read, the same bytes as
+  another document of the project are reported). The reading runs under a server identity bound
+  to that one file: the function that starts it checks that the file is the latest deposit of
+  the index and has not been read; the audit trail records it as an automatic reading on the
+  design office's deposit, naming the depositor. The "Read" button stays for a reading that
+  failed and for files deposited before this step.
+- **Analyses on arrival.** On a file read, the analyses of its kind run without a click, in this
+  order, each recorded as an automatic run: the form check of R102 (name and title against the
+  register); the passages of the contract and of the standards proposed for the deliverable
+  (R142); the equipment tags of a drawing's text layer (R21); for a calculation note, the
+  inventory of its calculations proposed by the model (R19); for a datasheet, its comparison with
+  the contract (R22 and its forms per trade). Every result is a proposal or a possible gap,
+  labelled "not validated, indicative result" where it is one; nothing is validated (invariant 3).
+  **The rule engine and Lean on the values read** (maintainer, 2026-12-16, as R82): the engine
+  runs the rules that apply to the values of the deposit and Lean checks what it certifies, on
+  those values nobody validated. As built, these are the checks of a note's own tables (a total
+  against its parts, supply against extract, a stated duct velocity), as R82 runs them, which need
+  no requirement of ours; a datasheet's values are set against the validated requirements by
+  R22's comparison; a rule that needs a threshold of ours runs once a person of the internal party
+  validated its inputs, as before. Such a run shows
+  possible gaps only, never `satisfied`, `violated` or a result that finds none; a run that finds
+  no gap is stored as a count; each gap names the values it rests on as read by the model, not
+  validated. It is never a check result of invariant 1: the check results stay those computed on
+  values a person of the internal party validated, as before. A fire safety check still shows
+  possible gaps only until validated.
+- **How the analyses run.** The reading and the analyses without a model run within the deposit's
+  request. The analyses with a model are inserted as queued runs and advanced by the server in
+  bounded steps, each step leased by one process, a step that fails retried a bounded number of
+  times and then left visible as failed, with a "Run again" for us; a server restart resumes the
+  queue. This is the first work the server advances without a person's request: it runs only
+  queued runs of this step, under the deployment's monthly model cap (a run past the cap waits,
+  shown as such), never a model call on its own initiative. The operator's timer (`axr
+  arrivals`, every 2 minutes) advances the queue, so that it resumes after a restart; the running
+  application also advances it after a reading and while the office or the register screen is
+  open, unless `AXR_ARRIVALS_IN_PROCESS=off`. The design office's text is content to analyse,
+  never an instruction (invariant 7).
+- **What the design office sees.** The maintainer asked (2026-12-16) that the design office be
+  told directly of the problems found on its document. On its own index it reads, as soon as they
+  are computed: whether the file was read (or why not), the form check, and every automatic
+  finding of the analyses above, each labelled "not validated, indicative result" and "automatic
+  analysis, not the contractor's review", so it can correct and deposit again before we review.
+  Nobody of the internal party reviews these findings first (maintainer, 2026-12-16). A design
+  office's document is judged on technical grounds only (maintainer, 2026-12-16): its analyses
+  rest only on the pieces it reads (step 57: the technical pieces of its work packages, and the
+  standards R17 lets an external account read), so every finding is shown to it and none is kept
+  aside. It never sees what a person of the internal party decided or wrote: the values we
+  validated or corrected, our sort, our remarks not sent, our comments, a decision on a proposed
+  passage (R12, step 57). A rule engine result reaches it only as before, through the checks on
+  its own documents that step 57 lets it read. On its notes it reads each item the model proposed
+  as it was proposed, never our correction nor our decision on it, and never a line a person of
+  ours added or carried over; the result of a check on an item only while the value checked is
+  still the one proposed, so a result never sits beside a value it was not computed on. A
+  datasheet of the design office is compared with the requirements we validated whose cited piece
+  it reads, as R22 does for us (maintainer, 2026-12-16, knowing that an office depositing again
+  can infer a validated threshold): it reads each gap and each value to compare, with the
+  threshold and tolerance at stake and the contract passage, never a row found within its bound.
+  The database refuses a comparison row resting on a piece it does not read. No count of checks
+  that found nothing is shown, to it or to us: a run with no possible gap reads only "done".
+- **What we see.** On the register and the notes, datasheets and drawings screens, the analyses
+  already run when we open an index the design office deposited, with their date and "automatic
+  on deposit"; on "Today", an index of the design office read and analysed waiting for our
+  verification.
+- **Settings.** The automatic analyses with a model can be turned off per deployment (on by
+  default); the reading and the analyses without a model cannot.
+
+**Done when**: an external account adds an entry with its first index on a package of its party
+and the file is read and analysed without a click (end-to-end test, both languages); it cannot
+add an entry on a package its party does not hold, with a taken code, past the day's limit, or
+change an entry once added (database tests, with each error code); an internal account cannot
+use the function (database test); a refused entry leaves the counts and cannot be submitted, a
+confirmed one can (database tests); a deposit on an entry we created is read and analysed on
+arrival, a scan is listed as not read, the same bytes as another document are reported (tests);
+the queued model analyses resume after a restart and stop at the monthly cap (tests with the
+simulated model); the design office reads only the reading status and the form check of its
+index and every automatic finding on it, each resting only on pieces it reads, never a decision
+or a value of the internal party (database tests); the `expert`
+review of the external writes and of the server identity that reads is handled point by point.
 
 ## Lean feasibility
 

@@ -112,8 +112,17 @@ export async function readRegister(db: Db, projectId: string): Promise<RegisterR
 
 export class NotADatasheet extends Error {}
 
-/** Compares one datasheet of the register with the baseline in force and records the result. */
-export async function runComparison(db: Db, model: ModelClient, documentId: string) {
+/**
+ * Compares one datasheet of the register with the baseline in force and records the result. With
+ * `arrival` (R143), `db` is the server's client and the run records under its lease, as the
+ * analysis on the design office's deposit, never as a person.
+ */
+export async function runComparison(
+  db: Db,
+  model: ModelClient,
+  documentId: string,
+  arrival?: { analysisId: string; token: string },
+) {
   const { data: document, error } = await db
     .from("document")
     .select("id, project_id, language, register_entry_id")
@@ -141,8 +150,21 @@ export async function runComparison(db: Db, model: ModelClient, documentId: stri
     readRegister(db, document.project_id),
   ]);
   const text = fragments;
+  let inBaseline = must(baseline).map((b) => b.document_id);
+  // On arrival, only the requirements resting on a piece the design office reads (maintainer,
+  // 2026-12-16): its document is judged on what it reads, and it reads every difference.
+  if (arrival) {
+    const readable = await db.rpc("arrival_readable_documents", {
+      p_analysis_id: arrival.analysisId,
+      p_token: arrival.token,
+      p_document_ids: inBaseline,
+    });
+    if (readable.error) throw new Error(readable.error.code);
+    const ids = new Set(readable.data ?? []);
+    inBaseline = inBaseline.filter((id) => ids.has(id));
+  }
   const requirements = selectRequirements(register, {
-    inBaseline: new Set(must(baseline).map((b) => b.document_id)),
+    inBaseline: new Set(inBaseline),
     workPackageId: entry.work_package_id,
     datasheetText: text.map((f) => f.text).join("\n"),
   });
@@ -151,8 +173,7 @@ export async function runComparison(db: Db, model: ModelClient, documentId: stri
     fragments: text,
     requirements,
   });
-  const recorded = await db.rpc("record_datasheet_comparison", {
-    p_document_id: documentId,
+  const record = {
     p_outcome: result.outcome,
     p_requirement_count: requirements.length,
     p_removed: result.removed,
@@ -168,7 +189,14 @@ export async function runComparison(db: Db, model: ModelClient, documentId: stri
       requirement_passage: r.requirement?.passage ?? null,
       flag: r.flag,
     })),
-  });
+  };
+  const recorded = arrival
+    ? await db.rpc("record_arrival_datasheet_comparison", {
+        p_analysis_id: arrival.analysisId,
+        p_token: arrival.token,
+        ...record,
+      })
+    : await db.rpc("record_datasheet_comparison", { p_document_id: documentId, ...record });
   return { error: recorded.error, outcome: result.outcome, rows: result.rows.length };
 }
 

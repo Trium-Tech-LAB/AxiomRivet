@@ -16,7 +16,12 @@ import { type FragmentDraft, ImportError, type ImportErrorCode, splitSpecificati
 /** Upload cap for any imported file. */
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 
-export type UploadErrorCode = ImportErrorCode | "fileTooLarge" | "missingFile" | "forbidden";
+export type UploadErrorCode =
+  | ImportErrorCode
+  | "fileTooLarge"
+  | "missingFile"
+  | "forbidden"
+  | "sameAsDeposit";
 
 /** How a piece enters the baseline. Change orders come with R35 and are refused here. */
 export const pieceSchema = z
@@ -133,11 +138,14 @@ export async function importSpecificationFile(
   const digest = sha256(file.bytes);
   const existing = await supabase
     .from("document")
-    .select("id, fragment(count)")
+    .select("id, type, fragment(count)")
     .eq("project_id", projectId)
     .eq("sha256", digest)
     .maybeSingle();
   if (existing.error) throw new Error(existing.error.message);
+  // R143: a design office's deposit is read on arrival as an execution document; the same bytes
+  // dropped as a contract piece are said to be that deposit, never taken for the piece itself.
+  if (existing.data?.type === "execution_document") return { ok: false, error: "sameAsDeposit" };
   // Linking a work package needs the administrator or change manager role: refused before
   // anything is stored, as when the import linked them itself.
   if (!(await mayLink(supabase, projectId, piece.workPackageIds)))

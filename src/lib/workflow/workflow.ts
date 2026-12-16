@@ -36,6 +36,18 @@ function refusal(code: string | undefined) {
       return "noteChecksBlocking" as const;
     case "AR115":
       return "noteNotExamined" as const;
+    case "AR280":
+      return "notOurPackage" as const;
+    case "AR281":
+      return "additionsUsedUp" as const;
+    case "AR282":
+      return "codeTaken" as const;
+    case "AR283":
+      return "notAnAddition" as const;
+    case "AR284":
+      return "entrySubmitted" as const;
+    case "AR285":
+      return "notConfirmed" as const;
     case "P0002":
       return "noAccount" as const;
     default:

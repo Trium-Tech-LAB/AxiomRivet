@@ -270,3 +270,17 @@ export async function readExchanges(
   }
   return out;
 }
+
+/** R143: the work packages the caller's design office holds on a project, to add an entry on. */
+export async function officePackages(supabase: SupabaseClient<Database>, projectId: string) {
+  const ids = await supabase.rpc("my_work_packages", { p_project_id: projectId });
+  if (ids.error) throw new Error(ids.error.message);
+  if ((ids.data ?? []).length === 0) return [];
+  const rows = await supabase
+    .from("work_package")
+    .select("id, code, name")
+    .in("id", ids.data as string[])
+    .order("code");
+  if (rows.error) throw new Error(rows.error.message);
+  return rows.data;
+}

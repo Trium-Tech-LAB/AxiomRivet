@@ -7,9 +7,6 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { readCalculationNote } from "../calc-note/read";
-import { type EngineOutcome, EngineUnavailable, runEngine } from "../checks/engine.server";
-import { checkWithLean, leanInputFor } from "../checks/lean.server";
-import { combine, engineRequest, type Snapshot } from "../checks/run.server";
 import type { Database, Json } from "../database.types";
 import { proposeInterfaces } from "../interfaces/propose.server";
 import { CallCapError, type ModelClient, NoProviderError } from "../llm";
@@ -24,7 +21,8 @@ import { compareCitedIndices } from "./indices";
 import { comparePieceList, type ListLine, type Piece } from "./piece-list";
 import { pieceReferences } from "./references.server";
 import { MODEL_PASSES, PASS_ORDER, type PieceKind, type ReviewPass } from "./review";
-import { roomRowsNotBalanced, sheetTables, type TableCheck, tableChecks } from "./tables";
+import { citeTableCheck, evaluateTableCheck } from "./table-gaps.server";
+import { roomRowsNotBalanced, sheetTables, tableChecks } from "./tables";
 import { findDifferingValues, type StatedRequirement } from "./values";
 
 type Client = SupabaseClient<Database>;
@@ -1195,38 +1193,12 @@ async function tablesPass(ctx: Context): Promise<PassOutcome> {
   counts.checks = checks.length;
   counts.roomRows = roomRowsNotBalanced(reading.values);
   for (const check of checks) {
-    const cites = check.cites.flatMap((v) => {
-      // The value with its row's label when they stand close together ("Total ... 300 m3/h"),
-      // else the value as written: an exact passage of the stored fragment either way.
-      const text = reading?.fragments[v.fragment]?.text ?? "";
-      const start = v.label ? text.lastIndexOf(v.label, v.offset) : -1;
-      const row =
-        start >= 0 && v.offset - start <= 200
-          ? text.slice(start, v.offset + v.passage.length)
-          : v.passage;
-      // The stored fragment at the value's own place: the reader's ordinal, else its sheet row or
-      // page; a passage found elsewhere is evidence only when no other fragment holds it.
-      const read = reading?.fragments[v.fragment];
-      const atPlace = (f: (typeof stored)[number]) =>
-        f.ordinal === v.fragment ||
-        (read?.sheet !== undefined && f.sheet === read.sheet && f.row_number === read.rowNumber) ||
-        (read?.page != null && read.sheet === undefined && f.page === read.page);
-      const pick = (needle: string) => {
-        const holding = stored.filter((f) => f.text.includes(needle));
-        return holding.find(atPlace) ?? (holding.length === 1 ? holding[0] : undefined);
-      };
-      const at = pick(row) ?? pick(v.passage);
-      if (!at) return [];
-      const passage = at.text.includes(row) ? row : v.passage;
-      return [
-        { document_id: next.document_id, fragment_id: at.id, passage: passage.slice(0, 4000) },
-      ];
-    });
-    if (cites.length < check.cites.length) {
+    const cites = citeTableCheck(check, reading, stored, next.document_id);
+    if (!cites) {
       counts.uncited++;
       continue;
     }
-    const outcome = await evaluate(check);
+    const outcome = await evaluateTableCheck(check);
     if (outcome === "no_gap") counts.noGap++;
     else if (outcome === "not_verifiable") counts.notVerifiable++;
     else if (outcome === "unavailable") counts.engineUnavailable++;
@@ -1242,9 +1214,11 @@ async function tablesPass(ctx: Context): Promise<PassOutcome> {
           threshold: check.requirement,
           assurance: outcome.assurance,
           computed: outcome.computed,
+          computedExact: outcome.computedExact,
+          computedUnit: outcome.computedUnit,
           notValidated: true,
         },
-        dedupe(cites),
+        cites,
         [],
         wps,
       );
@@ -1252,55 +1226,6 @@ async function tablesPass(ctx: Context): Promise<PassOutcome> {
   }
   await ctx.writer.step("tables", "progress", { counts });
   return { done: false };
-}
-
-const dedupe = <T extends { fragment_id: string; passage: string }>(list: T[]) =>
-  list.filter(
-    (s, i) =>
-      list.findIndex((o) => o.fragment_id === s.fragment_id && o.passage === s.passage) === i,
-  );
-
-/**
- * One check on values nobody validated: the engine, then Lean on a gap only. A result that finds
- * no gap is only counted (R82); a gap Lean could not refute keeps the assurance `calculation`.
- */
-async function evaluate(
-  check: TableCheck,
-): Promise<
-  "no_gap" | "not_verifiable" | "unavailable" | { assurance: string; computed: string | null }
-> {
-  const snapshot: Snapshot = {
-    check_id: "baseline-review",
-    rule: check.rule,
-    requirement: {
-      comparator: check.requirement.comparator,
-      threshold: check.requirement.threshold,
-      unit: check.requirement.unit,
-      ...(check.requirement.tolerance && { tolerance: check.requirement.tolerance }),
-    },
-    inputs: check.inputs.map((i, n) => ({
-      id: String(n),
-      name: i.name,
-      value: i.value,
-      unit: i.unit,
-    })),
-  };
-  const request = engineRequest(snapshot);
-  let engine: EngineOutcome;
-  try {
-    engine = await runEngine(request);
-  } catch (error) {
-    if (error instanceof EngineUnavailable) return "unavailable";
-    throw error;
-  }
-  if (engine.state === "satisfied") return "no_gap";
-  if (engine.state !== "violated") return "not_verifiable";
-  const input = leanInputFor(request, engine);
-  const combined = combine(engine, input ? await checkWithLean(input) : null);
-  return {
-    assurance: combined.assurance === "formal_proof" ? "formal_proof" : "calculation",
-    computed: engine.computed?.decimal ?? engine.value?.decimal ?? null,
-  };
 }
 
 /** One bounded unit of the run, under a lease the caller claims and releases here. */

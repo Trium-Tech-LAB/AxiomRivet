@@ -36,7 +36,9 @@ specification and a flag on requests that fall outside the contract. A human val
   job (section "Validated memory of the job" of ROADMAP.md, 2026-12-16, version 1.14), and step
   R142, the passages of the contract and of the standards proposed for a design office
   deliverable (section "Passages proposed for a design office deliverable" of ROADMAP.md,
-  2026-12-16, its prior measurement waived by the maintainer). Nothing else is approved.
+  2026-12-16, its prior measurement waived by the maintainer), and step R143, the documents a
+  design office adds and their reading on arrival (section "Documents added by the design office,
+  read on arrival" of ROADMAP.md, 2026-12-16). Nothing else is approved.
 - The simple interface ([docs/UI-SIMPLE.md](docs/UI-SIMPLE.md)) is approved too (maintainer,
   2026-12-16): a task-first interface switchable with the complete one in each person's settings,
   simple by default for new accounts, under the rules of that file.
@@ -240,6 +242,20 @@ calculation note, a datasheet), the passages of the contract and of the standard
 the same subject, by the same full-text and vector search, for a person of the internal party to
 confirm or reject. It checks nothing and states no agreement: a pairing is a similarity, shown
 "not validated, indicative result"; the rule engine stays the only check. No model is called.
+
+Step R143 (maintainer, 2026-12-16) lets an external design office add an entry of its own to the
+register with its first index, on a work package of its party, confirmed or refused afterwards by
+the internal party, and only a confirmed entry goes on a submission to the project manager. Every
+index a design office deposits is read by the server on arrival and analysed without a click
+(form check, proposed passages, tags, calculation note inventory, datasheet comparison, then the
+rule engine and Lean on the values the model read, shown as possible gaps only as in R82 and never
+as a check result, the second exception to the rule that the engine computes only on validated
+values), the model analyses queued and advanced by the server under the monthly cap: the one work the server
+advances without a person's request. A design office's document is judged on technical grounds
+only: its analyses rest only on the pieces the design office reads, and it reads every automatic
+finding on its own index, labelled not validated, with no review by the internal party first;
+never a value, a decision or a comment of the internal party. Nothing is validated
+automatically and the design office still sends nothing to the project manager.
 
 Rules for building them:
 

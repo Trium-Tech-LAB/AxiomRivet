@@ -72,7 +72,7 @@ export async function readDrawing(bytes: Uint8Array): Promise<Reading> {
   return { fragments, sourceEntries: annotations.sourceEntries, notRead: annotations.skipped };
 }
 
-async function readExecution(bytes: Uint8Array, kind: RegisterKind): Promise<Reading> {
+export async function readExecution(bytes: Uint8Array, kind: RegisterKind): Promise<Reading> {
   if (kind === "drawing") return readDrawing(bytes);
   if (kind === "calculation_note") {
     const note = await readCalculationNote(bytes);
@@ -87,7 +87,7 @@ async function readExecution(bytes: Uint8Array, kind: RegisterKind): Promise<Rea
   return { fragments: await splitSpecification(bytes), sourceEntries: null, notRead: [] };
 }
 
-const fragmentRows = (fragments: FragmentDraft[]) =>
+export const fragmentRows = (fragments: FragmentDraft[]) =>
   fragments.map((f) => ({
     ordinal: f.ordinal,
     section_path: f.sectionPath,

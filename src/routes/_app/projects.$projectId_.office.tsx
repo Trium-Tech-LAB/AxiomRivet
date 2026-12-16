@@ -1,6 +1,8 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
+import { AddDocumentForm, ReadingStatus, RefusedAdditions } from "@/components/office/Additions";
+import { OfficeAnalyses } from "@/components/office/Analyses";
 import { OrderCard, OrderRefusal } from "@/components/orders/OrderCard";
 import { PartyChip } from "@/components/Party";
 import { QuestionCounts } from "@/components/questions/QuestionCounts";
@@ -67,6 +69,9 @@ function OfficeScreen() {
           ))}
         </section>
       )}
+      {/* R143: a document of its own, with its first index, read by the server on arrival. */}
+      <AddDocumentForm projectId={project.id} packages={work.packages} />
+      <RefusedAdditions refused={work.refused} />
       {work.entries.length === 0 && (
         <p className="text-sm text-muted-foreground">{t("office.empty")}</p>
       )}
@@ -159,6 +164,11 @@ function OfficeEntry({ projectId, work }: { projectId: string; work: Work }) {
             {work.code}
             {work.index && ` · ${t("office.index")} ${work.index}`}
           </div>
+          {work.added && work.added !== "refused" && (
+            <p className="text-xs text-muted-foreground" data-testid="office-added">
+              {t(`office.added.${work.added}`)}
+            </p>
+          )}
         </div>
         <PartyChip party={work.holder ?? "us"}>
           <span data-testid="office-holder">{t(`office.holders.${work.holder ?? "done"}`)}</span>
@@ -190,6 +200,9 @@ function OfficeEntry({ projectId, work }: { projectId: string; work: Work }) {
           </ol>
         </div>
       )}
+
+      <ReadingStatus readings={work.readings} />
+      <OfficeAnalyses analyses={work.analyses} />
 
       {work.due && (
         <form
