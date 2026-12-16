@@ -39,7 +39,8 @@ export const Route = createFileRoute("/_app/projects/$projectId_/search")({
       hits: found.hits,
       how: found.search,
       external: context.external,
-      simple: context.preferences.uiMode === "simple",
+      // A design office keeps the complete interface (its own screens) for now.
+      simple: context.preferences.uiMode === "simple" && !context.external,
     };
   },
   component: SearchScreen,
@@ -66,7 +67,12 @@ function SearchScreen() {
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
             {t("simple.nav.documents")}
           </h1>
-          <SimpleFind key={search.q} projectId={params.projectId} q={search.q} />
+          <SimpleFind
+            key={search.q}
+            projectId={params.projectId}
+            q={search.q}
+            filters={{ phase: search.phase, wp: search.wp, kind: search.kind, on: search.on }}
+          />
         </div>
       ) : (
         <div>
@@ -76,7 +82,7 @@ function SearchScreen() {
         </div>
       )}
 
-      <search>
+      <search aria-label={simple ? t("simple.find.refine") : undefined}>
         <form
           className="flex flex-col gap-3"
           onSubmit={(event) => {

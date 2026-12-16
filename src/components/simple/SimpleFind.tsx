@@ -4,11 +4,22 @@
 import { useHydrated, useNavigate } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import { useId, useRef } from "react";
+import type { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/i18n";
+import type { searchSchema } from "@/lib/search/screen";
 
-export function SimpleFind({ projectId, q }: { projectId: string; q?: string }) {
+export function SimpleFind({
+  projectId,
+  q,
+  filters,
+}: {
+  projectId: string;
+  q?: string;
+  /** On the search screen, a new search keeps the filters chosen under "Refine". */
+  filters?: Omit<z.infer<typeof searchSchema>, "q">;
+}) {
   const t = useT();
   const id = useId();
   const navigate = useNavigate();
@@ -16,17 +27,21 @@ export function SimpleFind({ projectId, q }: { projectId: string; q?: string }) 
   const box = useRef<HTMLInputElement>(null);
   const question = () => box.current?.value.trim() ?? "";
   return (
-    <search className="w-full">
+    <search className="w-full" aria-label={t("simple.find.label")}>
       <form
         className="flex flex-col gap-3 rounded-2xl border bg-card p-5 sm:p-6"
         data-testid="simple-find"
         onSubmit={(event) => {
           event.preventDefault();
           const q = question();
+          if (!q) {
+            box.current?.focus();
+            return;
+          }
           void navigate({
             to: "/projects/$projectId/search",
             params: { projectId },
-            search: q ? { q } : {},
+            search: { ...filters, q },
           });
         }}
       >

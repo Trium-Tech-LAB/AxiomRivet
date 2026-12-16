@@ -13,7 +13,7 @@ the simple interface covers what it does.
   at the bottom of the screen. The state of the job, as counts that each open their list, is the
   foot of To do, right under its title for an account with no action of its own; search and the
   assistant live in Documents, behind one search box, and the assistant runs only when its own
-  button is pressed. Until Documents holds that box, the account menu links to the search screen.
+  button is pressed.
 - **To do** is the home: one card per kind of action the person can take now, the cards holding a
   late entry first. A card appears only for an action one of the person's roles allows (the
   register's acts: drafting for a producer, verification for a checker, approval for an approver,
@@ -41,14 +41,18 @@ the simple interface covers what it does.
   design office (its indices go through Documents, its execution documents and orders are a click
   away), the project manager (review sheets, annotated drawings, BCF topics, visa returns, site
   minutes) or the contract and standards (the pieces' intake, a change order, the standards'
-  screen), each origin showing the same import panels as the complete interface. "I don't know"
+  screen), each origin showing the same import panels as the complete interface, and only those
+  the database's import guard (`may_import`) allows the person; otherwise one line says who adds
+  these files, before any file is chosen. "I don't know"
   gives examples of each origin: no server function guesses a file's origin yet, so the person
   chooses it. A change order is added with the status it has today: submitted, accepted (with its
-  effective date) or refused, recorded in the order the database allows (submitted first) with the
-  person's own reason for each.
-- **Documents** is the register with one box on top. "Search" runs the full-text and vector search
-  of the search screen, without a model, its filters folded under "Refine". The assistant starts
-  only from its own button, which writes the question in the assistant's box; the person asks it.
+  effective date, never filled in for the person) or refused, recorded in the order the database
+  allows (submitted first), each status with its own reason from the person. A file imported
+  before gets only the statuses it does not hold yet.
+- **Documents** is the register with one box under its title. "Search" runs the search screen's
+  own search (a model is called only when an administrator turned the question variants on), its
+  filters folded under "Refine". The assistant starts only from its own button, which writes the
+  question in the assistant's box; the person asks it.
 - **The assistant's answer arrives sentence by sentence** (maintainer, 2026-12-16), in both
   interfaces. The model's answer is streamed to the server; each sentence is shown as soon as it is
   whole and passes the checks the final answer gets (its citations exact passages of the fragments

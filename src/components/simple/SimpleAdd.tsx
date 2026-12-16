@@ -9,6 +9,7 @@ import { type ReactNode, useId, useState } from "react";
 import { ChainsPanel } from "@/components/project/ChainsPanel";
 import { CommentsPanel } from "@/components/project/CommentsPanel";
 import { PhaseSourcesPanel } from "@/components/project/PhaseSourcesPanel";
+import { ReplySheetPanel } from "@/components/project/ReplySheetPanel";
 import { SpecificationPanel } from "@/components/project/SpecificationPanel";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -16,7 +17,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { type MessageKey, useT } from "@/i18n";
-import { importChangeOrder, recordChangeOrderStatusFn } from "@/lib/change-orders/change-orders";
+import {
+  getChangeOrders,
+  importChangeOrder,
+  recordChangeOrderStatusFn,
+} from "@/lib/change-orders/change-orders";
 import { cn } from "@/lib/utils";
 
 export const ORIGINS = ["office", "manager", "contract", "unknown"] as const;
@@ -30,6 +35,9 @@ export type AddData = {
   comments: PanelProps<typeof CommentsPanel>["sources"];
   chains: Omit<PanelProps<typeof ChainsPanel>, "projectId">;
   phaseSources: PanelProps<typeof PhaseSourcesPanel>["sources"];
+  replySheet: Omit<PanelProps<typeof ReplySheetPanel>, "projectId">;
+  /** What the database's import guard answers for this person (a reading, never a right). */
+  rights: { contract: boolean; returns: boolean };
 };
 
 const TONE: Record<Origin, string> = {
@@ -168,9 +176,19 @@ function Pointer({
 
 const pointerLink = cn(buttonVariants({ variant: "outline" }), "min-h-11");
 
+/** Said instead of a panel this person's roles do not allow, before any file is chosen. */
+function NoRight({ text }: { text: string }) {
+  return (
+    <p className={cn(card, "text-[0.9375rem]")} data-testid="simple-add-no-right">
+      {text}
+    </p>
+  );
+}
+
 function Contract({ data }: { data: AddData }) {
   const t = useT();
   const { projectId } = data;
+  if (!data.rights.contract) return <NoRight text={t("simple.add.noRight.contract")} />;
   return (
     <>
       <div className={card}>
@@ -191,20 +209,45 @@ function Manager({ data }: { data: AddData }) {
   const { projectId } = data;
   return (
     <>
-      <div className={card}>
-        <CommentsPanel projectId={projectId} sources={data.comments} />
-      </div>
-      <Pointer title={t("simple.add.visa.title")} text={t("simple.add.visa.text")}>
-        <Link to="/projects/$projectId/register" params={{ projectId }} className={pointerLink}>
-          {t("simple.add.visa.open")}
+      {data.rights.returns ? (
+        <>
+          <div className={card}>
+            <CommentsPanel projectId={projectId} sources={data.comments} />
+          </div>
+          <Pointer title={t("simple.add.visa.title")} text={t("simple.add.visa.text")}>
+            <Link to="/projects/$projectId/register" params={{ projectId }} className={pointerLink}>
+              {t("simple.add.visa.open")}
+            </Link>
+          </Pointer>
+          <div className={card}>
+            <ChainsPanel projectId={projectId} {...data.chains} />
+          </div>
+          <div className={card}>
+            <ReplySheetPanel projectId={projectId} {...data.replySheet} />
+          </div>
+        </>
+      ) : (
+        <NoRight text={t("simple.add.noRight.returns")} />
+      )}
+      {data.rights.contract && (
+        <div className={card}>
+          <PhaseSourcesPanel
+            projectId={projectId}
+            sources={data.phaseSources}
+            only="site_minutes"
+          />
+        </div>
+      )}
+      <Pointer title={t("simple.add.snags.title")} text={t("simple.add.snags.text")}>
+        <Link to="/projects/$projectId/snags" params={{ projectId }} className={pointerLink}>
+          {t("simple.add.snags.open")}
         </Link>
       </Pointer>
-      <div className={card}>
-        <ChainsPanel projectId={projectId} {...data.chains} />
-      </div>
-      <div className={card}>
-        <PhaseSourcesPanel projectId={projectId} sources={data.phaseSources} only="site_minutes" />
-      </div>
+      <Pointer title={t("simple.add.answers.title")} text={t("simple.add.answers.text")}>
+        <Link to="/projects/$projectId/pm-questions" params={{ projectId }} className={pointerLink}>
+          {t("simple.add.answers.open")}
+        </Link>
+      </Pointer>
     </>
   );
 }
@@ -267,13 +310,11 @@ function Unknown({ projectId }: { projectId: string }) {
 const FM_STATUSES = ["submitted", "accepted", "refused"] as const;
 type FmStatus = (typeof FM_STATUSES)[number];
 
-const today = () =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris" }).format(new Date());
-
 /**
  * A change order with the status it has today, given at the moment it is added (mockup
  * "AjouterFM"): the import, then the statuses the database allows in order (submitted, then
- * accepted or refused), each with the person's own reason.
+ * accepted or refused), each with the person's own reason. A file imported before gets only the
+ * statuses it does not hold yet.
  */
 function ChangeOrderForm({ data }: { data: AddData }) {
   const t = useT();
@@ -282,6 +323,7 @@ function ChangeOrderForm({ data }: { data: AddData }) {
   const hydrated = useHydrated();
   const upload = useServerFn(importChangeOrder);
   const record = useServerFn(recordChangeOrderStatusFn);
+  const readOrders = useServerFn(getChangeOrders);
   const [status, setStatus] = useState<FmStatus>("submitted");
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<{ error: boolean; key: MessageKey; number?: string } | null>(
@@ -300,7 +342,8 @@ function ChangeOrderForm({ data }: { data: AddData }) {
         const values = new FormData(form);
         const number = String(values.get("number") ?? "").trim();
         const reason = String(values.get("reason") ?? "").trim();
-        const effectiveOn = String(values.get("effectiveOn") ?? "") || today();
+        const decision = String(values.get("decisionReason") ?? "").trim();
+        const effectiveOn = String(values.get("effectiveOn") ?? "") || null;
         const body = new FormData();
         body.set("projectId", projectId);
         const file = values.get("file");
@@ -322,24 +365,41 @@ function ChangeOrderForm({ data }: { data: AddData }) {
             });
             return;
           }
+          // The same file imported before: only the statuses it does not hold yet are recorded.
+          let current: string | null = null;
           if (imported.duplicate) {
-            setNotice({ error: true, key: "simple.add.changeOrder.duplicate" });
+            const known = await readOrders({ data: { projectId } });
+            current =
+              known.changeOrders.find((o) => o.documentId === imported.documentId)?.status ?? null;
+          }
+          const wanted: FmStatus[] = status === "submitted" ? ["submitted"] : ["submitted", status];
+          const already = current === null ? 0 : wanted.indexOf(current as FmStatus) + 1;
+          if (current !== null && already === 0) {
+            setNotice({ error: true, key: "simple.add.changeOrder.otherStatus", number });
             return;
           }
-          const steps: FmStatus[] = status === "submitted" ? ["submitted"] : ["submitted", status];
-          for (const step of steps) {
+          let recorded: FmStatus | null = null;
+          for (const step of wanted.slice(already)) {
             const done = await record({
               data: {
                 documentId: imported.documentId,
                 status: step,
-                reason,
+                reason: step === "submitted" ? reason : decision,
                 effectiveOn: step === "accepted" ? effectiveOn : null,
               },
             });
             if (!done.ok) {
-              setNotice({ error: true, key: "simple.add.changeOrder.statusFailed", number });
+              setNotice({
+                error: true,
+                key:
+                  recorded === null
+                    ? `simple.add.changeOrder.failed.${done.error}`
+                    : `simple.add.changeOrder.failedAfter.${done.error}`,
+                number,
+              });
               return;
             }
+            recorded = step;
           }
           form.reset();
           setStatus("submitted");
@@ -398,28 +458,38 @@ function ChangeOrderForm({ data }: { data: AddData }) {
           {t(`simple.add.changeOrder.statusHint.${status}`)}
         </p>
       </fieldset>
-      {status === "accepted" && (
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={`${id}-on`}>{t("simple.add.changeOrder.effectiveOn")}</Label>
-          <Input
-            id={`${id}-on`}
-            name="effectiveOn"
-            type="date"
-            required
-            defaultValue={today()}
-            className="w-auto"
-          />
-        </div>
-      )}
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${id}-reason`}>{t("simple.add.changeOrder.reason")}</Label>
         <Textarea id={`${id}-reason`} name="reason" required maxLength={2000} rows={2} />
       </div>
+      {status !== "submitted" && (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${id}-decision`}>
+            {t(`simple.add.changeOrder.decisionReason.${status}`)}
+          </Label>
+          <Textarea
+            id={`${id}-decision`}
+            name="decisionReason"
+            required
+            maxLength={2000}
+            rows={2}
+          />
+        </div>
+      )}
+      {status === "accepted" && (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${id}-on`}>{t("simple.add.changeOrder.effectiveOn")}</Label>
+          <Input id={`${id}-on`} name="effectiveOn" type="date" required className="w-auto" />
+        </div>
+      )}
       <Button type="submit" size="lg" className="self-start" disabled={pending || !hydrated}>
         {t("simple.add.changeOrder.submit")}
       </Button>
       {notice && (
-        <Alert variant={notice.error ? "destructive" : "default"} role="status">
+        <Alert
+          variant={notice.error ? "destructive" : "default"}
+          role={notice.error ? "alert" : "status"}
+        >
           <AlertDescription className="flex flex-col gap-2">
             <span>{t(notice.key, { number: notice.number ?? "" })}</span>
             <Link

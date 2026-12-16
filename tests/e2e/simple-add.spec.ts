@@ -96,8 +96,14 @@ test("documents added under their origin, a change order with its status (fr)", 
   const accepted = order.getByRole("button", { name: t("simple.add.changeOrder.status.accepted") });
   await accepted.click();
   await expect(accepted).toHaveAttribute("aria-pressed", "true");
-  await expect(order.getByLabel(t("simple.add.changeOrder.effectiveOn"))).toBeVisible();
-  await order.getByLabel(t("simple.add.changeOrder.reason")).fill("Courrier du 12 décembre");
+  // The effective date is a contractual date: never filled in for the person.
+  const effective = order.getByLabel(t("simple.add.changeOrder.effectiveOn"));
+  await expect(effective).toHaveValue("");
+  await effective.fill("2026-12-12");
+  await order.getByLabel(t("simple.add.changeOrder.reason")).fill("Envoyée le 2 décembre");
+  await order
+    .getByLabel(t("simple.add.changeOrder.decisionReason.accepted"))
+    .fill("Courrier du 12 décembre");
   await accessibleEverywhere(page);
   await order.getByRole("button", { name: t("simple.add.changeOrder.submit") }).click();
   await expect(
@@ -112,12 +118,14 @@ test("documents added under their origin, a change order with its status (fr)", 
   await expect(page.getByText(t("changeOrders.statuses.accepted")).first()).toBeVisible();
   const { data: statuses, error } = await owner.db
     .from("change_order_status_entry")
-    .select("status, reason")
+    .select("status, reason, effective_on")
     .eq("project_id", projectId)
     .order("seq");
   if (error) throw new Error(error.message);
-  expect(statuses.map((s) => s.status)).toEqual(["submitted", "accepted"]);
-  expect(new Set(statuses.map((s) => s.reason))).toEqual(new Set(["Courrier du 12 décembre"]));
+  expect(statuses.map((s) => [s.status, s.reason])).toEqual([
+    ["submitted", "Envoyée le 2 décembre"],
+    ["accepted", "Courrier du 12 décembre"],
+  ]);
 
   // The project manager: review sheets and annotated drawings, visa returns, site minutes.
   await page.goto(`/projects/${projectId}?origin=manager`);
@@ -140,13 +148,27 @@ test("documents added under their origin, a change order with its status (fr)", 
   await expect(page.getByTestId("simple-add-unknown")).toBeVisible();
   await accessibleEverywhere(page);
 
+  // The same file added again: nothing is recorded twice.
+  await page.goto(`/projects/${projectId}?origin=contract`);
+  const again = page.getByTestId("simple-change-order");
+  await again.getByLabel(t("changeOrders.file")).setInputFiles(fixture(CHANGE_ORDER_DOCX.file));
+  await again.getByLabel(t("changeOrders.number")).fill(CHANGE_ORDER_DOCX.number);
+  await again.getByLabel(t("simple.add.changeOrder.reason")).fill("Envoyée le 2 décembre");
+  await again.getByRole("button", { name: t("simple.add.changeOrder.submit") }).click();
+  await expect(again.getByRole("alert")).toBeVisible();
+  const { count } = await owner.db
+    .from("change_order_status_entry")
+    .select("id", { count: "exact", head: true })
+    .eq("project_id", projectId);
+  expect(count).toBe(2);
+
   // The complete screen stays one link away.
   await page.getByRole("link", { name: t("simple.add.openFull") }).click();
   await expect(page.getByTestId("simple-add")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: t("specification.title") })).toBeVisible();
 });
 
-test("documents: one box, search without a model, the assistant on its button (en)", async ({
+test("documents: one box, the search, the assistant on its button (en)", async ({
   page,
 }) => {
   test.setTimeout(180_000);
@@ -175,4 +197,36 @@ test("documents: one box, search without a model, the assistant on its button (e
   await page.getByTestId("simple-find-ask").click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("assistant.title"));
   await expect(page.getByLabel(t("assistant.question"))).toHaveValue("gaines");
+});
+
+test("a person without import rights is told who adds the files, before choosing one (en)", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const locale = "en";
+  const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
+  const [owner, checker] = await Promise.all([newUser(), newUser()]);
+  const { projectId } = await projectWithAirVelocity(owner.db);
+  const granted = await owner.db.rpc("grant_role", {
+    p_project_id: projectId,
+    p_email: checker.email,
+    p_role: "checker",
+  });
+  if (granted.error) throw new Error(granted.error.message);
+  await simple(checker);
+  await signIn(page, locale, checker);
+
+  await page.goto(`/projects/${projectId}?origin=contract`);
+  await expect(page.getByTestId("simple-add-no-right")).toHaveText(
+    t("simple.add.noRight.contract"),
+  );
+  await expect(page.getByTestId("simple-change-order")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: t("specification.title") })).toHaveCount(0);
+  await accessibleEverywhere(page);
+
+  await page.goto(`/projects/${projectId}?origin=manager`);
+  await expect(page.getByTestId("simple-add-no-right")).toHaveText(t("simple.add.noRight.returns"));
+  await expect(page.getByRole("heading", { name: t("comments.title") })).toHaveCount(0);
+  await expect(page.getByRole("form", { name: t("phaseSources.minutes") })).toHaveCount(0);
+  await accessibleEverywhere(page);
 });

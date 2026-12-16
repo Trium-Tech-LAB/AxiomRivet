@@ -77,7 +77,9 @@ export function PhaseSourcesPanel({
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-4">
       <h2 id={`${id}-title`} className="text-lg font-semibold">
-        {t("phaseSources.title")}
+        {only
+          ? t(only === "execution" ? "phaseSources.execution" : "phaseSources.minutes")
+          : t("phaseSources.title")}
       </h2>
       <div className={only ? "grid gap-4" : "grid gap-4 md:grid-cols-2"}>
         {only !== "site_minutes" && (

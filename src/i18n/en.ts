@@ -5297,7 +5297,6 @@ export const en = {
       projects: "Projects",
     },
     account: "Your account",
-    searchOrAsk: "Search the documents or ask the assistant",
     settings: "My settings",
     serverSettings: "Server settings",
     deadlines: "Deadlines of every project",
@@ -5307,7 +5306,7 @@ export const en = {
       search: "Search",
       ask: "Ask the assistant",
       ai: "AI",
-      hint: '"Search" finds the documents and passages, without AI. The assistant starts only from its own button: it writes an answer and cites its sources.',
+      hint: '"Search" finds the documents and passages. The assistant writes an answer, citing its sources, only from its own button.',
       refine: "Refine",
     },
     add: {
@@ -5337,6 +5336,22 @@ export const en = {
       unknownLink: "I don't know",
       change: "Change the origin",
       openFull: "Open the complete import screen",
+      noRight: {
+        contract:
+          "Contract pieces, change orders and standards are added by the project's owner, an administrator or a change manager: ask one of them, or open Documents to read what is already there.",
+        returns:
+          "Review sheets and annotated drawings are added by the project's owner, an administrator, a change manager or a producer.",
+      },
+      snags: {
+        title: "The snag list of the handover?",
+        text: "The project manager's snag sheet is imported on the snags screen, then each snag is followed there.",
+        open: "Open the snags",
+      },
+      answers: {
+        title: "An answer to one of our questions?",
+        text: "The project manager's answers are recorded on the screen of our questions, beside the question they answer.",
+        open: "Open our questions",
+      },
       standards: {
         title: "Standards and regulations",
         text: "The texts of standards and regulations are imported on their own screen, with their edition.",
@@ -5378,21 +5393,46 @@ export const en = {
         statusHint: {
           submitted: "Submitted to the project manager, no answer yet.",
           accepted:
-            "Accepted: it enters the contract baseline on its effective date. It is recorded as submitted, then accepted, with your reason.",
-          refused: "Refused: it is recorded as submitted, then refused, with your reason.",
+            "Accepted: it enters the contract baseline on its effective date. It is recorded as submitted, then accepted, each with your reason.",
+          refused: "Refused: it is recorded as submitted, then refused, each with your reason.",
         },
         effectiveOn: "In force from",
-        reason: "On what grounds? (for example, the project manager's letter of 12 December)",
+        reason:
+          "When and how was it submitted? (for example, sent to the project manager on 2 December)",
+        decisionReason: {
+          accepted:
+            "On what grounds is it accepted? (for example, the project manager's letter of 12 December)",
+          refused:
+            "On what grounds is it refused? (for example, the project manager's letter of 12 December)",
+        },
+        otherStatus:
+          "Change order {number} was already imported with another status: change it on the change orders screen.",
+        failed: {
+          forbidden:
+            "Change order {number} was added, but your account may not record its status: an administrator or a change manager records it on the change orders screen.",
+          refused:
+            "Change order {number} was added, but the database refused this status in its current state: record it on the change orders screen.",
+          invalid:
+            "Change order {number} was added, but its status could not be recorded: record it on the change orders screen.",
+          passageNotInFragment:
+            "Change order {number} was added, but its status could not be recorded: record it on the change orders screen.",
+        },
+        failedAfter: {
+          forbidden:
+            "Change order {number} was added and recorded as submitted, but your account may not record what followed: an administrator or a change manager records it on the change orders screen.",
+          refused:
+            "Change order {number} was added and recorded as submitted, but the database refused what followed: record it on the change orders screen.",
+          invalid:
+            "Change order {number} was added and recorded as submitted, but what followed could not be recorded: record it on the change orders screen.",
+          passageNotInFragment:
+            "Change order {number} was added and recorded as submitted, but what followed could not be recorded: record it on the change orders screen.",
+        },
         submit: "Add the change order",
         done: {
           submitted: "Change order {number} added, submitted.",
           accepted: "Change order {number} added, accepted.",
           refused: "Change order {number} added, refused.",
         },
-        duplicate:
-          "This file was already imported: its status is recorded on the change orders screen.",
-        statusFailed:
-          "Change order {number} was added, but its status could not be recorded: record it on the change orders screen.",
         open: "Open the change orders",
       },
     },

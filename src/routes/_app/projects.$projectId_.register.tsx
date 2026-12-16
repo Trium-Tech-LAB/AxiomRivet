@@ -141,11 +141,6 @@ function RegisterScreen() {
     >
       <FormChecks>
         <section className="flex max-w-6xl flex-col gap-6 px-5 pt-2 pb-10">
-          {uiMode === "simple" && !search.full && (
-            <div className="pt-6">
-              <SimpleFind projectId={project.id} />
-            </div>
-          )}
           <div className="flex flex-wrap items-center justify-between gap-4">
             <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
               {t("register.title")}
@@ -168,6 +163,7 @@ function RegisterScreen() {
             </div>
           </div>
 
+          {uiMode === "simple" && !search.full && <SimpleFind projectId={project.id} />}
           {search.panel === "add" && (
             <AddEntryForm projectId={project.id} workPackages={workPackages} />
           )}

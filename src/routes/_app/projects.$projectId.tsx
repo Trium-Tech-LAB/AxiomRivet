@@ -15,6 +15,7 @@ import { getIntake } from "@/lib/intake/intake";
 import { getProject } from "@/lib/projects";
 import { getReplyTemplate } from "@/lib/reply-sheet/functions";
 import { getReviewers } from "@/lib/reviewers/manage";
+import { getImportRights } from "@/lib/simple/people";
 import { listSpecifications } from "@/lib/specification/import";
 
 // The simple interface shows "Add documents" here, the origin asked first; `full` opens this
@@ -26,8 +27,10 @@ const searchSchema = z.object({
 
 export const Route = createFileRoute("/_app/projects/$projectId")({
   validateSearch: searchSchema,
-  loader: async ({ params }) => {
+  loaderDeps: ({ search }) => ({ full: search.full }),
+  loader: async ({ params, context, deps }) => {
     const data = { projectId: params.projectId };
+    const simple = context.preferences.uiMode === "simple" && !deps.full;
     const [
       project,
       specifications,
@@ -51,6 +54,8 @@ export const Route = createFileRoute("/_app/projects/$projectId")({
       listPendingLinks({ data }),
       getReviewers({ data }),
     ]);
+    // The simple interface shows a person only the imports their roles allow.
+    const rights = simple ? await getImportRights({ data }) : null;
     return {
       project,
       specifications,
@@ -63,6 +68,7 @@ export const Route = createFileRoute("/_app/projects/$projectId")({
       pendingLinks,
       // R99: the reviewers a returned drawing of a chain may name.
       reviewers: reviewers.reviewers,
+      rights,
     };
   },
   component: ProjectPage,
@@ -82,8 +88,9 @@ function ProjectPage() {
     intake,
     phaseSources,
     pendingLinks,
+    rights,
   } = Route.useLoaderData();
-  if (uiMode === "simple" && !search.full)
+  if (uiMode === "simple" && !search.full && rights)
     return (
       <SimpleAdd
         origin={search.origin}
@@ -93,6 +100,11 @@ function ProjectPage() {
           comments: commentSources,
           chains: { chains, reviewers },
           phaseSources,
+          replySheet: {
+            template: replyTemplate,
+            reviewSheets: commentSources.filter((s) => s.type === "review_sheet"),
+          },
+          rights,
         }}
       />
     );

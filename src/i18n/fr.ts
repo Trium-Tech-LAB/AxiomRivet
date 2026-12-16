@@ -5386,7 +5386,6 @@ export const fr: Messages = {
       projects: "Projets",
     },
     account: "Votre compte",
-    searchOrAsk: "Chercher dans les documents ou demander à l'assistant",
     settings: "Mes réglages",
     serverSettings: "Réglages du serveur",
     deadlines: "Échéances de tous les projets",
@@ -5396,7 +5395,7 @@ export const fr: Messages = {
       search: "Chercher",
       ask: "Demander à l'assistant",
       ai: "IA",
-      hint: "« Chercher » trouve les documents et les passages, sans IA. L'assistant ne part que depuis son propre bouton : il rédige une réponse et cite ses sources.",
+      hint: "« Chercher » trouve les documents et les passages. L'assistant ne rédige une réponse, en citant ses sources, que depuis son propre bouton.",
       refine: "Affiner",
     },
     add: {
@@ -5426,6 +5425,22 @@ export const fr: Messages = {
       unknownLink: "Je ne sais pas",
       change: "Changer d'origine",
       openFull: "Ouvrir l'écran d'import complet",
+      noRight: {
+        contract:
+          "Les pièces du marché, les fiches modificatives et les normes sont ajoutées par le propriétaire du projet, un administrateur ou un gestionnaire des modifications : demandez-le à l'un d'eux, ou ouvrez Documents pour lire ce qui y est déjà.",
+        returns:
+          "Les fiches de visa et les plans annotés sont ajoutés par le propriétaire du projet, un administrateur, un gestionnaire des modifications ou un producteur.",
+      },
+      snags: {
+        title: "La liste des réserves de la réception ?",
+        text: "Le tableau des réserves de la maîtrise d'œuvre s'importe sur l'écran des réserves, où chaque réserve est ensuite suivie.",
+        open: "Ouvrir les réserves",
+      },
+      answers: {
+        title: "Une réponse à l'une de nos questions ?",
+        text: "Les réponses de la maîtrise d'œuvre s'enregistrent sur l'écran de nos questions, à côté de la question à laquelle elles répondent.",
+        open: "Ouvrir nos questions",
+      },
       standards: {
         title: "Normes et règlements",
         text: "Les textes des normes et règlements s'importent sur leur propre écran, avec leur édition.",
@@ -5467,22 +5482,47 @@ export const fr: Messages = {
         statusHint: {
           submitted: "Soumise à la maîtrise d'œuvre, pas encore de réponse.",
           accepted:
-            "Acceptée : elle entre dans la base marché à sa date d'effet. Elle est enregistrée soumise, puis acceptée, avec votre motif.",
-          refused: "Refusée : elle est enregistrée soumise, puis refusée, avec votre motif.",
+            "Acceptée : elle entre dans la base marché à sa date d'effet. Elle est enregistrée soumise, puis acceptée, chaque fois avec votre motif.",
+          refused:
+            "Refusée : elle est enregistrée soumise, puis refusée, chaque fois avec votre motif.",
         },
         effectiveOn: "En vigueur à partir du",
         reason:
-          "Sur quelle base ? (par exemple, le courrier de la maîtrise d'œuvre du 12 décembre)",
+          "Quand et comment a-t-elle été soumise ? (par exemple, envoyée à la maîtrise d'œuvre le 2 décembre)",
+        decisionReason: {
+          accepted:
+            "Sur quelle base est-elle acceptée ? (par exemple, le courrier de la maîtrise d'œuvre du 12 décembre)",
+          refused:
+            "Sur quelle base est-elle refusée ? (par exemple, le courrier de la maîtrise d'œuvre du 12 décembre)",
+        },
+        otherStatus:
+          "La fiche modificative {number} était déjà importée avec un autre statut : changez-le sur l'écran des fiches modificatives.",
+        failed: {
+          forbidden:
+            "La fiche modificative {number} est ajoutée, mais votre compte ne peut pas enregistrer son statut : un administrateur ou un gestionnaire des modifications l'enregistre sur l'écran des fiches modificatives.",
+          refused:
+            "La fiche modificative {number} est ajoutée, mais la base a refusé ce statut dans son état actuel : enregistrez-le sur l'écran des fiches modificatives.",
+          invalid:
+            "La fiche modificative {number} est ajoutée, mais son statut n'a pas pu être enregistré : enregistrez-le sur l'écran des fiches modificatives.",
+          passageNotInFragment:
+            "La fiche modificative {number} est ajoutée, mais son statut n'a pas pu être enregistré : enregistrez-le sur l'écran des fiches modificatives.",
+        },
+        failedAfter: {
+          forbidden:
+            "La fiche modificative {number} est ajoutée et enregistrée soumise, mais votre compte ne peut pas enregistrer la suite : un administrateur ou un gestionnaire des modifications l'enregistre sur l'écran des fiches modificatives.",
+          refused:
+            "La fiche modificative {number} est ajoutée et enregistrée soumise, mais la base a refusé la suite : enregistrez-la sur l'écran des fiches modificatives.",
+          invalid:
+            "La fiche modificative {number} est ajoutée et enregistrée soumise, mais la suite n'a pas pu être enregistrée : enregistrez-la sur l'écran des fiches modificatives.",
+          passageNotInFragment:
+            "La fiche modificative {number} est ajoutée et enregistrée soumise, mais la suite n'a pas pu être enregistrée : enregistrez-la sur l'écran des fiches modificatives.",
+        },
         submit: "Ajouter la fiche modificative",
         done: {
           submitted: "Fiche modificative {number} ajoutée, soumise.",
           accepted: "Fiche modificative {number} ajoutée, acceptée.",
           refused: "Fiche modificative {number} ajoutée, refusée.",
         },
-        duplicate:
-          "Ce fichier était déjà importé : son statut s'enregistre sur l'écran des fiches modificatives.",
-        statusFailed:
-          "La fiche modificative {number} est ajoutée, mais son statut n'a pas pu être enregistré : enregistrez-le sur l'écran des fiches modificatives.",
         open: "Ouvrir les fiches modificatives",
       },
     },

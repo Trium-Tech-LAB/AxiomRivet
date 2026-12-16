@@ -84,3 +84,24 @@ export const getEntryDocuments = createServerFn({ method: "GET" })
     if (documents.error) throw new Error(documents.error.message);
     return documents.data ?? [];
   });
+
+/**
+ * Whether this person may import each source of "Add documents", as the database's own guard
+ * answers it (`may_import`): the simple interface shows a panel only to a person who can use it.
+ * The import functions check it again; this is a reading, never a right.
+ */
+export const getImportRights = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const may = async (source: "contract_piece" | "client_return") => {
+      const { data: allowed, error } = await supabase.rpc("may_import", {
+        p_project_id: data.projectId,
+        p_source: source,
+      });
+      if (error) throw new Error(error.message);
+      return allowed === true;
+    };
+    const [contract, returns] = await Promise.all([may("contract_piece"), may("client_return")]);
+    return { contract, returns };
+  });
