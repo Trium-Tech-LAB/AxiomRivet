@@ -229,8 +229,10 @@ Step R143 (maintainer, 2026-12-16) lets an external design office add an entry o
 register with its first index, on a work package of its party, confirmed or refused afterwards by
 the internal party, and only a confirmed entry goes on a submission to the project manager. Every
 index a design office deposits is read by the server on arrival and analysed without a click
-(form check, proposed passages, tags, calculation note inventory, datasheet comparison), the
-model analyses queued and advanced by the server under the monthly cap: the one work the server
+(form check, proposed passages, tags, calculation note inventory, datasheet comparison, then the
+rule engine and Lean on the values the model read, shown as possible gaps only as in R82 and never
+as a check result, the second exception to the rule that the engine computes only on validated
+values), the model analyses queued and advanced by the server under the monthly cap: the one work the server
 advances without a person's request. A design office's document is judged on technical grounds
 only: its analyses rest only on the pieces the design office reads, and it reads every automatic
 finding on its own index, labelled not validated, with no review by the internal party first;

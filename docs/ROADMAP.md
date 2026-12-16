@@ -3587,9 +3587,15 @@ through R12's own functions, never through a project role it cannot hold (R11, D
   (R142); the equipment tags of a drawing's text layer (R21); for a calculation note, the
   inventory of its calculations proposed by the model (R19); for a datasheet, its comparison with
   the contract (R22 and its forms per trade). Every result is a proposal or a possible gap,
-  labelled "not validated, indicative result" where it is one; nothing is validated, and the
-  rule engine computes only on values a person of the internal party validated, as before
-  (invariants 1 and 3). A fire safety check still shows possible gaps only until validated.
+  labelled "not validated, indicative result" where it is one; nothing is validated (invariant 3).
+  **The rule engine and Lean on the values read** (maintainer, 2026-12-16, as R82): once the
+  model proposed a note's inventory or a datasheet's values, the engine runs the rules that apply
+  to them and Lean checks what it certifies, on those values nobody validated. Such a run shows
+  possible gaps only, never `satisfied`, `violated` or a result that finds none; a run that finds
+  no gap is stored as a count; each gap names the values it rests on as read by the model, not
+  validated. It is never a check result of invariant 1: the check results stay those computed on
+  values a person of the internal party validated, as before. A fire safety check still shows
+  possible gaps only until validated.
 - **How the analyses run.** The reading and the analyses without a model run within the deposit's
   request. The analyses with a model are inserted as queued runs and advanced by the server in
   bounded steps, each step leased by one process, a step that fails retried a bounded number of
