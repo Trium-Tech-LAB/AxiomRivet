@@ -7,28 +7,37 @@ import { SimpleOffice } from "@/components/simple/SimpleOffice";
 import { useT } from "@/i18n";
 import { getOfficeWork } from "@/lib/office/office";
 import { getProject } from "@/lib/projects";
-import { getQuestionCounts } from "@/lib/questions/questions";
+import { getQuestionCounts, getQuestions } from "@/lib/questions/questions";
+import { parisToday } from "@/lib/register/rank";
 
 // R12: what a design office sees of a project — its orders (R13), its entries, the one action due,
 // the remarks to rework we sent it and our returns. Never our sort of the project manager's remarks.
 export const Route = createFileRoute("/_app/projects/$projectId_/office")({
   // The simple interface: `add` opens the addition of a document; `full` this complete screen.
   validateSearch: z.object({ add: z.boolean().optional(), full: z.boolean().optional() }),
-  loader: async ({ params }) => {
+  loaderDeps: ({ search }) => ({ full: search.full }),
+  loader: async ({ params, deps, context }) => {
     const data = { projectId: params.projectId };
-    const [project, work, questions] = await Promise.all([
+    const simple = context.preferences.uiMode === "simple" && !deps.full;
+    const [project, work, questions, asked] = await Promise.all([
       getProject({ data }),
       getOfficeWork({ data }),
       getQuestionCounts({ data }),
+      // The simple home counts the contractor's open questions, which wait for the office.
+      simple ? getQuestions({ data }) : null,
     ]);
-    return { project, work, questions };
+    const awaiting =
+      asked?.side === "party"
+        ? asked.questions.filter((q) => q.askedBy === "contractor" && q.status === "open").length
+        : 0;
+    return { project, work, questions, awaiting, today: parisToday() };
   },
   component: OfficeScreen,
 });
 
 function OfficeScreen() {
   const t = useT();
-  const { project, work, questions } = Route.useLoaderData();
+  const { project, work, questions, awaiting, today } = Route.useLoaderData();
   const search = Route.useSearch();
   const { uiMode } = Route.useRouteContext().preferences;
   if (uiMode === "simple" && !search.full)
@@ -37,6 +46,8 @@ function OfficeScreen() {
         projectId={project.id}
         work={work}
         questions={questions ? Object.values(questions)[0] : undefined}
+        awaiting={awaiting}
+        today={today}
         adding={search.add === true}
       />
     );

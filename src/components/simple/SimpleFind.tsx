@@ -20,7 +20,7 @@ export function SimpleFind({
   q?: string;
   /** On the search screen, a new search keeps the filters chosen under "Refine". */
   filters?: Omit<z.infer<typeof searchSchema>, "q">;
-  /** The assistant answers our accounts only: a design office searches. */
+  /** False for a design office: its home offers search; the assistant is in the complete interface. */
   ask?: boolean;
 }) {
   const t = useT();
@@ -30,7 +30,10 @@ export function SimpleFind({
   const box = useRef<HTMLInputElement>(null);
   const question = () => box.current?.value.trim() ?? "";
   return (
-    <search className="w-full" aria-label={t("simple.find.label")}>
+    <search
+      className="w-full"
+      aria-label={t(ask ? "simple.find.label" : "simple.find.labelSearch")}
+    >
       <form
         className="flex flex-col gap-3 rounded-2xl border bg-card p-5 sm:p-6"
         data-testid="simple-find"
@@ -49,7 +52,7 @@ export function SimpleFind({
         }}
       >
         <label htmlFor={`${id}-q`} className="text-lg font-semibold">
-          {t("simple.find.label")}
+          {t(ask ? "simple.find.label" : "simple.find.labelSearch")}
         </label>
         <Input
           id={`${id}-q`}

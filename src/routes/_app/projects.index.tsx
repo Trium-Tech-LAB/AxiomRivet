@@ -21,6 +21,7 @@ function Projects() {
   const t = useT();
   const locale = useLocale();
   const { projects, sources } = Route.useLoaderData();
+  const { external } = Route.useRouteContext();
   const router = useRouter();
   // R105: settings taken from an earlier project the person administers, each by its own choice.
   const [sourceId, setSourceId] = useState("");
@@ -165,8 +166,8 @@ function Projects() {
           {projects.map((project) => (
             <li key={project.id}>
               <Link
-                // A project opens on today's work; a design office is sent to its own view.
-                to="/projects/$projectId/today"
+                // A project opens on today's work; a design office on its own view.
+                to={external ? "/projects/$projectId/office" : "/projects/$projectId/today"}
                 params={{ projectId: project.id }}
                 className="flex justify-between px-4 py-3 hover:bg-muted focus-visible:bg-muted"
               >

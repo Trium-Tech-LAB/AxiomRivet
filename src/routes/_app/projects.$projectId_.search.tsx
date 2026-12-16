@@ -248,8 +248,8 @@ function HitItem({
   const params = Route.useParams();
   const citable = hit.piece_kind !== null && hit.piece_kind !== "ccap" && hit.piece_kind !== "dpgf";
   // R38: an interface item cites a contract piece or a change order (the database checks it is
-  // in force and binds a side).
-  const interfaceSource = hit.phase === "contract" || hit.phase === "change_order";
+  // in force and binds a side); the interface register is read by our accounts only.
+  const interfaceSource = internal && (hit.phase === "contract" || hit.phase === "change_order");
   return (
     <li className="flex items-start">
       <button

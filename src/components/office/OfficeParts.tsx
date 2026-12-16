@@ -45,7 +45,7 @@ function Refusal({ error }: { error: string | null }) {
 }
 
 /** An order to the office: acknowledge it, and answer its declared-hours clause if it has one. */
-export function OfficeOrder({ order }: { order: Order }) {
+export function OfficeOrder({ order, level }: { order: Order; level?: 2 | 3 }) {
   const t = useT();
   const router = useRouter();
   const acknowledge = useServerFn(acknowledgeOrderFn);
@@ -61,7 +61,7 @@ export function OfficeOrder({ order }: { order: Order }) {
   };
   const data = { orderId: order.id };
   return (
-    <OrderCard order={order} title={t("orders.number", { number: order.number })}>
+    <OrderCard order={order} level={level} title={t("orders.number", { number: order.number })}>
       {order.hoursClause && !order.clause && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <p className="basis-full">{t("office.clause")}</p>
@@ -99,7 +99,19 @@ export function OfficeOrder({ order }: { order: Order }) {
   );
 }
 
-export function OfficeEntry({ projectId, work }: { projectId: string; work: Work }) {
+export function OfficeEntry({
+  projectId,
+  work,
+  level = 2,
+  compact = false,
+}: {
+  projectId: string;
+  work: Work;
+  /** The heading level of its title: 3 inside a section that has its own heading. */
+  level?: 2 | 3;
+  /** Inside a folded line that already shows its title, code and holder: those are not repeated. */
+  compact?: boolean;
+}) {
   const t = useT();
   const id = useId();
   const locale = useLocale();
@@ -113,29 +125,40 @@ export function OfficeEntry({ projectId, work }: { projectId: string; work: Work
   const [index, setIndex] = useState(work.suggested);
   const [replies, setReplies] = useState<Record<string, string>>({});
   const { files, returns, rework } = work.exchange;
+  const Heading = level === 3 ? "h3" : "h2";
+  const Sub = level === 3 ? "h4" : "h3";
   return (
     <article
       aria-label={work.title}
       className="flex flex-col gap-4 rounded-xl border px-5 py-4"
       data-testid="office-entry"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">{work.title}</h2>
-          <div className="font-mono text-xs text-muted-foreground">
-            {work.code}
-            {work.index && ` · ${t("office.index")} ${work.index}`}
+      {compact ? (
+        work.added &&
+        work.added !== "refused" && (
+          <p className="text-xs text-muted-foreground" data-testid="office-added">
+            {t(`office.added.${work.added}`)}
+          </p>
+        )
+      ) : (
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <Heading className="text-lg font-semibold">{work.title}</Heading>
+            <div className="font-mono text-xs text-muted-foreground">
+              {work.code}
+              {work.index && ` · ${t("office.index")} ${work.index}`}
+            </div>
+            {work.added && work.added !== "refused" && (
+              <p className="text-xs text-muted-foreground" data-testid="office-added">
+                {t(`office.added.${work.added}`)}
+              </p>
+            )}
           </div>
-          {work.added && work.added !== "refused" && (
-            <p className="text-xs text-muted-foreground" data-testid="office-added">
-              {t(`office.added.${work.added}`)}
-            </p>
-          )}
+          <PartyChip party={work.holder ?? "us"}>
+            <span data-testid="office-holder">{t(`office.holders.${work.holder ?? "done"}`)}</span>
+          </PartyChip>
         </div>
-        <PartyChip party={work.holder ?? "us"}>
-          <span data-testid="office-holder">{t(`office.holders.${work.holder ?? "done"}`)}</span>
-        </PartyChip>
-      </div>
+      )}
 
       {rework && (
         <div>
@@ -217,7 +240,7 @@ export function OfficeEntry({ projectId, work }: { projectId: string; work: Work
       {/* R138: files sent through the API for this entry wait for the person's own deposit. */}
       {work.sent.length > 0 && (
         <div className="flex flex-col gap-2" data-testid="office-sent">
-          <h3 className="text-sm font-medium">{t("office.sent.title")}</h3>
+          <Sub className="text-sm font-medium">{t("office.sent.title")}</Sub>
           <p className="text-sm text-muted-foreground">{t("office.sent.intro")}</p>
           <ul className="flex flex-col gap-2 text-sm">
             {work.sent.map((f) => (
@@ -304,7 +327,7 @@ export function OfficeEntry({ projectId, work }: { projectId: string; work: Work
 
       {files.length > 0 && (
         <div className="text-sm">
-          <h3 className="font-medium">{t("office.files")}</h3>
+          <Sub className="font-medium">{t("office.files")}</Sub>
           <ul className="mt-1 flex flex-col gap-1">
             {files.map((f) => (
               <li key={f.id} data-testid="file">

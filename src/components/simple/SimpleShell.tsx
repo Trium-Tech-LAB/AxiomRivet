@@ -122,6 +122,9 @@ export function SimpleShell({
   const onSearch = useRouterState({
     select: (s) => s.location.pathname.endsWith("/search"),
   });
+  // A design office's To do and Add are one screen: To do is current only without `add`.
+  const todoSearch = external ? { add: undefined } : {};
+  const todoActive = { includeSearch: external, explicitUndefined: external };
   return (
     <div className="flex min-h-screen flex-col bg-background" data-interface="simple">
       <a
@@ -147,8 +150,8 @@ export function SimpleShell({
             <Link
               to={external ? "/projects/$projectId/office" : "/projects/$projectId/today"}
               params={params}
-              search={{}}
-              activeOptions={{ includeSearch: external }}
+              search={todoSearch}
+              activeOptions={todoActive}
               className={entry}
             >
               {t("simple.nav.today")}
@@ -174,7 +177,9 @@ export function SimpleShell({
           >
             <Plus aria-hidden className="size-[18px]" />
             <span className="xl:hidden">{t("simple.nav.addShort")}</span>
-            <span className="max-xl:hidden">{t("simple.nav.add")}</span>
+            <span className="max-xl:hidden">
+              {t(external ? "simple.nav.addOne" : "simple.nav.add")}
+            </span>
           </Link>
         )}
         <BugButton iconOnly />
@@ -197,8 +202,8 @@ export function SimpleShell({
           <Link
             to={external ? "/projects/$projectId/office" : "/projects/$projectId/today"}
             params={params}
-            search={{}}
-            activeOptions={{ includeSearch: external }}
+            search={todoSearch}
+            activeOptions={todoActive}
             className={phoneEntry}
           >
             <ListTodo aria-hidden />

@@ -4,15 +4,16 @@ import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { type Locale, translate } from "../../src/i18n";
-import { addExternal } from "../db/access-setup";
+import { addExternal, piece } from "../db/access-setup";
 import { type Db, newUser } from "../db/helpers";
 import { newEntry } from "../db/register-setup";
 import { NOTE_PDF } from "../fixtures/calc-notes";
 import { passSecondFactor } from "./second-factor";
 
-// The simple interface's home of a design office (docs/UI-SIMPLE.md, part 5): what the company
-// waits for first, the deposit of an index from it, then its documents folded below, and the
-// addition of a document of its own. Accessibility is checked on a desktop and on a phone.
+// The simple interface's home of a design office (docs/UI-SIMPLE.md, part 5): what the
+// contractor waits for first (an order, an index with its deposit date, a question), the deposit
+// of the index from "Add", what the server read on arrival, and the addition of a document of its
+// own. Accessibility is checked on a desktop and on a phone.
 
 test.skip(process.env.E2E_BASE_URL !== undefined, "seeds accounts and reads the local database");
 
@@ -54,7 +55,13 @@ async function accessibleEverywhere(page: Page) {
   if (size) await page.setViewportSize(size);
 }
 
-test("a design office deposits what the company waits for, then adds a document (fr)", async ({
+const day = (offset: number) => {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() + offset);
+  return d.toISOString().slice(0, 10);
+};
+
+test("a design office answers what the contractor waits for, then adds a document (fr)", async ({
   page,
 }) => {
   test.setTimeout(240_000);
@@ -75,26 +82,81 @@ test("a design office deposits what the company waits for, then adds a document 
   const party = must(
     await owner.db.rpc("create_party", { p_project_id: projectId, p_name: "BE Exemple" }),
   );
+  // A piece of the contract to order from, imported before the office reads the project.
+  const cctp = await piece(owner.db, projectId, "cctp", [wp], "Le lot CVC fixe les gaines.");
   await addExternal(owner.db, party, office.email, [wp]);
   const entryId = await newEntry(owner.db, projectId, "NDC-BE-SIMPLE", { work_package_id: wp });
   must(await owner.db.rpc("assign_register_entry", { p_entry_id: entryId, p_party_id: party }));
+  // An order with the entry's deposit date, and a question the office has to answer.
+  const dueOn = day(10);
+  must(
+    await owner.db.rpc("send_order", {
+      p_party_id: party,
+      p_entries: [{ entry_id: entryId, due_on: dueOn }],
+      p_instructions: "Note de calcul des débits.",
+      p_formats: ["pdf_text_layer"],
+      p_document_ids: [cctp],
+    }),
+  );
+  must(
+    await owner.db.rpc("ask_question", {
+      p_party_id: party,
+      p_body: "Quel débit retenir ?",
+      p_due_on: day(7),
+      p_entry_id: entryId,
+    }),
+  );
   const { error } = await office.db
     .from("person_preference")
     .upsert({ ui_mode: "simple" }, { onConflict: "user_id" });
   if (error) throw new Error(error.message);
 
-  // The project opens on the office's To do, in the simple interface.
+  // The project opens on the office's To do, in the simple interface: an order to acknowledge, a
+  // question to answer, an index to deposit with its date.
   await signIn(page, locale, office);
   await page.getByRole("link", { name }).click();
+  await expect(page).toHaveURL(/\/office$/);
   const home = page.getByTestId("simple-office");
   await expect(home).toBeVisible();
   await expect(page.getByTestId("simple-count")).toHaveText(
-    t("simple.office.count.one", { count: 1 }),
+    t("simple.office.count.other", { count: 3 }),
   );
-  await expect(page.getByRole("heading", { name: t("simple.office.due") })).toBeVisible();
+  await expect(page.getByTestId("simple-office-questions-due")).toContainText(
+    t("simple.office.questionsDue.one"),
+  );
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(
+    new Date(`${dueOn}T12:00:00`),
+  );
+  await expect(page.getByTestId("simple-office-due-on")).toHaveText(
+    t("simple.office.dueOn", { date }),
+  );
   await accessibleEverywhere(page);
 
-  // It deposits index A from the card.
+  // It acknowledges the order.
+  const orders = page.getByRole("region", { name: t("simple.office.orders") });
+  await orders.getByRole("button", { name: t("office.acknowledge") }).click();
+  await expect(page.getByTestId("simple-count")).toHaveText(
+    t("simple.office.count.other", { count: 2 }),
+  );
+
+  // "Add" lists the index expected of it first; only "Add" is the current entry.
+  const banner = page.getByRole("banner");
+  await banner.getByRole("link", { name: t("simple.nav.addOne") }).click();
+  await expect(page.getByTestId("simple-office-add")).toBeVisible();
+  const nav = page.getByRole("navigation", { name: t("simple.nav.label") });
+  await expect(nav.getByRole("link", { name: t("simple.nav.today") })).not.toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(banner.getByRole("link", { name: t("simple.nav.addOne") })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.getByRole("heading", { name: t("simple.office.add.expected") })).toBeVisible();
+  await expect(page.getByRole("form", { name: t("office.add.open") })).toBeVisible();
+  await accessibleEverywhere(page);
+
+  // It deposits index A there.
   const card = page.getByRole("article", { name: "Note NDC-BE-SIMPLE" });
   await expect(card.getByLabel(t("office.file"))).toBeEnabled();
   await card.getByLabel(t("office.file")).setInputFiles({
@@ -105,31 +167,51 @@ test("a design office deposits what the company waits for, then adds a document 
     ),
   });
   await card.getByRole("button", { name: t("office.deposit", { index: "A" }) }).click();
-
-  // Nothing left to do: the document is folded under "Your documents".
-  await expect(page.getByTestId("simple-count")).toHaveText(t("simple.office.nothing"));
-  const doc = page.getByTestId("simple-office-doc");
-  await expect(doc).toContainText("NDC-BE-SIMPLE");
-  await doc.locator("summary").click();
-  await expect(doc.getByTestId("file")).toContainText(NOTE_PDF.file);
-  await accessibleEverywhere(page);
-
-  // "Add" opens the addition of a document of its own.
-  await page
-    .getByRole("banner")
-    .getByRole("link", { name: t("simple.nav.add") })
-    .click();
-  await expect(page.getByTestId("simple-office-add")).toBeVisible();
-  await expect(page.getByRole("form", { name: t("office.add.open") })).toBeVisible();
-  await accessibleEverywhere(page);
+  await expect(
+    page.getByRole("heading", { name: t("simple.office.add.expected") }),
+  ).not.toBeVisible();
   await page.getByRole("link", { name: t("simple.office.add.back") }).click();
   await expect(home).toBeVisible();
+  await expect(nav.getByRole("link", { name: t("simple.nav.today") })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
 
-  // Documents is the contract it reads, behind one box.
+  // Left: the question. The deposit is shown open while the server reads it, or with what its
+  // reading found (the file's name does not carry the entry's code).
+  await expect(page.getByTestId("simple-count")).toHaveText(
+    t("simple.office.count.one", { count: 1 }),
+  );
+  const look = page.getByTestId("simple-office-look-entry");
+  await expect(look).toContainText("NDC-BE-SIMPLE");
+  await expect(look.getByTestId("file")).toContainText(NOTE_PDF.file);
+  await accessibleEverywhere(page);
+
+  // Its questions and calculation notes are one click away.
+  await expect(page.getByTestId("simple-office-ask")).toHaveAttribute("href", /\/questions$/);
+  await expect(page.getByTestId("simple-office-notes")).toHaveAttribute("href", /\/notes$/);
   await page
-    .getByRole("navigation", { name: t("simple.nav.label") })
-    .getByRole("link", { name: t("simple.nav.documents") })
+    .getByTestId("simple-office-questions-due")
+    .getByRole("link", { name: t("simple.office.answer") })
     .click();
+  await expect(page).toHaveURL(/\/questions\?state=open$/);
+  await expect(page.getByText("Quel débit retenir ?")).toBeVisible();
+
+  // On a phone, the bottom bar leads to the same three places.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const phone = page.getByRole("navigation", { name: t("simple.nav.phone") });
+  await expect(phone.getByRole("link", { name: t("simple.nav.today") })).toHaveAttribute(
+    "href",
+    new RegExp(`/projects/${projectId}/office$`),
+  );
+  await expect(phone.getByRole("link", { name: t("simple.nav.addShort") })).toHaveAttribute(
+    "href",
+    new RegExp(`/projects/${projectId}/office\\?add=true$`),
+  );
+  await phone.getByRole("link", { name: t("simple.nav.documents") }).click();
   await expect(page).toHaveURL(/\/search$/);
   await expect(page.getByTestId("simple-find")).toBeVisible();
+  await expect(page.getByTestId("simple-find-ask")).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await accessibleEverywhere(page);
 });
