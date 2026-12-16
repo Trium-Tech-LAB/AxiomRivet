@@ -72,7 +72,13 @@ test("a contract passage is proposed for a note's passage and confirmed (fr)", a
   await expect(proposals.getByTestId("pairing-indicative")).toHaveText(
     ` · ${t("validation.featureIndicative")}`,
   );
-  await expect(proposals.getByText(t("pairing.mode.full_text"))).toBeVisible();
+  // The search the deployment runs (SEARCH_MODE): CI runs the suites in both modes.
+  const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  await expect(
+    proposals.getByText(
+      new RegExp(`${escaped(t("pairing.mode.full_text"))}|${escaped(t("pairing.mode.hybrid"))}`),
+    ),
+  ).toBeVisible();
   const contract = proposals.getByTestId("pairing-contract");
   const first = contract.getByRole("listitem").first();
   await expect(first).toContainText("gaines principales");
