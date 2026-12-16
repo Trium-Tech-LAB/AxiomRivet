@@ -1,4 +1,4 @@
-// R140: passages of the contract and of the standards proposed for a passage of a design office
+// R142: passages of the contract and of the standards proposed for a passage of a design office
 // deliverable. A search is recorded with the caller's rights, a person of the internal party with
 // a working role confirms or rejects each pairing, a design office reads and writes none of it.
 // The vector side needs Qdrant (`pnpm search:qdrant`); the model is replaced by a hashed bag of
@@ -118,7 +118,7 @@ afterAll(async () => {
   if (await qdrant.exists(collection)) await qdrant.drop(collection);
 });
 
-describe("passages proposed for a deliverable (R140)", () => {
+describe("passages proposed for a deliverable (R142)", () => {
   it("proposes the contract passages the caller reads and the regulation's, in full text", async () => {
     const text = `Selon le ${TERM}, the teal shaft is swept.`;
     const full = await searchSourcesFor(p.checker.db, p.projectId, text, {

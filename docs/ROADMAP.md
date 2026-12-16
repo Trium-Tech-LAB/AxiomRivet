@@ -11,7 +11,7 @@ exchanges") was approved on 2026-12-09, and so were the calculation models after
 was approved on 2026-12-11 and version 1.12 (R125 to R136, section "Bulk upload through the
 screen and the API") on 2026-12-12. Version 1.13 (R137 and R138, section "Tender pieces and
 design office deposits through the API") was asked for on 2026-12-14, and steps R139 (section
-"Reference texts in the vector index") and R140 (section "Passages proposed for a design office
+"Reference texts in the vector index") and R142 (section "Passages proposed for a design office
 deliverable") on 2026-12-16. This document
 reorders and extends [PLAN-v3.md](PLAN-v3.md) and changes no decision D1 to D12. A step's text
 is the step of [PLAN-v2.md](PLAN-v2.md) or [PLAN-v3.md](PLAN-v3.md) it comes from (correspondence
@@ -202,7 +202,7 @@ gate, if it has one, has run.
 | 1.12 | Bulk upload through the screen and the API, learning to classify | R125 to R136 | M-upload (R130), M-classification (R135) |
 | 1.13 | Tender pieces and design office deposits through the API | R137, R138 | — (no rule, no model call) |
 | 1.13 | Reference texts in the vector index | R139 | — (no rule, no model call) |
-| 1.13 | Passages proposed for a design office deliverable | R140 | M-pairing (R140), waived before activation by the maintainer, pending |
+| 1.14 | Passages proposed for a design office deliverable | R142 | M-pairing (R142), waived before activation by the maintainer, pending |
 
 ### 0.5 — Shared server (R1 to R5b)
 
@@ -3548,9 +3548,9 @@ rule engine stays the only check, on values a person validated; a pairing never 
 
 | R | Step | Depends on | Model call | Human gate |
 |---|---|---|---|---|
-| R140 | Passages of the contract and of the standards proposed for a passage of a deliverable | step 28, R12, R17, R19, R22, R139 | no | no |
+| R142 | Passages of the contract and of the standards proposed for a passage of a deliverable | step 28, R12, R17, R19, R22, R139 | no | no |
 
-### R140 — Passages proposed for a design office deliverable (new)
+### R142 — Passages proposed for a design office deliverable (new)
 
 - **Where.** On the calculation notes screen (R19), under each note, and on the datasheets screen
   (R22), for the index shown: the passages of that index of a deliverable of the register, twenty
@@ -3592,10 +3592,10 @@ search and no decision; a decision is insert-only and the latest per pair holds;
 sampled audit reach a proposed passage (database tests); the panel shows the indicative label and
 the warning on similarity, and a person confirms a pairing on each screen (E2E).
 
-### M-pairing — Measurement of R140 (pending)
+### M-pairing — Measurement of R142 (pending)
 
 Written before any run, as every gate (evals/): on deliverables a person checked by hand, the
-share of the contract and standards passages that person relied on that R140 proposes among its
+share of the contract and standards passages that person relied on that R142 proposes among its
 passages (recall at 8 and 5), and the share of proposed passages a person confirms, counted from
 `pairing_decision`; hybrid against full text alone with the same set. Counts and ratios only,
 never a passage. It informs whether the feature is moved to `validated`, a change of the numbers
@@ -3622,7 +3622,7 @@ of passages proposed, or its withdrawal; it did not gate the activation (maintai
 | M-retrieval (R118) | after R115 to R117 | which arm of the reverse questions becomes the default search |
 | M-api (R124) | after R119 to R123 | whether the API answers as the screens do, and keeps a design office and injected text in their bounds |
 | M-upload (R130), M-classification (R135) | after R125 to R129, and R131 to R134 | the transport of a large folder; the agreement between proposals and confirmations |
-| M-pairing (R140) | pending; waived before activation by the maintainer (2026-12-16) | whether the passages proposed for a deliverable are found and confirmed often enough to validate the feature |
+| M-pairing (R142) | pending; waived before activation by the maintainer (2026-12-16) | whether the passages proposed for a deliverable are found and confirmed often enough to validate the feature |
 
 Each gate writes its thresholds in `evals/` before the run, measures through `pnpm measure`
 only, and records counts, ratios and durations, never a passage, a name or a file name.

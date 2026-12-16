@@ -464,7 +464,7 @@ describe("the catalog (design test 2)", () => {
         "propose_note_item",
         "record_note_item_outcome",
       ],
-      // R140: one of ours with a working role who reads the deliverable's index and each passage
+      // R142: one of ours with a working role who reads the deliverable's index and each passage
       // proposed (pairing_actor, also called by the policies).
       pairing: ["decide_pairing", "pairing_actor", "record_pairing_proposal"],
       // R21: an administrator or change manager with every package sets the pattern; a producer or

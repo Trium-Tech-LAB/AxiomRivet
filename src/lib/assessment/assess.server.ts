@@ -171,7 +171,7 @@ export async function searchCandidates(
      */
     variants?: readonly string[];
     /**
-     * R140 only: the text the vector index is searched with, when the full-text query is a
+     * R142 only: the text the vector index is searched with, when the full-text query is a
      * shortened form of it (a deliverable's passage). The assessment never passes it.
      */
     vectorQuery?: string;

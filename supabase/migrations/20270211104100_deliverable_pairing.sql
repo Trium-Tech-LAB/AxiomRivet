@@ -1,4 +1,4 @@
--- R140: passages of the contract and of the standards proposed for a passage of a design office
+-- R142: passages of the contract and of the standards proposed for a passage of a design office
 -- deliverable (maintainer, 2026-12-16).
 --
 -- A person who checks a deliverable of the register (a section of a calculation note, a datasheet)
@@ -414,7 +414,7 @@ begin
     execute replace(v_def, v_tail,
       E'    and k.created_at >= p_period_start and k.created_at < p_period_end\n'
       || E'  union all\n'
-      || E'  -- R140: a passage of the contract or of a standard proposed for a deliverable''s passage.\n'
+      || E'  -- R142: a passage of the contract or of a standard proposed for a deliverable''s passage.\n'
       || E'  select \'deliverable_pairing\'::public.result_kind, c.id, s.kind, s.key, s.version,\n'
       || E'    \'finding\'::public.audit_stratum\n'
       || E'  from public.pairing_candidate c\n'

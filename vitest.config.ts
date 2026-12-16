@@ -34,7 +34,7 @@ const SETTING = [
   "tests/db/upload-push.test.ts",
   // R137, R138: the tender uploads switch, one row for the whole database too.
   "tests/db/upload-targets.test.ts",
-  // R140: one of its tests turns the API on to check that an API session decides nothing.
+  // R142: one of its tests turns the API on to check that an API session decides nothing.
   "tests/db/deliverable-pairing.test.ts",
   // R8: its purge test removes every staged object of the database older than 0 seconds, which
   // would take the staged bytes of another file's drop running at the same time (upload.test.ts).

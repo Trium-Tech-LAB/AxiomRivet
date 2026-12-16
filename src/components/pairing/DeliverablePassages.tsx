@@ -27,7 +27,7 @@ type Proposal = Extract<Awaited<ReturnType<typeof proposePassages>>, { ok: true 
 const errorKey = (error: PairingRefusal): MessageKey => `pairing.errors.${error}`;
 
 /**
- * R140: the passages of one index of a deliverable, and for each, on request, the passages of the
+ * R142: the passages of one index of a deliverable, and for each, on request, the passages of the
  * contract and of the standards that deal with the same subject. A proposal is a similarity,
  * never a verdict: a person confirms or rejects each pairing, and the rule engine stays the check.
  */

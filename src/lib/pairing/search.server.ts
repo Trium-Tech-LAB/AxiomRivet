@@ -53,7 +53,7 @@ export function fullTextQuery(text: string, words = FULL_TEXT_WORDS): string {
 }
 
 /**
- * R140: the passages of the contract and of the standards that deal with the subject of a
+ * R142: the passages of the contract and of the standards that deal with the subject of a
  * passage of a deliverable, searched with the caller's own rights. No model is called.
  *
  * - The contract side is searched exactly as a remark's candidates (`searchCandidates`): the

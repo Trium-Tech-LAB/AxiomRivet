@@ -1,5 +1,5 @@
 /**
- * R140: the version of the pairing feature (validation subject `deliverable_pairing`), as
+ * R142: the version of the pairing feature (validation subject `deliverable_pairing`), as
  * `featureIndicative` reads it: the search changes, the version changes with it.
  */
 export const PAIRING_VERSION = "pairing-1";

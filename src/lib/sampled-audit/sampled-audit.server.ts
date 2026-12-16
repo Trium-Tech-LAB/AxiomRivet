@@ -195,7 +195,7 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
       .select("id, document_id, page_count, occurrence_count, document(file_name)")
       .in("id", ids("tag_reading")),
     db.from("remark_sort").select("id, comment_id, action").in("id", ids("remark_sort")),
-    // R140: a passage proposed for a deliverable's passage, read under the auditor's rights.
+    // R142: a passage proposed for a deliverable's passage, read under the auditor's rights.
     db
       .from("pairing_candidate")
       .select("id, fragment_id, source_fragment_id, side, rank")
@@ -311,7 +311,7 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
       { comment: comment.get(s.comment_id)?.original_text ?? null, action: s.action },
     ]),
   );
-  // R140: the deliverable's passage and the passage proposed for it, each opened at its place.
+  // R142: the deliverable's passage and the passage proposed for it, each opened at its place.
   const pairingRows = must(pairings);
   const pairingText = await readPassages(db, [...pairingRows.map((p) => p.fragment_id)]);
   const pairingSources = await readSources(
@@ -426,7 +426,7 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
   };
 }
 
-/** The text of the passages among `ids` the caller reads (a deliverable's, for R140). */
+/** The text of the passages among `ids` the caller reads (a deliverable's, for R142). */
 async function readPassages(db: SupabaseClient<Database>, ids: readonly string[]) {
   const text = new Map<string, string>();
   if (ids.length === 0) return text;

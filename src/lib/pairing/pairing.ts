@@ -23,7 +23,7 @@ const refusal = (code: string | undefined): PairingRefusal =>
         : "failed";
 
 /**
- * R140: the passages of one index of a deliverable of the register, twenty at a time, each with
+ * R142: the passages of one index of a deliverable of the register, twenty at a time, each with
  * the passages of the contract and of the standards a person confirmed for it. Read by a person of
  * the internal party who reads the index; a design office reads none of it (it checks nothing).
  */
@@ -104,7 +104,7 @@ export type ProposedPassage = {
 };
 
 /**
- * R140: the passages of the contract and of the standards proposed for one passage of a
+ * R142: the passages of the contract and of the standards proposed for one passage of a
  * deliverable. The latest search recorded for it is shown as it was; `again` searches anew and
  * records that search. Each proposal is indicative until the feature is validated.
  */

@@ -5,7 +5,7 @@ import { digest, newUser } from "../db/helpers";
 import { event, newEntry } from "../db/register-setup";
 import { passSecondFactor } from "./second-factor";
 
-// R140: beside a deliverable's passage, the contract passages that deal with the same subject are
+// R142: beside a deliverable's passage, the contract passages that deal with the same subject are
 // proposed as an indicative result, and a person confirms one; nothing states an agreement.
 
 async function signIn(
@@ -35,7 +35,7 @@ test("a contract passage is proposed for a note's passage and confirmed (fr)", a
 
   const owner = await newUser();
   const { projectId } = await projectWithAirVelocity(owner.db);
-  const entryId = await newEntry(owner.db, projectId, "NDC-R140");
+  const entryId = await newEntry(owner.db, projectId, "NDC-R142");
   const drafted = await event(owner.db, entryId, "drafted", { index: "A" });
   if (drafted.error) throw new Error(drafted.error.message);
   const sha = digest();

@@ -32,7 +32,7 @@ specification and a flag on requests that fall outside the contract. A human val
   1.13, tender pieces and design office deposits through the API (steps R137 and R138, section
   "Tender pieces and design office deposits through the API" of ROADMAP.md, 2026-12-14), and so
   is step R139, the reference texts in the vector index (section "Reference texts in the vector
-  index" of ROADMAP.md, 2026-12-16), and step R140, the passages of the contract and of the
+  index" of ROADMAP.md, 2026-12-16), and step R142, the passages of the contract and of the
   standards proposed for a design office deliverable (section "Passages proposed for a design
   office deliverable" of ROADMAP.md, 2026-12-16, its prior measurement waived by the maintainer).
   Nothing else beyond 1.13 is approved.
@@ -226,7 +226,7 @@ Step R139 (maintainer, 2026-12-16) adds the regulations and standards a deployme
 search under the caller's rights, never by a remark's candidates nor the assistant. The tender
 file never enters the index.
 
-Step R140 (maintainer, 2026-12-16) proposes, for a passage of a design office deliverable (a
+Step R142 (maintainer, 2026-12-16) proposes, for a passage of a design office deliverable (a
 calculation note, a datasheet), the passages of the contract and of the standards that deal with
 the same subject, by the same full-text and vector search, for a person of the internal party to
 confirm or reject. It checks nothing and states no agreement: a pairing is a similarity, shown

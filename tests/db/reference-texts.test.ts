@@ -673,8 +673,8 @@ describe("in licensed_text", () => {
     if (!path) throw new Error("the standard's file is stored in licensed_text");
     expect((await admin.db.storage.from("documents").download(path)).error).toBeNull();
     expect(await readSource(admin.db, { documentId: pdfId })).not.toBeNull();
-    // R140: a deliverable's passage paired with the standard's clause while its text is held.
-    const entryId = await newEntry(admin.db, projectId, "NDC-R140");
+    // R142: a deliverable's passage paired with the standard's clause while its text is held.
+    const entryId = await newEntry(admin.db, projectId, "NDC-R142");
     ok(
       await admin.db.rpc("record_index_event", {
         p_entry_id: entryId,
