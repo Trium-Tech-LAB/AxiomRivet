@@ -3585,9 +3585,9 @@ through R12's own functions, never through a project role it cannot hold (R11, D
   (R142); the equipment tags of a drawing's text layer (R21); for a calculation note, the
   inventory of its calculations proposed by the model (R19); for a datasheet, its comparison with
   the contract (R22 and its forms per trade). Every result is a proposal or a possible gap,
-  labelled "not validated, indicative result" where it is one; nothing is validated, and the rule engine computes only on
-  values a person of the internal party validated, as before (invariants 1 and 3). A fire safety
-  check still shows possible gaps only until validated.
+  labelled "not validated, indicative result" where it is one; nothing is validated, and the
+  rule engine computes only on values a person of the internal party validated, as before
+  (invariants 1 and 3). A fire safety check still shows possible gaps only until validated.
 - **How the analyses run.** The reading and the analyses without a model run within the deposit's
   request. The analyses with a model are inserted as queued runs and advanced by the server in
   bounded steps, each step leased by one process, a step that fails retried a bounded number of
