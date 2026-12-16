@@ -13,7 +13,8 @@ import { reportBugFn } from "@/lib/feedback/feedback";
  * A bug report on the current screen: the screen is the route's identifier (no id of a row), the
  * server adds the application's version.
  */
-export function BugButton() {
+/** `iconOnly`: the label is read by screen readers and shown as a tooltip only (simple interface). */
+export function BugButton({ iconOnly = false }: { iconOnly?: boolean }) {
   const t = useT();
   const report = useServerFn(reportBugFn);
   const id = useId();
@@ -32,6 +33,7 @@ export function BugButton() {
       <Button
         type="button"
         variant="ghost"
+        title={iconOnly ? t("bug.button") : undefined}
         aria-expanded={open}
         onClick={() => {
           setOutcome(null);
@@ -39,11 +41,11 @@ export function BugButton() {
         }}
       >
         <Bug aria-hidden />
-        {t("bug.button")}
+        {iconOnly ? <span className="sr-only">{t("bug.button")}</span> : t("bug.button")}
       </Button>
       {open && (
         <form
-          className="absolute top-10 right-0 z-30 flex w-96 flex-col gap-2 rounded-xl border bg-popover p-3 text-sm shadow-lg"
+          className="absolute top-10 right-0 z-30 flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-xl border bg-popover p-3 text-sm shadow-lg"
           onSubmit={async (event) => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);

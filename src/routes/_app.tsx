@@ -25,6 +25,7 @@ import { BugButton } from "@/components/feedback/BugButton";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { SectionTabs } from "@/components/nav/SectionTabs";
 import { navItem as item, ProjectNav, SettingsGroup } from "@/components/nav/SideNav";
+import { SimpleShell } from "@/components/simple/SimpleShell";
 import { SourceProvider } from "@/components/source/SourceViewer";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
@@ -54,8 +55,11 @@ export const Route = createFileRoute("/_app")({
   component: AppLayout,
 });
 
-/** The current project, and the others one click away. */
-function ProjectSwitcher({ projectId }: { projectId: string }) {
+/**
+ * The current project, and the others one click away: on their "To do" in the simple interface,
+ * which opens on it (docs/UI-SIMPLE.md), on the project page in the complete one.
+ */
+function ProjectSwitcher({ projectId, simple = false }: { projectId: string; simple?: boolean }) {
   const t = useT();
   const projects = Route.useLoaderData();
   const current = projects.find((p) => p.id === projectId);
@@ -63,9 +67,9 @@ function ProjectSwitcher({ projectId }: { projectId: string }) {
     event.currentTarget.closest("details")?.removeAttribute("open");
   return (
     <details className="relative">
-      <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-full border bg-card px-3 text-sm font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-        {current?.name}
-        <ChevronDown aria-hidden className="size-4" />
+      <summary className="flex min-h-9 max-w-full cursor-pointer list-none items-center gap-1.5 rounded-full border bg-card px-3 text-sm font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+        <span className="truncate">{current?.name}</span>
+        <ChevronDown aria-hidden className="size-4 shrink-0" />
       </summary>
       <nav
         aria-label={t("nav.projects")}
@@ -74,7 +78,7 @@ function ProjectSwitcher({ projectId }: { projectId: string }) {
         {projects.map((p) => (
           <Link
             key={p.id}
-            to="/projects/$projectId"
+            to={simple ? "/projects/$projectId/today" : "/projects/$projectId"}
             params={{ projectId: p.id }}
             onClick={close}
             className="truncate rounded-md px-3 py-2 text-sm hover:bg-muted aria-[current=page]:font-semibold"
@@ -111,8 +115,58 @@ function ShowGuide() {
   );
 }
 
-/** Every signed-in screen: the sidebar, the project bar, the source viewer beside the content. */
+/** Offered once to a person who kept the complete interface: the simple one, or never again. */
+function SimpleOffer() {
+  const t = useT();
+  const router = useRouter();
+  const hydrated = useHydrated();
+  const save = useServerFn(savePreferences);
+  const choose = async (data: { uiMode: "simple" } | { uiOfferHidden: true }) => {
+    await save({ data });
+    await router.invalidate();
+  };
+  return (
+    <aside
+      aria-label={t("simple.offer.label")}
+      className="mx-5 mb-2 flex flex-wrap items-center gap-3 rounded-xl border border-link/30 bg-selected px-4 py-3 text-[0.9375rem]"
+      data-testid="simple-offer"
+    >
+      <p className="min-w-0 flex-1">{t("simple.offer.text")}</p>
+      <Button size="sm" disabled={!hydrated} onClick={() => void choose({ uiMode: "simple" })}>
+        {t("simple.offer.try")}
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={!hydrated}
+        onClick={() => void choose({ uiOfferHidden: true })}
+      >
+        {t("simple.offer.dismiss")}
+      </Button>
+    </aside>
+  );
+}
+
+/** Every signed-in screen, in the interface the person chose (docs/UI-SIMPLE.md). */
 function AppLayout() {
+  const { deploymentAdmin, external, preferences } = Route.useRouteContext();
+  const { projectId } = useParams({ strict: false }) as { projectId?: string };
+  // A design office keeps its own screens until the simple interface has its home.
+  if (preferences.uiMode === "simple" && !external)
+    return (
+      <SimpleShell
+        projectId={projectId}
+        deploymentAdmin={deploymentAdmin}
+        switcher={projectId && <ProjectSwitcher projectId={projectId} simple />}
+      >
+        <Outlet />
+      </SimpleShell>
+    );
+  return <FullLayout />;
+}
+
+/** The complete interface: the sidebar, the project bar, the source viewer beside the content. */
+function FullLayout() {
   const t = useT();
   const { deploymentAdmin, external, guide, navTrades, navTender, preferences } =
     Route.useRouteContext();
@@ -202,6 +256,7 @@ function AppLayout() {
           {projectId && !external && preferences.guideHidden && <ShowGuide />}
           <BugButton />
         </header>
+        {preferences.uiOffer && !external && <SimpleOffer />}
         {projectId && guide && <FirstProjectGuide projectId={projectId} progress={guide} />}
         {projectId && !external && (
           <SectionTabs projectId={projectId} trades={navTrades} tender={navTender} />

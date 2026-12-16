@@ -67,6 +67,23 @@ describe("person preferences", () => {
     expect(orange.error?.code).toBe("23514");
   });
 
+  it("hold the interface a person chose, simple or full, and nothing else", async () => {
+    // A new account has no choice yet: the deployment's default applies (docs/UI-SIMPLE.md).
+    const fresh = await a.db.from("person_preference").select("ui_mode, ui_offer_hidden").single();
+    expect(fresh.data).toEqual({ ui_mode: null, ui_offer_hidden: false });
+    const chosen = await a.db
+      .from("person_preference")
+      .update({ ui_mode: "full", ui_offer_hidden: true })
+      .eq("user_id", a.userId)
+      .select("ui_mode, ui_offer_hidden");
+    expect(chosen.data).toEqual([{ ui_mode: "full", ui_offer_hidden: true }]);
+    const wrong = await a.db
+      .from("person_preference")
+      .update({ ui_mode: "expert" })
+      .eq("user_id", a.userId);
+    expect(wrong.error?.code).toBe("23514");
+  });
+
   it("are refused without the second factor, and to anonymous requests", async () => {
     const db = createClient<Database>(supabaseUrl, supabasePublishableKey, {
       auth: { persistSession: false, autoRefreshToken: false },

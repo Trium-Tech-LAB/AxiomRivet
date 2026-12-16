@@ -727,6 +727,10 @@ export const fr: Messages = {
       graphite_lime: "Graphite et citron vert",
     },
     failed: "Votre choix n'a pas pu être enregistré. Réessayez.",
+    ui: "Interface",
+    uiHelp:
+      "Simple montre ce que vous avez à faire, une chose à la fois. Complète montre tous les écrans et tous les onglets. Les deux lisent les mêmes données avec les mêmes droits.",
+    uis: { simple: "Simple", full: "Complète" },
   },
   notifications: {
     title: "E-mails",
@@ -5244,6 +5248,82 @@ export const fr: Messages = {
       callCap:
         "Le plafond mensuel d'appels au modèle du serveur est atteint : il compte tous les appels de tous les projets, comptes et fonctions, pas seulement les vôtres. Plus aucun appel n'est fait ce mois-ci. Un administrateur du serveur peut relever ou retirer ce plafond dans Réglages du modèle.",
       invalid: "Refusé.",
+    },
+  },
+  simple: {
+    nav: {
+      label: "Navigation principale",
+      phone: "Raccourcis",
+      today: "À faire",
+      documents: "Documents",
+      add: "Ajouter des documents",
+      addShort: "Ajouter",
+      projects: "Projets",
+    },
+    account: "Votre compte",
+    searchOrAsk: "Chercher dans les documents ou demander à l'assistant",
+    settings: "Mes réglages",
+    serverSettings: "Réglages du serveur",
+    deadlines: "Échéances de tous les projets",
+    toFull: "Passer à l'interface complète",
+    offer: {
+      label: "Une interface plus simple",
+      text: "Une interface plus simple est disponible : ce que vous avez à faire, une chose à la fois. Vous pourrez revenir à celle-ci depuis vos réglages à tout moment.",
+      try: "Essayer",
+      dismiss: "Non merci",
+    },
+    today: {
+      count: { one: "{count} chose à faire", other: "{count} choses à faire" },
+      nothing: "Rien ne vous attend aujourd'hui.",
+      noRole:
+        "Vous n'avez pas encore de rôle sur ce projet, donc aucune action n'est à vous : demandez-en un à son administrateur. En attendant, vous pouvez lire tout ce que vos droits permettent.",
+      empty: {
+        title: "Commencez par vos documents",
+        detail:
+          "Ajoutez les pièces du marché, les plans et les notes de calcul : l'outil propose un type pour chaque fichier et vous le confirmez.",
+      },
+      sort: {
+        title: {
+          one: "Trier {count} remarque du client",
+          other: "Trier {count} remarques du client",
+        },
+        detail:
+          "Une à la fois : ce que le client écrit, ce que dit le marché et une réponse à vérifier.",
+        action: "Commencer",
+      },
+      revalidate: {
+        title: {
+          one: "Revoir {count} vérification",
+          other: "Revoir {count} vérifications",
+        },
+        detail: "Leurs valeurs ont changé depuis le calcul.",
+        action: "Revoir",
+      },
+      steps: {
+        drafting: { one: "Rédiger {count} document", other: "Rédiger {count} documents" },
+        verification: { one: "Vérifier {count} document", other: "Vérifier {count} documents" },
+        approval: { one: "Approuver {count} document", other: "Approuver {count} documents" },
+        deposit: { one: "Déposer {count} document", other: "Déposer {count} documents" },
+        visa: {
+          one: "Suivre le visa de {count} document",
+          other: "Suivre le visa de {count} documents",
+        },
+        sort: {
+          one: "Trier le retour de {count} document",
+          other: "Trier les retours de {count} documents",
+        },
+        code: {
+          one: "Saisir le code du client pour {count} document",
+          other: "Saisir les codes du client pour {count} documents",
+        },
+      },
+      late: { one: "{count} en retard", other: "{count} en retard" },
+      open: "Ouvrir",
+      openList: "Voir la liste",
+      more: { one: "Voir {count} autre carte", other: "Voir {count} autres cartes" },
+      others: "Chez les autres",
+      othersHint: "Ce qui attend le bureau d'études, la maîtrise d'œuvre, et ce qui est en retard.",
+      site: "Voir tout le chantier",
     },
   },
   today: {
