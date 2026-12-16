@@ -24,6 +24,7 @@ export const RESULT_KINDS = [
   "tender_assistant_exchange",
   "load_reconciliation_item",
   "points_reconciliation_item",
+  "deliverable_pairing",
 ] as const;
 /** Results computed when read, reported through send_item_feedback with what was displayed. */
 export const COMPUTED_KINDS = [

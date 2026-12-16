@@ -2368,6 +2368,7 @@ export const fr: Messages = {
       tender_quote_row: "Ligne de la comparaison d'un devis du dossier d'offre",
       tender_assistant_exchange: "Réponse de l'assistant qui a utilisé l'offre",
       remark_sort: "Tri proposé d'une remarque",
+      deliverable_pairing: "Passage proposé pour un passage de livrable",
     },
     untriaged: "Non trié",
     decision: "Tri",
@@ -5262,6 +5263,7 @@ export const fr: Messages = {
       trade_points_reconciliation: "Liste de points rapprochée de la liste des équipements",
       tag_reading: "Repères lus sur un plan",
       remark_sort: "Tri proposé des remarques retournées",
+      deliverable_pairing: "Passages du marché et des normes proposés pour un livrable",
       baseline_cctp_dpgf: "Revue de la base marché : articles du CCTP face aux lignes de la DPGF",
       baseline_differing_values:
         "Revue de la base marché : valeurs qui diffèrent d'une pièce à l'autre",
@@ -6385,6 +6387,59 @@ export const fr: Messages = {
       rule: "Refusé : la fiche, le plan ou la source ne correspond pas à ce repère et à ce lot, ou le signalement est déjà levé.",
       invalid: "Refusé : vérifiez les valeurs.",
       noPage: "Ce plan n'a pas cette page.",
+    },
+  },
+  pairing: {
+    title: "Passages du marché et des normes pour ce livrable",
+    intro:
+      "Pour un passage de ce livrable, l'outil propose les passages du marché et des normes qui traitent du même sujet, pour en oublier moins au contrôle. Confirmez les rapprochements justes.",
+    similarityOnly:
+      "Un passage proposé traite du même sujet ; il ne dit pas si le livrable le respecte. Deux débits de 4 200 et 2 400 m³/h se ressemblent pour la recherche. Les valeurs sont contrôlées par les règles, sur des valeurs validées par une personne.",
+    noneFoundHint:
+      "Aucun passage proposé ne veut pas dire qu'aucun ne s'applique : cherchez aussi dans les pièces et les normes.",
+    open: "Afficher les passages",
+    filter: "Filtrer les passages",
+    filterApply: "Filtrer",
+    passage: "Passage {n}",
+    page: "page {page}",
+    row: "{sheet}, ligne {row}",
+    counts: "Passages {first} à {last} sur {total}",
+    previous: "Précédents",
+    next: "Suivants",
+    none: "Cet indice n'a aucun passage lisible.",
+    propose: "Proposer des passages",
+    proposeAgain: "Chercher à nouveau",
+    hide: "Masquer",
+    searchedAt: "Recherche du {date}",
+    mode: {
+      full_text: "Recherche plein texte",
+      hybrid: "Recherche hybride (plein texte et sens proche)",
+    },
+    fallback: {
+      qdrant_unavailable: "l'index vectoriel n'a pas répondu, plein texte seul",
+      model_unavailable: "le modèle d'embedding manque, plein texte seul",
+      index_stale: "pas encore indexé, plein texte seul",
+    },
+    sideFallback: "{side} : {reason}",
+    sides: { contract: "Marché", reference: "Normes" },
+    rank: "rang {rank}",
+    noProposal: "Aucun passage proposé de ce côté.",
+    confirmed: "Rapprochements confirmés",
+    confirm: "Même sujet",
+    reject: "Sans rapport",
+    decisions: { confirmed: "Confirmé : même sujet", rejected: "Rejeté : sans rapport" },
+    readOnly:
+      "Seule une personne de notre entreprise ayant un rôle de travail sur le projet confirme un rapprochement.",
+    errors: {
+      notDeliverable: "Ce passage n'est pas un passage d'un livrable du registre.",
+      notFound: "Cette proposition n'est plus lisible.",
+      forbidden:
+        "Seule une personne de notre entreprise ayant un rôle de travail sur le projet (production, gestion des modifications, vérification ou approbation) cherche et confirme des rapprochements.",
+      failed: "L'action n'a pas abouti.",
+    },
+    audit: {
+      deliverable: "Passage du livrable",
+      unreadable: "Illisible avec vos droits.",
     },
   },
   notes: {

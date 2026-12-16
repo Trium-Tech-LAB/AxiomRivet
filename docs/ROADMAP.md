@@ -10,8 +10,9 @@ exchanges") was approved on 2026-12-09, and so were the calculation models after
 (R106 to R114). Version 1.11 (R115 to R124, section "Reverse questions and the code-mode API")
 was approved on 2026-12-11 and version 1.12 (R125 to R136, section "Bulk upload through the
 screen and the API") on 2026-12-12. Version 1.13 (R137 and R138, section "Tender pieces and
-design office deposits through the API") was asked for on 2026-12-14, and step R139 (section
-"Reference texts in the vector index") on 2026-12-16. This document
+design office deposits through the API") was asked for on 2026-12-14, and steps R139 (section
+"Reference texts in the vector index") and R140 (section "Passages proposed for a design office
+deliverable") on 2026-12-16. This document
 reorders and extends [PLAN-v3.md](PLAN-v3.md) and changes no decision D1 to D12. A step's text
 is the step of [PLAN-v2.md](PLAN-v2.md) or [PLAN-v3.md](PLAN-v3.md) it comes from (correspondence
 table at the end), amended by what this document says; a new step is specified here.
@@ -201,6 +202,7 @@ gate, if it has one, has run.
 | 1.12 | Bulk upload through the screen and the API, learning to classify | R125 to R136 | M-upload (R130), M-classification (R135) |
 | 1.13 | Tender pieces and design office deposits through the API | R137, R138 | — (no rule, no model call) |
 | 1.13 | Reference texts in the vector index | R139 | — (no rule, no model call) |
+| 1.13 | Passages proposed for a design office deliverable | R140 | M-pairing (R140), waived before activation by the maintainer, pending |
 
 ### 0.5 — Shared server (R1 to R5b)
 
@@ -3529,6 +3531,77 @@ vector alone, with the filter `reference` and without filter, and never with the
 unfiltered screen fall back, until `--missing` completes the index; a point without a phase counts
 as a contract point (database tests).
 
+## Passages proposed for a design office deliverable (maintainer, 2026-12-16)
+
+**Status.** Asked by the maintainer on 2026-12-16 in the project chat, when told that the vector
+index finds passages that deal with the same subject in other words but cannot check a
+deliverable: "il faudrait pas l'utiliser pour contrôler le travail du BE ?", then, told that it
+could help prepare the check and should be measured before it is turned on, "je veux que tu le
+rajoutes et oublie la mesure avant de l'activer, fais-le". **The maintainer waived the
+measurement before activation**: the step ships on, as every rule and model-based feature ships,
+not validated and labelled so; its measurement M-pairing is written below and left pending, and
+no figure is stated before it runs.
+
+What it is not: a check. A vector index measures how alike two texts are, never whether they
+agree: a passage of a note stating 4,200 m³/h and an article requiring 2,400 m³/h read alike. The
+rule engine stays the only check, on values a person validated; a pairing never feeds it.
+
+| R | Step | Depends on | Model call | Human gate |
+|---|---|---|---|---|
+| R140 | Passages of the contract and of the standards proposed for a passage of a deliverable | step 28, R12, R17, R19, R22, R139 | no | no |
+
+### R140 — Passages proposed for a design office deliverable (new)
+
+- **Where.** On the calculation notes screen (R19), under each note, and on the datasheets screen
+  (R22), for the index shown: the passages of that index of a deliverable of the register, twenty
+  at a time with a filter, each with a button that proposes passages.
+- **What is proposed.** For one passage of the deliverable, up to eight passages of the contract
+  and its change orders in force, searched exactly as a remark's candidates (the articles the
+  passage quotes, any word of the passage in full text, merged with the vector index by
+  reciprocal rank fusion in hybrid mode), and up to five passages of the reference texts (R17),
+  searched the same way (`search_reference_passages`, then the vector index of R139). Every
+  passage is read back under the caller's row-level security: a standard held only as a
+  reference, or a piece outside the caller's work packages, is never proposed. A side whose
+  vector search cannot answer says so and answers with full text alone. No model is called; the
+  embedding is computed on the machine that runs the tool, so no passage of a standard reaches a
+  model provider through this step. The tender file is never searched.
+- **A person decides.** Each search is recorded (`pairing_proposal`, `pairing_candidate`: the
+  passages proposed and their ranks, the mode and any fallback), and the latest one is shown
+  again rather than searched anew unless the person asks. A person of the internal party with a
+  working role (producer, change manager, checker, approver) confirms a pairing ("same subject")
+  or rejects it ("not related"); decisions are inserted rows, the latest per pair of passages
+  holds (invariant 6), never written through the API. A confirmed pairing is listed under the
+  deliverable's passage; it states a common subject, never that the deliverable meets the passage.
+- **Continuous improvement.** The validation subject `deliverable_pairing`, version 1, ships
+  `not_validated`: every search shows "not validated, indicative result", every proposed passage
+  has a feedback button, and the sampled audit draws proposed passages with the deliverable's
+  passage beside them. The screen says that a passage proposed deals with the same subject and
+  does not say whether the deliverable meets it, and that no passage proposed does not mean that
+  none applies.
+- **Who reads it.** The internal party only: a design office reads no proposal, no decision, as it
+  reads no requirement of a note (R19). A limited account reads the searches of the indices it
+  reads, and the passages proposed that it reads.
+- `expert` adversarial review of the read rights, the recording functions and what reaches the
+  screen (CLAUDE.md case 2).
+
+**Done when**: a passage of a calculation note and of a datasheet gets passages of the contract
+and of a regulation proposed, through the vector index alone in hybrid mode; a standard held as a
+reference only, a piece outside a limited account's packages and the tender file are never
+proposed; a design office, an account without a working role and an API session record no
+search and no decision; a decision is insert-only and the latest per pair holds; feedback and the
+sampled audit reach a proposed passage (database tests); the panel shows the indicative label and
+the warning on similarity, and a person confirms a pairing on each screen (E2E).
+
+### M-pairing — Measurement of R140 (pending)
+
+Written before any run, as every gate (evals/): on deliverables a person checked by hand, the
+share of the contract and standards passages that person relied on that R140 proposes among its
+passages (recall at 8 and 5), and the share of proposed passages a person confirms, counted from
+`pairing_decision`; hybrid against full text alone with the same set. Counts and ratios only,
+never a passage. It informs whether the feature is moved to `validated`, a change of the numbers
+of passages proposed, or its withdrawal; it did not gate the activation (maintainer's waiver,
+2026-12-16).
+
 ## Lean feasibility
 
 | Form | Examples | Lean without mathlib |
@@ -3549,6 +3622,7 @@ as a contract point (database tests).
 | M-retrieval (R118) | after R115 to R117 | which arm of the reverse questions becomes the default search |
 | M-api (R124) | after R119 to R123 | whether the API answers as the screens do, and keeps a design office and injected text in their bounds |
 | M-upload (R130), M-classification (R135) | after R125 to R129, and R131 to R134 | the transport of a large folder; the agreement between proposals and confirmations |
+| M-pairing (R140) | pending; waived before activation by the maintainer (2026-12-16) | whether the passages proposed for a deliverable are found and confirmed often enough to validate the feature |
 
 Each gate writes its thresholds in `evals/` before the run, measures through `pnpm measure`
 only, and records counts, ratios and durations, never a passage, a name or a file name.

@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
 import { fireSafetyOf, isFireSafety } from "../datasheet/compare.server";
 import { emergencyLightingVersion } from "../datasheet/fire-safety";
+import { readSources } from "../pairing/read.server";
 import { allIn } from "../tags/tags.server";
 import { type CampaignFacts, estimateBySubject, type ReportRow } from "./estimate";
 
@@ -147,6 +148,7 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
     precedences,
     tagReadings,
     remarkSorts,
+    pairings,
   ] = await Promise.all([
     db
       .from("current_sampled_audit_verdict")
@@ -193,6 +195,11 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
       .select("id, document_id, page_count, occurrence_count, document(file_name)")
       .in("id", ids("tag_reading")),
     db.from("remark_sort").select("id, comment_id, action").in("id", ids("remark_sort")),
+    // R140: a passage proposed for a deliverable's passage, read under the auditor's rights.
+    db
+      .from("pairing_candidate")
+      .select("id, fragment_id, source_fragment_id, side, rank")
+      .in("id", ids("deliverable_pairing")),
   ]);
   // A drawn tag reading is reviewed with every tag it recorded, each opening the drawing at its
   // place, so two readings with equal counts are told apart (Codex review of PR 42).
@@ -304,6 +311,25 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
       { comment: comment.get(s.comment_id)?.original_text ?? null, action: s.action },
     ]),
   );
+  // R140: the deliverable's passage and the passage proposed for it, each opened at its place.
+  const pairingRows = must(pairings);
+  const pairingText = await readPassages(db, [...pairingRows.map((p) => p.fragment_id)]);
+  const pairingSources = await readSources(
+    db,
+    pairingRows.map((p) => p.source_fragment_id),
+  );
+  const pairing = new Map(
+    pairingRows.map((p) => [
+      p.id,
+      {
+        fragmentId: p.fragment_id,
+        passage: pairingText.get(p.fragment_id) ?? null,
+        side: p.side === "reference" ? ("reference" as const) : ("contract" as const),
+        rank: p.rank,
+        source: pairingSources.get(p.source_fragment_id) ?? null,
+      },
+    ]),
+  );
   const tagReading = new Map(
     must(tagReadings).map((r) => [
       r.id,
@@ -393,8 +419,23 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
           precedence: precedence.get(i.result_id) ?? null,
           tagReading: tagReading.get(i.result_id) ?? null,
           remarkSort: remarkSort.get(i.result_id) ?? null,
+          pairing: pairing.get(i.result_id) ?? null,
         };
       }),
     },
   };
+}
+
+/** The text of the passages among `ids` the caller reads (a deliverable's, for R140). */
+async function readPassages(db: SupabaseClient<Database>, ids: readonly string[]) {
+  const text = new Map<string, string>();
+  if (ids.length === 0) return text;
+  const rows = must(
+    await db
+      .from("fragment")
+      .select("id, text")
+      .in("id", [...new Set(ids)]),
+  );
+  for (const r of rows) text.set(r.id, r.text);
+  return text;
 }
