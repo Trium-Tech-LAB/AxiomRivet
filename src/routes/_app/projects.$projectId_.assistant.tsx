@@ -87,7 +87,8 @@ function QuestionForm({ data }: { data: Screen }) {
   // interface); null when no streamed answer is open.
   const [live, setLive] = useState<StoredSentence[] | null>(null);
   const [indicative, setIndicative] = useState(true);
-  const [failed, setFailed] = useState(false);
+  // "failed": the server could not finish; "cut": the connection ended before the answer did.
+  const [failed, setFailed] = useState<"failed" | "cut" | null>(null);
   return (
     <form
       className="flex flex-col gap-3"
@@ -103,7 +104,7 @@ function QuestionForm({ data }: { data: Screen }) {
         setPending(true);
         setError(null);
         setUsage(null);
-        setFailed(false);
+        setFailed(null);
         const data = {
           projectId: params.projectId,
           question: String(form.get("question") ?? ""),
@@ -137,9 +138,15 @@ function QuestionForm({ data }: { data: Screen }) {
           else if (end?.kind === "refused") {
             setError(end.error);
             setUsage(end.usage ?? null);
-          } else setFailed(true);
+          } else if (end?.kind === "failed") setFailed("failed");
+          else {
+            setFailed("cut");
+            await router.invalidate();
+          }
         } catch {
-          setFailed(true);
+          // The server may still finish and store the answer: the history shows it if it did.
+          setFailed("cut");
+          await router.invalidate();
         } finally {
           setLive(null);
           setPending(false);
@@ -222,7 +229,7 @@ function QuestionForm({ data }: { data: Screen }) {
       )}
       {failed && (
         <p role="alert" className="text-sm text-destructive" data-testid="assistant-live-failed">
-          {t("assistant.live.failed")}
+          {t(failed === "cut" ? "assistant.live.cut" : "assistant.live.failed")}
         </p>
       )}
       {error && (

@@ -280,6 +280,22 @@ export interface AssistantModel {
 export type TextListener = (text: string) => void;
 
 /**
+ * A listener that cannot change the call's outcome: whatever it throws (a reader that left, say)
+ * is dropped, and it is not called again. The answer is still read, validated and returned.
+ */
+export function isolated(listener: TextListener): TextListener {
+  let broken = false;
+  return (text) => {
+    if (broken) return;
+    try {
+      listener(text);
+    } catch {
+      broken = true;
+    }
+  };
+}
+
+/**
  * Audit of 1.2: the sort one bounded call proposes for a batch of remarks of one return, each
  * named by its index in the list the prompt gives, never by free text. `unsure` writes nothing.
  * Strict: a key the schema does not name refuses the whole answer.
@@ -547,12 +563,21 @@ export class AnthropicModel implements ModelClient {
       output_config: { effort: this.effort, format: zodOutputFormat(schema) },
     };
     try {
-      const stream = onText && this.client.messages.stream?.(params);
+      // The stream helper would run the format's own `parse` on the final text and throw before
+      // the stop reason is read: it gets the bare JSON schema, and this method parses as always.
+      const { parse: _parse, ...bare } = zodOutputFormat(schema);
+      const stream =
+        onText &&
+        this.client.messages.stream?.({
+          ...params,
+          output_config: { effort: this.effort, format: bare },
+        });
       if (stream && onText) {
         let text = "";
+        const listen = isolated(onText);
         stream.on("text", (delta) => {
           text += delta;
-          onText(text);
+          listen(text);
         });
         response = await stream.finalMessage();
       } else response = await this.client.messages.create(params);
@@ -616,7 +641,7 @@ export class SimulatedModel implements ModelClient {
     onText?: TextListener,
   ): Promise<AssistantProposal> {
     const answer = simulatedAnswer(passages);
-    onText?.(JSON.stringify(answer));
+    if (onText) isolated(onText)(JSON.stringify(answer));
     return answer;
   }
 
@@ -1152,6 +1177,11 @@ export class OpenAiCompatibleModel implements ModelClient {
         (isOpenRouter(this.baseURL) ? { reasoning: { effort } } : { reasoning_effort: effort })),
       ...(onText && { stream: true, stream_options: { include_usage: true } }),
     });
+    // A server that refuses the stream parameters gets the same request without them.
+    if (onText && response.status === 400) {
+      await response.body?.cancel();
+      return this.call(prompt, schema, instruction, task);
+    }
     // A request the API refuses (400, 413) concerns this comment only; any other failure
     // (authentication, permission, unknown route) concerns the whole run.
     if (response.status === 400 || response.status === 413)
@@ -1163,7 +1193,7 @@ export class OpenAiCompatibleModel implements ModelClient {
     try {
       completion =
         onText && streamed && response.body
-          ? await readChatStream(response.body, onText)
+          ? await readChatStream(response.body, isolated(onText))
           : ((await response.json()) as ChatCompletion);
     } catch (error) {
       if (error instanceof LlmError) throw error;

@@ -207,36 +207,63 @@ export const askStreamFn = createServerFn({ method: "POST" })
   .validator(askSchema)
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
+    // Once the reader leaves, nothing more is sent; the question still runs to its end and its
+    // exchange is stored, as with `askFn`.
+    let open = true;
+    const send = (event: AskEvent, controller: ReadableStreamDefaultController<AskEvent>) => {
+      if (!open) return;
+      try {
+        controller.enqueue(event);
+      } catch {
+        open = false;
+      }
+    };
     return new ReadableStream<AskEvent>({
+      cancel() {
+        open = false;
+      },
       async start(controller) {
         try {
           // The label every sentence of a model's answer carries until its version is validated.
           const validated = await validatedFeatures(supabase);
-          controller.enqueue({
-            kind: "start",
-            indicative: featureIndicative(validated, "assistant", ASSISTANT_VERSION),
-          });
+          send(
+            {
+              kind: "start",
+              indicative: featureIndicative(validated, "assistant", ASSISTANT_VERSION),
+            },
+            controller,
+          );
           const id = await askQuestion(
             supabase,
             () => resolveModel("assistant"),
             questionOf(data),
-            (sentence) => controller.enqueue({ kind: "sentence", sentence }),
+            (sentence) => send({ kind: "sentence", sentence }, controller),
           );
-          controller.enqueue({ kind: "done", id });
+          send({ kind: "done", id }, controller);
         } catch (error) {
           const refusal = askRefusal(error);
           if (refusal)
-            controller.enqueue({
-              kind: "refused",
-              error: refusal.error,
-              usage: "usage" in refusal ? refusal.usage : null,
-            });
+            send(
+              {
+                kind: "refused",
+                error: refusal.error,
+                usage: "usage" in refusal ? refusal.usage : null,
+              },
+              controller,
+            );
           else {
-            console.error("assistant question failed", error);
-            controller.enqueue({ kind: "failed" });
+            // Name and code only: a message can quote the model's text.
+            const e = error as { name?: unknown; code?: unknown };
+            console.error("assistant question failed", String(e?.name), String(e?.code ?? ""));
+            send({ kind: "failed" }, controller);
           }
         }
-        controller.close();
+        if (open) {
+          open = false;
+          try {
+            controller.close();
+          } catch {}
+        }
       },
     });
   });

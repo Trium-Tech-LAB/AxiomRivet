@@ -1,8 +1,10 @@
+import Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it } from "vitest";
 import { checkSentence, keepAnswer, type SentPassage } from "@/lib/assistant/answer";
 import { completedSentences } from "@/lib/assistant/partial";
 import {
   AnthropicModel,
+  isolated,
   LlmError,
   type MessagesClient,
   OpenAiCompatibleModel,
@@ -234,5 +236,110 @@ describe("the simulated model", () => {
       (t) => seen.push(t),
     );
     expect(seen).toEqual([JSON.stringify(result)]);
+  });
+});
+
+/** The events of a streamed Messages API answer, cut by `max_tokens` or ended normally. */
+const anthropicEvents = (text: string, stop_reason: string) =>
+  [
+    {
+      type: "message_start",
+      message: {
+        id: "msg_1",
+        type: "message",
+        role: "assistant",
+        model: "m",
+        content: [],
+        stop_reason: null,
+        stop_sequence: null,
+        usage: { input_tokens: 5, output_tokens: 0 },
+      },
+    },
+    { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+    { type: "content_block_delta", index: 0, delta: { type: "text_delta", text } },
+    { type: "content_block_stop", index: 0 },
+    {
+      type: "message_delta",
+      delta: { stop_reason, stop_sequence: null },
+      usage: { output_tokens: 7 },
+    },
+    { type: "message_stop" },
+  ]
+    .map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`)
+    .join("");
+
+/** The real SDK client over a fetch that answers one event stream. */
+const sdk = (events: string) =>
+  new Anthropic({
+    apiKey: "k",
+    maxRetries: 0,
+    fetch: (async () =>
+      new Response(events, {
+        status: 200,
+        headers: { "content-type": "text/event-stream" },
+      })) as unknown as typeof fetch,
+  });
+
+describe("the answer streamed by the real Anthropic SDK", () => {
+  it("reports a cut answer as truncated, as without streaming", async () => {
+    const model = new AnthropicModel(
+      "m",
+      "medium",
+      sdk(anthropicEvents(raw.slice(0, 50), "max_tokens")),
+    );
+    await expect(model.answerQuestion(prompt, [], () => {})).rejects.toThrow("output truncated");
+  });
+
+  it("returns the validated answer, whatever the listener throws", async () => {
+    const model = new AnthropicModel("m", "medium", sdk(anthropicEvents(raw, "end_turn")));
+    const result = await model.answerQuestion(prompt, [], () => {
+      throw new TypeError("Invalid state: Controller is already closed");
+    });
+    expect(result.sentences).toEqual(answer.sentences);
+  });
+});
+
+describe("a listener that fails", () => {
+  it("changes nothing of an OpenAI-compatible answer", async () => {
+    const result = await openai(streamed(raw)).answerQuestion(prompt, [], () => {
+      throw new TypeError("Invalid state: Controller is already closed");
+    });
+    expect(result.sentences).toEqual(answer.sentences);
+  });
+
+  it("is called no more once it threw", () => {
+    let calls = 0;
+    const listen = isolated(() => {
+      calls++;
+      throw new Error("gone");
+    });
+    listen("a");
+    listen("ab");
+    expect(calls).toBe(1);
+  });
+});
+
+describe("a server that refuses the stream parameters", () => {
+  it("gets the same request without them", async () => {
+    const requests: RequestInit[] = [];
+    const plain = new Response(
+      JSON.stringify({ choices: [{ finish_reason: "stop", message: { content: raw } }] }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+    const queue = [new Response("{}", { status: 400 }), plain];
+    const fetchFn = (async (_url: unknown, init?: RequestInit) => {
+      requests.push(init ?? {});
+      return queue.shift();
+    }) as unknown as typeof fetch;
+    const model = new OpenAiCompatibleModel(
+      "m",
+      "https://api.example/v1",
+      "k",
+      fetchFn,
+      async () => {},
+    );
+    const result = await model.answerQuestion(prompt, [], () => {});
+    expect(result.sentences).toEqual(answer.sentences);
+    expect(JSON.parse(String(requests[1]?.body))).not.toHaveProperty("stream");
   });
 });

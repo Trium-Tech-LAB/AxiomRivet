@@ -277,15 +277,30 @@ export async function askQuestion(
       const client = await resolve();
       model = client.model;
       const sentById = new Map(sent.map((p) => [p.id, p]));
+      // The sentences shown while the answer was written: the final answer must keep each one.
+      const shown: StoredSentence[] = [];
       let read = 0;
+      let scanned = 0;
+      let listening = true;
       const onText =
         onSentence &&
         ((text: string) => {
+          // A sentence can only become whole where a brace closes: no rescan before one.
+          if (!text.includes("}", scanned)) return;
+          scanned = text.length;
           const whole = completedSentences(text);
           for (; read < whole.length; read++) {
             const sentence = whole[read];
             const checked = sentence && checkSentence(sentence, sentById);
-            if (checked) onSentence(checked);
+            if (!checked) continue;
+            shown.push(checked);
+            // A listener that fails (its reader left) changes nothing of the answer.
+            if (listening)
+              try {
+                onSentence(checked);
+              } catch {
+                listening = false;
+              }
           }
         });
       try {
@@ -296,6 +311,12 @@ export async function askQuestion(
         );
         kept = keepAnswer(proposal, sentById, await precedenceAt(db, q.projectId, recordedAt));
         status = kept.sentences.length > 0 ? "answered" : "not_found";
+        // A final text whose sentences differ from those it streamed (a key given twice, say)
+        // is not stored as an answer: what was shown and what is kept never disagree.
+        if (shown.some((s) => !kept.sentences.some((k) => k.text === s.text))) {
+          kept = { sentences: [], removed: kept.removed, contradictions: [] };
+          status = "error";
+        }
       } catch (error) {
         if (error instanceof CallCapError) throw error;
         if (!(error instanceof LlmError)) throw error;

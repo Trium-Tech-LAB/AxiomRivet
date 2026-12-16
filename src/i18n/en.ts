@@ -6712,6 +6712,7 @@ export const en = {
     live: {
       title: "Answer being written",
       note: "Each sentence appears once its quoted passages are found word for word in the pieces. The full answer replaces these sentences when it is ready.",
+      cut: "The connection ended before the answer was shown. If it was completed, it is in the history below.",
       failed: "The answer could not be completed. Nothing was kept.",
     },
     askingStatus:
