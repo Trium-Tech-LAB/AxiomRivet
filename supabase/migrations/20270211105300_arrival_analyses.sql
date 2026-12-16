@@ -302,7 +302,9 @@ begin
   from public.arrival_analysis a
   where a.document_id = new.document_id
     and (select t.outcome from public.arrival_attempt t where t.analysis_id = a.id
-         order by t.seq desc limit 1) = 'superseded';
+         order by t.seq desc limit 1) = 'superseded'
+    -- An older deposit read late stays superseded by the newer one.
+    and not public.arrival_superseded(a.entry_id, a.document_id);
   return new;
 end;
 $$;
@@ -311,13 +313,20 @@ for each row execute function public.queue_arrival_analyses();
 
 -- 6. The server's queue ---------------------------------------------------------------------------
 
-/** Whether the entry's latest deposit read is another document than `p_document_id`. */
+/**
+ * Whether the entry's latest deposit read, latest by deposit and not by reading, is another
+ * document than `p_document_id`.
+ */
 create function public.arrival_superseded(p_entry_id uuid, p_document_id uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
+  -- The latest by the order of the deposits, never of the readings: an older deposit read late
+  -- (our "Read" after a failure, the timer) never takes the place of a newer one.
   select coalesce((
     select r.document_id is distinct from p_document_id from public.deposit_reading r
+    join public.index_file f on f.id = r.file_id
+    join public.register_index_event v on v.id = f.event_id
     where r.entry_id = p_entry_id and r.outcome = 'read'
-    order by r.seq desc limit 1), false);
+    order by v.seq desc, r.seq desc limit 1), false);
 $$;
 
 /**

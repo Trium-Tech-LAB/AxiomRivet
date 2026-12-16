@@ -7,7 +7,7 @@ import { advanceArrivals } from "@/lib/office/arrival-queue.server";
 import { addExternal, ok } from "./access-setup";
 import { fixtureBytes } from "./deposit-setup";
 import { newUser, ownerSql, serviceClient } from "./helpers";
-import { must, registerTeam } from "./register-setup";
+import { event, must, registerTeam } from "./register-setup";
 
 // R143, part 2: the analyses run on a design office's deposit once read, without a click. The
 // note's tables are checked by the engine (and Lean) on the values read, possible gaps only; the
@@ -465,6 +465,58 @@ describe("the queue", () => {
     }
     await advanceArrivals(20, undefined, simulated);
     expect(await latestOutcome(inventory.id)).toBe("done");
+  }, 120_000);
+});
+
+describe("the entry's current document", () => {
+  it("follows the order of the deposits, not the order the readings finished in", async () => {
+    const entryId = await addNote("NDC-ORD-T1");
+    await readDepositOnArrival(entryId, "A");
+    // Returned by our checker, the office deposits index B, read on arrival: the current one.
+    const returned = await event(t.checker.db, entryId, "verification_returned", {
+      reason: "Totals to rework",
+    });
+    expect(returned.error).toBeNull();
+    const bytes = await noteDocx("Note NDC-ORD-T1, index B");
+    await stored(bytes);
+    const again = await t.office.db.rpc("deposit_index_file", {
+      p_entry_id: entryId,
+      p_index: "B",
+      p_file_name: "NDC-ORD-T1-B.docx",
+      p_sha256: createHash("sha256").update(bytes).digest("hex"),
+      p_byte_size: bytes.length,
+    });
+    expect(again.error).toBeNull();
+    await readDepositOnArrival(entryId, "B");
+    const readings = await must(
+      t.owner.db
+        .from("deposit_reading")
+        .select("file_id, document_id, outcome")
+        .eq("entry_id", entryId)
+        .eq("outcome", "read")
+        .order("seq"),
+    );
+    expect(readings).toHaveLength(2);
+    const [first, second] = readings;
+    const superseded = (documentId: string | null | undefined) =>
+      ownerSql(`select public.arrival_superseded('${entryId}', '${documentId}')`);
+    expect(superseded(second?.document_id)).toBe("f");
+    expect(superseded(first?.document_id)).toBe("t");
+    const shown = async () =>
+      (await officeFindings()).filter((a) => a.entry_id === entryId).map((a) => a.analysis_id);
+    const before = await shown();
+    expect(before.length).toBeGreaterThan(0);
+    // The first file's reading recorded late (a recovered failure): the second stays current.
+    ownerSql(
+      `insert into public.deposit_reading (project_id, entry_id, file_id, index_label, outcome,
+         document_id, depositor_id)
+       select project_id, entry_id, file_id, index_label, outcome, document_id, depositor_id
+       from public.deposit_reading where file_id = '${first?.file_id}' and outcome = 'read'`,
+    );
+    expect(superseded(second?.document_id)).toBe("f");
+    expect(superseded(first?.document_id)).toBe("t");
+    // The office still reads the second file's findings, and only them.
+    expect((await shown()).sort()).toEqual(before.sort());
   }, 120_000);
 });
 

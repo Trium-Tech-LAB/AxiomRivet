@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { readDepositFile } from "@/lib/execution/import.server";
 import {
   readDepositOnArrival,
@@ -60,6 +60,9 @@ const decide = (db: typeof t.office.db, entryId: string, decision: string, reaso
   db.rpc("decide_added_entry", { p_entry_id: entryId, p_decision: decision, p_reason: reason });
 
 beforeAll(async () => {
+  // The readings here never advance the queue in the background: another test file's runs, with
+  // their own model stub, are never claimed from this one.
+  vi.stubEnv("AXR_ARRIVALS_IN_PROCESS", "off");
   const team = await registerTeam();
   const [office, manager] = await Promise.all([newUser(), newUser()]);
   const wp = await must(
@@ -91,6 +94,10 @@ beforeAll(async () => {
   );
   t = { ...team, office, manager, wp, other, party };
 }, 120_000);
+
+afterAll(() => {
+  vi.unstubAllEnvs();
+});
 
 describe("a design office adds an entry", () => {
   it("records the entry, its party and its first index in one call", async () => {
