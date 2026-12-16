@@ -1111,6 +1111,8 @@ export const fr: Messages = {
       kind: "Nature",
       validate: "Valider",
       reject: "Rejeter",
+      correct: "Corriger",
+      saveCorrection: "Enregistrer la correction",
     },
     follow: {
       status: "Où elle en est",

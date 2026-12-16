@@ -1101,6 +1101,8 @@ export const en = {
       kind: "Kind",
       validate: "Validate",
       reject: "Reject",
+      correct: "Correct",
+      saveCorrection: "Record the correction",
     },
     follow: {
       status: "Where it stands",

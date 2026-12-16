@@ -267,7 +267,17 @@ function Item({ item, data }: { item: SiteDecision; data: Register }) {
         <FeedbackButton kind="site_decision_version" subjectId={item.versionId} />
       )}
       {data.canWrite && item.review === "proposed" && <DecideForm item={item} data={data} />}
-      {data.canWrite && item.review === "validated" && <FollowForm item={item} />}
+      {data.canWrite && item.review === "validated" && (
+        <>
+          <FollowForm item={item} />
+          <details>
+            <summary className="cursor-pointer text-xs">
+              {t("siteDecisions.decide.correct")}
+            </summary>
+            <DecideForm item={item} data={data} correction />
+          </details>
+        </>
+      )}
     </article>
   );
 }
@@ -331,7 +341,19 @@ function KindAndPackage({
   );
 }
 
-function DecideForm({ item, data }: { item: SiteDecision; data: Register }) {
+/**
+ * Validates, corrects or rejects a proposal; on a validated decision, records a corrected version
+ * (a new row: the earlier one stays readable).
+ */
+function DecideForm({
+  item,
+  data,
+  correction = false,
+}: {
+  item: SiteDecision;
+  data: Register;
+  correction?: boolean;
+}) {
   const t = useT();
   const router = useRouter();
   const hydrated = useHydrated();
@@ -358,7 +380,7 @@ function DecideForm({ item, data }: { item: SiteDecision; data: Register }) {
     if (!r.ok) setError(r.error);
     else await router.invalidate();
   };
-  const id = `decide-${item.id}`;
+  const id = `${correction ? "correct" : "decide"}-${item.id}`;
   return (
     <form className="flex flex-col gap-2 border-t pt-2" onSubmit={(e) => e.preventDefault()}>
       <Label htmlFor={`${id}-text`}>{t("siteDecisions.decide.text")}</Label>
@@ -374,16 +396,18 @@ function DecideForm({ item, data }: { item: SiteDecision; data: Register }) {
       <ErrorLine error={error} />
       <div className="flex gap-2">
         <Button type="button" disabled={!hydrated || pending} onClick={() => submit("validated")}>
-          {t("siteDecisions.decide.validate")}
+          {t(correction ? "siteDecisions.decide.saveCorrection" : "siteDecisions.decide.validate")}
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={!hydrated || pending}
-          onClick={() => submit("rejected")}
-        >
-          {t("siteDecisions.decide.reject")}
-        </Button>
+        {!correction && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!hydrated || pending}
+            onClick={() => submit("rejected")}
+          >
+            {t("siteDecisions.decide.reject")}
+          </Button>
+        )}
       </div>
     </form>
   );
