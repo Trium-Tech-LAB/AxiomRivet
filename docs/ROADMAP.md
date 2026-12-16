@@ -3601,6 +3601,8 @@ through R12's own functions, never through a project role it cannot hold (R11, D
   are computed: whether the file was read (or why not), the form check, and every automatic
   finding of the analyses above, each labelled "not validated, indicative result" and "automatic
   analysis, not the contractor's review", so it can correct and deposit again before we review.
+  Nobody of the internal party reviews these findings before the design office reads them
+  (maintainer, 2026-12-16).
   A finding is shown to it only with the citations it may read (step 57: the technical pieces of
   its work packages and the standards R17 lets an external account read); a finding that rests on
   a piece outside its reading stays ours, and it is told only that some findings are kept for the
