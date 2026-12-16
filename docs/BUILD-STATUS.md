@@ -112,6 +112,9 @@ Release 1.13.3 has `axr measure-questions` say where an unexpected error came fr
 message ([releases/1.13.3.md](releases/1.13.3.md)).
 Release 1.13.4 has the search screen compute its query once per search, so the glossary no longer
 times it out ([releases/1.13.4.md](releases/1.13.4.md)).
+Release 1.14.0 adds the regulations and standards held as text to the vector index of hybrid
+search, read by the search screen (R139), the register of site meeting decisions (R141) and the
+validated memory beside the assistant's answers (R140) ([releases/1.14.0.md](releases/1.14.0.md)).
 
 | R | Step | State | Notes |
 | --- | --- | --- | --- |
