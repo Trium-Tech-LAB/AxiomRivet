@@ -101,6 +101,7 @@ export const getOfficeWork = createServerFn({ method: "GET" })
             notRead: r.not_read_count,
             formCheck: r.form_check as FormCheck | null,
             at: r.read_at,
+            order: Number(r.deposit_seq),
           })),
         added: addedState(additions, w.entry_id),
         analyses: analyses

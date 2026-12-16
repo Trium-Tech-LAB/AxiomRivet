@@ -138,12 +138,14 @@ export type Reading = {
   notRead: number | null;
   formCheck: FormCheck | null;
   at: string;
+  /** The order of the deposit: the latest deposited file is shown, whenever it was read. */
+  order: number;
 };
 
 /** The server's reading of the office's latest deposit, and its form check. */
 export function ReadingStatus({ readings }: { readings: Reading[] }) {
   const t = useT();
-  const latest = [...readings].sort((a, b) => b.at.localeCompare(a.at))[0];
+  const latest = [...readings].sort((a, b) => b.order - a.order || b.at.localeCompare(a.at))[0];
   if (!latest) return null;
   const outcome =
     latest.outcome === "read"

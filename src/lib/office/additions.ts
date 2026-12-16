@@ -50,14 +50,16 @@ export const addDesignOfficeEntry = createServerFn({ method: "POST" })
     const upload = await readUpload(data);
     if (upload.error !== null) return { ok: false as const, error: upload.error };
     // Nothing is stored for an addition the database would refuse: a design office of the
-    // project, on a package of its own, within the day's limit. It checks all of it again, with
+    // project, on a package of its own, a clean index, within the day's limit. It checks all of it again, with
     // the code, when it records the addition.
+    const index = fields.data.index.normalize("NFC");
     const checked = await supabase.rpc("check_design_office_addition", {
       p_project_id: upload.projectId,
       p_work_package_id: fields.data.workPackageId,
       p_code: fields.data.code.normalize("NFC"),
       p_title: fields.data.title.normalize("NFC"),
       p_kind: fields.data.kind,
+      p_index: index,
     });
     if (checked.error) return outcome(checked.error);
     const digest = sha256(upload.bytes);
@@ -70,7 +72,6 @@ export const addDesignOfficeEntry = createServerFn({ method: "POST" })
       });
     if (stored.error && !/exists/i.test(stored.error.message))
       throw new Error(stored.error.message);
-    const index = fields.data.index.normalize("NFC");
     const added = await supabase
       .rpc("add_design_office_entry", {
         p_project_id: upload.projectId,

@@ -10125,7 +10125,7 @@ isOneToOne: false
 { Args: { "p_check_id": string }; Returns: string
                            },
 "check_design_office_addition":
-{ Args: { "p_code": string,"p_kind": Database["public"]['Enums']["register_kind"],"p_project_id": string,"p_title": string,"p_work_package_id": string }; Returns: string
+{ Args: { "p_code": string,"p_index"?: string,"p_kind": Database["public"]['Enums']["register_kind"],"p_project_id": string,"p_title": string,"p_work_package_id": string }; Returns: string
                            },
 "check_fire_safety":
 { Args: { "p_deliverable_id": string,"p_requirement_id": string,"p_version_id"?: string }; Returns: string
@@ -10403,7 +10403,7 @@ isOneToOne: false
                            },
 "design_office_readings":
 { Args: { "p_project_id": string }; Returns: {
-              "entry_id": string,"file_id": string,"form_check": Json,"index_label": string,"not_read_count": number,"outcome": string,"read_at": string,"reason": string
+              "deposit_seq": number,"entry_id": string,"file_id": string,"form_check": Json,"index_label": string,"not_read_count": number,"outcome": string,"read_at": string,"reason": string
             }[]
                            },
 "design_office_work":

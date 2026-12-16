@@ -245,7 +245,7 @@ $$;
  * alone. Returns the caller's party.
  */
 create function public.check_design_office_addition(p_project_id uuid, p_work_package_id uuid,
-  p_code text, p_title text, p_kind public.register_kind)
+  p_code text, p_title text, p_kind public.register_kind, p_index text default null)
 returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -272,6 +272,10 @@ begin
   if v_code is null or not public.clean_label(v_code, 200)
      or v_title is null or char_length(v_title) not between 1 and 500 then
     raise exception 'a code and a title are named' using errcode = 'invalid_parameter_value';
+  end if;
+  -- The index as the deposit checks it, when the screen names it before storing the file.
+  if p_index is not null and not public.clean_label(btrim(p_index), 50) then
+    raise exception 'an index is named' using errcode = 'invalid_parameter_value';
   end if;
   if public.design_office_additions_used(p_project_id, v_party) >= 50 then
     raise exception 'the day''s additions are used up' using errcode = 'AR281';
@@ -571,7 +575,7 @@ create index index_file_created_idx on public.index_file (created_at);
  */
 create function public.design_office_readings(p_project_id uuid)
 returns table (entry_id uuid, index_label text, file_id uuid, outcome text, reason text,
-  not_read_count integer, form_check jsonb, read_at timestamptz)
+  not_read_count integer, form_check jsonb, read_at timestamptz, deposit_seq bigint)
 language sql stable security definer set search_path = '' as $$
   select public.require_aal2();
   select distinct on (r.file_id) r.entry_id, r.index_label, r.file_id,
@@ -581,8 +585,12 @@ language sql stable security definer set search_path = '' as $$
     case when r.outcome in ('read', 'not_read') then r.reason end,
     case when r.outcome in ('read', 'not_read') then r.not_read_count end,
     case when r.outcome in ('read', 'not_read') then r.form_check end,
-    r.created_at
+    r.created_at,
+    -- The order of the deposit itself: an older file read late never passes for the latest.
+    v.seq
   from public.deposit_reading r
+  join public.index_file f on f.id = r.file_id
+  join public.register_index_event v on v.id = f.event_id
   where r.project_id = p_project_id
     and public.access_level(p_project_id) = 'external'
     and r.entry_id in (select public.readable_entries())

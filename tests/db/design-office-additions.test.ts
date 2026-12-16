@@ -166,6 +166,19 @@ describe("a design office adds an entry", () => {
       });
     // Asked before the file is stored: within the limit, the office's party is answered.
     expect(await must(check())).toBe(t.party);
+    // An index the deposit would refuse is refused before any byte is stored.
+    expect(
+      (
+        await t.office.db.rpc("check_design_office_addition", {
+          p_project_id: t.projectId,
+          p_work_package_id: t.wp,
+          p_code: "BE-LIM-IDX",
+          p_title: "Document",
+          p_kind: "drawing",
+          p_index: "A\nB",
+        })
+      ).error?.code,
+    ).toBe("22023");
     for (let i = before; i < 50; i++) await must(add(`BE-LIM-${i}`));
     expect((await add("BE-LIM-OVER")).error?.code).toBe("AR281");
     // Past the limit, the check refuses too, so the screen stores no more bytes.

@@ -517,6 +517,15 @@ describe("the entry's current document", () => {
     expect(superseded(first?.document_id)).toBe("t");
     // The office still reads the second file's findings, and only them.
     expect((await shown()).sort()).toEqual(before.sort());
+    // Its screen shows the latest deposited file's reading, not the one read last.
+    const readingsShown = (
+      await must(t.office.db.rpc("design_office_readings", { p_project_id: t.projectId }))
+    ).filter((r) => r.entry_id === entryId);
+    const latest = [...readingsShown].sort((a, b) => b.deposit_seq - a.deposit_seq)[0];
+    expect(latest?.file_id).toBe(second?.file_id);
+    expect([...readingsShown].sort((a, b) => b.read_at.localeCompare(a.read_at))[0]?.file_id).toBe(
+      first?.file_id,
+    );
   }, 120_000);
 });
 
