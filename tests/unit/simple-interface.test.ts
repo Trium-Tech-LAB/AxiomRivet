@@ -60,6 +60,7 @@ describe("To do cards", () => {
       roles: ["checker"],
       toSort: 0,
       toRevalidate: 0,
+      external: {},
     });
     expect(cards).toHaveLength(1);
     const [card] = cards;
@@ -75,6 +76,7 @@ describe("To do cards", () => {
       roles: ["checker", "approver"],
       toSort: 3,
       toRevalidate: 2,
+      external: {},
     });
     expect(cards.map((c) => (c.kind === "step" ? c.step : c.kind))).toEqual([
       "verification",
@@ -85,11 +87,33 @@ describe("To do cards", () => {
     expect(todayCount(cards)).toBe(7);
   });
 
+  it("gives a producer the in-house drafts, not those an external office produces", () => {
+    // The register names the holder of every draft design_office, in-house ones included.
+    const rows = [
+      row("a", { step: "drafting", holder: "design_office" }),
+      row("b", { step: "drafting", holder: "design_office" }),
+    ];
+    const cards = todayCards({
+      rows,
+      today: TODAY,
+      roles: ["producer"],
+      toSort: 0,
+      toRevalidate: 0,
+      external: { b: { name: "Office", toSend: false } },
+    });
+    expect(cards).toHaveLength(1);
+    const [card] = cards;
+    expect(card?.kind === "step" && card.step).toBe("drafting");
+    expect(card?.kind === "step" && card.rows.map((r) => r.entryId)).toEqual(["a"]);
+  });
+
   it("has no card for an account without a role, except what the server counted for it", () => {
     const rows = [row("a", {})];
-    expect(todayCards({ rows, today: TODAY, roles: [], toSort: 0, toRevalidate: 0 })).toEqual([]);
-    expect(todayCards({ rows, today: TODAY, roles: [], toSort: 2, toRevalidate: 0 })).toEqual([
-      { kind: "sort", count: 2 },
-    ]);
+    expect(
+      todayCards({ rows, today: TODAY, roles: [], toSort: 0, toRevalidate: 0, external: {} }),
+    ).toEqual([]);
+    expect(
+      todayCards({ rows, today: TODAY, roles: [], toSort: 2, toRevalidate: 0, external: {} }),
+    ).toEqual([{ kind: "sort", count: 2 }]);
   });
 });

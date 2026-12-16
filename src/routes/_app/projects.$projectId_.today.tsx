@@ -59,6 +59,7 @@ function TodayScreen() {
       <SimpleToday
         project={project}
         rows={register.rows}
+        external={register.offices}
         today={register.today}
         roles={roles}
         toSort={toSort}

@@ -27,7 +27,7 @@ function Action({
     | "/projects/$projectId/checks"
     | "/projects/$projectId/register";
   params: { projectId: string };
-  search?: { holder?: "us"; entry?: string };
+  search?: { holder?: "us" | "design_office"; entry?: string };
   primary: boolean;
   children: React.ReactNode;
 }) {
@@ -54,9 +54,11 @@ export function SimpleToday({
   roles,
   toSort,
   toRevalidate,
+  external,
 }: {
   project: { id: string; name: string };
   rows: RegisterRow[];
+  external: Readonly<Record<string, unknown>>;
   today: string;
   roles: ProjectRole[];
   toSort: number;
@@ -65,7 +67,7 @@ export function SimpleToday({
   const t = useT();
   const locale = useLocale();
   const params = { projectId: project.id };
-  const cards = todayCards({ rows, today, roles, toSort, toRevalidate });
+  const cards = todayCards({ rows, today, roles, toSort, toRevalidate, external });
   const open = rows.filter((r) => r.step !== "done");
   const late = rows.filter((r) => isLate(r, today));
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "full", timeZone: "Europe/Paris" });
@@ -130,7 +132,11 @@ export function SimpleToday({
         <Action
           to="/projects/$projectId/register"
           params={params}
-          search={one ? { entry: one.entryId } : { holder: "us" }}
+          search={
+            one
+              ? { entry: one.entryId }
+              : { holder: c.step === "drafting" ? "design_office" : "us" }
+          }
           primary={primary}
         >
           {one ? t("simple.today.open") : t("simple.today.openList")}

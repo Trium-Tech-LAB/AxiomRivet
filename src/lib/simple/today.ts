@@ -31,6 +31,17 @@ export function mayAct(step: OpenStep, roles: readonly ProjectRole[]): boolean {
 }
 
 /**
+ * Whether an open entry waits on our side. The register names the holder of every draft
+ * `design_office`, in-house production included; a draft is ours when no external office
+ * produces the entry, as the register's own row action lets a producer record it then. Sending
+ * an external office the remarks to rework stays on the register's screen.
+ */
+function ours(row: RegisterRow, external: Readonly<Record<string, unknown>>): boolean {
+  if (row.step === "drafting") return !(row.entryId in external);
+  return row.holder === "us";
+}
+
+/**
  * The cards, those holding a late entry first, then the remarks to sort, the checks to look at
  * again and the register steps in the order the work goes. A card is never empty.
  */
@@ -40,13 +51,15 @@ export function todayCards(input: {
   roles: readonly ProjectRole[];
   toSort: number;
   toRevalidate: number;
+  /** R12: the entries an external design office produces (the register's `offices`). */
+  external: Readonly<Record<string, unknown>>;
 }): TodayCard[] {
   const cards: TodayCard[] = [];
   if (input.toSort > 0) cards.push({ kind: "sort", count: input.toSort });
   if (input.toRevalidate > 0) cards.push({ kind: "revalidate", count: input.toRevalidate });
   for (const step of OPEN_STEPS) {
     if (!mayAct(step, input.roles)) continue;
-    const mine = input.rows.filter((r) => r.holder === "us" && r.step === step);
+    const mine = input.rows.filter((r) => r.step === step && ours(r, input.external));
     if (mine.length === 0) continue;
     // Late first, then the register's own order (its ranking, D7).
     const late = mine.filter((r) => isLate(r, input.today));
