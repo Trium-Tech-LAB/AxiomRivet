@@ -28,7 +28,9 @@ function ReferenceSettingsPage() {
   return (
     <section className="flex max-w-3xl flex-col gap-8 px-5 py-10">
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("referenceSettings.title")}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
+          {t("referenceSettings.title")}
+        </h1>
         <p className="text-sm text-muted-foreground">{t("referenceSettings.intro")}</p>
       </div>
       {loaded.ok ? (

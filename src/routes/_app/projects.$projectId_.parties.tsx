@@ -66,7 +66,9 @@ function PartiesPage() {
   return (
     <section className="flex max-w-5xl flex-col gap-6 px-5 pt-2 pb-10">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("parties.title")}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
+          {t("parties.title")}
+        </h1>
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{t("parties.intro")}</p>
       </div>
       {parties.parties.map((party) => (

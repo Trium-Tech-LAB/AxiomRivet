@@ -74,7 +74,7 @@ function ProjectPage() {
   return (
     <section className="flex max-w-5xl flex-col gap-10 px-5 pt-2 pb-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">{project.name}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{project.name}</h1>
         {commentSources.length > 0 && <ExportButton projectId={project.id} />}
       </div>
       <SpecificationPanel

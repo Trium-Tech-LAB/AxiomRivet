@@ -38,7 +38,9 @@ function SprinklerPage() {
   const data = Route.useLoaderData();
   return (
     <section className="flex max-w-5xl flex-col gap-6 px-5 pt-2 pb-10">
-      <h1 className="text-2xl font-semibold tracking-tight">{t("sprinklerInstallations.title")}</h1>
+      <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
+        {t("sprinklerInstallations.title")}
+      </h1>
       <FireSafetyStatement />
       <p className="max-w-3xl text-sm text-muted-foreground">{t("sprinklerInstallations.intro")}</p>
       <p data-testid="sprinkler-indicative" className="text-sm font-medium">

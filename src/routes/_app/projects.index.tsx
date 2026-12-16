@@ -30,7 +30,9 @@ function Projects() {
 
   return (
     <section className="max-w-3xl px-5 py-10">
-      <h1 className="text-2xl font-semibold tracking-tight">{t("projects.title")}</h1>
+      <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
+        {t("projects.title")}
+      </h1>
       <form
         className="mt-6 flex flex-col gap-4"
         onSubmit={async (event) => {

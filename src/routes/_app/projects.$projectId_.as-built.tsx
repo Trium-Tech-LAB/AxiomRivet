@@ -51,7 +51,9 @@ function AsBuiltPage() {
     <section className="flex max-w-6xl flex-col gap-6 px-5 pt-2 pb-10">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex max-w-3xl flex-col gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">{t("asBuilt.title")}</h1>
+          <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
+            {t("asBuilt.title")}
+          </h1>
           <p className="text-sm text-muted-foreground">{t("asBuilt.intro")}</p>
         </div>
         <div className="flex gap-2">

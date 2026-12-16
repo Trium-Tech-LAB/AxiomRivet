@@ -63,7 +63,9 @@ function ApprovalForm() {
 
   return (
     <section className="flex max-w-4xl flex-col gap-6 px-5 pt-2 pb-10">
-      <h1 className="text-2xl font-semibold tracking-tight">{t("approvalForm.title")}</h1>
+      <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
+        {t("approvalForm.title")}
+      </h1>
       <p className="text-sm text-muted-foreground">{t("approvalForm.intro")}</p>
       {fireSafety?.reason && <FireSafetyStatement />}
       {keepsTemplate && <TemplateForm projectId={projectId} mapped={template !== null} />}

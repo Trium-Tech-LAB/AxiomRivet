@@ -29,7 +29,9 @@ function SearchSettingsPage() {
   return (
     <section className="flex max-w-3xl flex-col gap-8 px-5 py-10">
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("searchSettings.title")}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
+          {t("searchSettings.title")}
+        </h1>
         <p className="text-sm text-muted-foreground">{t("searchSettings.intro")}</p>
       </div>
       {loaded.ok ? (

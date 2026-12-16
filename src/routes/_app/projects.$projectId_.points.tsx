@@ -31,7 +31,7 @@ function PointsPage() {
   const data = Route.useLoaderData();
   return (
     <section className="flex max-w-5xl flex-col gap-6 px-5 pt-2 pb-10">
-      <h1 className="text-2xl font-semibold tracking-tight">{t("points.title")}</h1>
+      <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{t("points.title")}</h1>
       <FireSafetyStatement>
         <p className="text-muted-foreground">{t("points.fireSafety")}</p>
       </FireSafetyStatement>

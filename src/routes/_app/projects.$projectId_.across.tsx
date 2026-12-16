@@ -21,7 +21,9 @@ function AcrossPage() {
   return (
     <section className="flex max-w-6xl flex-col gap-6 px-5 pt-2 pb-10">
       <div className="flex max-w-3xl flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("across.title")}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
+          {t("across.title")}
+        </h1>
         <p className="text-sm text-muted-foreground">{t("across.intro")}</p>
         <p className="text-sm text-muted-foreground" data-testid="across-reliability">
           {t("across.reliability")}

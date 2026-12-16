@@ -32,7 +32,7 @@ function ClassificationPage() {
   return (
     <section className="flex max-w-4xl flex-col gap-8 px-5 py-10">
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
           {t("classificationSettings.title")}
         </h1>
         <p className="text-sm text-muted-foreground">{t("classificationSettings.intro")}</p>
