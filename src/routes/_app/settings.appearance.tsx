@@ -6,13 +6,14 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useT } from "@/i18n";
 import { ACCENT_TOKENS, ACCENTS, THEMES } from "@/lib/appearance";
 import { savePreferences } from "@/lib/preferences";
+import { UI_MODES } from "@/lib/ui-mode";
 
 export const Route = createFileRoute("/_app/settings/appearance")({ component: AppearancePage });
 
 const choice =
   "flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-[0.9375rem] has-checked:border-link has-checked:bg-selected has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring has-disabled:cursor-default has-disabled:opacity-60";
 
-/** R32: each person's theme, accent colour and first-project guide, for their own screens only. */
+/** R32: each person's interface (docs/UI-SIMPLE.md), theme, accent colour and first-project guide, for their own screens only. */
 function AppearancePage() {
   const t = useT();
   const router = useRouter();
@@ -44,6 +45,27 @@ function AppearancePage() {
         <h1 className="text-2xl font-semibold tracking-tight">{t("appearance.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("appearance.intro")}</p>
       </div>
+
+      <fieldset className="flex flex-col gap-3">
+        <legend className="mb-2 font-medium">{t("appearance.ui")}</legend>
+        <p className="text-sm text-muted-foreground">{t("appearance.uiHelp")}</p>
+        <div className="flex flex-wrap gap-2">
+          {UI_MODES.map((uiMode) => (
+            <label key={uiMode} className={choice}>
+              <input
+                type="radio"
+                name="ui-mode"
+                value={uiMode}
+                className="size-4 accent-(--link)"
+                checked={preferences.uiMode === uiMode}
+                disabled={disabled}
+                onChange={() => void change({ uiMode })}
+              />
+              {t(`appearance.uis.${uiMode}`)}
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-2 font-medium">{t("appearance.theme")}</legend>

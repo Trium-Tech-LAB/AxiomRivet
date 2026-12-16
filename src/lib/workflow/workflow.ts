@@ -204,3 +204,13 @@ export const acknowledgeFireSafety = createServerFn({ method: "POST" })
     });
     return outcome(error);
   });
+
+/** The caller's own roles on a project: empty for an account that holds none. */
+export const getMyRoles = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const { data: roles, error } = await supabase.rpc("my_roles", { p_project_id: data.projectId });
+    if (error) throw new Error(`roles could not be read: ${error.message}`);
+    return (roles ?? []) as ProjectRole[];
+  });

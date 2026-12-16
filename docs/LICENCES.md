@@ -5,7 +5,7 @@ dependencies included), the crates of the rule engine, and the tools and model t
 The repository is under Apache-2.0 (`LICENSE`). A licence not known to be compatible is
 flagged below with its resolution; none is resolved by the script.
 
-Packages: 649. Flagged: 5. Unresolved: 0.
+Packages: 651. Flagged: 5. Unresolved: 0.
 
 ## Flagged
 
@@ -29,10 +29,10 @@ Packages: 649. Flagged: 5. Unresolved: 0.
 | BSD-2-Clause | 8 |
 | Apache-2.0 OR MIT | 6 |
 | MIT/Apache-2.0 | 4 |
+| MPL-2.0 | 4 |
 | BlueOak-1.0.0 | 4 |
 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | 2 |
 | Unlicense | 2 |
-| MPL-2.0 | 2 |
 | 0BSD | 2 |
 | (MIT OR CC0-1.0) | 2 |
 | UNKNOWN | 1 |

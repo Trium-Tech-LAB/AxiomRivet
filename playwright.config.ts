@@ -27,7 +27,12 @@ export default defineConfig({
         // The journey runs on the deterministic stand-in: no key, no provider call. The public
         // page shows its video block when a video is named; no file is needed, since nothing
         // loads before play (landing.spec.ts).
-        env: { LLM_PROVIDER: "simulated", AXR_PRESENTATION_VIDEO: "/media/presentation-test.mp4" },
+        env: {
+          LLM_PROVIDER: "simulated",
+          AXR_PRESENTATION_VIDEO: "/media/presentation-test.mp4",
+          // The suite's accounts open on the complete interface; simple.spec.ts switches.
+          AXR_DEFAULT_INTERFACE: "full",
+        },
         timeout: 300_000,
       },
 });

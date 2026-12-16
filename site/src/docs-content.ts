@@ -50,7 +50,7 @@ const en: DocsContent = {
   intro:
     "Everything the tool does, and how to use it, in one page. For the operator's details, each section links to the guides of the repository.",
   version:
-    "This page describes release 1.13.4, which holds versions 1.11 to 1.13 (search options, the API, bulk upload, tender pieces and deposits through the API).",
+    "This page describes release 1.14.0, which holds versions 1.11 to 1.14 (search options, the API, bulk upload, tender pieces and deposits through the API, standards in hybrid search, site decisions and the validated memory of the job).",
   toc: "On this page",
   sections: [
     {
@@ -288,7 +288,7 @@ const en: DocsContent = {
           [
             "Vector search",
             "Off",
-            "A second index computed on the server by a local model, merged with full text.",
+            "A second index computed on the server by a local model, merged with full text. It covers the contract, its change orders and the regulations and standards held as text, never the tender file.",
           ],
         ),
         p("An administrator switches each option on Settings, Search settings."),
@@ -415,7 +415,7 @@ const fr: DocsContent = {
   intro:
     "Tout ce que fait l'outil, et comment s'en servir, sur une seule page. Pour le détail de l'exploitation, chaque partie renvoie aux guides du dépôt (en anglais).",
   version:
-    "Cette page décrit la version 1.13.4, qui contient les versions 1.11 à 1.13 (options de recherche, API, envoi en masse, pièces de chiffrage et dépôts par l'API).",
+    "Cette page décrit la version 1.14.0, qui contient les versions 1.11 à 1.14 (options de recherche, API, envoi en masse, pièces de chiffrage et dépôts par l'API, normes dans la recherche hybride, décisions de chantier et mémoire validée du chantier).",
   toc: "Sur cette page",
   sections: [
     {
@@ -653,7 +653,7 @@ const fr: DocsContent = {
           [
             "Recherche vectorielle",
             "Désactivée",
-            "Un second index calculé sur le serveur par un modèle local, fusionné avec la recherche plein texte.",
+            "Un second index calculé sur le serveur par un modèle local, fusionné avec la recherche plein texte. Il couvre le contrat, ses modifications et les normes et règlements détenus en texte, jamais le dossier de chiffrage.",
           ],
         ),
         p("Un administrateur règle chaque option dans Réglages, Réglages de la recherche."),
