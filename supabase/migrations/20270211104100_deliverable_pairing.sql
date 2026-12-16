@@ -165,6 +165,10 @@ begin
     execute format('alter table public.%I enable row level security', t);
     execute format('create policy second_factor on public.%I as restrictive for all to authenticated '
       'using ((select public.require_aal2())) with check ((select public.require_aal2()))', t);
+    -- An API session reads only the projects its token names (R119).
+    execute format('create policy api_projects on public.%I as restrictive for all '
+      'using ((select not public.is_api_session()) or public.api_reaches(project_id)) '
+      'with check ((select not public.is_api_session()) or public.api_reaches(project_id))', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
     execute format('grant select on public.%I to authenticated', t);
     execute format('revoke insert, update, delete, truncate on public.%I from service_role', t);
