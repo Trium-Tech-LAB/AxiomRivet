@@ -531,6 +531,40 @@ end;
 $$;
 
 /**
+ * The deposits of a design office the server has not read yet: the latest file of its index, with
+ * no reading recorded, deposited more than two minutes ago (a reading in progress is left to
+ * finish) and less than seven days ago (deposits older than this step are not read afterwards).
+ * The operator's timer reads them, so a reading the process stopped before recording is resumed.
+ * With a file named, that file alone and without the age bounds: our "Read" button resumes it.
+ * Executed by the service role alone.
+ */
+create function public.arrival_readings_due(p_limit integer default 20, p_file_id uuid default null)
+returns table (entry_id uuid, index_label text, file_id uuid)
+language sql stable security definer set search_path = '' as $$
+  select f.entry_id, f.index_label, f.id
+  from public.index_file f
+  join public.register_index_event v on v.id = f.event_id
+  where (case when p_file_id is null
+              then f.created_at between now() - interval '7 days' and now() - interval '2 minutes'
+              else f.id = p_file_id end)
+    and not exists (select 1 from public.deposit_reading r where r.file_id = f.id)
+    and not exists (
+      select 1 from public.index_file g
+      join public.register_index_event w on w.id = g.event_id
+      where g.entry_id = f.entry_id and g.index_label = f.index_label and w.seq > v.seq)
+    and exists (
+      select 1 from public.party y
+      where y.id = (select r.party_id from public.register_entry_party r
+                    where r.entry_id = f.entry_id order by r.seq desc limit 1)
+        and y.kind <> 'internal')
+  -- The latest first: the deposits someone waits for. Each one read leaves the list, whatever
+  -- its outcome, so the next timer runs take the older ones.
+  order by v.seq desc
+  limit least(greatest(coalesce(p_limit, 20), 1), 100);
+$$;
+create index index_file_created_idx on public.index_file (created_at);
+
+/**
  * What a design office reads of the readings of its own deposits: per index, the latest outcome.
  * A file the server could not finish, or whose bytes are another document of the project, reads
  * as waiting for our reading: the design office learns nothing of a document it does not read.
@@ -562,11 +596,12 @@ revoke execute on function public.entry_refused, public.added_entry_decision,
   public.add_design_office_entry, public.design_office_additions, public.decide_added_entry,
   public.submission_of_confirmed_entry, public.read_deposit_on_arrival,
   public.design_office_readings, public.design_office_additions_used,
-  public.check_design_office_addition
+  public.check_design_office_addition, public.arrival_readings_due
   from public, anon, authenticated, service_role;
 -- The view of the register's state calls it as its reader.
 grant execute on function public.entry_refused to authenticated, service_role;
 grant execute on function public.add_design_office_entry, public.design_office_additions,
   public.decide_added_entry, public.design_office_readings, public.check_design_office_addition
   to authenticated;
-grant execute on function public.read_deposit_on_arrival to service_role;
+grant execute on function public.read_deposit_on_arrival, public.arrival_readings_due
+  to service_role;

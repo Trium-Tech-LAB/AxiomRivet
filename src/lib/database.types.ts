@@ -9978,6 +9978,11 @@ isOneToOne: false
 "arrival_readable_documents":
 { Args: { "p_analysis_id": string,"p_document_ids": (string)[],"p_token": string }; Returns: string[]
                            },
+"arrival_readings_due":
+{ Args: { "p_file_id"?: string,"p_limit"?: number }; Returns: {
+              "entry_id": string,"file_id": string,"index_label": string
+            }[]
+                           },
 "arrival_superseded":
 { Args: { "p_document_id": string,"p_entry_id": string }; Returns: boolean
                            },

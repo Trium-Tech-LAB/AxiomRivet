@@ -1,8 +1,12 @@
 import { createHash } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { readDepositFile } from "@/lib/execution/import.server";
-import { readDepositOnArrival, recordOurDepositReading } from "@/lib/office/arrival.server";
-import { NOTE_PDF, NOTE_XLSX } from "../fixtures/calc-notes";
+import {
+  readDepositOnArrival,
+  readDueDeposits,
+  recordOurDepositReading,
+} from "@/lib/office/arrival.server";
+import { NOTE_DOCX, NOTE_PDF, NOTE_XLSX } from "../fixtures/calc-notes";
 import { addExternal } from "./access-setup";
 import { depositFile, fixtureBytes } from "./deposit-setup";
 import { digest, newUser, ownerSql, serviceClient } from "./helpers";
@@ -369,6 +373,46 @@ describe("a deposit read on arrival", () => {
     // Once read, recording it again changes nothing.
     await recordOurDepositReading(file.id);
     expect(await outcomes()).toEqual(["failed", "read"]);
+  }, 120_000);
+
+  it("is read by the operator's timer when a stopped process never recorded its reading", async () => {
+    const bytes = fixtureBytes(NOTE_DOCX.file);
+    const sha = await stored(bytes);
+    // Added, never read: the process stopped before the reading.
+    const added = await must(add("NDC-LOST-01", { kind: "calculation_note", sha }));
+    const file = await must(
+      t.owner.db.from("index_file").select("id").eq("entry_id", added.entry_id).single(),
+    );
+    const due = async () =>
+      (await must(serviceClient().rpc("arrival_readings_due", { p_limit: 100 }))).map(
+        (d) => d.file_id,
+      );
+    // A reading may still be in progress for two minutes: not due yet.
+    expect(await due()).not.toContain(file.id);
+    // The file is insert-only: its age is set with the triggers off, as a test alone does.
+    const age = (interval: string, where: string) =>
+      ownerSql(
+        `set session_replication_role = replica;
+         update public.index_file set created_at = now() - interval '${interval}' where ${where};`,
+      );
+    age("5 minutes", `id = '${file.id}'`);
+    expect(await due()).toContain(file.id);
+    // Only the service role asks.
+    expect((await t.owner.db.rpc("arrival_readings_due", {})).error?.code).toBe("42501");
+    expect(await readDueDeposits(100)).toBeGreaterThan(0);
+    expect(
+      await must(
+        t.owner.db.from("deposit_reading").select("outcome").eq("entry_id", added.entry_id),
+      ),
+    ).toEqual([{ outcome: "read" }]);
+    expect(await due()).not.toContain(file.id);
+    // Older than seven days, a deposit is not read afterwards.
+    const old = await must(add("BE-OLD-01"));
+    age("8 days", `entry_id = '${old.entry_id}'`);
+    const oldFile = await must(
+      t.owner.db.from("index_file").select("id").eq("entry_id", old.entry_id).single(),
+    );
+    expect(await due()).not.toContain(oldFile.id);
   }, 120_000);
 
   it("is recorded by the service role alone", async () => {

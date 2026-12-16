@@ -115,21 +115,37 @@ export async function readDepositOnArrival(entryId: string, index: string): Prom
 /**
  * After one of ours read a design office's deposit with the "Read" button (R15), the server records
  * that reading for the office and queues its analyses, as on arrival, when the reading on arrival
- * had failed. The server reads the stored bytes again itself and finds this index's document, now
- * imported. A deposit with no reading on arrival (one of ours, or older than R143), or one whose
- * reading ended otherwise, is left as it is.
+ * failed or never ended (the process stopped before recording it). The server reads the stored
+ * bytes again itself and finds this index's document, now imported. A deposit with no reading on
+ * arrival to make (one of ours), or one whose reading ended otherwise, is left as it is.
  */
 export async function recordOurDepositReading(fileId: string): Promise<void> {
   const db = serviceClient();
   const readings = await db.from("deposit_reading").select("outcome").eq("file_id", fileId);
-  if (readings.error || !readings.data?.length) return;
-  if (readings.data.some((r) => r.outcome !== "failed")) return;
-  const file = await db
-    .from("index_file")
-    .select("entry_id, index_label")
-    .eq("id", fileId)
-    .maybeSingle();
-  if (file.data) await readDepositOnArrival(file.data.entry_id, file.data.index_label);
+  if (readings.error) return;
+  if (readings.data.length > 0) {
+    if (readings.data.some((r) => r.outcome !== "failed")) return;
+    const file = await db
+      .from("index_file")
+      .select("entry_id, index_label")
+      .eq("id", fileId)
+      .maybeSingle();
+    if (file.data) await readDepositOnArrival(file.data.entry_id, file.data.index_label);
+    return;
+  }
+  const due = await db.rpc("arrival_readings_due", { p_file_id: fileId });
+  for (const d of due.data ?? []) await readDepositOnArrival(d.entry_id, d.index_label);
+}
+
+/**
+ * The operator's timer: reads the deposits of design offices whose reading on arrival never
+ * ended, a bounded number per run. Returns how many it read.
+ */
+export async function readDueDeposits(limit = 20): Promise<number> {
+  const due = await serviceClient().rpc("arrival_readings_due", { p_limit: limit });
+  if (due.error) throw new Error(due.error.code);
+  for (const d of due.data ?? []) await readDepositOnArrival(d.entry_id, d.index_label);
+  return due.data?.length ?? 0;
 }
 
 /** A deposit already read, or no longer the latest, is left as it is (AR005). */

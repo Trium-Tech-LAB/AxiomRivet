@@ -559,9 +559,10 @@ equipment tags of a drawing, the checks of a calculation note's tables by the ru
 (possible gaps only), then, with a model, the note's inventory and a datasheet's comparison with
 the validated requirements. The analyses without a model run within the deposit's request; those
 with a model are queued. Every 2 minutes `axiomrivet-arrivals.timer` runs `axr arrivals`, which
-advances the queue inside the running application (at most 50 runs per timer run), so that it
-resumes after a restart and a run that failed (three tries at most, then "Run again" on the
-register) or waited for the monthly model cap is tried again.
+first reads the deposits whose reading a stopped process never recorded (at most 20 per timer
+run, deposits of the last seven days), then advances the queue inside the running application (at
+most 50 runs per timer run), so that it resumes after a restart and a run that failed (three tries
+at most, then "Run again" on the register) or waited for the monthly model cap is tried again.
 
 - **Cost.** The model runs count against the deployment's monthly call cap like any other
   model call; a run past the cap waits and is tried again every hour.
