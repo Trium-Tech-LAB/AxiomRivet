@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { z } from "zod";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
+import { DeliverablePassages } from "@/components/pairing/DeliverablePassages";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -52,7 +53,7 @@ function Datasheets() {
   const hydrated = useHydrated();
   const date = useDateFormat({ dateStyle: "short", timeStyle: "short" });
   const errorText = useErrorText();
-  const { documents, document, comparison, roles, deliverables, fireSafety } =
+  const { documents, document, comparison, roles, deliverables, fireSafety, external } =
     Route.useLoaderData();
   const { projectId } = Route.useParams();
   const navigate = useNavigate({ from: Route.fullPath });
@@ -117,6 +118,7 @@ function Datasheets() {
           {t("approvalForm.open")}
         </Link>
       )}
+      {document && !external && <DeliverablePassages key={document.id} documentId={document.id} />}
       {document && fireSafety && (
         <FireSafetyMarking
           documentId={document.id}

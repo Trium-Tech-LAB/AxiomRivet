@@ -33,8 +33,10 @@ specification and a flag on requests that fall outside the contract. A human val
   "Tender pieces and design office deposits through the API" of ROADMAP.md, 2026-12-14), and so
   is step R139, the reference texts in the vector index (section "Reference texts in the vector
   index" of ROADMAP.md, 2026-12-16), and so are steps R140 and R141, the validated memory of the
-  job (section "Validated memory of the job" of ROADMAP.md, 2026-12-16, version 1.14). Nothing
-  else is approved.
+  job (section "Validated memory of the job" of ROADMAP.md, 2026-12-16, version 1.14), and step
+  R142, the passages of the contract and of the standards proposed for a design office
+  deliverable (section "Passages proposed for a design office deliverable" of ROADMAP.md,
+  2026-12-16, its prior measurement waived by the maintainer). Nothing else is approved.
 - The simple interface ([docs/UI-SIMPLE.md](docs/UI-SIMPLE.md)) is approved too (maintainer,
   2026-12-16): a task-first interface switchable with the complete one in each person's settings,
   simple by default for new accounts, under the rules of that file.
@@ -232,6 +234,12 @@ Steps R140 and R141 (maintainer, 2026-12-16) add what people validated, listed b
 of the assistant without a model, never sent to the model nor cited by the answer (R140), and the
 decisions and actions of site meetings as a register, proposed by the model from dated minutes and
 validated by a person (R141).
+
+Step R142 (maintainer, 2026-12-16) proposes, for a passage of a design office deliverable (a
+calculation note, a datasheet), the passages of the contract and of the standards that deal with
+the same subject, by the same full-text and vector search, for a person of the internal party to
+confirm or reject. It checks nothing and states no agreement: a pairing is a similarity, shown
+"not validated, indicative result"; the rule engine stays the only check. No model is called.
 
 Rules for building them:
 
