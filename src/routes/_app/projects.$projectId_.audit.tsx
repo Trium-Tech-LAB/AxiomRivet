@@ -286,6 +286,11 @@ function ItemCard({ item }: { item: Item }) {
           </span>
         </p>
       )}
+      {item.kind === "deliverable_pairing" && !item.pairing && (
+        <p className="text-muted-foreground" data-testid="audit-summary">
+          {t("pairing.audit.unreadable")}
+        </p>
+      )}
       {item.pairing && (
         <div className="flex flex-col gap-1" data-testid="audit-summary">
           <p className="flex items-start gap-2">

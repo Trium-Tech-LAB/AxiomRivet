@@ -29,6 +29,10 @@
 --   candidates are searched but over the reference texts of R17, read with the caller's rights
 --   (a standard's passage is hidden outside `licensed_text`, as everywhere).
 --
+-- The full text of a deliverable's passage is searched by its first distinct words only (the
+-- server caps them, src/lib/pairing/search.server.ts): a long passage as an OR of hundreds of
+-- lexemes would rank past the statement timeout; the vector search reads the whole passage.
+--
 -- Error codes: AR270 (not a passage of a deliverable of the register), AR271 (a proposed passage
 -- is not a passage of the contract or of a standard the caller reads), AR272 (no such proposal).
 
@@ -47,6 +51,9 @@ create table public.pairing_proposal (
     check (contract_fallback in ('qdrant_unavailable', 'model_unavailable', 'index_stale')),
   reference_fallback text
     check (reference_fallback in ('qdrant_unavailable', 'model_unavailable', 'index_stale')),
+  -- The author's access when searching: a search by an account limited to some work packages
+  -- holds only the passages of those packages, and is shown again only to its author.
+  author_access text not null check (author_access in ('full', 'limited')),
   author_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   created_at timestamptz not null default now(),
   unique (id, project_id),
@@ -63,7 +70,8 @@ create table public.pairing_candidate (
   id uuid primary key default gen_random_uuid(),
   project_id uuid not null references public.project (id) on delete cascade,
   proposal_id uuid not null,
-  -- The deliverable's passage, copied from the proposal: a pair is (fragment, source).
+  -- The deliverable's index and passage, copied from the proposal: a pair is (fragment, source).
+  document_id uuid not null,
   fragment_id uuid not null,
   source_fragment_id uuid not null,
   side text not null check (side in ('contract', 'reference')),
@@ -89,6 +97,7 @@ create table public.pairing_decision (
   candidate_id uuid not null references public.pairing_candidate (id) on delete cascade,
   -- Copied from the candidate: the latest decision on a pair of passages holds, whichever search
   -- proposed it.
+  document_id uuid not null,
   fragment_id uuid not null,
   source_fragment_id uuid not null,
   decision text not null check (decision in ('confirmed', 'rejected')),
@@ -123,14 +132,19 @@ $$;
  * Whether the caller reads this passage as a source of a pairing: a passage of the contract, of a
  * change order or of a reference text (R17), of a piece the caller reads, and, for a standard,
  * held as text by the deployment (`fragment_held`, as the policy `fragment_reference_text`).
+ * Invoker's rights: its callers are definer functions, and a caller of its own adds the row-level
+ * security of `fragment` to these checks.
  */
 create function public.pairing_source_readable(p_fragment_id uuid, p_project_id uuid)
 returns text
-language sql stable security definer set search_path = '' as $$
+language sql stable set search_path = '' as $$
   select case when f.phase = 'reference' then 'reference' else 'contract' end
   from public.fragment f
   where f.id = p_fragment_id and f.project_id = p_project_id
     and f.phase in ('contract', 'change_order', 'reference')
+    -- A change order only while in force, as a remark's candidates and a citation (AR040).
+    and (f.phase <> 'change_order' or public.change_order_in_force(f.document_id,
+      (now() at time zone 'utc')::date, now()))
     and public.can_read_document(f.document_id)
     and public.fragment_held(f.id);
 $$;
@@ -163,16 +177,33 @@ for each row execute function public.audit_row();
 create trigger audit after insert on public.pairing_decision
 for each row execute function public.audit_row();
 
--- Read by a person of the internal party who reads the deliverable's index and the passage
--- proposed. The subqueries run under the caller's own row-level security.
+-- Read by a person of the internal party who reads the deliverable's index (every index with
+-- full access, those of its packages with limited access: sets computed once per statement, as
+-- the policies of `fragment`) and, for a candidate or a decision, the passage proposed, looked
+-- up by its key under the caller's own row-level security.
 create policy pairing_proposal_select on public.pairing_proposal for select to authenticated
-  using (coalesce(public.access_level(project_id) in ('full', 'limited'), false)
-    and public.can_read_document(document_id));
+  using (project_id in (select public.full_projects())
+    or (project_id in (select public.limited_projects())
+      and document_id in (select public.readable_documents())));
 create policy pairing_candidate_select on public.pairing_candidate for select to authenticated
-  using (exists (select 1 from public.pairing_proposal p where p.id = proposal_id)
+  using ((project_id in (select public.full_projects())
+      or (project_id in (select public.limited_projects())
+        and document_id in (select public.readable_documents())))
     and exists (select 1 from public.fragment f where f.id = source_fragment_id));
 create policy pairing_decision_select on public.pairing_decision for select to authenticated
-  using (exists (select 1 from public.pairing_candidate c where c.id = candidate_id));
+  using ((project_id in (select public.full_projects())
+      or (project_id in (select public.limited_projects())
+        and document_id in (select public.readable_documents())))
+    and exists (select 1 from public.fragment f where f.id = source_fragment_id));
+
+-- The decision that holds on each pair of passages, read with the caller's rights.
+create view public.current_pairing_decision with (security_invoker = true) as
+select distinct on (d.fragment_id, d.source_fragment_id) d.id, d.project_id, d.document_id,
+  d.candidate_id, d.fragment_id, d.source_fragment_id, d.decision, d.decided_by, d.decided_at
+from public.pairing_decision d
+order by d.fragment_id, d.source_fragment_id, d.seq desc;
+revoke all on public.current_pairing_decision from anon, authenticated;
+grant select on public.current_pairing_decision to authenticated;
 
 revoke all on sequence public.pairing_proposal_seq_seq, public.pairing_decision_seq_seq
   from anon, authenticated;
@@ -224,15 +255,16 @@ begin
       using errcode = 'AR271';
   end if;
   insert into public.pairing_proposal (project_id, document_id, fragment_id, mode,
-    contract_fallback, reference_fallback)
+    contract_fallback, reference_fallback, author_access)
   values (v_project, v_document, p_fragment_id, p_mode,
     case when p_mode = 'hybrid' then p_contract_fallback end,
-    case when p_mode = 'hybrid' then p_reference_fallback end)
+    case when p_mode = 'hybrid' then p_reference_fallback end,
+    public.access_level(v_project))
   returning id into v_proposal;
   return query
-  insert into public.pairing_candidate as c (project_id, proposal_id, fragment_id,
+  insert into public.pairing_candidate as c (project_id, proposal_id, document_id, fragment_id,
     source_fragment_id, side, rank)
-  select v_project, v_proposal, p_fragment_id, s.id, s.side, s.rank::integer
+  select v_project, v_proposal, v_document, p_fragment_id, s.id, s.side, s.rank::integer
   from (
     select x.id, 'contract' as side, x.n as rank from unnest(v_contract) with ordinality x(id, n)
     union all
@@ -257,8 +289,7 @@ declare
 begin
   perform public.require_aal2();
   select c.* into v_candidate from public.pairing_candidate c where c.id = p_candidate_id;
-  select p.document_id into v_document
-  from public.pairing_proposal p where p.id = v_candidate.proposal_id;
+  v_document := v_candidate.document_id;
   if v_candidate.id is null or not public.pairing_actor(v_candidate.project_id)
      or not public.can_read_document(v_document) then
     raise exception 'no such proposal' using errcode = 'AR272';
@@ -267,9 +298,9 @@ begin
      is distinct from v_candidate.side then
     raise exception 'no such proposal' using errcode = 'AR272';
   end if;
-  insert into public.pairing_decision (project_id, candidate_id, fragment_id, source_fragment_id,
-    decision)
-  values (v_candidate.project_id, v_candidate.id, v_candidate.fragment_id,
+  insert into public.pairing_decision (project_id, candidate_id, document_id, fragment_id,
+    source_fragment_id, decision)
+  values (v_candidate.project_id, v_candidate.id, v_candidate.document_id, v_candidate.fragment_id,
     v_candidate.source_fragment_id, p_decision)
   returning id into v_id;
   return v_id;
@@ -301,17 +332,30 @@ language sql stable set search_path = '' as $$
         from unnest(to_tsvector('english'::regconfig,
           public.search_query_text(left(p_query, 5000), p_arms)))) as en
   )
-  select f.id,
-    case d.language when 'english' then ts_rank_cd(f.search_english, terms.en)
-      else ts_rank_cd(f.search, terms.fr) end as rank
-  from public.live_fragment f
-  join public.document d on d.id = f.document_id
+  ,
+  -- Two stages: the cheap rank over every match, then the cover-density rank of `search_fragments`
+  -- over the best 200 only. ts_rank_cd's cost grows with the number of query terms times the
+  -- matches, and a deliverable's passage holds many more terms than a remark.
+  matched as materialized (
+    select f.id, f.document_id, f.ordinal, d.imported_at, d.language, f.search,
+      f.search_english
+    from public.live_fragment f
+    join public.document d on d.id = f.document_id
+    cross join terms
+    where f.project_id = p_project_id
+      and f.phase = 'reference'
+      and ((d.language = 'french' and f.search @@ terms.fr)
+        or (d.language = 'english' and f.search_english @@ terms.en))
+    order by case d.language when 'english' then ts_rank(f.search_english, terms.en)
+      else ts_rank(f.search, terms.fr) end desc, d.imported_at, f.document_id, f.ordinal
+    limit 200
+  )
+  select m.id,
+    case m.language when 'english' then ts_rank_cd(m.search_english, terms.en)
+      else ts_rank_cd(m.search, terms.fr) end as rank
+  from matched m
   cross join terms
-  where f.project_id = p_project_id
-    and f.phase = 'reference'
-    and ((d.language = 'french' and f.search @@ terms.fr)
-      or (d.language = 'english' and f.search_english @@ terms.en))
-  order by 2 desc, d.imported_at, f.document_id, f.ordinal
+  order by 2 desc, m.imported_at, m.document_id, m.ordinal
   limit least(greatest(p_limit, 1), 20);
 $$;
 

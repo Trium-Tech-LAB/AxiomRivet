@@ -16,6 +16,7 @@ import { MARBLE_PASSAGE, md, REGULATION_MD, STANDARD_MD, standardPdf } from "../
 import { addExternal, piece } from "./access-setup";
 import { currentResult, done, ductCheck, ok } from "./checks-setup";
 import { type Db, digest, newUser, ownerSql, serviceClient } from "./helpers";
+import { newEntry } from "./register-setup";
 
 // R17: regulations and standards imported per deployment. The mode and the switches are
 // deployment-wide, so every test that depends on them is in this one file, run in order, and the
@@ -672,8 +673,70 @@ describe("in licensed_text", () => {
     if (!path) throw new Error("the standard's file is stored in licensed_text");
     expect((await admin.db.storage.from("documents").download(path)).error).toBeNull();
     expect(await readSource(admin.db, { documentId: pdfId })).not.toBeNull();
+    // R140: a deliverable's passage paired with the standard's clause while its text is held.
+    const entryId = await newEntry(admin.db, projectId, "NDC-R140");
+    ok(
+      await admin.db.rpc("record_index_event", {
+        p_entry_id: entryId,
+        p_kind: "drafted",
+        p_index: "A",
+      }),
+    );
+    const sha = digest();
+    const noteId = ok(
+      await admin.db.rpc("import_execution_document", {
+        p_project_id: projectId,
+        p_file_name: "note-r140.pdf",
+        p_sha256: sha,
+        p_storage_path: `${projectId}/${sha}`,
+        p_fragments: [
+          {
+            ordinal: 0,
+            section_path: ["1"],
+            article: null,
+            page: 1,
+            text: "Each marble joint holds the fabricated pressure in the violet chamber.",
+          },
+        ],
+        p_entry_id: entryId,
+        p_index: "A",
+      }),
+    );
+    const notePassage = ok(
+      await admin.db.from("fragment").select("id").eq("document_id", noteId).single(),
+    ).id;
+    const pairing = (db: Db) =>
+      db.rpc("record_pairing_proposal", {
+        p_fragment_id: notePassage,
+        p_mode: "full_text",
+        p_contract: [],
+        p_reference: [marbleFragmentId],
+      });
+    const searchMarble = async () =>
+      (
+        ok(
+          await admin.db.rpc("search_reference_passages", {
+            p_project_id: projectId,
+            p_query: "marble joint violet chamber",
+          }),
+        ) as { id: string }[]
+      ).map((r) => r.id);
+    expect(await searchMarble()).toContain(marbleFragmentId);
+    const [candidate] = ok(await pairing(admin.db)) as { candidate_id: string }[];
+    if (!candidate) throw new Error("no candidate");
     ok(await settings(admin.db, "reference_only"));
     expect(await fragmentCount(admin.db, standardId)).toBe(0);
+    // Its clause is no longer proposed, recorded, decided or shown beside the deliverable.
+    expect(await searchMarble()).not.toContain(marbleFragmentId);
+    expect((await pairing(admin.db)).error?.code).toBe("AR271");
+    const decidedPairing = await admin.db.rpc("decide_pairing", {
+      p_candidate_id: candidate.candidate_id,
+      p_decision: "confirmed",
+    });
+    expect(decidedPairing.error?.code).toBe("AR272");
+    expect(
+      ok(await admin.db.from("pairing_candidate").select("id").eq("id", candidate.candidate_id)),
+    ).toHaveLength(0);
     expect(await clausesOf(admin.db, standardId)).toHaveLength(5);
     // Its stored file is no longer read, nor its passages shown, exported or cited anew.
     expect((await admin.db.storage.from("documents").download(path)).error).not.toBeNull();

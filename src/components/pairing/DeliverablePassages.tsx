@@ -162,6 +162,13 @@ function PassageRow({
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
+  // The confirmed sources as listed, kept in step with the decisions taken below.
+  const [confirmed, setConfirmed] = useState(passage.confirmed);
+  const onDecided = (source: SourcePassage, decision: Decision) =>
+    setConfirmed((list) => [
+      ...list.filter((x) => x.fragmentId !== source.fragmentId),
+      ...(decision === "confirmed" ? [source] : []),
+    ]);
   const where =
     passage.sheet && passage.rowNumber
       ? t("pairing.row", { sheet: passage.sheet, row: passage.rowNumber })
@@ -184,11 +191,11 @@ function PassageRow({
         </div>
         <SourceButton source={{ fragmentId: passage.id }} />
       </div>
-      {passage.confirmed.length > 0 && (
+      {confirmed.length > 0 && (
         <div className="flex flex-col gap-1">
           <span className="font-medium">{t("pairing.confirmed")}</span>
           <ul className="flex flex-col gap-1">
-            {passage.confirmed.map((source) => (
+            {confirmed.map((source) => (
               <li key={source.fragmentId} className="flex items-start gap-2">
                 <SourceLabel source={source} />
                 <SourceButton source={{ fragmentId: source.fragmentId }} />
@@ -198,7 +205,12 @@ function PassageRow({
         </div>
       )}
       {open ? (
-        <Proposals fragmentId={passage.id} canPair={canPair} onHide={() => setOpen(false)} />
+        <Proposals
+          fragmentId={passage.id}
+          canPair={canPair}
+          onHide={() => setOpen(false)}
+          onDecided={onDecided}
+        />
       ) : (
         <div>
           <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)}>
@@ -228,10 +240,12 @@ function Proposals({
   fragmentId,
   canPair,
   onHide,
+  onDecided,
 }: {
   fragmentId: string;
   canPair: boolean;
   onHide: () => void;
+  onDecided: (source: SourcePassage, decision: Decision) => void;
 }) {
   const t = useT();
   const date = useDateFormat({ dateStyle: "short", timeStyle: "short" });
@@ -261,7 +275,9 @@ function Proposals({
     void run(false);
   });
 
-  const decided = (candidateId: string, decision: Decision) =>
+  const decided = (candidateId: string, decision: Decision) => {
+    const row = proposal?.proposed.find((x) => x.candidateId === candidateId);
+    if (row) onDecided(row.source, decision);
     setProposal((p) =>
       p
         ? {
@@ -272,6 +288,7 @@ function Proposals({
           }
         : p,
     );
+  };
 
   return (
     <section

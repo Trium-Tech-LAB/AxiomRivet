@@ -3443,14 +3443,14 @@ isOneToOne: false
                   ]
                 },"pairing_candidate": {
                   Row: {
-                    "created_at": string,"fragment_id": string,"id": string,"project_id": string,"proposal_id": string,"rank": number,"side": string,"source_fragment_id": string
+                    "created_at": string,"document_id": string,"fragment_id": string,"id": string,"project_id": string,"proposal_id": string,"rank": number,"side": string,"source_fragment_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"fragment_id": string,"id"?: string,"project_id": string,"proposal_id": string,"rank": number,"side": string,"source_fragment_id": string
+                    "created_at"?: string,"document_id": string,"fragment_id": string,"id"?: string,"project_id": string,"proposal_id": string,"rank": number,"side": string,"source_fragment_id": string
                   }
                   Update: {
-                    "created_at"?: string,"fragment_id"?: string,"id"?: string,"project_id"?: string,"proposal_id"?: string,"rank"?: number,"side"?: string,"source_fragment_id"?: string
+                    "created_at"?: string,"document_id"?: string,"fragment_id"?: string,"id"?: string,"project_id"?: string,"proposal_id"?: string,"rank"?: number,"side"?: string,"source_fragment_id"?: string
                   }
                   Relationships: [
                     {
@@ -3493,14 +3493,14 @@ isOneToOne: false
                   ]
                 },"pairing_decision": {
                   Row: {
-                    "candidate_id": string,"decided_at": string,"decided_by": string,"decision": string,"fragment_id": string,"id": string,"project_id": string,"seq": number,"source_fragment_id": string
+                    "candidate_id": string,"decided_at": string,"decided_by": string,"decision": string,"document_id": string,"fragment_id": string,"id": string,"project_id": string,"seq": number,"source_fragment_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "candidate_id": string,"decided_at"?: string,"decided_by"?: string,"decision": string,"fragment_id": string,"id"?: string,"project_id": string,"seq"?: never,"source_fragment_id": string
+                    "candidate_id": string,"decided_at"?: string,"decided_by"?: string,"decision": string,"document_id": string,"fragment_id": string,"id"?: string,"project_id": string,"seq"?: never,"source_fragment_id": string
                   }
                   Update: {
-                    "candidate_id"?: string,"decided_at"?: string,"decided_by"?: string,"decision"?: string,"fragment_id"?: string,"id"?: string,"project_id"?: string,"seq"?: never,"source_fragment_id"?: string
+                    "candidate_id"?: string,"decided_at"?: string,"decided_by"?: string,"decision"?: string,"document_id"?: string,"fragment_id"?: string,"id"?: string,"project_id"?: string,"seq"?: never,"source_fragment_id"?: string
                   }
                   Relationships: [
                     {
@@ -3543,14 +3543,14 @@ isOneToOne: false
                   ]
                 },"pairing_proposal": {
                   Row: {
-                    "author_id": string,"contract_fallback": string | null,"created_at": string,"document_id": string,"fragment_id": string,"id": string,"mode": string,"project_id": string,"reference_fallback": string | null,"seq": number
+                    "author_access": string,"author_id": string,"contract_fallback": string | null,"created_at": string,"document_id": string,"fragment_id": string,"id": string,"mode": string,"project_id": string,"reference_fallback": string | null,"seq": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id"?: string,"contract_fallback"?: string | null,"created_at"?: string,"document_id": string,"fragment_id": string,"id"?: string,"mode": string,"project_id": string,"reference_fallback"?: string | null,"seq"?: never
+                    "author_access": string,"author_id"?: string,"contract_fallback"?: string | null,"created_at"?: string,"document_id": string,"fragment_id": string,"id"?: string,"mode": string,"project_id": string,"reference_fallback"?: string | null,"seq"?: never
                   }
                   Update: {
-                    "author_id"?: string,"contract_fallback"?: string | null,"created_at"?: string,"document_id"?: string,"fragment_id"?: string,"id"?: string,"mode"?: string,"project_id"?: string,"reference_fallback"?: string | null,"seq"?: never
+                    "author_access"?: string,"author_id"?: string,"contract_fallback"?: string | null,"created_at"?: string,"document_id"?: string,"fragment_id"?: string,"id"?: string,"mode"?: string,"project_id"?: string,"reference_fallback"?: string | null,"seq"?: never
                   }
                   Relationships: [
                     {
@@ -8478,6 +8478,50 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "project"
       referencedColumns: ["id"]
+    }
+                  ]
+                },"current_pairing_decision": {
+                  Row: {
+                    "candidate_id": string,"decided_at": string,"decided_by": string,"decision": string,"document_id": string,"fragment_id": string,"id": string,"project_id": string,"source_fragment_id": string
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "pairing_decision_candidate_id_fkey"
+      columns: ["candidate_id"]
+isOneToOne: false
+      referencedRelation: "pairing_candidate"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pairing_decision_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "fragment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "pairing_decision_fragment_id_project_id_fkey"
+      columns: ["fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "pairing_decision_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pairing_decision_source_fragment_id_project_id_fkey"
+      columns: ["source_fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "fragment"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "pairing_decision_source_fragment_id_project_id_fkey"
+      columns: ["source_fragment_id","project_id"]
+isOneToOne: false
+      referencedRelation: "live_fragment"
+      referencedColumns: ["id","project_id"]
     }
                   ]
                 },"current_requirement": {

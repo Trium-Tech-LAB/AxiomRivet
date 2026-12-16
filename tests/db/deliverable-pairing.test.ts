@@ -5,14 +5,18 @@
 // words (search-helpers.ts). A regulation is held as text in every mode, so the deployment's R17
 // settings are left alone.
 import { randomUUID } from "node:crypto";
+import { createClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { searchSourcesFor } from "@/lib/pairing/search.server";
+import type { Database } from "@/lib/database.types";
+import { FULL_TEXT_WORDS, fullTextQuery, searchSourcesFor } from "@/lib/pairing/search.server";
 import { importReferenceFile } from "@/lib/reference/import.server";
 import { collectionFor, indexDocument } from "@/lib/search/index.server";
 import { Qdrant } from "@/lib/search/qdrant.server";
+import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase-config";
 import { md } from "../fixtures/reference";
 import { type AccessProject, type Account, accessProject, TERM } from "./access-setup";
-import { type Db, digest, newUser, ownerSql } from "./helpers";
+import { apiOn, createToken, signer } from "./api-setup";
+import { type Db, digest, newUser, ownerSql, storedAt } from "./helpers";
 import { must } from "./register-setup";
 import { hashEmbedder } from "./search-helpers";
 
@@ -200,6 +204,7 @@ describe("passages proposed for a deliverable (R140)", () => {
     const insert = await p.owner.db.from("pairing_decision").insert({
       project_id: p.projectId,
       candidate_id: candidate.candidate_id,
+      document_id: noteId,
       fragment_id: passageId,
       source_fragment_id: cctpA,
       decision: "confirmed",
@@ -255,4 +260,80 @@ describe("passages proposed for a deliverable (R140)", () => {
     );
     expect(drawn).toBe("1");
   });
+
+  it("records nothing for a design office, which holds no role, nor for an API session", async () => {
+    const granted = await p.owner.db.rpc("grant_role", {
+      p_project_id: p.projectId,
+      p_email: p.do1.email,
+      p_role: "producer",
+    });
+    expect(granted.error?.message).toContain("an account of an external party holds no role");
+    expect(code(await record(p.do1.db, [cctpA], []))).toBe("42501");
+    const [candidate] = await must(record(p.checker.db, [cctpA], []));
+    if (!candidate) throw new Error("no candidate");
+    const decide = (db: Db) =>
+      db.rpc("decide_pairing", { p_candidate_id: candidate.candidate_id, p_decision: "confirmed" });
+    expect(code(await decide(p.do1.db))).toBe("AR272");
+    // A live API token of the checker: an outside model records and decides nothing.
+    const off = await apiOn();
+    try {
+      const token = await createToken(p.checker.db, {
+        scopes: ["read", "analyse"],
+        projects: [p.projectId],
+      });
+      const session = await signer(token);
+      if (!session) throw new Error("no session");
+      const api = createClient<Database>(supabaseUrl, supabasePublishableKey, {
+        auth: { persistSession: false, autoRefreshToken: false },
+        global: { headers: { Authorization: `Bearer ${session.jwt}` } },
+      });
+      // The session is live: it reads the project, so a refusal below is the pairing's own.
+      expect((await must(api.from("project").select("id").eq("id", p.projectId))).length).toBe(1);
+      expect(code(await record(api, [cctpA], []))).toBe("42501");
+      // Refused by the API sessions' own guard on writes, before the pairing's checks.
+      expect(code(await decide(api))).toBe("42501");
+    } finally {
+      await off();
+    }
+  });
+
+  it("searches a long passage in full text by its first distinct words, under the timeout", async () => {
+    expect(fullTextQuery("Débit débit 4.2.1 l'air, gaines ; débit").split(" ")).toEqual([
+      "Débit",
+      "4.2.1",
+      "l'air",
+      "gaines",
+    ]);
+    const words = Array.from({ length: 900 }, (_, i) => `mot${i}`);
+    expect(fullTextQuery(words.join(" ")).split(" ")).toHaveLength(FULL_TEXT_WORDS);
+    // 7,000 contract passages and a passage of 5,000 characters sharing their words.
+    const { db } = await newUser();
+    const project = await must(db.from("project").insert({ name: "Long" }).select("id").single());
+    const vocabulary = Array.from({ length: 400 }, (_, i) => `terme${i}`);
+    const line = (n: number) =>
+      Array.from({ length: 60 }, (_, k) => vocabulary[(n * 7 + k * 13) % vocabulary.length]).join(
+        " ",
+      );
+    for (let piece = 0; piece < 7; piece++) {
+      await must(
+        db.rpc("import_specification", {
+          p_project_id: project.id,
+          p_file_name: `cctp-long-${piece}.pdf`,
+          ...storedAt(project.id),
+          p_fragments: Array.from({ length: 1000 }, (_, ordinal) => ({
+            ordinal,
+            section_path: ["1"],
+            article: null,
+            page: 1,
+            text: line(piece * 1000 + ordinal),
+          })),
+        }),
+      );
+    }
+    const passage = vocabulary.join(" ").slice(0, 5000);
+    const started = performance.now();
+    const found = await searchSourcesFor(db, project.id, passage, { mode: "full_text", arms: [] });
+    expect(found.contract.length).toBeGreaterThan(0);
+    expect(performance.now() - started).toBeLessThan(8000);
+  }, 120_000);
 });

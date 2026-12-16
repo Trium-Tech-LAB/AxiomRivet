@@ -6424,7 +6424,7 @@ export const fr: Messages = {
     sides: { contract: "Marché", reference: "Normes" },
     rank: "rang {rank}",
     noProposal: "Aucun passage proposé de ce côté.",
-    confirmed: "Rapprochements confirmés",
+    confirmed: "Même sujet, confirmé par une personne",
     confirm: "Même sujet",
     reject: "Sans rapport",
     decisions: { confirmed: "Confirmé : même sujet", rejected: "Rejeté : sans rapport" },

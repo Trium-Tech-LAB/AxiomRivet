@@ -57,8 +57,10 @@ export const getDeliverablePassages = createServerFn({ method: "GET" })
       .select("id, ordinal, page, sheet, row_number, text", { count: "exact" })
       .eq("document_id", d.id)
       .eq("phase", "execution");
-    // A literal filter: % and _ typed by the person are matched as themselves.
-    if (data.q) query = query.ilike("text", `%${data.q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+    // A literal filter: % and _ typed by the person are matched as themselves; PostgREST reads *
+    // as a wildcard, so it is left out.
+    const q = data.q.replaceAll("*", " ").trim();
+    if (q) query = query.ilike("text", `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
     const passages = await query
       .order("ordinal")
       .range(data.from, data.from + PASSAGES_PER_PAGE - 1);
@@ -109,7 +111,7 @@ export type ProposedPassage = {
 export const proposePassages = createServerFn({ method: "POST" })
   .validator(z.object({ fragmentId: z.uuid(), again: z.boolean().default(false) }))
   .handler(async ({ data }) => {
-    const { supabase } = await requireUser();
+    const { supabase, user } = await requireUser();
     const passage = await supabase
       .from("live_fragment")
       .select("id, project_id, document_id, phase, text")
@@ -117,10 +119,19 @@ export const proposePassages = createServerFn({ method: "POST" })
       .maybeSingle();
     if (passage.error) throw new Error(passage.error.message);
     const p = passage.data;
-    if (p?.phase !== "execution" || !p.project_id || !p.text)
+    if (p?.phase !== "execution" || !p.project_id || !p.text || !p.document_id)
+      return { ok: false as const, error: "notDeliverable" as PairingRefusal };
+    // A passage of a deliverable of the register, checked before any search.
+    const index = await supabase
+      .from("document")
+      .select("type, register_entry_id")
+      .eq("id", p.document_id)
+      .maybeSingle();
+    if (index.error) throw new Error(index.error.message);
+    if (index.data?.type !== "execution_document" || !index.data.register_entry_id)
       return { ok: false as const, error: "notDeliverable" as PairingRefusal };
     const projectId = p.project_id;
-    let latest = await latestProposal(supabase, data.fragmentId);
+    let latest = await latestProposal(supabase, data.fragmentId, user.id);
     if (!latest || data.again) {
       const actor = await supabase.rpc("pairing_actor", { p_project_id: projectId });
       if (actor.error) throw new Error(actor.error.message);
@@ -138,7 +149,7 @@ export const proposePassages = createServerFn({ method: "POST" })
         console.warn(`pairing proposal refused (${recorded.error.code})`);
         return { ok: false as const, error: refusal(recorded.error.code) };
       }
-      latest = await latestProposal(supabase, data.fragmentId);
+      latest = await latestProposal(supabase, data.fragmentId, user.id);
       if (!latest) throw new Error("the proposal just recorded is not readable");
     }
     const [sources, decisions, validated] = await Promise.all([
@@ -173,15 +184,21 @@ export const proposePassages = createServerFn({ method: "POST" })
     };
   });
 
-/** The latest search recorded for a passage that the caller reads, with its candidates. */
+/**
+ * The latest search recorded for a passage that the caller may be shown again, with its
+ * candidates: one made with full access, or the caller's own. A search by an account limited to
+ * some work packages holds only their passages: another reader would miss the rest unaware.
+ */
 async function latestProposal(
   supabase: Awaited<ReturnType<typeof requireUser>>["supabase"],
   fragmentId: string,
+  userId: string,
 ) {
   const proposal = await supabase
     .from("pairing_proposal")
     .select("id, mode, contract_fallback, reference_fallback, created_at")
     .eq("fragment_id", fragmentId)
+    .or(`author_access.eq.full,author_id.eq.${userId}`)
     .order("seq", { ascending: false })
     .limit(1)
     .maybeSingle();

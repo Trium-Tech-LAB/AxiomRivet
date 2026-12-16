@@ -6328,7 +6328,7 @@ export const en = {
     sides: { contract: "Contract", reference: "Standards" },
     rank: "rank {rank}",
     noProposal: "No passage proposed on this side.",
-    confirmed: "Pairings confirmed",
+    confirmed: "Same subject, confirmed by a person",
     confirm: "Same subject",
     reject: "Not related",
     decisions: { confirmed: "Confirmed: same subject", rejected: "Rejected: not related" },

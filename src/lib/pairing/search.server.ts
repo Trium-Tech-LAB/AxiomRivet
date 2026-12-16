@@ -30,13 +30,36 @@ export type PairingSearch = {
 
 type Options = { mode?: SearchMode; deps?: IndexDeps; arms?: readonly SearchArm[] };
 
+/** Distinct words of a passage searched in full text, at most. */
+export const FULL_TEXT_WORDS = 48;
+
+/**
+ * The full-text query of a passage: its first distinct words, in order, up to FULL_TEXT_WORDS
+ * (numbers and article numbers kept). A deliverable's passage can hold hundreds of words, and the
+ * cover-density rank of an OR of all of them over thousands of passages runs past the statement
+ * timeout; a remark, which the same search was built for, holds a few dozen.
+ */
+export function fullTextQuery(text: string, words = FULL_TEXT_WORDS): string {
+  const seen = new Set<string>();
+  const kept: string[] = [];
+  for (const word of text.match(/[\p{L}\p{N}](?:[\p{L}\p{N}.'’-]*[\p{L}\p{N}])?/gu) ?? []) {
+    const key = word.toLocaleLowerCase("fr");
+    if (key.length < 2 || seen.has(key)) continue;
+    seen.add(key);
+    kept.push(word);
+    if (kept.length >= words) break;
+  }
+  return kept.join(" ");
+}
+
 /**
  * R140: the passages of the contract and of the standards that deal with the subject of a
  * passage of a deliverable, searched with the caller's own rights. No model is called.
  *
  * - The contract side is searched exactly as a remark's candidates (`searchCandidates`): the
- *   articles the passage quotes, then any word of the passage in full text, merged with the
- *   vector index by reciprocal rank fusion in hybrid mode.
+ *   articles the passage quotes, then any of its first distinct words in full text
+ *   (`fullTextQuery`), merged with the vector index, which reads the whole passage, by reciprocal
+ *   rank fusion in hybrid mode.
  * - The standards side is searched the same way over the reference texts: any word of the
  *   passage in full text (`search_reference_passages`), merged in hybrid mode with the vector
  *   index of the reference texts. A side whose vector search cannot answer (Qdrant down, the
@@ -53,14 +76,16 @@ export async function searchSourcesFor(
 ): Promise<PairingSearch> {
   const mode = options.mode ?? searchMode();
   const arms = options.arms ?? (await searchArmsInForce(supabase));
-  const contract = await searchCandidates(supabase, projectId, text, null, {
+  const query = fullTextQuery(text);
+  const contract = await searchCandidates(supabase, projectId, query, null, {
     mode,
     deps: options.deps,
     arms,
+    vectorQuery: text,
   });
   const { data, error } = await supabase.rpc("search_reference_passages", {
     p_project_id: projectId,
-    p_query: text,
+    p_query: query,
     p_limit: REFERENCE_PROPOSALS,
     p_arms: databaseArms(arms),
   });

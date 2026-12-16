@@ -53,8 +53,9 @@ export async function readSources(
 }
 
 /**
- * The latest decision on each pair of passages whose deliverable passage is among `fragmentIds`,
- * keyed "fragment/source": an earlier decision on the same pair stays readable, the latest holds.
+ * The decision that holds on each pair of passages whose deliverable passage is among
+ * `fragmentIds` (`current_pairing_decision`: the latest per pair, the earlier ones stay readable
+ * in `pairing_decision`), keyed "fragment/source".
  */
 export async function latestDecisions(
   supabase: Client,
@@ -66,19 +67,17 @@ export async function latestDecisions(
   >();
   for (let i = 0; i < fragmentIds.length; i += CHUNK) {
     const { data, error } = await supabase
-      .from("pairing_decision")
-      .select("fragment_id, source_fragment_id, decision, seq")
-      .in("fragment_id", fragmentIds.slice(i, i + CHUNK))
-      .order("seq", { ascending: false });
+      .from("current_pairing_decision")
+      .select("fragment_id, source_fragment_id, decision")
+      .in("fragment_id", fragmentIds.slice(i, i + CHUNK));
     if (error) throw new Error(error.message);
     for (const d of data) {
-      const key = `${d.fragment_id}/${d.source_fragment_id}`;
-      if (!latest.has(key))
-        latest.set(key, {
-          fragmentId: d.fragment_id,
-          sourceFragmentId: d.source_fragment_id,
-          decision: d.decision === "confirmed" ? "confirmed" : "rejected",
-        });
+      if (!d.fragment_id || !d.source_fragment_id) continue;
+      latest.set(`${d.fragment_id}/${d.source_fragment_id}`, {
+        fragmentId: d.fragment_id,
+        sourceFragmentId: d.source_fragment_id,
+        decision: d.decision === "confirmed" ? "confirmed" : "rejected",
+      });
     }
   }
   return latest;
