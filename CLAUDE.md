@@ -30,8 +30,9 @@ specification and a flag on requests that fall outside the contract. A human val
   upload through the screen and then the API, with learning to classify better (steps R125 to
   R136, section "Bulk upload through the screen and the API" of ROADMAP.md, 2026-12-12), and so is version
   1.13, tender pieces and design office deposits through the API (steps R137 and R138, section
-  "Tender pieces and design office deposits through the API" of ROADMAP.md, 2026-12-14). Nothing
-  else beyond 1.13 is approved.
+  "Tender pieces and design office deposits through the API" of ROADMAP.md, 2026-12-14), and so
+  are steps R140 and R141, the validated memory of the job (section "Validated memory of the job"
+  of ROADMAP.md, 2026-12-16, version 1.14). Nothing else is approved.
 - Earlier plans: [docs/PLAN.md](docs/PLAN.md) (v0) and [docs/PLAN-v1.md](docs/PLAN-v1.md) (v1) are delivered and
   measured in [docs/MEASUREMENT-v0.md](docs/MEASUREMENT-v0.md) and
   [docs/MEASUREMENT-v1.md](docs/MEASUREMENT-v1.md); steps 20 to 27 of v2 are delivered on fabricated
@@ -216,6 +217,11 @@ person who sent it confirms it on the tender screen with R86's decisions (R137);
 office's deposits staged through the API for entries it deposits on, each deposited only by that
 person's own action on the office screen (R138). No amount is read, as in 1.8; the other imports
 keep their screens.
+
+Steps R140 and R141 (maintainer, 2026-12-16) add what people validated, listed beside each answer
+of the assistant without a model, never sent to the model nor cited by the answer (R140), and the
+decisions and actions of site meetings as a register, proposed by the model from dated minutes and
+validated by a person (R141).
 
 Rules for building them:
 

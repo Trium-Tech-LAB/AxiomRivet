@@ -26,6 +26,7 @@ export function featureIndicative(
     | "datasheet_comparison"
     | "datasheet_comparison_fire_safety"
     | "interface_proposal"
+    | "site_decision_proposal"
     | "assistant"
     | "assistant_preset"
     | "remark_sort"

@@ -1049,6 +1049,85 @@ export const en = {
     nextMatch: "Next match",
     unavailable: "Source unavailable.",
   },
+  siteDecisions: {
+    open: "Site decisions",
+    title: "Decisions of site meetings",
+    intro:
+      "What site meetings decided, and what they asked someone to do, read from the dated minutes. Each line quotes its minutes. A person validates, corrects or rejects every proposal, then records where an action stands. Nothing is rewritten: a correction is a new version and the earlier ones stay readable.",
+    reliability:
+      "Only dated minutes are read. A decision nobody recorded here is not known to the tool: an empty list does not mean the meetings decided nothing.",
+    notReadable: "Site decisions are read by the contractor's own accounts only.",
+    empty: "No site decision recorded yet.",
+    undated:
+      "{count} minutes have no meeting date and are not read. Import them again with their meeting date.",
+    unread:
+      "{tooLong} passages too long to send and {errors} passages whose answer failed were not read by the model: record their decisions by hand.",
+    noMinutes: "No dated minutes yet. Import the minutes of a site meeting with its date first.",
+    run: {
+      button: "Propose decisions from the minutes",
+      explain:
+        "The model reads the passages of the dated minutes not read yet (at most 20 per click) and proposes decisions and actions with their passage. Nothing is validated without you.",
+      done: "{proposed} proposed from {examined} passages read, {refused} refused, {tooLong} too long to send, {remaining} still to read.",
+      remaining: "{count} passages of dated minutes still to read.",
+      outOfScope:
+        "{count} passages name a work package outside yours: they are left to a member who reads every package.",
+      noProvider: "No model is configured: an administrator sets it in the model settings.",
+      callCap:
+        "The server's monthly cap on model calls is reached: it counts every call of every project, account and function, not only yours. No further call is made this month. A server administrator can raise or remove the cap in Model settings.",
+    },
+    sections: {
+      proposed: "To decide",
+      open: "In force and open",
+      closed: "Done or cancelled",
+      rejected: "Rejected proposals",
+    },
+    rejectedCount: "{count} rejected proposals are kept and not shown.",
+    kinds: { decision: "Decision", action: "Action" },
+    review: { proposed: "To decide", validated: "Validated", rejected: "Rejected" },
+    states: { open: "Open", done: "Done", cancelled: "Cancelled" },
+    item: {
+      meeting: "Meeting of {date}",
+      meetingNumber: "Meeting no. {number} of {date}",
+      package: "Work package",
+      noPackage: "No work package",
+      due: "Due",
+      recordedBy: "Recorded by {who} on {date}",
+      formerMember: "a former member",
+      proposedByModel: "Proposed by the model on {date}",
+      reason: "Reason",
+    },
+    decide: {
+      text: "Decision or action, in your words",
+      kind: "Kind",
+      validate: "Validate",
+      reject: "Reject",
+    },
+    follow: {
+      status: "Where it stands",
+      reason: "Reason (required to cancel)",
+      save: "Record",
+      due: "Due date",
+      saveDue: "Record the date",
+      clearDue: "Withdraw the date",
+    },
+    create: {
+      heading: "Record a decision from minutes",
+      minutes: "Minutes",
+      choose: "Choose minutes",
+      passage: "Passage of the minutes",
+      passageHelp:
+        "Keep only the words that state the decision; they must stay exactly as written in the minutes.",
+      fragment: "Passage {n}",
+      submit: "Record",
+    },
+    errors: {
+      forbidden: "You cannot do this on this decision.",
+      refused: "The passage is not written as such in the minutes: copy it exactly.",
+      invalid: "The entry is not valid.",
+      rule: "This is not possible on this decision: only a validated action takes a due date or the status done; a cancellation needs a reason.",
+      stale: "Someone recorded a later version meanwhile: reload the page.",
+    },
+  },
   interfaces: {
     open: "Interfaces between packages",
     title: "Interfaces between work packages",
@@ -2317,6 +2396,7 @@ export const en = {
       intake_file: "Piece classification",
       datasheet_row: "Datasheet comparison",
       interface_item_version: "Interface proposal",
+      site_decision_version: "Site decision proposal",
       assistant_exchange: "Assistant answer",
       note_item: "Calculation-note item proposal",
       precedence_decision: "Precedence decided by the rule",
@@ -3510,6 +3590,7 @@ export const en = {
       piece_classification: "Classification of imported pieces",
       note_inventory: "Calculation note inventory",
       interface_proposal: "Interface items proposed",
+      site_decision_proposal: "Site decisions proposed",
       assistant: "Assistant",
       datasheet_comparison: "Datasheet comparison",
       remark_sort: "Sort of returned remarks",
@@ -5158,6 +5239,7 @@ export const en = {
       datasheet_comparison_fire_safety: "Datasheet comparison, fire safety values",
       duration_calibration: "Calibrated durations",
       interface_proposal: "Proposed interface items",
+      site_decision_proposal: "Proposed site decisions",
       note_inventory: "Calculation-note inventory",
       note_carry_over: "Calculation-note lines carried over to the next index",
       piece_classification: "Classification of imported pieces",
@@ -6543,6 +6625,24 @@ export const en = {
     contradiction: "Contradiction: the passages state different values",
     differing: "Differing sources",
     precedence: "Order of precedence recorded: {order}",
+    memory: {
+      heading: "Already validated in this project",
+      explain:
+        "Recorded by people, found by the words of your question. Not part of the answer above, which rests only on the passages of the pieces. Check that each line still applies.",
+      kinds: {
+        reply: "Validated replies to similar remarks",
+        requirement: "Validated requirements",
+        decision: "Site decisions",
+      },
+      remark: "Remark",
+      by: "Validated by {who} on {date}",
+      formerMember: "a former member",
+      after: "validated after your question",
+      meeting: "Meeting of {date}",
+      done: "done",
+      more: "{shown} of {total} shown",
+      open: "Open the site decisions",
+    },
     noPrecedence:
       "No order of precedence ranks both pieces: the tool does not decide which applies.",
     label: {
