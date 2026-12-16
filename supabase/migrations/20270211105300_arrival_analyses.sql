@@ -287,6 +287,14 @@ begin
           else array[]::text[] end
       else array[]::text[] end) k
   on conflict (document_id, kind) do nothing;
+  -- The same bytes read again as this document after another one: its runs left superseded go
+  -- on, since the document is the entry's current one again.
+  insert into public.arrival_attempt (project_id, analysis_id, entry_id, outcome)
+  select a.project_id, a.id, a.entry_id, 'requeued'
+  from public.arrival_analysis a
+  where a.document_id = new.document_id
+    and (select t.outcome from public.arrival_attempt t where t.analysis_id = a.id
+         order by t.seq desc limit 1) = 'superseded';
   return new;
 end;
 $$;

@@ -420,6 +420,52 @@ describe("the queue", () => {
     ).toBe("AR286");
     await advanceArrivals(20, undefined, simulated);
   }, 120_000);
+
+  it("takes up a superseded run again when its bytes are read again as the entry's latest", async () => {
+    const entryId = await addNote("NDC-ARR-T5");
+    await readDepositOnArrival(entryId, "A");
+    const runs = await must(
+      t.owner.db.from("arrival_analysis").select("id, kind").eq("entry_id", entryId),
+    );
+    const inventory = runs.find((r) => r.kind === "note_inventory");
+    if (!inventory) throw new Error("no inventory run");
+    // Another file became the entry's latest before the run went: it was left superseded.
+    ownerSql(
+      `insert into public.arrival_attempt (project_id, analysis_id, entry_id, outcome)
+       select project_id, id, entry_id, 'superseded'
+       from public.arrival_analysis where id = '${inventory.id}'`,
+    );
+    const latestOutcome = async (id: string) =>
+      (
+        await must(
+          t.owner.db
+            .from("arrival_attempt")
+            .select("outcome")
+            .eq("analysis_id", id)
+            .order("seq", { ascending: false })
+            .limit(1)
+            .single(),
+        )
+      ).outcome;
+    const before = new Map(
+      await Promise.all(runs.map(async (r) => [r.id, await latestOutcome(r.id)] as const)),
+    );
+    // The same bytes read again: the document is the entry's latest once more.
+    ownerSql(
+      `insert into public.deposit_reading (project_id, entry_id, file_id, index_label, outcome,
+         document_id, depositor_id)
+       select project_id, entry_id, file_id, index_label, outcome, document_id, depositor_id
+       from public.deposit_reading where entry_id = '${entryId}' and outcome = 'read'
+       order by seq desc limit 1`,
+    );
+    expect(await latestOutcome(inventory.id)).toBe("requeued");
+    // Only the superseded run is taken up again; the others keep their outcome.
+    for (const r of runs.filter((r) => r.id !== inventory.id)) {
+      expect(await latestOutcome(r.id)).toBe(before.get(r.id));
+    }
+    await advanceArrivals(20, undefined, simulated);
+    expect(await latestOutcome(inventory.id)).toBe("done");
+  }, 120_000);
 });
 
 describe("what the office's analyses rest on", () => {
