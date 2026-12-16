@@ -551,6 +551,26 @@ not, nothing is claimed or sent and the command fails, so the next run sends tha
   due date, which may come from the calibrated reply time (R40, not validated), as on the
   steering screen.
 
+### Analyses of the design office's deposits
+
+**Always on; the analyses with a model can be turned off** (R143). Every deposit of an external
+design office is read by the server on arrival and analysed without a click: the form check, the
+equipment tags of a drawing, the checks of a calculation note's tables by the rule engine and Lean
+(possible gaps only), then, with a model, the note's inventory and a datasheet's comparison with
+the validated requirements. The analyses without a model run within the deposit's request; those
+with a model are queued. Every 2 minutes `axiomrivet-arrivals.timer` runs `axr arrivals`, which
+advances the queue inside the running application (at most 50 runs per timer run), so that it
+resumes after a restart and a run that failed (three tries at most, then "Run again" on the
+register) or waited for the monthly model cap is tried again.
+
+- **Cost.** The model runs count against the deployment's monthly call cap like any other
+  model call; a run past the cap waits and is tried again every quarter of an hour.
+- **Turn the model analyses off.** A deployment administrator turns them off on the model
+  settings screen; queued runs with a model then wait, and the reading, the form check, the tags
+  and the table checks go on.
+- **Logs.** One line per run, its kind and its outcome, never a file name:
+  `journalctl -u axiomrivet-arrivals`.
+
 ### Event e-mails
 
 **Operator choice; on as soon as e-mail is on** (R97). Every 5 minutes

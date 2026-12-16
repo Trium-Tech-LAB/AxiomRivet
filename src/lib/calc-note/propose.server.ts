@@ -87,17 +87,28 @@ export function guardItem(
     value,
     unit: item.unit.trim() ? canonicalUnit(item.unit.trim()).unit.slice(0, 20) : null,
     quantity: quantity && findBannedWords(quantity).length === 0 ? quantity : passage.slice(0, 200),
-    inputs: item.inputs.map((i) => i.trim()).filter((i) => i.length > 0 && i.length <= 100),
+    // An input is a name the model wrote: never a verdict word (invariant 1), whatever the note says.
+    inputs: item.inputs
+      .map((i) => i.trim())
+      .filter((i) => i.length > 0 && i.length <= 100 && findBannedWords(i).length === 0),
     anchor,
   };
 }
 
-/** Proposes items for the fragments of a note that have a number and no item yet, from `from`. */
+/** A run on a design office's deposit on arrival (R143): the server's client, under its lease. */
+export type ArrivalRun = { analysisId: string; token: string };
+
+/**
+ * Proposes items for the fragments of a note that have a number and no item yet, from `from`.
+ * With `arrival`, `supabase` is the server's client: the run writes under its lease, as the
+ * analysis on the design office's deposit, never as a person.
+ */
 export async function proposeNoteInventory(
   supabase: Client,
   model: InventoryModel,
   documentId: string,
   from = 0,
+  arrival?: ArrivalRun,
 ): Promise<InventoryRun> {
   const document = await supabase
     .from("document")
@@ -115,11 +126,14 @@ export async function proposeNoteInventory(
     !mayReachModel(document.data.piece_kind, await readReferenceSettings(supabase))
   )
     throw new Error("only a calculation note of the register has an inventory");
-  // The model is called only for a role that may record a proposal (propose_note_item).
-  const roles = await supabase.rpc("my_roles", { p_project_id: document.data.project_id });
-  if (roles.error) throw new Error(roles.error.message);
-  if (!roles.data.some((r) => PROPOSER_ROLES.includes(r)))
-    throw new Error("only a producer or a checker proposes an inventory");
+  // The model is called only for a role that may record a proposal (propose_note_item); on
+  // arrival, under the lease the database checks again at every write.
+  if (!arrival) {
+    const roles = await supabase.rpc("my_roles", { p_project_id: document.data.project_id });
+    if (roles.error) throw new Error(roles.error.message);
+    if (!roles.data.some((r) => PROPOSER_ROLES.includes(r)))
+      throw new Error("only a producer or a checker proposes an inventory");
+  }
   const [fragments, items, examined] = await Promise.all([
     // Every stored fragment, paged: the API returns 1,000 rows at most, and the note is read
     // again against all of them (readCalculationNote's `stored`).
@@ -184,10 +198,16 @@ export async function proposeNoteInventory(
   const answered: string[] = [];
   const recordExamined = async () => {
     if (answered.length === 0) return;
-    const recorded = await supabase.rpc("record_note_examined", {
-      p_document_id: documentId,
-      p_fragment_ids: answered,
-    });
+    const recorded = arrival
+      ? await supabase.rpc("record_arrival_note_examined", {
+          p_analysis_id: arrival.analysisId,
+          p_token: arrival.token,
+          p_fragment_ids: answered,
+        })
+      : await supabase.rpc("record_note_examined", {
+          p_document_id: documentId,
+          p_fragment_ids: answered,
+        });
     if (recorded.error) throw new Error(recorded.error.message);
   };
   try {
@@ -252,21 +272,35 @@ export async function proposeNoteInventory(
       if (key && seen.has(key)) continue;
       if (guarded && isCarried(fragment.id, guarded.passage, guarded.value)) continue;
       if (key) seen.add(key);
-      const { error } = guarded
-        ? await supabase.rpc("propose_note_item", {
-            p_document_id: documentId,
-            p_quantity: guarded.quantity,
-            p_value: guarded.value,
-            p_unit: guarded.unit ?? "",
-            p_inputs: guarded.inputs,
-            p_fragment_id: fragment.id,
-            p_passage: guarded.passage,
-            p_anchor: (guarded.anchor ?? undefined) as Json | undefined,
-            p_origin: "llm",
-            p_model: model.model,
-            p_prompt_version: INVENTORY_PROMPT_VERSION,
-          })
-        : { error: { code: "AR071", message: "citation" } };
+      const { error } = !guarded
+        ? { error: { code: "AR071", message: "citation" } }
+        : arrival
+          ? await supabase.rpc("record_arrival_note_item", {
+              p_analysis_id: arrival.analysisId,
+              p_token: arrival.token,
+              p_quantity: guarded.quantity,
+              p_value: guarded.value,
+              p_unit: guarded.unit ?? "",
+              p_inputs: guarded.inputs,
+              p_fragment_id: fragment.id,
+              p_passage: guarded.passage,
+              p_anchor: (guarded.anchor ?? null) as Json,
+              p_model: model.model,
+              p_prompt_version: INVENTORY_PROMPT_VERSION,
+            })
+          : await supabase.rpc("propose_note_item", {
+              p_document_id: documentId,
+              p_quantity: guarded.quantity,
+              p_value: guarded.value,
+              p_unit: guarded.unit ?? "",
+              p_inputs: guarded.inputs,
+              p_fragment_id: fragment.id,
+              p_passage: guarded.passage,
+              p_anchor: (guarded.anchor ?? undefined) as Json | undefined,
+              p_origin: "llm",
+              p_model: model.model,
+              p_prompt_version: INVENTORY_PROMPT_VERSION,
+            });
       // A citation the database refuses is a refused proposal, never a displayed one.
       if (error && !["AR071", "23514"].includes(error.code)) throw new Error(error.message);
       if (error) run.refused.push({ fragmentId: fragment.id, reason: "citation" });

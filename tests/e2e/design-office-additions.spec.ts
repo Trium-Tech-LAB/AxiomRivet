@@ -10,8 +10,8 @@ import { NOTE_PDF } from "../fixtures/calc-notes";
 import { passSecondFactor } from "./second-factor";
 
 // R143: a design office adds a document of its own with its first index; the server reads it on
-// arrival and the office sees the outcome and the form check; we refuse it with a reason, and the
-// office reads the refusal. In both languages.
+// arrival and analyses it without a click, and the office sees the outcome, the form check and
+// the analyses; we refuse it with a reason, and the office reads the refusal. In both languages.
 
 type Account = Awaited<ReturnType<typeof newUser>>;
 
@@ -88,6 +88,16 @@ for (const [locale, c] of [
     );
     await expect(card.getByTestId("office-reading")).toContainText(c.office.reading.label);
     await expect(card.getByTestId("form-check")).toBeVisible();
+    // Analysed without a click: the checks of the note's tables ran within the deposit's
+    // request; the model's inventory follows in the queue.
+    const analyses = card.getByTestId("office-analyses");
+    await expect(analyses).toContainText(c.office.reading.label);
+    await expect(
+      analyses.locator('[data-testid="office-analysis"][data-kind="note_tables"]'),
+    ).toHaveAttribute("data-state", /^(done|not_applicable)$/);
+    await expect(
+      analyses.locator('[data-testid="office-analysis"][data-kind="note_inventory"]'),
+    ).toHaveCount(1);
 
     // We refuse it, with a reason.
     await signIn(page, owner);
@@ -96,6 +106,8 @@ for (const [locale, c] of [
     const added = page.getByTestId("register-addition");
     await expect(added).toContainText("NDC-BE-01");
     await expect(added).toContainText(c.register.additions.pending);
+    // Ours: the same runs, marked automatic on deposit.
+    await expect(page.getByTestId("arrival-analyses")).toContainText(c.office.analyses.auto);
     await added.getByRole("button", { name: c.register.additions.refuse }).click();
     await added.getByLabel(c.register.additions.reason).fill("Hors commande");
     await added.getByRole("button", { name: c.register.additions.refuse }).click();

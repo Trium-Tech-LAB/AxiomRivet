@@ -9,6 +9,7 @@ import { serviceClient } from "../service.server";
 import { sha256 } from "../specification/import.server";
 import { detectLanguage } from "../specification/language";
 import { ImportError } from "../specification/split";
+import { advanceArrivals, advanceArrivalsSoon } from "./arrival-queue.server";
 
 type Outcome = "read" | "not_read" | "failed";
 
@@ -87,6 +88,17 @@ export async function readDepositOnArrival(entryId: string, index: string): Prom
         formCheck,
       ),
     );
+    // The analyses without a model run now, within the deposit's request; those with a model
+    // are left to the queue, advanced in the background and by the operator's timer.
+    const read = await db
+      .from("deposit_reading")
+      .select("document_id")
+      .eq("file_id", file.id)
+      .eq("outcome", "read")
+      .maybeSingle();
+    if (read.data?.document_id)
+      await advanceArrivals(5, { documentId: read.data.document_id }).catch(() => 0);
+    advanceArrivalsSoon();
   } catch (error) {
     // A database code is logged as it is; any other message could hold a file's words.
     const code = error instanceof Error && /^[A-Z0-9]{5}$/.test(error.message) ? error.message : "";

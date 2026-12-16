@@ -55,6 +55,42 @@ export const ARCHIVED: Record<string, readonly string[]> = {
     "created_by",
     "created_at",
   ],
+  // R143: the analyses run on a design office's deposit, their attempts and their findings.
+  arrival_analysis: [
+    "id",
+    "project_id",
+    "entry_id",
+    "file_id",
+    "document_id",
+    "kind",
+    "depositor_id",
+    "created_at",
+  ],
+  arrival_attempt: [
+    "id",
+    "seq",
+    "project_id",
+    "analysis_id",
+    "entry_id",
+    "outcome",
+    "lease_until",
+    "error_code",
+    "counts",
+    "author_id",
+    "created_at",
+  ],
+  arrival_finding: [
+    "id",
+    "project_id",
+    "analysis_id",
+    "entry_id",
+    "document_id",
+    "kind",
+    "ordinal",
+    "detail",
+    "sources",
+    "created_at",
+  ],
   assessment: [
     "id",
     "seq",
@@ -349,6 +385,7 @@ export const ARCHIVED: Record<string, readonly string[]> = {
     "model",
     "prompt_version",
     "author_id",
+    "arrival_analysis_id",
     "created_at",
   ],
   datasheet_fire_safety: [
@@ -889,6 +926,7 @@ export const ARCHIVED: Record<string, readonly string[]> = {
     "passages",
     "content_digest",
     "author_id",
+    "arrival_analysis_id",
     "created_at",
   ],
   note_fragment_examined: [
@@ -897,6 +935,7 @@ export const ARCHIVED: Record<string, readonly string[]> = {
     "project_id",
     "examination_id",
     "author_id",
+    "arrival_analysis_id",
     "created_at",
   ],
   note_item: [
@@ -918,6 +957,7 @@ export const ARCHIVED: Record<string, readonly string[]> = {
     "model",
     "prompt_version",
     "author_id",
+    "arrival_analysis_id",
     "created_at",
   ],
   note_item_carry: [
@@ -1816,6 +1856,7 @@ export const ARCHIVED: Record<string, readonly string[]> = {
     "pages",
     "occurrence_count",
     "author_id",
+    "arrival_analysis_id",
     "created_at",
   ],
   thread_link: [
@@ -1850,6 +1891,8 @@ export const LEFT_OUT: Record<string, LeftOutReason> = {
   account_domain_change: "deployment",
   // R119: the API's switch and a person's tokens belong to the deployment, not to a project.
   api_member_setting: "deployment",
+  // R143: the switch of the analyses with a model on the design office's deposits.
+  arrival_setting: "deployment",
   api_setting: "deployment",
   api_token: "deployment",
   api_token_revocation: "deployment",
@@ -1965,6 +2008,8 @@ export const OMITTED_COLUMNS: Record<string, Record<string, LeftOutReason>> = {
   feedback: { comment: "feedbackComment" },
   fragment: { search: "derivedIndex", search_english: "derivedIndex" },
   intake_file: { sheets: "stagedPreview" },
+  // R143: a run's lease token, what lets a process write under it.
+  arrival_attempt: { token: "secret" },
   invitation: { token_hash: "secret" },
   // The states as they were at submission, which the fire safety masking hides: archived as
   // revision_checks shows them instead (project_archive_revision_checks).

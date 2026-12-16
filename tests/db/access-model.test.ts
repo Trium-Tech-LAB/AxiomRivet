@@ -185,6 +185,10 @@ function do1Expected(): Record<string, string[]> {
     "checklist_tick",
     // R143: additions, our decisions and the server's readings, read by our accounts only; the
     // office reads its own through functions (design-office-additions.test.ts).
+    "arrival_analysis",
+    "arrival_attempt",
+    "arrival_finding",
+    "arrival_setting",
     "deposit_reading",
     "register_entry_addition",
     "register_entry_addition_current",

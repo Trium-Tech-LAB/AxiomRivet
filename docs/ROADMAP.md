@@ -3588,9 +3588,13 @@ through R12's own functions, never through a project role it cannot hold (R11, D
   inventory of its calculations proposed by the model (R19); for a datasheet, its comparison with
   the contract (R22 and its forms per trade). Every result is a proposal or a possible gap,
   labelled "not validated, indicative result" where it is one; nothing is validated (invariant 3).
-  **The rule engine and Lean on the values read** (maintainer, 2026-12-16, as R82): once the
-  model proposed a note's inventory or a datasheet's values, the engine runs the rules that apply
-  to them and Lean checks what it certifies, on those values nobody validated. Such a run shows
+  **The rule engine and Lean on the values read** (maintainer, 2026-12-16, as R82): the engine
+  runs the rules that apply to the values of the deposit and Lean checks what it certifies, on
+  those values nobody validated. As built, these are the checks of a note's own tables (a total
+  against its parts, supply against extract, a stated duct velocity), as R82 runs them, which need
+  no requirement of ours; a datasheet's values are set against the validated requirements by
+  R22's comparison; a rule that needs a threshold of ours runs once a person of the internal party
+  validated its inputs, as before. Such a run shows
   possible gaps only, never `satisfied`, `violated` or a result that finds none; a run that finds
   no gap is stored as a count; each gap names the values it rests on as read by the model, not
   validated. It is never a check result of invariant 1: the check results stay those computed on
@@ -3602,8 +3606,11 @@ through R12's own functions, never through a project role it cannot hold (R11, D
   times and then left visible as failed, with a "Run again" for us; a server restart resumes the
   queue. This is the first work the server advances without a person's request: it runs only
   queued runs of this step, under the deployment's monthly model cap (a run past the cap waits,
-  shown as such), never a model call on its own initiative. The design office's text is content
-  to analyse, never an instruction (invariant 7).
+  shown as such), never a model call on its own initiative. The operator's timer (`axr
+  arrivals`, every 2 minutes) advances the queue, so that it resumes after a restart; the running
+  application also advances it after a reading and while the office or the register screen is
+  open, unless `AXR_ARRIVALS_IN_PROCESS=off`. The design office's text is content to analyse,
+  never an instruction (invariant 7).
 - **What the design office sees.** The maintainer asked (2026-12-16) that the design office be
   told directly of the problems found on its document. On its own index it reads, as soon as they
   are computed: whether the file was read (or why not), the form check, and every automatic
@@ -3616,7 +3623,12 @@ through R12's own functions, never through a project role it cannot hold (R11, D
   aside. It never sees what a person of the internal party decided or wrote: the values we
   validated or corrected, our sort, our remarks not sent, our comments, a decision on a proposed
   passage (R12, step 57). A rule engine result reaches it only as before, through the checks on
-  its own documents that step 57 lets it read.
+  its own documents that step 57 lets it read. On its notes it reads each item as it was
+  proposed, never our correction nor our decision on it. A datasheet of the design office is
+  compared with the requirements we validated, as R22 does for us (maintainer, 2026-12-16,
+  knowing that an office depositing again can infer a validated threshold): it reads each gap and
+  each value to compare, with the threshold and tolerance at stake and the contract passage, never
+  a row found within its bound.
 - **What we see.** On the register and the notes, datasheets and drawings screens, the analyses
   already run when we open an index the design office deposited, with their date and "automatic
   on deposit"; on "Today", an index of the design office read and analysed waiting for our

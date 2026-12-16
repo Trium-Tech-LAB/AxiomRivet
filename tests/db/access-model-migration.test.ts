@@ -428,6 +428,12 @@ describe("the catalog (design test 2)", () => {
         "decide_added_entry",
         "design_office_additions",
         "design_office_readings",
+        // R143, part 2: every automatic finding on the office's own indices; "Run again" by one
+        // of ours with a role who reads the entry; the switch of the analyses with a model, by a
+        // deployment administrator.
+        "design_office_findings",
+        "request_arrival_analysis",
+        "set_arrival_model_analyses",
       ],
       // R13: our role and every work package, or an account of the order's party; the alert reads
       // the caller's level and party. Audit lot 5: the pieces a later index replaces today, among

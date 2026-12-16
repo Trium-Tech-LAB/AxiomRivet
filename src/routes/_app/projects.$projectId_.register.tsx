@@ -3,6 +3,7 @@ import { FileSpreadsheet, Plus, Tags, Upload } from "lucide-react";
 import { z } from "zod";
 import { TransmittalPanel } from "@/components/deposit-check/DepositCheck";
 import { AddedEntriesPanel } from "@/components/office/Additions";
+import { ArrivalAnalysesPanel } from "@/components/office/Analyses";
 import { PARTY_ICON, partyColor } from "@/components/Party";
 import { CalibrationPanel } from "@/components/register/Calibration";
 import { HolderChip, Track } from "@/components/register/Lifecycle";
@@ -22,6 +23,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { useLocale, useT } from "@/i18n";
 import { getEntryLinks } from "@/lib/links/links";
 import { getAddedEntries } from "@/lib/office/additions";
+import { getArrivalAnalyses } from "@/lib/office/analyses-ours";
 import { getProject } from "@/lib/projects";
 import { placedLabel } from "@/lib/register/placed";
 import {
@@ -51,14 +53,16 @@ export const Route = createFileRoute("/_app/projects/$projectId_/register")({
   loaderDeps: ({ search }) => ({ entry: search.entry }),
   loader: async ({ params, deps }) => {
     const data = { projectId: params.projectId };
-    const [project, register, links, added] = await Promise.all([
+    const [project, register, links, added, analyses] = await Promise.all([
       getProject({ data }),
       getRegister({ data: { ...data, entryId: deps.entry } }),
       deps.entry ? getEntryLinks({ data: { ...data, entryId: deps.entry } }) : null,
       // R143: the entries design offices added, to confirm or refuse.
       getAddedEntries({ data }),
+      // R143: the analyses run on their deposits without a click.
+      getArrivalAnalyses({ data }),
     ]);
-    return { project, register, links, added };
+    return { project, register, links, added, analyses };
   },
   component: RegisterScreen,
 });
@@ -73,7 +77,7 @@ const PANELS = [
 function RegisterScreen() {
   const t = useT();
   const locale = useLocale();
-  const { project, register, links, added } = Route.useLoaderData();
+  const { project, register, links, added, analyses } = Route.useLoaderData();
   const search = Route.useSearch();
   const { rows, today, workPackages, roles } = register;
   const packageName = (id: string) =>
@@ -127,6 +131,7 @@ function RegisterScreen() {
             />
           )}
           <AddedEntriesPanel added={added} />
+          <ArrivalAnalysesPanel analyses={analyses} />
           {register.internal && (
             <CalibrationPanel
               projectId={project.id}

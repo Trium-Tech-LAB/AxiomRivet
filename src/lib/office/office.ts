@@ -11,7 +11,16 @@ import { readUpload, sha256 } from "../specification/import.server";
 import { requireUser } from "../supabase.server";
 import { cleanText } from "../text";
 import { outcome } from "../workflow/workflow";
+import type {
+  AnalysisKind,
+  AnalysisState,
+  Difference,
+  OfficeAnalysis,
+  ProposedItem,
+  TableGap,
+} from "./analyses";
 import { readDepositOnArrival } from "./arrival.server";
+import { advanceArrivalsSoon } from "./arrival-queue.server";
 import { depositContentType } from "./content-type";
 import { depositSent, depositsWaiting } from "./deposit-sent.server";
 import { noExchange, officePackages, readExchanges } from "./office.server";
@@ -34,7 +43,9 @@ export const getOfficeWork = createServerFn({ method: "GET" })
     const work = await supabase.rpc("design_office_work", { p_project_id: data.projectId });
     if (work.error) throw new Error(work.error.message);
     const ids = work.data.map((w) => w.entry_id);
-    const [entries, deposited, exchanges, orders, sent, readings, additions, packages] =
+    // The analyses queued on deposits go on while the office looks (and after a restart).
+    advanceArrivalsSoon();
+    const [entries, deposited, exchanges, orders, sent, readings, additions, packages, analyses] =
       await Promise.all([
         supabase.from("register_entry").select("id, code, title, kind").in("id", ids),
         supabase
@@ -51,8 +62,10 @@ export const getOfficeWork = createServerFn({ method: "GET" })
         supabase.rpc("design_office_readings", { p_project_id: data.projectId }),
         supabase.rpc("design_office_additions", { p_project_id: data.projectId }),
         officePackages(supabase, data.projectId),
+        // Every automatic finding on its own indices (R143), never a decision of ours.
+        supabase.rpc("design_office_findings", { p_project_id: data.projectId }),
       ]);
-    for (const r of [readings, additions]) if (r.error) throw new Error(r.error.message);
+    for (const r of [readings, additions, analyses]) if (r.error) throw new Error(r.error.message);
     const hours = hoursOffered(orders);
     for (const r of [entries, deposited]) if (r.error) throw new Error(r.error.message);
     const entriesOf = work.data.map((w) => {
@@ -83,6 +96,22 @@ export const getOfficeWork = createServerFn({ method: "GET" })
             at: r.read_at,
           })),
         added: addedState(additions.data ?? [], w.entry_id),
+        analyses: (analyses.data ?? [])
+          .filter((a) => a.entry_id === w.entry_id && a.state !== "superseded")
+          .map(
+            (a): OfficeAnalysis => ({
+              id: a.analysis_id,
+              index: a.index_label,
+              kind: a.kind as AnalysisKind,
+              state: a.state as AnalysisState,
+              checks: (a.counts as { checks?: number }).checks ?? null,
+              gaps: a.findings as unknown as TableGap[],
+              items: a.items as unknown as ProposedItem[],
+              occurrences: a.occurrences,
+              differences: a.differences as unknown as Difference[],
+              at: a.at,
+            }),
+          ),
         sent: sent
           .filter((f) => f.entry_id === w.entry_id)
           .map((f) => ({

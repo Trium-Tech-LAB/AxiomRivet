@@ -224,12 +224,15 @@ if [ "$mode" = server ]; then
 		for unit in axiomrivet-backup.service axiomrivet-backup.timer \
 			axiomrivet-digest.service axiomrivet-digest.timer \
 			axiomrivet-mail-events.service axiomrivet-mail-events.timer \
+			axiomrivet-arrivals.service axiomrivet-arrivals.timer \
 			axiomrivet-upgrade.service axiomrivet-upgrade.timer; do
 			cmp -s "$APP/deploy/systemd/$unit" "/etc/systemd/system/$unit" ||
 				install -m 644 "$APP/deploy/systemd/$unit" /etc/systemd/system/
 		done
 		systemctl daemon-reload
 		systemctl enable --quiet --now axiomrivet-backup.timer
+		# R143: the analyses queued on the design office's deposits, resumed after a restart.
+		systemctl enable --quiet --now axiomrivet-arrivals.timer
 		# The update button's agent, only where the operator turned it on (AXR_UPGRADE_AGENT=on in
 		# axiomrivet.conf): it refuses any release whose tag is not signed by a key of
 		# $ETC/release-signers.

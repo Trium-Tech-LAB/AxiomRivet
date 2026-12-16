@@ -1,0 +1,10 @@
+[Unit]
+Description=AxiomRivet analyses of the design office's deposits, every 2 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

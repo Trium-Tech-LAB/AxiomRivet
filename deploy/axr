@@ -40,6 +40,8 @@ usage: axr <command>
   digest [--dry-run] send today's daily digest (run each morning by axiomrivet-digest.timer);
                      --dry-run reads as each person and sends nothing
   mail-events        send the event e-mails of the last minutes (run by axiomrivet-mail-events.timer)
+  arrivals           advance the analyses of the design office's deposits (run every two minutes by
+                     axiomrivet-arrivals.timer, so that they resume after a restart)
   upgrade-agent      carry out the upgrade a deployment administrator requested on the status
                      page, if any (run each minute by axiomrivet-upgrade.timer)
   second-factor [on|off|status]
@@ -632,6 +634,8 @@ audit-export) in_app pnpm -s audit:export ;;
 audit-verify) cmd_audit_verify ;;
 digest) cmd_digest "$@" ;;
 mail-events) cmd_mail_events ;;
+# R143: in the running application, which holds the engine, Lean and the model's settings.
+arrivals) in_app pnpm -s arrivals ;;
 measure-questions) cmd_measure_questions "$@" ;;
 second-factor) cmd_second_factor "$@" ;;
 mail-settings) cmd_mail_settings "$@" ;;

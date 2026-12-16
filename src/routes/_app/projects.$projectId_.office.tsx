@@ -2,6 +2,7 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
 import { AddDocumentForm, ReadingStatus, RefusedAdditions } from "@/components/office/Additions";
+import { OfficeAnalyses } from "@/components/office/Analyses";
 import { OrderCard, OrderRefusal } from "@/components/orders/OrderCard";
 import { PartyChip } from "@/components/Party";
 import { QuestionCounts } from "@/components/questions/QuestionCounts";
@@ -201,6 +202,7 @@ function OfficeEntry({ projectId, work }: { projectId: string; work: Work }) {
       )}
 
       <ReadingStatus readings={work.readings} />
+      <OfficeAnalyses analyses={work.analyses} />
 
       {work.due && (
         <form

@@ -47,6 +47,7 @@
     "digest": "tsx scripts/digest.ts",
     "api:signer": "tsx scripts/api-signer.ts",
     "mail:events": "tsx scripts/mail-events.ts",
+    "arrivals": "tsx scripts/arrivals.ts",
     "api:client": "tsx scripts/api-client.ts",
     "axiomrivet-push": "tsx api-client/push.ts"
   },
