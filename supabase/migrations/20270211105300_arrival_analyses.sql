@@ -744,7 +744,10 @@ language sql stable security definer set search_path = '' as $$
       (public.default_external_kind(d.type, d.piece_kind) and exists (
         select 1 from public.document_work_package l
         where l.document_id = d.id
-          and l.work_package_id = any (public.member_packages(a.project_id, a.depositor_id))))
+          and l.work_package_id = any (public.member_packages(a.project_id, a.depositor_id)))
+        and exists (select 1 from public.party_member m
+          where m.project_id = a.project_id and m.user_id = a.depositor_id
+            and m.revoked_at is null))
       or coalesce((
         select s.action = 'share' from public.document_share s
         where s.document_id = d.id and s.party_id = (
@@ -854,7 +857,8 @@ language sql stable security definer set search_path = '' as $$
       else 'failed'
     end,
     -- Checks run and gaps found; never how many found none.
-    case when l.outcome = 'done' and a.kind = 'note_tables' then jsonb_build_object(
+    case when l.outcome = 'done' and a.kind = 'note_tables'
+        and coalesce((l.counts ->> 'gaps')::integer, 0) > 0 then jsonb_build_object(
         'checks', coalesce((l.counts ->> 'checks')::integer, 0),
         'gaps', coalesce((l.counts ->> 'gaps')::integer, 0))
       else '{}'::jsonb end,
@@ -876,7 +880,9 @@ language sql stable security definer set search_path = '' as $$
       from public.datasheet_comparison c
       join public.datasheet_row x on x.comparison_id = c.id
       left join public.requirement_version v on v.id = x.requirement_version_id
-      where c.arrival_analysis_id = a.id and x.flag in ('gap', 'to_compare')
+      where c.id = (select z.id from public.datasheet_comparison z
+          where z.arrival_analysis_id = a.id order by z.seq desc limit 1)
+        and x.flag in ('gap', 'to_compare')
         -- Never a requirement resting on a piece the office does not read.
         and (x.requirement_version_id is null or exists (
           select 1 from public.fragment fr where fr.id = v.fragment_id
@@ -897,8 +903,9 @@ $$;
 -- (maintainer, 2026-12-16: "never a value, a decision or a comment of the internal party"). An
 -- external caller reads each model item's first row, shown as proposed, never a later row nor a
 -- line a person of ours added or carried over; the outcome of a check (step 57) only while the
--- value checked is still the one proposed, so that a result never sits beside a value it was not
--- computed on. Our own accounts read as before.
+-- value checked is still the one proposed and its result stands (not to revalidate), so that a
+-- result never sits beside a value it was not computed on nor reads as current once stale. Our
+-- own accounts read as before. `note_list` counts for it only what `note_items` shows it.
 
 create or replace function public.note_items(p_document_id uuid)
 returns table (item_id uuid, row_id uuid, seq bigint, status public.requirement_status,
@@ -922,7 +929,7 @@ begin
     case when v_external then 'proposed'::public.requirement_status else n.status end,
     n.quantity, n.value, n.unit, n.inputs, n.fragment_id, n.passage, n.anchor, n.origin,
     n.model,
-    case when v_external then 'proposed' else s.state end,
+    case when not v_external then s.state when k.shown then 'checked' else 'proposed' end,
     case when v_external and not k.shown then null else o.kind end,
     case when v_external then null else o.reason end,
     case
@@ -951,11 +958,61 @@ begin
   left join public.note_item_outcome o on o.id = s.outcome_id
   left join public.rule_check c on c.id = s.check_id
   left join public.check_result r on r.id = s.result_id
-  cross join lateral (select not v_external or (o.kind = 'check'
+  cross join lateral (select not v_external or (o.kind = 'check' and s.state = 'checked'
     and latest.value is not distinct from n.value
     and latest.unit is not distinct from n.unit) as shown) k
   where not v_external or n.origin = 'llm'
   order by n.seq;
+end;
+$$;
+
+create or replace function public.note_list(p_project_id uuid)
+returns table (document_id uuid, entry_id uuid, code text, title text, index_label text,
+  file_name text, imported_at timestamptz, producer text, checked integer, reviewed integer,
+  not_applicable integer, pending integer, rejected integer, items integer)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.require_aal2();
+  if public.access_level(p_project_id) = 'external' then
+    -- What the office's own note_items shows it: no decision of ours, counted or not.
+    return query
+    select d.id, e.id, e.code, e.title, d.index_label, d.file_name, d.imported_at,
+      (select y.name from public.register_entry_party a join public.party y on y.id = a.party_id
+       where a.entry_id = e.id order by a.seq desc limit 1),
+      coalesce(c.checked, 0), 0, 0, coalesce(c.pending, 0), 0, coalesce(c.items, 0)
+    from public.document d
+    join public.register_entry e on e.id = d.register_entry_id and e.kind = 'calculation_note'
+    left join lateral (
+      select count(*) filter (where x.state = 'checked')::integer as checked,
+        count(*) filter (where x.state = 'proposed')::integer as pending,
+        count(*)::integer as items
+      from public.note_items(d.id) x
+    ) c on true
+    where d.project_id = p_project_id and d.type = 'execution_document'
+      and public.can_read_note(d.id)
+    order by e.code, d.imported_at;
+    return;
+  end if;
+  return query
+  select d.id, e.id, e.code, e.title, d.index_label, d.file_name, d.imported_at,
+    (select y.name from public.register_entry_party a join public.party y on y.id = a.party_id
+     where a.entry_id = e.id order by a.seq desc limit 1),
+    coalesce(c.checked, 0), coalesce(c.reviewed, 0), coalesce(c.not_applicable, 0),
+    coalesce(c.pending, 0), coalesce(c.rejected, 0), coalesce(c.items, 0)
+  from public.document d
+  join public.register_entry e on e.id = d.register_entry_id and e.kind = 'calculation_note'
+  left join lateral (
+    select count(*) filter (where s.state = 'checked')::integer as checked,
+      count(*) filter (where s.state = 'reviewed')::integer as reviewed,
+      count(*) filter (where s.state = 'not_applicable')::integer as not_applicable,
+      count(*) filter (where public.is_note_pending(s.state))::integer as pending,
+      count(*) filter (where s.state = 'rejected')::integer as rejected,
+      count(*)::integer as items
+    from public.note_item_states(d.id) s
+  ) c on true
+  where d.project_id = p_project_id and d.type = 'execution_document'
+    and public.can_read_note(d.id)
+  order by e.code, d.imported_at;
 end;
 $$;
 

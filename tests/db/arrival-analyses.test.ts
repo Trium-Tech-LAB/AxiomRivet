@@ -245,6 +245,16 @@ describe("analyses on arrival", () => {
     // A line a person of ours wrote is not the office's to read.
     expect(theirs.some((i) => i.row_id === mine)).toBe(false);
     expect(theirs.every((i) => i.origin === "llm")).toBe(true);
+    // Nor are our decisions, counted: its list counts what its items show it.
+    const list = await must(t.office.db.rpc("note_list", { p_project_id: t.projectId }));
+    expect(list.find((n) => n.document_id === document.id)).toMatchObject({
+      checked: 0,
+      reviewed: 0,
+      not_applicable: 0,
+      rejected: 0,
+      pending: theirs.length,
+      items: theirs.length,
+    });
   });
 
   it("is read by the office only through its own function, and recorded by the server alone", async () => {

@@ -124,7 +124,10 @@ export async function advanceArrivals(
     // A lease lost to another process (AR286): that process records the run. Any other refusal
     // (a finding the guard refuses, say) ends the run failed with its code, never left running.
     if (finished.error && finished.error.code !== "AR286")
-      finished = await finish(db, run, { outcome: "failed", error: finished.error.code });
+      finished = await finish(db, run, {
+        outcome: "failed",
+        error: finished.error.code || "error",
+      });
     if (finished.error) console.warn(`arrivals: ${run.kind} not recorded ${finished.error.code}`);
     else console.log(`arrivals: ${run.kind} ${ending.outcome}`);
   }
@@ -159,7 +162,7 @@ async function runOne(db: Client, run: Claimed, resolve: Resolver): Promise<Endi
     case "tags":
       return tagsRun(db, run);
     case "note_tables":
-      return tablesRun(db, run);
+      return tablesRun(db, run, arrival.deadline);
     case "note_inventory":
       return withModel(resolve, "note_inventory", async (model) => {
         const step = await proposeNoteInventory(db, model, run.document_id, 0, arrival);
@@ -254,7 +257,7 @@ async function tagsRun(db: Client, run: Claimed): Promise<Ending> {
  * duct velocities), by the engine and Lean, on values nobody validated. A gap is a possible gap
  * citing the note's passages; a check that finds none is only counted.
  */
-async function tablesRun(db: Client, run: Claimed): Promise<Ending> {
+async function tablesRun(db: Client, run: Claimed, deadline: number): Promise<Ending> {
   const stored = await storedFile(db, run.document_id);
   if (!stored) return { outcome: "failed", error: "unreadable_file" };
   let reading: Awaited<ReturnType<typeof readCalculationNote>>;
@@ -275,9 +278,23 @@ async function tablesRun(db: Client, run: Claimed): Promise<Ending> {
       .range(from, to),
   );
   const checks = tableChecks(reading.values, reading.unreadable, sheetTables(reading.fragments));
-  const counts = { checks: checks.length, gaps: 0, noGap: 0, notVerifiable: 0, uncited: 0 };
+  const counts = {
+    checks: checks.length,
+    gaps: 0,
+    noGap: 0,
+    notVerifiable: 0,
+    uncited: 0,
+    notRun: 0,
+  };
   const findings: Json[] = [];
-  for (const check of checks.slice(0, 500)) {
+  const bounded = checks.slice(0, 500);
+  for (const [i, check] of bounded.entries()) {
+    // Past the step's time the run ends with what it found: the lease outlasts the step, and
+    // the checks left are counted, never said to find nothing.
+    if (Date.now() > deadline) {
+      counts.notRun = bounded.length - i;
+      break;
+    }
     const cites = citeTableCheck(check, reading, fragments, run.document_id);
     if (!cites) {
       counts.uncited++;

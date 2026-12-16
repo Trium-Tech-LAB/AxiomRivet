@@ -506,8 +506,18 @@ describe("calculation note inventory (R19)", () => {
   it("shows the design office its own notes' results, never derogations nor other notes", async () => {
     const list = ok(await do1.db.rpc("note_list", { p_project_id: projectId }));
     expect(list.map((n) => n.document_id)).toEqual([doc.xlsx]);
-    expect(list[0]).toMatchObject({ checked: 1, pending: 0, producer: "BE Exemple X" });
+    // R143: it counts what its items show it, never our decisions; an item we decided on
+    // without a check it reads stays proposed.
+    expect(list[0]).toMatchObject({
+      checked: 1,
+      reviewed: 0,
+      not_applicable: 0,
+      rejected: 0,
+      producer: "BE Exemple X",
+    });
     const seen = await items(do1.db, doc.xlsx);
+    expect(list[0]?.items).toBe(seen.length);
+    expect(list[0]?.pending).toBe(seen.length - 1);
     expect(seen.find((i) => i.check_id === externalCheck)).toMatchObject({
       result_state: "violated",
       decided_by: null,
