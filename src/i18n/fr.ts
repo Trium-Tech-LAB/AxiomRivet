@@ -1061,6 +1061,89 @@ export const fr: Messages = {
     nextMatch: "Occurrence suivante",
     unavailable: "Source indisponible.",
   },
+  siteDecisions: {
+    open: "Décisions de chantier",
+    title: "Décisions des réunions de chantier",
+    intro:
+      "Ce que les réunions de chantier ont décidé, et ce qu'elles ont demandé à quelqu'un de faire, lu dans les comptes rendus datés. Chaque ligne cite son compte rendu. Une personne valide, corrige ou rejette chaque proposition, puis indique où en est une action. Rien n'est réécrit : une correction est une nouvelle version et les précédentes restent lisibles.",
+    reliability:
+      "Seuls les comptes rendus datés sont lus. Une décision que personne n'a enregistrée ici est inconnue de l'outil : une liste vide ne veut pas dire que les réunions n'ont rien décidé.",
+    notReadable: "Les décisions de chantier sont lues par les comptes de l'entreprise seulement.",
+    empty: "Aucune décision de chantier enregistrée pour l'instant.",
+    undated:
+      "{count} comptes rendus n'ont pas de date de réunion et ne sont pas lus. Importez-les de nouveau avec leur date de réunion.",
+    unread:
+      "{tooLong} passages trop longs pour être envoyés et {errors} passages dont la réponse a échoué n'ont pas été lus par le modèle : enregistrez leurs décisions à la main.",
+    noMinutes:
+      "Aucun compte rendu daté pour l'instant. Importez d'abord le compte rendu d'une réunion de chantier avec sa date.",
+    run: {
+      button: "Proposer les décisions des comptes rendus",
+      explain:
+        "Le modèle lit les passages des comptes rendus datés pas encore lus (20 au plus par clic) et propose des décisions et des actions avec leur passage. Rien n'est validé sans vous.",
+      done: "{proposed} proposées à partir de {examined} passages lus, {refused} refusées, {tooLong} trop longs pour être envoyés, {remaining} encore à lire.",
+      remaining: "{count} passages de comptes rendus datés encore à lire.",
+      outOfScope:
+        "{count} passages nomment un lot qui n'est pas le vôtre : ils sont laissés à un membre qui lit tous les lots.",
+      noProvider:
+        "Aucun modèle n'est configuré : un administrateur le règle dans les réglages du modèle.",
+      callCap:
+        "Le plafond mensuel d'appels au modèle du serveur est atteint : il compte tous les appels de tous les projets, comptes et fonctions, pas seulement les vôtres. Aucun autre appel n'est fait ce mois-ci. Un administrateur du serveur peut relever ou retirer ce plafond dans les réglages du modèle.",
+    },
+    sections: {
+      proposed: "À décider",
+      open: "En vigueur et ouvertes",
+      closed: "Faites ou annulées",
+      rejected: "Propositions rejetées",
+    },
+    rejectedCount: "{count} propositions rejetées sont gardées et non affichées.",
+    kinds: { decision: "Décision", action: "Action" },
+    review: { proposed: "À décider", validated: "Validée", rejected: "Rejetée" },
+    states: { open: "Ouverte", done: "Faite", cancelled: "Annulée" },
+    item: {
+      meeting: "Réunion du {date}",
+      meetingNumber: "Réunion n° {number} du {date}",
+      package: "Lot",
+      noPackage: "Aucun lot",
+      due: "Échéance",
+      recordedBy: "Enregistrée par {who} le {date}",
+      formerMember: "un ancien membre",
+      proposedByModel: "Proposée par le modèle le {date}",
+      reason: "Motif",
+    },
+    decide: {
+      text: "Décision ou action, avec vos mots",
+      kind: "Nature",
+      validate: "Valider",
+      reject: "Rejeter",
+      correct: "Corriger",
+      saveCorrection: "Enregistrer la correction",
+    },
+    follow: {
+      status: "Où elle en est",
+      reason: "Motif (obligatoire pour annuler)",
+      save: "Enregistrer",
+      due: "Échéance",
+      saveDue: "Enregistrer la date",
+      clearDue: "Retirer la date",
+    },
+    create: {
+      heading: "Enregistrer une décision depuis un compte rendu",
+      minutes: "Compte rendu",
+      choose: "Choisir un compte rendu",
+      passage: "Passage du compte rendu",
+      passageHelp:
+        "Gardez seulement les mots qui énoncent la décision ; ils doivent rester exactement tels qu'écrits dans le compte rendu.",
+      fragment: "Passage {n}",
+      submit: "Enregistrer",
+    },
+    errors: {
+      forbidden: "Vous ne pouvez pas faire cela sur cette décision.",
+      refused: "Le passage n'est pas écrit tel quel dans le compte rendu : recopiez-le exactement.",
+      invalid: "La saisie n'est pas valable.",
+      rule: "Ce n'est pas possible sur cette décision : seule une action validée prend une échéance ou l'état faite ; une annulation demande un motif.",
+      stale: "Quelqu'un a enregistré une version plus récente entre-temps : rechargez la page.",
+    },
+  },
   interfaces: {
     open: "Interfaces entre lots",
     title: "Interfaces entre lots",
@@ -2355,6 +2438,7 @@ export const fr: Messages = {
       intake_file: "Classement de pièce",
       datasheet_row: "Comparaison de fiche technique",
       interface_item_version: "Proposition d'interface",
+      site_decision_version: "Proposition de décision de chantier",
       assistant_exchange: "Réponse de l'assistant",
       note_item: "Proposition d'élément de note de calcul",
       precedence_decision: "Préséance décidée par la règle",
@@ -3573,6 +3657,7 @@ export const fr: Messages = {
       piece_classification: "Classement des pièces importées",
       note_inventory: "Inventaire des notes de calcul",
       interface_proposal: "Points d'interface proposés",
+      site_decision_proposal: "Décisions de chantier proposées",
       assistant: "Assistant",
       datasheet_comparison: "Comparaison de fiches techniques",
       remark_sort: "Tri des remarques retournées",
@@ -5329,6 +5414,7 @@ export const fr: Messages = {
         "Comparaison des fiches techniques, valeurs de sécurité incendie",
       duration_calibration: "Durées calibrées",
       interface_proposal: "Points d'interface proposés",
+      site_decision_proposal: "Décisions de chantier proposées",
       note_inventory: "Inventaire des notes de calcul",
       note_carry_over: "Lignes de notes de calcul reprises à l'indice suivant",
       piece_classification: "Classement des pièces importées",
@@ -6726,6 +6812,24 @@ export const fr: Messages = {
     contradiction: "Contradiction : les passages indiquent des valeurs différentes",
     differing: "Sources divergentes",
     precedence: "Ordre de priorité enregistré : {order}",
+    memory: {
+      heading: "Déjà validé dans ce projet",
+      explain:
+        "Enregistré par des personnes, retrouvé par les mots de votre question. Cela ne fait pas partie de la réponse ci-dessus, qui s'appuie seulement sur les passages des pièces. Vérifiez que chaque ligne s'applique encore.",
+      kinds: {
+        reply: "Réponses validées à des remarques semblables",
+        requirement: "Exigences validées",
+        decision: "Décisions de chantier",
+      },
+      remark: "Remarque",
+      by: "Validé par {who} le {date}",
+      formerMember: "un ancien membre",
+      after: "validé après votre question",
+      meeting: "Réunion du {date}",
+      done: "faite",
+      more: "{shown} sur {total} affichés",
+      open: "Ouvrir les décisions de chantier",
+    },
     noPrecedence:
       "Aucun ordre de priorité ne classe les deux pièces : l'outil ne décide pas laquelle s'applique.",
     label: {

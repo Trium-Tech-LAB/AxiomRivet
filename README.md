@@ -282,7 +282,8 @@ On this path the reasoning effort can differ per task: `LLM_EFFORT` (`none`, `lo
 `LLM_EFFORT_CLASSIFICATION`, `LLM_EFFORT_DATASHEET`, `LLM_EFFORT_INVENTORY` (calculation notes,
 R19), `LLM_EFFORT_INTERFACE`, `LLM_EFFORT_ASSISTANT`, `LLM_EFFORT_SORT` (sort of returned
 remarks), `LLM_EFFORT_OFFER_ITEM` (offer assumptions of the tender file, R90),
-`LLM_EFFORT_REVERSE_QUESTION` (questions per passage, R116) and `LLM_EFFORT_REFORMULATION` (R117)
+`LLM_EFFORT_REVERSE_QUESTION` (questions per passage, R116), `LLM_EFFORT_REFORMULATION` (R117)
+and `LLM_EFFORT_SITE_DECISION` (site meeting decisions, R141)
 one task; unset, the provider's default applies. The model bench
 ([evals/MODELS.md](evals/MODELS.md), `pnpm bench:models`) recommends, through OpenRouter:
 

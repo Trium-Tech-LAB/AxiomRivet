@@ -580,6 +580,17 @@ describe("the catalog (design test 2)", () => {
         "set_interface_due",
         "set_interface_status",
       ],
+      // R141: one of ours (not external) with a change manager or approver role, the decision's
+      // minutes readable and dated, its package in scope; the set of decisions it reads.
+      siteDecisions: [
+        "create_site_decision",
+        "decide_site_decision",
+        "mark_site_decision_examined",
+        "propose_site_decision",
+        "readable_site_decisions",
+        "set_site_decision_due",
+        "set_site_decision_status",
+      ],
       // R39: an internal account with the change manager role, the entries it reads, both ends of
       // a prerequisite read (one refusal for all); the delays by a full account; the waiting
       // counts for internal accounts over every prerequisite; the list import keeps the entry

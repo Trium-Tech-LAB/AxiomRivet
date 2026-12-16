@@ -32,7 +32,9 @@ specification and a flag on requests that fall outside the contract. A human val
   1.13, tender pieces and design office deposits through the API (steps R137 and R138, section
   "Tender pieces and design office deposits through the API" of ROADMAP.md, 2026-12-14), and so
   is step R139, the reference texts in the vector index (section "Reference texts in the vector
-  index" of ROADMAP.md, 2026-12-16). Nothing else beyond 1.13 is approved.
+  index" of ROADMAP.md, 2026-12-16), and so are steps R140 and R141, the validated memory of the
+  job (section "Validated memory of the job" of ROADMAP.md, 2026-12-16, version 1.14). Nothing
+  else is approved.
 - The simple interface ([docs/UI-SIMPLE.md](docs/UI-SIMPLE.md)) is approved too (maintainer,
   2026-12-16): a task-first interface switchable with the complete one in each person's settings,
   simple by default for new accounts, under the rules of that file.
@@ -225,6 +227,11 @@ Step R139 (maintainer, 2026-12-16) adds the regulations and standards a deployme
 (R17, phase `reference`) to the vector index of step 28, read by the search screen and the API's
 search under the caller's rights, never by a remark's candidates nor the assistant. The tender
 file never enters the index.
+
+Steps R140 and R141 (maintainer, 2026-12-16) add what people validated, listed beside each answer
+of the assistant without a model, never sent to the model nor cited by the answer (R140), and the
+decisions and actions of site meetings as a register, proposed by the model from dated minutes and
+validated by a person (R141).
 
 Rules for building them:
 
