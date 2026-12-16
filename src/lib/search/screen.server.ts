@@ -5,16 +5,13 @@ import { databaseArms, type SearchArm } from "./arms";
 import { searchArmsInForce } from "./arms.server";
 import { type SearchMode, searchMode } from "./config";
 import { fuse, VectorSearchUnavailable, vectorCandidates } from "./hybrid.server";
-import type { IndexDeps } from "./index.server";
+import { INDEXED_PHASES, type IndexDeps } from "./index.server";
 import { keepsItsWording } from "./reformulation";
 import { fuseById, variantsOf } from "./reformulation.server";
 import type { ScreenSearch, SearchFilters, SearchHit } from "./screen";
 
 // Server only: the vector search reaches Qdrant and the embedder, which a client bundle cannot hold.
 type Client = SupabaseClient<Database>;
-
-/** The phases the vector index holds (the contract and its change orders). */
-const VECTOR_PHASES: readonly string[] = ["contract", "change_order"];
 
 /** The screen's limit, as search_project_fragments' default. */
 const SCREEN_LIMIT = 50;
@@ -31,7 +28,8 @@ type Options = {
  * The search screen's query (R9): full text over the project's fragments, filtered in the
  * database before the limit, read with the caller's own rights. No model. In hybrid mode
  * (SEARCH_MODE=hybrid, off by default: step 28 did not measure it better), the vector index
- * proposes the nearest fragments of the contract and its change orders; they are read back by id
+ * proposes the nearest fragments of the contract, its change orders and the regulations and
+ * standards held as text (R17, maintainer 2026-12-16); they are read back by id
  * through the same filters and rights, and both lists are merged by reciprocal rank fusion. A
  * vector search that fails answers with full text alone, and says so. With the reformulation on
  * (R117), the query and each of its variants are searched and the lists merged by the same fusion;
@@ -74,7 +72,8 @@ export async function searchProjectWith(
     for (const text of search.variants.texts) lists.push(await query(text));
     if (lists.length > 1) data = fuseById(lists, (h) => h.id, SCREEN_LIMIT);
   }
-  if (mode !== "hybrid" || (filters.phase && !VECTOR_PHASES.includes(filters.phase)))
+  const phases: readonly string[] = INDEXED_PHASES;
+  if (mode !== "hybrid" || (filters.phase && !phases.includes(filters.phase)))
     return { hits: data, search };
   let vector: string[];
   try {
@@ -83,6 +82,14 @@ export async function searchProjectWith(
     vector = (
       await vectorCandidates(supabase, projectId, filters.q, options.deps, {
         changeOrders: "all",
+        // The scope of the phase filter, so that the nearest passages of that phase fill the
+        // vector depth; a search filtered on the contract or a change order does not wait for
+        // the reference texts' points.
+        scope: !filters.phase
+          ? "with_reference"
+          : filters.phase === "reference"
+            ? "reference"
+            : "contract",
       })
     ).map((r) => r.id);
   } catch (failure) {

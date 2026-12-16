@@ -28,11 +28,20 @@ export function collectionFor(embedder: Pick<Embedder, "id">): string {
   return `fragment_${INDEX_SCHEMA}_${embedder.id.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`;
 }
 
+/**
+ * The phases the index holds: the contract, its change orders, and the regulations and standards
+ * a deployment holds the text of (R17's `licensed_text`; maintainer, 2026-12-16). Embeddings are
+ * computed on the machine and a point holds no text. Every other phase, and the tender file,
+ * stays out of the index: Qdrant knows no read right, and a hit is only ever read back under the
+ * caller's row-level security.
+ */
+export const INDEXED_PHASES = [...CONTRACT_PHASES, "reference"] as const;
+
 const BATCH = 32;
 /** Rows per request, the API's max_rows. */
 const PAGE = 1000;
 
-type FragmentRow = { id: string; project_id: string; text: string };
+type FragmentRow = { id: string; project_id: string; text: string; phase: string };
 
 async function upsertFragments(
   qdrant: Qdrant,
@@ -49,7 +58,7 @@ async function upsertFragments(
     const points: Point[] = batch.map((f, j) => ({
       id: f.id,
       vector: vectors[j] ?? [],
-      payload: { project_id: f.project_id },
+      payload: { project_id: f.project_id, phase: f.phase },
     }));
     await qdrant.upsert(collection, points);
   }
@@ -85,10 +94,9 @@ export async function indexDocument(
   for (let from = 0; ; from += PAGE) {
     const page = await supabase
       .from("live_fragment")
-      .select("id, project_id, text")
+      .select("id, project_id, text, phase")
       .eq("document_id", documentId)
-      // R17: no regulation or standard (phase reference) enters the index, whatever the settings.
-      .in("phase", CONTRACT_PHASES)
+      .in("phase", INDEXED_PHASES)
       .order("ordinal")
       .order("part")
       .range(from, from + PAGE - 1);
@@ -98,6 +106,44 @@ export async function indexDocument(
     if (page.data.length < PAGE) break;
   }
   return total;
+}
+
+/**
+ * Adds to the index of the current model the fragments of Postgres it does not hold yet, without
+ * dropping it: a new indexed phase, or pieces imported while Qdrant was down, are indexed without
+ * embedding again every fragment already there. Fragments removed since are not taken out; a full
+ * rebuild does that. Run with the server's own client (`pnpm search:reindex --missing`).
+ */
+export async function completeIndex(
+  db: Client,
+  deps: IndexDeps = {},
+): Promise<{ collection: string; fragments: number; added: number }> {
+  const { qdrant, embedder: load } = resolveDeps(deps);
+  const embedder = await load();
+  const collection = await ensureCollection(qdrant, embedder);
+  let total = 0;
+  let added = 0;
+  for (let from = 0; ; from += PAGE) {
+    const page = await db
+      .from("live_fragment")
+      .select("id, project_id, text, phase")
+      .in("phase", INDEXED_PHASES)
+      .order("id")
+      .range(from, from + PAGE - 1);
+    if (page.error) throw new Error(page.error.message);
+    const held = new Set(
+      await qdrant.held(
+        collection,
+        page.data.map((f) => f.id),
+      ),
+    );
+    const missing = page.data.filter((f) => !held.has(f.id));
+    await upsertFragments(qdrant, embedder, collection, missing);
+    total += page.data.length;
+    added += missing.length;
+    if (page.data.length < PAGE) break;
+  }
+  return { collection, fragments: total, added };
 }
 
 /**
@@ -118,8 +164,8 @@ export async function rebuildIndex(
   for (let from = 0; ; from += PAGE) {
     const page = await db
       .from("live_fragment")
-      .select("id, project_id, text")
-      .in("phase", CONTRACT_PHASES)
+      .select("id, project_id, text, phase")
+      .in("phase", INDEXED_PHASES)
       .order("id")
       .range(from, from + PAGE - 1);
     if (page.error) throw new Error(page.error.message);

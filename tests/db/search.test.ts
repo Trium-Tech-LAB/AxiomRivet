@@ -146,7 +146,7 @@ describe("hybrid search", () => {
           indexDocument(db, b.documentId, freshDeps),
         ]),
       ).resolves.toEqual([2, 1]);
-      await expect(qdrant.count(collectionFor(fresh), projectId)).resolves.toBe(3);
+      await expect(qdrant.count(collectionFor(fresh), projectId, "contract")).resolves.toBe(3);
     } finally {
       await qdrant.drop(collectionFor(fresh));
     }
@@ -280,7 +280,7 @@ describe("hybrid search", () => {
     const texts = Array.from({ length: 1005 }, (_, i) => `Clause ${i} des gaines de soufflage.`);
     const spec = await addSpecification(db, projectId, texts);
     await expect(indexDocument(db, spec.documentId, deps)).resolves.toBe(1005);
-    await expect(qdrant.count(collectionFor(embedder), projectId)).resolves.toBe(1005);
+    await expect(qdrant.count(collectionFor(embedder), projectId, "contract")).resolves.toBe(1005);
     const result = await searchCandidates(db, projectId, "gaines", null, { mode: "hybrid", deps });
     expect(result.search.fallback).toBeNull();
   });
@@ -297,7 +297,9 @@ describe("hybrid search", () => {
         collection,
         order.map((id) => ({ id, vector: [1, 0, 0], payload: { project_id: project } })),
       );
-      hits.push((await qdrant.search(collection, project, [1, 0.1, 0], 8)).map((h) => h.id));
+      hits.push(
+        (await qdrant.search(collection, project, [1, 0.1, 0], 8, "contract")).map((h) => h.id),
+      );
     }
     await qdrant.drop(collection);
     expect(hits[1]).toEqual(hits[0]);

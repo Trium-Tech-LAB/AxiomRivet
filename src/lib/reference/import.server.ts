@@ -3,6 +3,8 @@ import { z } from "zod";
 import type { Database } from "../database.types";
 import { startsWith } from "../import-error";
 import { importerOf } from "../imports/importer.server";
+import { searchMode } from "../search/config";
+import { indexDocument } from "../search/index.server";
 import { sha256, type UploadErrorCode } from "../specification/import.server";
 import { detectLanguage } from "../specification/language";
 import {
@@ -138,6 +140,14 @@ export async function importReferenceFile(
   // without its file, which the viewer reports as unreadable.
   if (storagePath)
     await importer.store(digest, file.bytes, file.type || "application/octet-stream");
+  if (fragments.length > 0 && searchMode() === "hybrid") {
+    // The vector index is derived (maintainer, 2026-12-16): when it cannot be fed now, the search
+    // screen reports the project's index as stale and falls back to full text until
+    // `pnpm search:reindex --missing`.
+    await indexDocument(supabase, imported.data).catch((error: Error) =>
+      console.warn(`reference text not indexed for the vector search: ${error.message}`),
+    );
+  }
   return {
     ok: true,
     documentId: imported.data,

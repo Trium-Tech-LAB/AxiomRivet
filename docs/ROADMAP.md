@@ -10,8 +10,9 @@ exchanges") was approved on 2026-12-09, and so were the calculation models after
 (R106 to R114). Version 1.11 (R115 to R124, section "Reverse questions and the code-mode API")
 was approved on 2026-12-11 and version 1.12 (R125 to R136, section "Bulk upload through the
 screen and the API") on 2026-12-12. Version 1.13 (R137 and R138, section "Tender pieces and
-design office deposits through the API") was asked for on 2026-12-14, and steps R140 and
-R141 (section "Validated memory of the job") on 2026-12-16. This document
+design office deposits through the API") was asked for on 2026-12-14, step R139 (section
+"Reference texts in the vector index") on 2026-12-16, and steps R140 and R141 (section
+"Validated memory of the job") the same day. This document
 reorders and extends [PLAN-v3.md](PLAN-v3.md) and changes no decision D1 to D12. A step's text
 is the step of [PLAN-v2.md](PLAN-v2.md) or [PLAN-v3.md](PLAN-v3.md) it comes from (correspondence
 table at the end), amended by what this document says; a new step is specified here.
@@ -200,6 +201,7 @@ gate, if it has one, has run.
 | 1.11 | Reverse questions and the code-mode API | R115 to R124 | M-retrieval (R118) before any arm becomes the default (overridden for two arms by the maintainer, 2026-12-12); M-api (R124) |
 | 1.12 | Bulk upload through the screen and the API, learning to classify | R125 to R136 | M-upload (R130), M-classification (R135) |
 | 1.13 | Tender pieces and design office deposits through the API | R137, R138 | — (no rule, no model call) |
+| 1.13 | Reference texts in the vector index | R139 | — (no rule, no model call) |
 | 1.14 | Validated memory of the job | R140, R141 | — (no rule; R141's proposal ships `not_validated`) |
 
 ### 0.5 — Shared server (R1 to R5b)
@@ -3485,6 +3487,49 @@ index as the screen does, with the bytes sent (database and E2E tests).
 - The other imports (remark sheets, BCF topics, calculation notes, datasheets, execution
   documents, site minutes) keep their screens; sending them through the API is left for a later
   decision.
+
+## Reference texts in the vector index (maintainer, 2026-12-16)
+
+**Status.** Asked by the maintainer on 2026-12-16 in the project chat ("on n'indexe pas
+chiffrage, mais on indexe normes"), once hybrid search was turned on on his server after the
+question measurement (evals/QUESTIONS.md). It lifts, for the vector index only, R17's line
+"standards never indexed": the regulations and standards a deployment holds as text enter the
+index of step 28. Every other line of R17 holds: a standard in `reference_only` has no fragment,
+hence no point; no passage of a standard reaches a model without R17's switch; an assessment
+never cites one. The tender file stays out of the index.
+
+| R | Step | Depends on | Model call | Human gate |
+|---|---|---|---|---|
+| R139 | Reference texts in the vector index, read by the search screen | step 28, R17 | no | no |
+
+### R139 — Reference texts in the vector index (new)
+
+- **What is indexed.** The live fragments of phase `reference` join those of the contract and
+  its change orders, at import (R17's import, in hybrid mode) and on a rebuild. A point holds the
+  fragment id, its vector, its project and now its phase, never its text; the embedding is
+  computed on the machine that runs the tool, as for every point. A point written before carries
+  no phase and counts as a contract point, so an existing index stays valid.
+- **Who reads them.** The search screen, and the API's search that runs its code (R120), with no
+  phase filter or the filter `reference`: the nearest reference passages are read back by id
+  under the caller's row-level security, as every hit is (R17's restrictive policy, the external
+  reading switch), and merged by reciprocal rank fusion. The candidates of a remark stay on the
+  contract and its change orders: an assessment cites only a contract source in force (AR040).
+  The assistant does not use the vector index.
+- **What is never indexed.** The tender file (R86): Qdrant enforces no read right, and its
+  readers are fewer than the project's. The other phases (execution, review, site minutes) stay
+  out as before.
+- **Staleness per scope.** A search compares the project's fragments of the phases it reads with
+  the points of the same phases: a reference text not indexed yet makes the unfiltered screen
+  fall back to full text and say so, never a contract search nor a remark's candidates.
+- **Completing without rebuilding.** `pnpm search:reindex --missing` embeds only the fragments the
+  index does not hold, so a deployment adds its reference texts without embedding its contract
+  again; the full rebuild stays the way to take out removed fragments.
+
+**Done when**: a regulation imported in hybrid mode is found by the search screen through its
+vector alone, with the filter `reference` and without filter, and never with the filter
+`contract`; a remark's candidates never hold it; a reference text not indexed yet makes only the
+unfiltered screen fall back, until `--missing` completes the index; a point without a phase counts
+as a contract point (database tests).
 
 ## Validated memory of the job (maintainer, 2026-12-16)
 

@@ -4,10 +4,12 @@ import type { Database } from "../database.types";
 import { serviceClient } from "../service.server";
 import { RRF_K, VECTOR_DEPTH } from "./config";
 import { ModelUnavailableError } from "./embedder.server";
-import { collectionFor, type IndexDeps, resolveDeps } from "./index.server";
-import { QdrantUnavailableError } from "./qdrant.server";
+import { collectionFor, INDEXED_PHASES, type IndexDeps, resolveDeps } from "./index.server";
+import { type PointScope, QdrantUnavailableError } from "./qdrant.server";
 
 type Client = SupabaseClient<Database>;
+
+const REFERENCE_PHASE = ["reference"] as const;
 
 /** Why a hybrid search answered with full text alone. */
 export type FallbackReason = "qdrant_unavailable" | "model_unavailable" | "index_stale";
@@ -50,14 +52,29 @@ export async function vectorCandidates(
      * screen, whose date filter may be in the future).
      */
     changeOrders?: "in_force_now" | "all";
+    /**
+     * The contract and its change orders (the default: an assessment cites only a contract source
+     * in force, AR040), the reference texts of R17 alone, or both (the search screen; maintainer,
+     * 2026-12-16).
+     */
+    scope?: PointScope;
   } = {},
 ): Promise<VectorRow[]> {
+  const scope = options.scope ?? "contract";
+  const phases =
+    scope === "contract"
+      ? CONTRACT_PHASES
+      : scope === "reference"
+        ? REFERENCE_PHASE
+        : INDEXED_PHASES;
   const { qdrant, embedder: load } = resolveDeps(deps);
   try {
     const embedder = await load();
     const collection = collectionFor(embedder);
     // An index that misses fragments of the project (imported while Qdrant was down, or never
-    // rebuilt) would silently weaken the search: it is reported as a fallback instead. The count is
+    // rebuilt) would silently weaken the search: it is reported as a fallback instead. Only the
+    // phases of the scope count, so a reference text not indexed yet leaves the contract search
+    // of an assessment hybrid. The count is
     // the project's, read with the service role once the caller's own session has read the project
     // row: a scoped account sees fewer fragments than the index holds, and the message gives no
     // count, so it never learns how many fragments the project has.
@@ -68,10 +85,10 @@ export async function vectorCandidates(
       .from("live_fragment")
       .select("id", { count: "exact", head: true })
       .eq("project_id", projectId)
-      .in("phase", CONTRACT_PHASES);
+      .in("phase", phases);
     if (fragments.error) throw new Error(fragments.error.message);
     const points = (await qdrant.exists(collection))
-      ? await qdrant.count(collection, projectId)
+      ? await qdrant.count(collection, projectId, scope)
       : -1;
     if (points !== (fragments.count ?? 0))
       throw new VectorSearchUnavailable(
@@ -80,7 +97,7 @@ export async function vectorCandidates(
       );
     if (points === 0) return [];
     const [vector] = await embedder.embed([query], "query");
-    const hits = await qdrant.search(collection, projectId, vector ?? [], VECTOR_DEPTH);
+    const hits = await qdrant.search(collection, projectId, vector ?? [], VECTOR_DEPTH, scope);
     if (hits.length === 0) return [];
     const rows = await supabase
       .from("live_fragment")
@@ -88,7 +105,7 @@ export async function vectorCandidates(
         "id, section_path, article, page, text, sheet, row_number, phase, document_id, document(piece_kind)",
       )
       .eq("project_id", projectId)
-      .in("phase", CONTRACT_PHASES)
+      .in("phase", phases)
       .in(
         "id",
         hits.map((h) => h.id),
@@ -114,7 +131,9 @@ export async function vectorCandidates(
       rows.data
         .filter(
           (r) =>
-            r.phase === "contract" || options.changeOrders === "all" || inForce.has(r.document_id),
+            r.phase !== "change_order" ||
+            options.changeOrders === "all" ||
+            inForce.has(r.document_id),
         )
         .map(({ document, phase: _phase, document_id: _document, ...r }) => [
           r.id,
