@@ -231,9 +231,10 @@ the internal party, and only a confirmed entry goes on a submission to the proje
 index a design office deposits is read by the server on arrival and analysed without a click
 (form check, proposed passages, tags, calculation note inventory, datasheet comparison), the
 model analyses queued and advanced by the server under the monthly cap: the one work the server
-advances without a person's request. The design office reads the automatic findings on its own
-index whose citations it may read, labelled not validated, with no review by the internal party
-first; never a value, a decision or a comment of the internal party. Nothing is validated
+advances without a person's request. A design office's document is judged on technical grounds
+only: its analyses rest only on the pieces the design office reads, and it reads every automatic
+finding on its own index, labelled not validated, with no review by the internal party first;
+never a value, a decision or a comment of the internal party. Nothing is validated
 automatically and the design office still sends nothing to the project manager.
 
 Rules for building them:

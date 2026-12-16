@@ -3570,8 +3570,7 @@ through R12's own functions, never through a project role it cannot hold (R11, D
   readable to us. Until confirmed, the entry is read and analysed like any other (below): the
   confirmation is about the register, never a gate on the reading. Only an entry we confirmed can
   be put on a submission to the project manager (R10, R102).
-- **Limits.** A day's additions per design office party are bounded by a deployment setting
-  (default 50 entries a day), and every deposit stays within R8's file limits. A design office
+- **Limits.** A design office party adds at most 50 entries in 24 hours, and every deposit stays within R8's file limits. A design office
   account cannot change the code, title, kind or package of an entry once added; a new index is
   its only further write on it, as on any of its entries.
 - **Read on arrival.** Once a deposit of a design office is recorded, on an entry it added or on
@@ -3604,15 +3603,14 @@ through R12's own functions, never through a project role it cannot hold (R11, D
   are computed: whether the file was read (or why not), the form check, and every automatic
   finding of the analyses above, each labelled "not validated, indicative result" and "automatic
   analysis, not the contractor's review", so it can correct and deposit again before we review.
-  Nobody of the internal party reviews these findings before the design office reads them
-  (maintainer, 2026-12-16).
-  A finding is shown to it only with the citations it may read (step 57: the technical pieces of
-  its work packages and the standards R17 lets an external account read); a finding that rests on
-  a piece outside its reading stays ours, and it is told only that some findings are kept for the
-  contractor's review, never their content or count by piece. It never sees what a person of the
-  internal party decided or wrote: the values we validated or corrected, our sort, our remarks not
-  sent, our comments, a decision on a proposed passage (R12, step 57). A rule engine result
-  reaches it only as before, through the checks on its own documents that step 57 lets it read.
+  Nobody of the internal party reviews these findings first (maintainer, 2026-12-16). A design
+  office's document is judged on technical grounds only (maintainer, 2026-12-16): its analyses
+  rest only on the pieces it reads (step 57: the technical pieces of its work packages, and the
+  standards R17 lets an external account read), so every finding is shown to it and none is kept
+  aside. It never sees what a person of the internal party decided or wrote: the values we
+  validated or corrected, our sort, our remarks not sent, our comments, a decision on a proposed
+  passage (R12, step 57). A rule engine result reaches it only as before, through the checks on
+  its own documents that step 57 lets it read.
 - **What we see.** On the register and the notes, datasheets and drawings screens, the analyses
   already run when we open an index the design office deposited, with their date and "automatic
   on deposit"; on "Today", an index of the design office read and analysed waiting for our
@@ -3629,8 +3627,8 @@ confirmed one can (database tests); a deposit on an entry we created is read and
 arrival, a scan is listed as not read, the same bytes as another document are reported (tests);
 the queued model analyses resume after a restart and stop at the monthly cap (tests with the
 simulated model); the design office reads only the reading status and the form check of its
-index and the automatic findings whose citations it may read, never one resting on a piece
-outside its reading nor a decision or a value of the internal party (database tests); the `expert`
+index and every automatic finding on it, each resting only on pieces it reads, never a decision
+or a value of the internal party (database tests); the `expert`
 review of the external writes and of the server identity that reads is handled point by point.
 
 ## Lean feasibility
