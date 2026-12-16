@@ -463,6 +463,24 @@ function ItemCard({ item }: { item: Item }) {
           </dd>
         </dl>
       )}
+      {item.siteDecision && (
+        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
+          <dt className="text-muted-foreground">
+            {t(`siteDecisions.kinds.${item.siteDecision.kind}`)}
+          </dt>
+          <dd>{item.siteDecision.text}</dd>
+          <dt className="text-muted-foreground">{t("sampledAudit.passage")}</dt>
+          <dd className="flex items-start gap-2">
+            <q>{item.siteDecision.passage}</q>
+            <SourceButton
+              source={{
+                fragmentId: item.siteDecision.fragmentId,
+                passage: item.siteDecision.passage,
+              }}
+            />
+          </dd>
+        </dl>
+      )}
       {item.classification && (
         <p>
           <span className="font-medium">{item.classification.file} · </span>

@@ -19,6 +19,7 @@ import { simulatedSorts } from "./register/sort-simulated";
 import { simulatedRequirement } from "./requirements/simulated";
 import { COMPARATORS, PROPOSED_QUANTITY_KINDS } from "./requirements/values";
 import { simulatedQuestions } from "./search/questions-simulated";
+import { simulatedSiteDecisions } from "./site-decisions/simulated";
 import { simulatedOfferItems } from "./tender/items-simulated";
 import { TENDER_ITEM_KINDS } from "./tender/kinds";
 
@@ -334,6 +335,41 @@ export interface OfferItemModel {
 }
 
 /**
+ * R141: the decisions and actions one fragment of a site meeting's minutes records, each with the
+ * exact passage that records it. The model names a kind, restates in a short sentence and may
+ * point at a work package by its index in the list the prompt gives; it sets no status and no due
+ * date. Strict: a key the schema does not name refuses the whole answer.
+ */
+export const siteDecisionsSchema = z
+  .object({
+    items: z
+      .array(
+        z
+          .object({
+            kind: z.enum(["decision", "action"]),
+            text: z.string().max(1000),
+            passage: z.string().max(2000),
+            work_package_index: z.number().int().nullable(),
+          })
+          .strict(),
+      )
+      .max(5),
+  })
+  .strict();
+export type SiteDecisionsProposal = z.infer<typeof siteDecisionsSchema>;
+export type SiteDecisionsAnswer = SiteDecisionsProposal & { usage?: TokenUsage };
+
+/** What the site decision register needs from a model (R141). */
+export interface SiteDecisionModel {
+  readonly model: string;
+  proposeSiteDecisions(
+    prompt: Prompt,
+    fragment: CandidateFragment,
+    packages: InterfacePackage[],
+  ): Promise<SiteDecisionsAnswer>;
+}
+
+/**
  * R116: the questions one bounded call writes for a batch of passages of one document, each
  * passage named by its index in the list the prompt gives, never by an identifier. The database
  * keeps at most 5 one-line questions of up to 200 characters per passage and drops the rest, so
@@ -400,6 +436,7 @@ export type ModelClient = AssessmentModel &
   AssistantModel &
   SortModel &
   OfferItemModel &
+  SiteDecisionModel &
   QuestionModel &
   ReformulationModel & {
     /** One minimal call; resolves when the provider answered, never returns its content. */
@@ -466,6 +503,10 @@ export class AnthropicModel implements ModelClient {
 
   async proposeOfferItems(prompt: Prompt): Promise<OfferItemsAnswer> {
     return this.call(prompt, offerItemsSchema);
+  }
+
+  async proposeSiteDecisions(prompt: Prompt): Promise<SiteDecisionsAnswer> {
+    return this.call(prompt, siteDecisionsSchema);
   }
 
   async writeQuestions(prompt: Prompt): Promise<ReverseQuestionsAnswer> {
@@ -576,6 +617,15 @@ export class SimulatedModel implements ModelClient {
     fragment: CandidateFragment,
   ): Promise<OfferItemsProposal> {
     return simulatedOfferItems(fragment.text);
+  }
+
+  /** The sentences that hold a cue word, quoted: it measures the pipeline, not a model. */
+  async proposeSiteDecisions(
+    _prompt: Prompt,
+    fragment: CandidateFragment,
+    packages: InterfacePackage[],
+  ): Promise<SiteDecisionsProposal> {
+    return simulatedSiteDecisions(fragment.text, packages);
   }
 
   /** One question from each passage's opening words: it measures the pipeline, not a model. */
@@ -740,6 +790,13 @@ export class MeteredModel implements ModelClient {
     return this.inner.proposeOfferItems(...args);
   }
 
+  async proposeSiteDecisions(
+    ...args: Parameters<ModelClient["proposeSiteDecisions"]>
+  ): Promise<SiteDecisionsAnswer> {
+    await this.before();
+    return this.inner.proposeSiteDecisions(...args);
+  }
+
   async writeQuestions(
     ...args: Parameters<ModelClient["writeQuestions"]>
   ): Promise<ReverseQuestionsAnswer> {
@@ -806,14 +863,15 @@ export const LLM_TASKS = [
   "offer_item",
   "reverse_question",
   "reformulation",
+  "site_decision",
 ] as const;
 export type LlmTask = (typeof LLM_TASKS)[number];
 export type TaskEfforts = Partial<Record<LlmTask, ReasoningEffort>>;
 
 /**
  * LLM_EFFORT for every task, LLM_EFFORT_ASSESSMENT (_REQUIREMENT, _CLASSIFICATION, _DATASHEET,
- * _INVENTORY, _INTERFACE, _ASSISTANT, _SORT, _OFFER_ITEM, _REVERSE_QUESTION, _REFORMULATION) for
- * one.
+ * _INVENTORY, _INTERFACE, _ASSISTANT, _SORT, _OFFER_ITEM, _REVERSE_QUESTION, _REFORMULATION,
+ * _SITE_DECISION) for one.
  * Unset: no effort is sent and the provider's default applies. A value outside the list stops
  * the run instead of being dropped silently.
  */
@@ -958,6 +1016,15 @@ export class OpenAiCompatibleModel implements ModelClient {
 
   async proposeOfferItems(prompt: Prompt): Promise<OfferItemsAnswer> {
     return this.call(prompt, offerItemsSchema, schemaInstruction(offerItemsSchema), "offer_item");
+  }
+
+  async proposeSiteDecisions(prompt: Prompt): Promise<SiteDecisionsAnswer> {
+    return this.call(
+      prompt,
+      siteDecisionsSchema,
+      schemaInstruction(siteDecisionsSchema),
+      "site_decision",
+    );
   }
 
   async writeQuestions(prompt: Prompt): Promise<ReverseQuestionsAnswer> {

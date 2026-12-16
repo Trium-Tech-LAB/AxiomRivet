@@ -368,7 +368,7 @@ do $$
 declare
   v_def text;
   v_else constant text := E'    else\n      raise exception ';
-  v_tail constant text := E'    and k.created_at >= p_period_start and k.created_at < p_period_end;\n';
+  v_end constant text := 'p_period_end;';
 begin
   -- Who may report on a proposal: who reads the deliverable's index and the passage proposed.
   v_def := pg_get_functiondef('public.require_scope_of(text, uuid)'::regprocedure);
@@ -405,14 +405,16 @@ begin
       || v_else || '''result not found');
   end if;
 
-  -- The sampled audit draws the passages proposed in the period.
+  -- The sampled audit draws the passages proposed in the period, as a branch after the last one:
+  -- the query ends at the one `p_period_end;` of the function, whichever step added that last
+  -- branch (note carry-over, R96, or site decisions, R141).
   v_def := pg_get_functiondef('public.audit_population(uuid, timestamptz, timestamptz)'::regprocedure);
   if position('''deliverable_pairing''' in v_def) = 0 then
-    if position(v_tail in v_def) = 0 then
-      raise exception 'audit_population: expected its last branch (note_carry_over)';
+    if (length(v_def) - length(replace(v_def, v_end, ''))) / length(v_end) <> 1 then
+      raise exception 'audit_population: expected the end of its query once';
     end if;
-    execute replace(v_def, v_tail,
-      E'    and k.created_at >= p_period_start and k.created_at < p_period_end\n'
+    execute replace(v_def, v_end,
+      E'p_period_end\n'
       || E'  union all\n'
       || E'  -- R142: a passage of the contract or of a standard proposed for a deliverable''s passage.\n'
       || E'  select \'deliverable_pairing\'::public.result_kind, c.id, s.kind, s.key, s.version,\n'
@@ -421,7 +423,7 @@ begin
       || E'  join public.validation_subject s on s.kind = \'feature\'\n'
       || E'    and s.key = \'deliverable_pairing\' and s.version = 1 and s.enabled\n'
       || E'  where c.project_id = p_project_id\n'
-      || E'    and c.created_at >= p_period_start and c.created_at < p_period_end;\n');
+      || E'    and c.created_at >= p_period_start and c.created_at < p_period_end;');
   end if;
 end;
 $$;

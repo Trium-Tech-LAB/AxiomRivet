@@ -1,4 +1,4 @@
-import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, useHydrated, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { FileSearch, Loader2 } from "lucide-react";
 import { useState } from "react";
@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { type MessageKey, useDateFormat, useLocale, useT } from "@/i18n";
+import { type ExchangeMemory, MEMORY_KINDS } from "@/lib/assistant/memory";
 import {
   ASSISTANT_PIECE_KINDS,
   type AskError,
@@ -319,6 +320,7 @@ function ExchangeItem({ exchange: e, data }: { exchange: Exchange; data: Screen 
   const t = useT();
   const date = useDate();
   const entry = e.entryId ? data.entries.find((x) => x.id === e.entryId) : undefined;
+  const memory = data.memory[e.id];
   return (
     <li className="flex flex-col gap-3 rounded-md border p-4" data-testid="assistant-exchange">
       <div className="flex flex-col gap-1">
@@ -413,8 +415,74 @@ function ExchangeItem({ exchange: e, data }: { exchange: Exchange; data: Screen 
         <VariantsNote variants={e.searched.variants} />
       )}
 
+      {e.kind === "question" && memory && <MemoryBlock memory={memory} askedAt={e.askedAt} />}
+
       <FeedbackButton kind="assistant_exchange" subjectId={e.id} />
     </li>
+  );
+}
+
+/**
+ * R140: what people of the project already validated that shares words with the question, shown
+ * apart from the answer: never sent to the model, never cited by it.
+ */
+function MemoryBlock({ memory, askedAt }: { memory: ExchangeMemory; askedAt: string }) {
+  const t = useT();
+  const date = useDate();
+  const { projectId } = Route.useParams();
+  return (
+    <section
+      className="flex flex-col gap-2 rounded-md bg-muted/50 p-3 text-sm"
+      data-testid="assistant-memory"
+    >
+      <h3 className="font-medium">{t("assistant.memory.heading")}</h3>
+      <p className="text-xs text-muted-foreground">{t("assistant.memory.explain")}</p>
+      {MEMORY_KINDS.map((kind) => {
+        const items = memory.items.filter((i) => i.kind === kind);
+        if (items.length === 0) return null;
+        const total = memory.totals[kind] ?? items.length;
+        return (
+          <div key={kind} className="flex flex-col gap-1" data-testid={`assistant-memory-${kind}`}>
+            <h4 className="text-xs font-medium uppercase text-muted-foreground">
+              {t(`assistant.memory.kinds.${kind}`)}
+              {total > items.length &&
+                ` · ${t("assistant.memory.more", { shown: items.length, total })}`}
+            </h4>
+            <ul className="flex flex-col gap-2">
+              {items.map((i) => (
+                <li key={i.itemId} className="flex flex-col gap-0.5">
+                  {i.context && (
+                    <span className="text-xs text-muted-foreground">
+                      {t("assistant.memory.remark")}: <q>{i.context}</q>
+                    </span>
+                  )}
+                  <span>{i.text}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {i.meetingOn &&
+                      `${t("assistant.memory.meeting", { date: date(i.meetingOn) })} · `}
+                    {i.status === "done" && `${t("assistant.memory.done")} · `}
+                    {t("assistant.memory.by", {
+                      who: i.decidedBy ?? t("assistant.memory.formerMember"),
+                      date: date(i.decidedAt),
+                    })}
+                    {i.decidedAt > askedAt && ` · ${t("assistant.memory.after")}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {kind === "decision" && (
+              <Link
+                to="/projects/$projectId/site-decisions"
+                params={{ projectId }}
+                className="text-xs underline"
+              >
+                {t("assistant.memory.open")}
+              </Link>
+            )}
+          </div>
+        );
+      })}
+    </section>
   );
 }
 

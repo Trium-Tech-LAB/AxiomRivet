@@ -9,6 +9,7 @@ import { requireUser } from "../supabase.server";
 import { all } from "../tags/tags.server";
 import { askPreset, askQuestion } from "./assistant.server";
 import { readExchanges } from "./exchanges.server";
+import { readMemory } from "./memory.server";
 import {
   ASSISTANT_PHASES,
   type ExchangeStatus,
@@ -125,6 +126,15 @@ export const assistantScreen = createServerFn({ method: "GET" })
         .eq("model_called", true),
     ]);
     for (const r of [workPackages, calls]) if (r.error) throw new Error(r.error.message);
+    // R140: what people validated, beside the free questions of an internal account.
+    const memory =
+      level.data === "full" || level.data === "limited"
+        ? await readMemory(
+            supabase,
+            data.projectId,
+            read.exchanges.filter((e) => e.kind === "question").map((e) => e.id),
+          )
+        : {};
     return {
       level: level.data as "full" | "limited" | "external" | null,
       workPackages: workPackages.data ?? [],
@@ -133,6 +143,7 @@ export const assistantScreen = createServerFn({ method: "GET" })
       modelCalls: calls.count ?? 0,
       fileOfFragment: read.fileOfFragment,
       fileOfDocument: read.fileOfDocument,
+      memory,
     };
   });
 
