@@ -110,6 +110,8 @@ holds the question, ranks first the passages that hold the most of its words, an
 `pnpm resplit`, which cuts the long passages imported before ([releases/1.13.2.md](releases/1.13.2.md)).
 Release 1.13.3 has `axr measure-questions` say where an unexpected error came from, never its
 message ([releases/1.13.3.md](releases/1.13.3.md)).
+Release 1.13.4 has the search screen compute its query once per search, so the glossary no longer
+times it out ([releases/1.13.4.md](releases/1.13.4.md)).
 
 | R | Step | State | Notes |
 | --- | --- | --- | --- |
