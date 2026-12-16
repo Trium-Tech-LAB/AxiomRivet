@@ -123,6 +123,33 @@ describe("reference texts in the vector index", () => {
     expect(contract.hits.map((h) => h.phase)).not.toContain("reference");
   });
 
+  it("fill the vector depth on a search filtered on reference texts", async () => {
+    vi.stubEnv("SEARCH_MODE", "hybrid");
+    const { db } = await newUser();
+    const projectId = await projectWithContract(db);
+    // More contract passages nearer the query than the vector depth (8) holds.
+    const near = await db.rpc("import_specification", {
+      p_project_id: projectId,
+      p_file_name: "cctp-2.pdf",
+      ...storedAt(projectId),
+      p_fragments: Array.from({ length: 10 }, (_, ordinal) => ({
+        ordinal,
+        section_path: [`Section ${ordinal + 1}`],
+        article: `${ordinal + 1}`,
+        page: 1,
+        text: `Teal shaft swept weeks chimney, contract line ${ordinal}.`,
+      })),
+    });
+    if (near.error) throw near.error;
+    await indexDocument(db, near.data, deps);
+    const { sweptId } = await importRegulation(db, projectId);
+    // "flue" is in no fragment: full text finds nothing, only the vectors bring the clause.
+    const q = "teal shaft swept weeks chimney flue";
+    const reference = await searchProjectWith(db, projectId, { q, phase: "reference" }, hybrid);
+    expect(reference.search.fallback).toBeNull();
+    expect(reference.hits[0]?.id).toBe(sweptId);
+  });
+
   it("never reach the candidates of a remark, which cite only the contract", async () => {
     vi.stubEnv("SEARCH_MODE", "hybrid");
     const { db } = await newUser();

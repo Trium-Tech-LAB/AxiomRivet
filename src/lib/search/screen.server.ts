@@ -82,9 +82,14 @@ export async function searchProjectWith(
     vector = (
       await vectorCandidates(supabase, projectId, filters.q, options.deps, {
         changeOrders: "all",
-        // A search filtered on the contract or a change order does not wait for the reference
-        // texts' points.
-        scope: !filters.phase || filters.phase === "reference" ? "with_reference" : "contract",
+        // The scope of the phase filter, so that the nearest passages of that phase fill the
+        // vector depth; a search filtered on the contract or a change order does not wait for
+        // the reference texts' points.
+        scope: !filters.phase
+          ? "with_reference"
+          : filters.phase === "reference"
+            ? "reference"
+            : "contract",
       })
     ).map((r) => r.id);
   } catch (failure) {
