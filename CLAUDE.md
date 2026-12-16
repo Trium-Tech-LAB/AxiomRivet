@@ -35,7 +35,7 @@ specification and a flag on requests that fall outside the contract. A human val
   index" of ROADMAP.md, 2026-12-16), and step R142, the passages of the contract and of the
   standards proposed for a design office deliverable (section "Passages proposed for a design
   office deliverable" of ROADMAP.md, 2026-12-16, its prior measurement waived by the maintainer).
-  Nothing else beyond 1.13 is approved.
+  Nothing else is approved.
 - Earlier plans: [docs/PLAN.md](docs/PLAN.md) (v0) and [docs/PLAN-v1.md](docs/PLAN-v1.md) (v1) are delivered and
   measured in [docs/MEASUREMENT-v0.md](docs/MEASUREMENT-v0.md) and
   [docs/MEASUREMENT-v1.md](docs/MEASUREMENT-v1.md); steps 20 to 27 of v2 are delivered on fabricated
