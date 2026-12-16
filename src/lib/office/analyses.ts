@@ -18,6 +18,10 @@ export type TableGap = {
     threshold: { comparator: "le" | "lt" | "ge" | "gt"; threshold: string; unit: string };
     assurance: "formal_proof" | "calculation";
     computed: string | null;
+    /** The engine's unit of `computed`, converted to the threshold's on display. */
+    computedUnit?: string | null;
+    /** The same value as an exact fraction "num/den". */
+    computedExact?: string | null;
   };
   sources: { fragment_id: string; passage: string }[];
 };

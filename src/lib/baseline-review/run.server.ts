@@ -1214,6 +1214,8 @@ async function tablesPass(ctx: Context): Promise<PassOutcome> {
           threshold: check.requirement,
           assurance: outcome.assurance,
           computed: outcome.computed,
+          computedExact: outcome.computedExact,
+          computedUnit: outcome.computedUnit,
           notValidated: true,
         },
         cites,

@@ -187,7 +187,8 @@ begin
         using errcode = 'AR071';
     end if;
   end loop;
-  if (new.detail - array['rule', 'check', 'inputs', 'threshold', 'assurance', 'computed']) <> '{}'
+  if (new.detail - array['rule', 'check', 'inputs', 'threshold', 'assurance', 'computed',
+        'computedExact', 'computedUnit']) <> '{}'
      or jsonb_typeof(new.detail -> 'rule') <> 'string'
      or (new.detail ->> 'rule') !~ '^[a-z_]{1,40}$'
      or (new.detail ->> 'check') !~ '^[a-z_]{1,40}$'
@@ -203,7 +204,14 @@ begin
      or jsonb_typeof(new.detail -> 'threshold') <> 'object'
      or ((new.detail -> 'threshold') - array['comparator', 'threshold', 'unit', 'tolerance']) <> '{}'
      or (new.detail -> 'computed' is not null and jsonb_typeof(new.detail -> 'computed') <> 'null'
-       and (new.detail ->> 'computed') !~ '^[-+0-9.eE/]{1,200}$') then
+       and (new.detail ->> 'computed') !~ '^[-+0-9.eE/]{1,200}$')
+     or (new.detail -> 'computedExact' is not null
+       and jsonb_typeof(new.detail -> 'computedExact') <> 'null'
+       and coalesce(new.detail ->> 'computedExact', '') !~ '^-?[0-9]{1,90}/[0-9]{1,90}$')
+     or (new.detail -> 'computedUnit' is not null
+       and jsonb_typeof(new.detail -> 'computedUnit') <> 'null'
+       and (jsonb_typeof(new.detail -> 'computedUnit') <> 'string'
+         or char_length(new.detail ->> 'computedUnit') > 20)) then
     raise exception 'a finding holds what the engine computed, nothing else'
       using errcode = 'check_violation';
   end if;

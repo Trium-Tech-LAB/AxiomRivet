@@ -69,7 +69,14 @@ export type TableOutcome =
   | "no_gap"
   | "not_verifiable"
   | "unavailable"
-  | { assurance: "formal_proof" | "calculation"; computed: string | null };
+  | {
+      assurance: "formal_proof" | "calculation";
+      /** The engine's recomputed value as it gave it, in its own unit (`computedUnit`). */
+      computed: string | null;
+      /** The same value as an exact fraction "num/den", converted on display without rounding. */
+      computedExact: string | null;
+      computedUnit: string | null;
+    };
 
 /**
  * One check on values nobody validated: the engine, then Lean on a gap only. A result that finds
@@ -104,8 +111,11 @@ export async function evaluateTableCheck(check: TableCheck): Promise<TableOutcom
   if (engine.state !== "violated") return "not_verifiable";
   const input = leanInputFor(request, engine);
   const combined = combine(engine, input ? await checkWithLean(input) : null);
+  const value = engine.computed ?? engine.value ?? null;
   return {
     assurance: combined.assurance === "formal_proof" ? "formal_proof" : "calculation",
-    computed: engine.computed?.decimal ?? engine.value?.decimal ?? null,
+    computed: value?.decimal ?? null,
+    computedExact: value ? `${value.num}/${value.den}` : null,
+    computedUnit: value?.unit ?? null,
   };
 }

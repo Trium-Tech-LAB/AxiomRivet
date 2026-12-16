@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAction } from "@/components/use-action";
 import { type MessageKey, useT } from "@/i18n";
+import { shownComputed } from "@/lib/baseline-review/computed";
 import type { Difference, OfficeAnalysis, TableGap } from "@/lib/office/analyses";
 import { type getArrivalAnalyses, requestArrivalAnalysisFn } from "@/lib/office/analyses-ours";
 
@@ -99,7 +100,7 @@ export function GapText({ gap }: { gap: TableGap }) {
       <p>
         {t("office.analyses.gap", {
           check: t(`office.analyses.checkKinds.${d.check}` as MessageKey),
-          computed: d.computed ?? "",
+          computed: shownComputed(d.computed, d.computedUnit, d.threshold.unit, d.computedExact),
           comparator: t(`office.analyses.comparators.${d.threshold.comparator}` as MessageKey),
           threshold: d.threshold.threshold,
           unit: d.threshold.unit,

@@ -2,6 +2,7 @@
 
 import type { MessageKey } from "@/i18n";
 import type { Json } from "../database.types";
+import { shownComputed } from "./computed";
 import type { FindingKind } from "./review";
 
 type T = (key: MessageKey, vars?: Record<string, string | number>) => string;
@@ -72,7 +73,13 @@ export function findingSummary(f: { kind: FindingKind; detail: Json }, t: T): st
       const r = (d.threshold ?? {}) as { comparator?: string; threshold?: string; unit?: string };
       return t("baselineReview.findings.detail.table", {
         rule: t(`checks.rules.${text(d.rule)}` as MessageKey),
-        computed: text(d.computed),
+        computed:
+          shownComputed(
+            typeof d.computed === "string" ? d.computed : null,
+            typeof d.computedUnit === "string" ? d.computedUnit : null,
+            typeof r.unit === "string" ? r.unit : "",
+            typeof d.computedExact === "string" ? d.computedExact : null,
+          ) || "-",
         threshold: `${t(`requirements.comparators.${text(r.comparator)}` as MessageKey)} ${text(r.threshold)} ${text(r.unit)}`,
       });
     }

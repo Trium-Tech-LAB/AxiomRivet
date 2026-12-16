@@ -317,6 +317,8 @@ async function tablesRun(db: Client, run: Claimed, deadline: number): Promise<En
           threshold: check.requirement,
           assurance: outcome.assurance,
           computed: outcome.computed,
+          computedExact: outcome.computedExact,
+          computedUnit: outcome.computedUnit,
         },
         sources: cites.map((c) => ({ fragment_id: c.fragment_id, passage: c.passage })),
       });
