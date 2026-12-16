@@ -9,6 +9,10 @@
 import { readDueDeposits } from "../src/lib/office/arrival.server.ts";
 import { advanceArrivals } from "../src/lib/office/arrival-queue.server.ts";
 
+// This script advances the queue itself, and awaits it: a reading here never starts the
+// background pass, which the exit below would cut short with a run left under its lease.
+process.env.AXR_ARRIVALS_IN_PROCESS = "off";
+
 let runs = 0;
 let read = 0;
 try {
