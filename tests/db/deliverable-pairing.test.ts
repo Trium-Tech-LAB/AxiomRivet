@@ -101,7 +101,9 @@ beforeAll(async () => {
     {
       name: "FAB-REG-0140.md",
       type: "text/markdown",
-      bytes: md(`${REGULATION}\nFabricated run ${randomUUID()}.\n`),
+      // The run marker keeps each import a new file; in a section of its own, its random words
+      // never enter the vector of the obligation the tests look for.
+      bytes: md(`${REGULATION}\n## 9 Run\n\nFabricated run ${randomUUID()}.\n`),
     },
     { kind: "regulation", reference: "FAB-REG-0140" },
   );
@@ -111,6 +113,8 @@ beforeAll(async () => {
   );
   swept = rows.find((r) => r.text.includes("teal shaft is swept"))?.id ?? "";
   if (!swept) throw new Error("the regulation's obligation is not a fragment");
+  if (rows.find((r) => r.id === swept)?.text.includes("Fabricated run"))
+    throw new Error("the run marker joined the obligation");
   await indexDocument(p.owner.db, regulation.documentId, deps);
 }, 120_000);
 
