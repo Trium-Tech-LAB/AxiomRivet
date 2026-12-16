@@ -53,7 +53,7 @@ function NotesPage() {
   const data = Route.useLoaderData();
   return (
     <section className="flex max-w-5xl flex-col gap-6 px-5 pt-2 pb-10">
-      <h1 className="text-2xl font-semibold tracking-tight">{t("notes.title")}</h1>
+      <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{t("notes.title")}</h1>
       <p className="max-w-3xl text-sm text-muted-foreground">{t("notes.intro")}</p>
       <div className="grid gap-3 text-sm md:grid-cols-2">
         <div className="rounded-md border p-3">

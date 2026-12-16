@@ -34,7 +34,7 @@ function ProjectSettingsPage() {
   const t = useT();
   return (
     <section className="flex max-w-5xl flex-col gap-10 px-5 pt-4 pb-10">
-      <h1 className="text-2xl font-semibold tracking-tight">{t("nav.projectSettings")}</h1>
+      <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{t("nav.projectSettings")}</h1>
       <MembersPanel projectId={project.id} ownerId={project.owner_id} workflow={workflow} />
       {(ownership || ownerChanges.length > 0) && (
         <section aria-labelledby="ownership-title" className="flex flex-col gap-3">

@@ -874,7 +874,7 @@ export function TenderItems({
   return (
     <section className="flex max-w-6xl flex-col gap-6 px-5 pt-2 pb-10">
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("tender.items.title")}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{t("tender.items.title")}</h1>
         <p className="font-medium">{t("tender.statement")}</p>
         <p className="text-sm text-muted-foreground">{t("tender.items.intro")}</p>
         <p className="text-sm text-muted-foreground">

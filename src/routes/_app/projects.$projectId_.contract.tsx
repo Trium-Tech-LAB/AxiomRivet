@@ -73,7 +73,7 @@ function ContractPage() {
   return (
     <section className="flex max-w-7xl flex-col gap-8 px-5 pt-2 pb-10">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("contract.title")}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{t("contract.title")}</h1>
       </div>
       {outcome && !outcome.ok && (
         <Alert variant="destructive" role="status">
