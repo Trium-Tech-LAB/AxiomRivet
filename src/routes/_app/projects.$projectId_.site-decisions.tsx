@@ -104,7 +104,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   return (
     <section className="flex max-w-5xl flex-col gap-6 px-5 pt-2 pb-10">
       <div className="flex max-w-3xl flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("siteDecisions.title")}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{t("siteDecisions.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("siteDecisions.intro")}</p>
         <p className="text-sm text-muted-foreground" data-testid="site-decisions-reliability">
           {t("siteDecisions.reliability")}
