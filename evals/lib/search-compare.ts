@@ -150,7 +150,9 @@ export async function searchCompare(
 
   let points: number;
   try {
-    points = (await qdrant.exists(collection)) ? await qdrant.count(collection, projectId) : 0;
+    points = (await qdrant.exists(collection))
+      ? await qdrant.count(collection, projectId, "with_reference")
+      : 0;
   } catch (error) {
     throw new MeasureInputError(`cannot compare: ${(error as Error).message}`);
   }

@@ -8,8 +8,18 @@ export interface Point {
   /** The fragment id. */
   id: string;
   vector: number[];
-  payload: { project_id: string };
+  /**
+   * The phase is written from the reference texts' indexing on (2026-12-16); a point written
+   * before carries none and is a contract or change order point.
+   */
+  payload: { project_id: string; phase?: string };
 }
+
+/**
+ * Which points a search or a count reads: the contract and its change orders, the reference
+ * texts of R17 alone, or both.
+ */
+export type PointScope = "contract" | "reference" | "with_reference";
 export interface Hit {
   id: string;
   score: number;
@@ -90,6 +100,12 @@ export class Qdrant {
       { field_name: "project_id", field_schema: "keyword" },
       z.unknown(),
     );
+    await this.call(
+      "PUT",
+      `/collections/${collection}/index?wait=true`,
+      { field_name: "phase", field_schema: "keyword" },
+      z.unknown(),
+    );
   }
 
   async drop(collection: string): Promise<void> {
@@ -101,15 +117,27 @@ export class Qdrant {
     await this.call("PUT", `/collections/${collection}/points?wait=true`, { points }, z.unknown());
   }
 
-  /** Points of one project. */
-  async count(collection: string, projectId: string): Promise<number> {
+  /** Points of one project, in the scope a search reads. */
+  async count(collection: string, projectId: string, scope: PointScope): Promise<number> {
     const result = await this.call(
       "POST",
       `/collections/${collection}/points/count`,
-      { filter: projectFilter(projectId), exact: true },
+      { filter: projectFilter(projectId, scope), exact: true },
       Count,
     );
     return result.count;
+  }
+
+  /** Which of these point ids the collection holds, in no particular order. */
+  async held(collection: string, ids: readonly string[]): Promise<string[]> {
+    if (ids.length === 0) return [];
+    const result = await this.call(
+      "POST",
+      `/collections/${collection}/points`,
+      { ids, with_payload: false, with_vector: false },
+      z.array(z.object({ id: z.uuid() })).max(ids.length),
+    );
+    return result.map((p) => p.id);
   }
 
   /**
@@ -124,6 +152,7 @@ export class Qdrant {
     projectId: string,
     vector: number[],
     limit: number,
+    scope: PointScope,
   ): Promise<Hit[]> {
     for (let fetch = limit * OVER_FETCH; ; fetch *= OVER_FETCH) {
       const result = await this.call(
@@ -131,7 +160,7 @@ export class Qdrant {
         `/collections/${collection}/points/query`,
         {
           query: vector,
-          filter: projectFilter(projectId),
+          filter: projectFilter(projectId, scope),
           limit: fetch,
           params: { exact: true },
           with_payload: false,
@@ -157,6 +186,15 @@ const OVER_FETCH = 4;
 const Exists = z.object({ exists: z.boolean() });
 const Count = z.object({ count: z.number().int().nonnegative() });
 
-const projectFilter = (projectId: string) => ({
-  must: [{ key: "project_id", match: { value: projectId } }],
-});
+/**
+ * The points of one project in a scope. The contract scope excludes the reference points rather
+ * than naming the contract phases, so that the points written before the phase was (which carry
+ * none, and are all contract or change order points) stay in it.
+ */
+function projectFilter(projectId: string, scope: PointScope) {
+  const project = { key: "project_id", match: { value: projectId } };
+  const reference = { key: "phase", match: { value: "reference" } };
+  if (scope === "contract") return { must: [project], must_not: [reference] };
+  if (scope === "reference") return { must: [project, reference] };
+  return { must: [project] };
+}

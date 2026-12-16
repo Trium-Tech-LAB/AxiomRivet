@@ -232,7 +232,11 @@ what it no longer covers. Before declaring, answer these questions from the lice
 3. **May excerpts be sent to the configured LLM provider?** The licence must allow a third party
    to process excerpts (see *The LLM provider and its retention*); many licences forbid it, or
    any use for machine learning. If unsure, leave the model switch off: no passage of a standard
-   then reaches a prompt, a search index or an export.
+   then reaches a prompt or an export, nor the questions a model writes per passage (R116). In
+   `licensed_text` the search indexes on this machine cover standards as they cover every stored
+   piece: Postgres full text, and with hybrid search on, the vector index (R139), whose
+   embeddings are computed locally and whose points hold no text. If the licence forbids even
+   local text and data mining, keep `reference_only`.
 4. **May an external party read them?** A design office is a separate organisation; most
    licences do not extend to it. If not, leave external reading off.
 5. **What happens when the licence ends?** Switch back to `reference_only`: standards' fragments
@@ -1155,7 +1159,10 @@ Backups older than `AXR_BACKUP_KEEP` days are deleted. `pg_dump` warns about cir
 keys in a data-only dump; the restore loads the rows with triggers and foreign-key checks off, so
 the warning is expected. The schema is not in the dump: it comes
 back from the pinned images and the migrations of the same commit. Qdrant is not backed up: it is
-a derived index, rebuilt with `sudo axr pnpm search:reindex`.
+a derived index, rebuilt with `sudo axr pnpm search:reindex`. `sudo axr pnpm search:reindex
+--missing` keeps the index and embeds only the passages it lacks (pieces imported while Qdrant
+was down, or the reference texts once 1.13.5 indexes them): much shorter than a full rebuild,
+but it takes out no passage, so after a re-split or a removed piece run the full rebuild.
 
 Restore, on a fresh server (or a fresh install):
 

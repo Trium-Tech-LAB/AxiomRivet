@@ -12,7 +12,12 @@ import type { ReformulationModel } from "../../src/lib/llm.ts";
 import { searchArmsInForce } from "../../src/lib/search/arms.server.ts";
 import type { SearchArm } from "../../src/lib/search/arms.ts";
 import { vectorCandidates } from "../../src/lib/search/hybrid.server.ts";
-import { collectionFor, type IndexDeps, resolveDeps } from "../../src/lib/search/index.server.ts";
+import {
+  collectionFor,
+  INDEXED_PHASES,
+  type IndexDeps,
+  resolveDeps,
+} from "../../src/lib/search/index.server.ts";
 import { variantsOf } from "../../src/lib/search/reformulation.server.ts";
 import { REFORMULATION_PROMPT_VERSION } from "../../src/lib/search/reformulation.ts";
 import { searchProjectWith } from "../../src/lib/search/screen.server.ts";
@@ -596,7 +601,8 @@ export function formatFigures(f: QuestionsFigures): string[] {
 }
 
 /**
- * Whether the vector index holds exactly the project's contract-phase fragments, as the hybrid
+ * Whether the vector index holds exactly the project's fragments of the phases the search screen
+ * reads in hybrid mode (the contract, its change orders and the reference texts), as the hybrid
  * search requires (hybrid.server.ts): counted with the service role, as there.
  */
 export async function indexStatus(
@@ -610,9 +616,11 @@ export async function indexStatus(
     .from("live_fragment")
     .select("id", { count: "exact", head: true })
     .eq("project_id", projectId)
-    .in("phase", CONTRACT_PHASES);
+    .in("phase", INDEXED_PHASES);
   if (fragments.error) throw new Error(fragments.error.message);
-  const points = (await qdrant.exists(collection)) ? await qdrant.count(collection, projectId) : 0;
+  const points = (await qdrant.exists(collection))
+    ? await qdrant.count(collection, projectId, "with_reference")
+    : 0;
   return { fragments: fragments.count ?? 0, points };
 }
 
