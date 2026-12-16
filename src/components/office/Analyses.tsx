@@ -47,7 +47,9 @@ function AnalysisBody({ analysis: a }: { analysis: OfficeAnalysis }) {
       {a.state === "done" && a.kind === "tags" && a.occurrences !== null && (
         <p>{t.plural("office.analyses.tags", a.occurrences)}</p>
       )}
-      {a.state === "done" && a.kind === "note_tables" && (
+      {/* Only when a possible gap was found: a count of none would read as a result that finds
+          none, which a rule nobody validated never states (fire safety first). */}
+      {a.state === "done" && a.kind === "note_tables" && a.gaps.length > 0 && (
         <p data-testid="office-analysis-checks">
           {t("office.analyses.checks", { checks: a.checks ?? 0, gaps: a.gaps.length })}
         </p>
@@ -117,8 +119,7 @@ export function GapText({ gap }: { gap: TableGap }) {
 
 function Differences({ differences }: { differences: Difference[] }) {
   const t = useT();
-  if (differences.length === 0)
-    return <p className="text-muted-foreground">{t("office.analyses.noDifference")}</p>;
+  if (differences.length === 0) return null;
   return (
     <ul className="flex flex-col gap-2" data-testid="office-differences">
       {differences.map((d, i) => (
@@ -195,7 +196,7 @@ export function ArrivalAnalysesPanel({ analyses }: { analyses: Ours }) {
             <p className="text-muted-foreground">
               {t(`office.analyses.states.${a.state}` as MessageKey)}
             </p>
-            {a.kind === "note_tables" && a.state === "done" && (
+            {a.kind === "note_tables" && a.state === "done" && a.gaps.length > 0 && (
               <p>{t("office.analyses.checks", { checks: a.checks, gaps: a.gaps.length })}</p>
             )}
             {a.gaps.map((g) => (

@@ -3623,12 +3623,16 @@ through R12's own functions, never through a project role it cannot hold (R11, D
   aside. It never sees what a person of the internal party decided or wrote: the values we
   validated or corrected, our sort, our remarks not sent, our comments, a decision on a proposed
   passage (R12, step 57). A rule engine result reaches it only as before, through the checks on
-  its own documents that step 57 lets it read. On its notes it reads each item as it was
-  proposed, never our correction nor our decision on it. A datasheet of the design office is
-  compared with the requirements we validated, as R22 does for us (maintainer, 2026-12-16,
-  knowing that an office depositing again can infer a validated threshold): it reads each gap and
-  each value to compare, with the threshold and tolerance at stake and the contract passage, never
-  a row found within its bound.
+  its own documents that step 57 lets it read. On its notes it reads each item the model proposed
+  as it was proposed, never our correction nor our decision on it, and never a line a person of
+  ours added or carried over; the result of a check on an item only while the value checked is
+  still the one proposed, so a result never sits beside a value it was not computed on. A
+  datasheet of the design office is compared with the requirements we validated whose cited piece
+  it reads, as R22 does for us (maintainer, 2026-12-16, knowing that an office depositing again
+  can infer a validated threshold): it reads each gap and each value to compare, with the
+  threshold and tolerance at stake and the contract passage, never a row found within its bound.
+  The database refuses a comparison row resting on a piece it does not read. No count of checks
+  that found nothing is shown, to it or to us: a run with no possible gap reads only "done".
 - **What we see.** On the register and the notes, datasheets and drawings screens, the analyses
   already run when we open an index the design office deposited, with their date and "automatic
   on deposit"; on "Today", an index of the design office read and analysed waiting for our

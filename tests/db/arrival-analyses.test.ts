@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { CallCapError, SimulatedModel } from "@/lib/llm";
 import { readDepositOnArrival } from "@/lib/office/arrival.server";
 import { advanceArrivals } from "@/lib/office/arrival-queue.server";
-import { addExternal } from "./access-setup";
+import { addExternal, ok } from "./access-setup";
 import { fixtureBytes } from "./deposit-setup";
 import { newUser, ownerSql, serviceClient } from "./helpers";
 import { must, registerTeam } from "./register-setup";
@@ -171,14 +171,6 @@ describe("analyses on arrival", () => {
   });
 
   it("shows the office the model's proposals as they came out, never our correction or decision", async () => {
-    const proposed = await must(
-      t.owner.db
-        .from("note_item")
-        .select("id, item_id, value, arrival_analysis_id, author_id")
-        .not("arrival_analysis_id", "is", null),
-    );
-    // The simulated model proposes; whatever it proposed is the analysis's, with no author.
-    for (const p of proposed) expect(p.author_id).toBeNull();
     const document = await must(
       t.owner.db
         .from("document")
@@ -187,16 +179,40 @@ describe("analyses on arrival", () => {
         .eq("type", "execution_document")
         .single(),
     );
+    const proposed = await must(
+      t.owner.db
+        .from("note_item")
+        .select("id, item_id, value, unit, arrival_analysis_id, author_id")
+        .eq("document_id", document.id)
+        .not("arrival_analysis_id", "is", null)
+        .order("seq"),
+    );
+    // The simulated model proposes; whatever it proposed is the analysis's, with no author.
+    expect(proposed.length).toBeGreaterThan(1);
+    for (const p of proposed) expect(p.author_id).toBeNull();
+    const [corrected, rejected] = proposed;
+    if (!corrected || !rejected) throw new Error("two proposals expected");
+    // One of ours corrects and validates one proposal, and rejects another.
+    await must(
+      t.checker.db.rpc("decide_note_item", {
+        p_revises_id: corrected.id,
+        p_status: "validated",
+        p_value: `${corrected.value}1`,
+      }),
+    );
+    await must(
+      t.checker.db.rpc("decide_note_item", { p_revises_id: rejected.id, p_status: "rejected" }),
+    );
+    // And adds an item of its own.
     const fragment = await must(
       t.owner.db
         .from("fragment")
-        .select("id, text")
+        .select("id")
         .eq("document_id", document.id)
         .like("text", "%12 kW%")
         .limit(1)
         .single(),
     );
-    // A person of ours proposes an item, then corrects and validates it.
     const mine = await must(
       t.checker.db.rpc("propose_note_item", {
         p_document_id: document.id,
@@ -208,25 +224,27 @@ describe("analyses on arrival", () => {
         p_passage: "12 kW",
       }),
     );
-    await must(
-      t.checker.db.rpc("decide_note_item", {
-        p_revises_id: mine,
-        p_status: "validated",
-        p_value: "13",
-      }),
-    );
-    const item = await must(t.owner.db.from("note_item").select("item_id").eq("id", mine).single());
     const ours = await must(t.checker.db.rpc("note_items", { p_document_id: document.id }));
-    expect(ours.find((i) => i.item_id === item.item_id)).toMatchObject({
+    expect(ours.find((i) => i.item_id === corrected.item_id)).toMatchObject({
       status: "validated",
-      value: "13",
+      value: `${corrected.value}1`,
     });
+    expect(ours.find((i) => i.item_id === rejected.item_id)?.state).toBe("rejected");
     const theirs = await must(t.office.db.rpc("note_items", { p_document_id: document.id }));
-    expect(theirs.find((i) => i.item_id === item.item_id)).toMatchObject({
-      status: "proposed",
-      value: "12",
-      decided_by: null,
-    });
+    for (const p of [corrected, rejected])
+      expect(theirs.find((i) => i.item_id === p.item_id)).toMatchObject({
+        status: "proposed",
+        state: "proposed",
+        value: p.value,
+        outcome: null,
+        decided_by: null,
+        check_id: null,
+        result_state: null,
+        input_name: null,
+      });
+    // A line a person of ours wrote is not the office's to read.
+    expect(theirs.some((i) => i.row_id === mine)).toBe(false);
+    expect(theirs.every((i) => i.origin === "llm")).toBe(true);
   });
 
   it("is read by the office only through its own function, and recorded by the server alone", async () => {
@@ -391,5 +409,148 @@ describe("the queue", () => {
       ).error?.code,
     ).toBe("AR286");
     await advanceArrivals(20, undefined, simulated);
+  }, 120_000);
+});
+
+describe("what the office's analyses rest on", () => {
+  it("compares a datasheet only with requirements on pieces the office reads", async () => {
+    const piece = async (kind: "cctp" | "ccap", text: string) => {
+      const sha = createHash("sha256").update(`${kind} ${randomUUID()}`).digest("hex");
+      const id = await must(
+        t.owner.db.rpc("import_specification", {
+          p_project_id: t.projectId,
+          p_file_name: `${kind}-arrival.pdf`,
+          p_sha256: sha,
+          p_storage_path: `${t.projectId}/${sha}`,
+          p_piece_kind: kind,
+          p_work_package_ids: [],
+          p_fragments: [{ ordinal: 0, section_path: ["1 Objet"], article: "1", page: 1, text }],
+        }),
+      );
+      // Linked to the office's package: a CCTP it then reads, a CCAP never.
+      await ok(
+        t.owner.db.rpc("link_document_work_package", {
+          p_document_id: id,
+          p_work_package_id: t.wp,
+          p_confirm_external: true,
+        }),
+      );
+      const fragment = await must(
+        t.owner.db.from("fragment").select("id").eq("document_id", id).single(),
+      );
+      const proposed = await must(
+        t.owner.db.rpc("propose_requirement", {
+          p_fragment_id: fragment.id,
+          p_text: text,
+          p_passage: text,
+          p_origin: "human",
+          p_quantity_kind: "volume_flow",
+          p_comparator: "ge",
+          p_threshold: "500",
+          p_unit: "m3/h",
+        }),
+      );
+      const version = await must(
+        t.owner.db.rpc("decide_requirement", {
+          p_revises_id: proposed,
+          p_status: "validated",
+          p_text: text,
+          p_passage: text,
+          p_quantity_kind: "volume_flow",
+          p_comparator: "ge",
+          p_threshold: "500",
+          p_unit: "m3/h",
+        }),
+      );
+      return { id, version };
+    };
+    const cctp = await piece("cctp", "Débit soufflé minimal de la centrale : 500 m3/h.");
+    const ccap = await piece("ccap", "Débit soufflé minimal exigé au marché : 500 m3/h.");
+    // Another file than the earlier datasheet's: a project holds one document per content.
+    const entryId = await addNote("FT-ARR-T8", "datasheet", {
+      name: "datasheet-cir-01.docx",
+      bytes: fixtureBytes("datasheet-cir-01.docx"),
+    });
+    await readDepositOnArrival(entryId, "A");
+    const document = await must(
+      t.owner.db
+        .from("document")
+        .select("id")
+        .eq("register_entry_id", entryId)
+        .eq("type", "execution_document")
+        .single(),
+    );
+    const service = serviceClient();
+    const [run] = await must(service.rpc("claim_arrival_analysis", { p_document_id: document.id }));
+    if (run?.kind !== "datasheet_comparison") throw new Error("the datasheet's run");
+    // The CCAP is never the office's to read: the comparison leaves it out...
+    const readable = await must(
+      service.rpc("arrival_readable_documents", {
+        p_analysis_id: run.analysis_id,
+        p_token: run.token,
+        p_document_ids: [cctp.id, ccap.id],
+      }),
+    );
+    expect(readable).toEqual([cctp.id]);
+    // ...and the database refuses a row resting on it.
+    const refused = await service.rpc("record_arrival_datasheet_comparison", {
+      p_analysis_id: run.analysis_id,
+      p_token: run.token,
+      p_outcome: "compared",
+      p_requirement_count: 1,
+      p_removed: 0,
+      p_model: "simulated",
+      p_prompt_version: "test",
+      p_rows: [{ kind: "gap", requirement_version_id: ccap.version }],
+    });
+    expect(refused.error?.code).toBe("AR288");
+    const finished = await service.rpc("finish_arrival_analysis", {
+      p_analysis_id: run.analysis_id,
+      p_token: run.token,
+      p_outcome: "requeued",
+    });
+    expect(finished.error).toBeNull();
+  }, 120_000);
+});
+
+describe("the queue, once runs failed for good", () => {
+  it("still claims a fresh run behind two hundred older runs that failed three times", async () => {
+    const template = await must(
+      t.owner.db
+        .from("arrival_analysis")
+        .select("entry_id, file_id, document_id")
+        .eq("project_id", t.projectId)
+        .limit(1)
+        .single(),
+    );
+    // Two hundred older runs of copies of a document, each failed three times.
+    ownerSql(`
+      with copies as (
+        insert into public.document
+        select (jsonb_populate_record(null::public.document, to_jsonb(d) || jsonb_build_object(
+          'id', gen_random_uuid(), 'sha256', x.sha, 'storage_path', d.project_id || '/' || x.sha))).*
+        from public.document d,
+          (select encode(sha256(random()::text::bytea), 'hex') as sha
+           from generate_series(1, 200)) x
+        where d.id = '${template.document_id}'
+        returning id, project_id),
+      runs as (
+        insert into public.arrival_analysis (project_id, entry_id, file_id, document_id, kind,
+          depositor_id, created_at)
+        select c.project_id, '${template.entry_id}', '${template.file_id}', c.id, 'tags',
+          '${t.office.userId}', now() - interval '1 day'
+        from copies c
+        returning id, project_id, entry_id)
+      insert into public.arrival_attempt (project_id, analysis_id, entry_id, outcome, error_code,
+        created_at)
+      select r.project_id, r.id, r.entry_id, 'failed', 'test', now() - interval '1 day'
+      from runs r, generate_series(1, 3)`);
+    const entryId = await addNote("NDC-ARR-T9");
+    await readDepositOnArrival(entryId, "A");
+    await advanceArrivals(20, undefined, simulated);
+    const inventory = (await officeFindings()).find(
+      (a) => a.entry_id === entryId && a.kind === "note_inventory",
+    );
+    expect(inventory?.state).toBe("done");
   }, 120_000);
 });

@@ -4115,7 +4115,6 @@ export const fr: Messages = {
         "{flag} : la fiche indique {value} {unit} ; l’exigence demande {comparator} {threshold} {thresholdUnit}.",
       tolerance: "Tolérance : {tolerance}.",
       contract: "Marché : « {passage} »",
-      noDifference: "Aucun écart ni valeur à comparer affiché.",
       comparators: { le: "≤", lt: "<", ge: "≥", gt: ">", eq: "=" },
       quote: "« {passage} »",
       auto: "Automatique au dépôt",

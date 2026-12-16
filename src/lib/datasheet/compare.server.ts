@@ -150,8 +150,21 @@ export async function runComparison(
     readRegister(db, document.project_id),
   ]);
   const text = fragments;
+  let inBaseline = must(baseline).map((b) => b.document_id);
+  // On arrival, only the requirements resting on a piece the design office reads (maintainer,
+  // 2026-12-16): its document is judged on what it reads, and it reads every difference.
+  if (arrival) {
+    const readable = await db.rpc("arrival_readable_documents", {
+      p_analysis_id: arrival.analysisId,
+      p_token: arrival.token,
+      p_document_ids: inBaseline,
+    });
+    if (readable.error) throw new Error(readable.error.code);
+    const ids = new Set(readable.data ?? []);
+    inBaseline = inBaseline.filter((id) => ids.has(id));
+  }
   const requirements = selectRequirements(register, {
-    inBaseline: new Set(must(baseline).map((b) => b.document_id)),
+    inBaseline: new Set(inBaseline),
     workPackageId: entry.work_package_id,
     datasheetText: text.map((f) => f.text).join("\n"),
   });

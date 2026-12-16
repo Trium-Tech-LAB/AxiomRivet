@@ -96,7 +96,8 @@ export function guardItem(
 }
 
 /** A run on a design office's deposit on arrival (R143): the server's client, under its lease. */
-export type ArrivalRun = { analysisId: string; token: string };
+/** A run on arrival (R143): its lease, and when to stop asking the model and leave the rest. */
+export type ArrivalRun = { analysisId: string; token: string; deadline?: number };
 
 /**
  * Proposes items for the fragments of a note that have a number and no item yet, from `from`.
@@ -222,7 +223,14 @@ export async function proposeNoteInventory(
   return run;
 
   async function proposeBatch() {
-    for (const fragment of batch) await proposeFor(fragment);
+    for (const [i, fragment] of batch.entries()) {
+      // Past the step's time, the passages left wait for the next run, under a new lease.
+      if (arrival?.deadline !== undefined && Date.now() > arrival.deadline) {
+        run.remaining += batch.length - i;
+        return;
+      }
+      await proposeFor(fragment);
+    }
   }
 
   async function proposeFor(fragment: (typeof batch)[number]) {

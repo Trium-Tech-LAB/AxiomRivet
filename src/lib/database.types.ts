@@ -9482,6 +9482,9 @@ isOneToOne: false
 "approve_revision":
 { Args: { "p_action": string,"p_content_digest": string,"p_reason": string,"p_revision_id": string }; Returns: undefined
                            },
+"arrival_depositor_reads":
+{ Args: { "p_analysis_id": string,"p_document_id": string }; Returns: boolean
+                           },
 "arrival_lease_held":
 { Args: { "p_analysis_id": string,"p_token": string }; Returns: {
               "created_at": string,
@@ -9501,6 +9504,9 @@ isOneToOne: false
       } },
 "arrival_model_on":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"arrival_readable_documents":
+{ Args: { "p_analysis_id": string,"p_document_ids": (string)[],"p_token": string }; Returns: string[]
                            },
 "ask_question":
 { Args: { "p_body": string,"p_due_on": string,"p_entry_id"?: string,"p_fragment_id"?: string,"p_order_id"?: string,"p_party_id": string,"p_passage"?: string }; Returns: string
@@ -9661,7 +9667,7 @@ isOneToOne: false
 { Args: { "p_reference": string,"p_text": string }; Returns: boolean
                            },
 "claim_arrival_analysis":
-{ Args: { "p_seconds"?: number }; Returns: {
+{ Args: { "p_document_id"?: string,"p_model"?: boolean,"p_seconds"?: number }; Returns: {
               "analysis_id": string,"document_id": string,"entry_id": string,"kind": string,"project_id": string,"token": string
             }[]
                            },

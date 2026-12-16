@@ -18,7 +18,8 @@
 -- came out, never a row a person of the internal party wrote or a decision of ours.
 --
 -- Errors: AR286 (the run's lease is not held: another process claimed it, or it expired), AR287
--- (not a run of an index this account may run again).
+-- (not a run of an index this account may run again), AR288 (a datasheet compared on arrival with
+-- a requirement whose cited piece the design office does not read).
 
 -- 1. Tables ---------------------------------------------------------------------------------------
 
@@ -133,6 +134,10 @@ begin
   end loop;
 end;
 $$;
+-- A run's lease token stays with the server: our accounts read every other column.
+revoke select on public.arrival_attempt from authenticated;
+grant select (id, seq, project_id, analysis_id, entry_id, outcome, lease_until, error_code,
+  counts, author_id, created_at) on public.arrival_attempt to authenticated;
 revoke all on sequence public.arrival_attempt_seq_seq, public.arrival_setting_seq_seq
   from anon, authenticated;
 
@@ -293,9 +298,10 @@ for each row execute function public.queue_arrival_analyses();
 /**
  * Claims the oldest run that may go now, under a lease of `p_seconds`: never run, run again in
  * parts, asked again by us, a lease expired (recorded as a failure), a failure retried after a
- * pause (three at most since the last "Run again"), a run past the monthly cap after a quarter of
- * an hour. A run whose file is no longer its index's latest is superseded; a run with a model
- * waits while the switch is off. `p_document_id` and `p_model` narrow it to one document's runs
+ * pause (three at most since the last "Run again"), a run past the monthly cap after an hour. A
+ * run whose file is no longer its index's latest is superseded; a run with a model waits while
+ * the switch is off. Only runs that may go are candidates, so runs that failed for good never
+ * hold back the others. `p_document_id` and `p_model` narrow it to one document's runs
  * without a model, run within the deposit's request. Executed by the service role alone.
  */
 create function public.claim_arrival_analysis(p_seconds integer default 900,
@@ -315,15 +321,23 @@ begin
   end if;
   for v_candidate in
     select a.* from public.arrival_analysis a
+    left join lateral (
+      select t.outcome, t.created_at, t.lease_until from public.arrival_attempt t
+      where t.analysis_id = a.id order by t.seq desc limit 1) l on true
+    left join lateral (
+      select count(*)::integer as n from public.arrival_attempt t
+      where t.analysis_id = a.id and t.outcome = 'failed'
+        and t.seq > coalesce((select max(r.seq) from public.arrival_attempt r
+          where r.analysis_id = a.id and r.outcome = 'requested'), 0)) f on true
     where (a.kind not in ('note_inventory', 'datasheet_comparison')
         or (p_model and public.arrival_model_on()))
       and (p_document_id is null or a.document_id = p_document_id)
-      and not exists (
-        select 1 from public.arrival_attempt t
-        where t.analysis_id = a.id
-          and t.seq = (select max(u.seq) from public.arrival_attempt u where u.analysis_id = a.id)
-          and (t.outcome in ('done', 'not_applicable', 'superseded')
-            or (t.outcome = 'started' and t.lease_until > now())))
+      and (l.outcome is null
+        or l.outcome in ('requeued', 'requested')
+        or (l.outcome = 'started' and l.lease_until <= now())
+        or (l.outcome = 'failed' and f.n < 3
+          and l.created_at <= now() - f.n * interval '5 minutes')
+        or (l.outcome = 'waiting_cap' and l.created_at <= now() - interval '1 hour'))
     order by a.created_at, a.id
     limit 200
   loop
@@ -336,6 +350,17 @@ begin
     -- Read again under the lock: another process may have claimed or ended it meanwhile.
     if v_latest.outcome in ('done', 'not_applicable', 'superseded')
        or (v_latest.outcome = 'started' and v_latest.lease_until > now()) then
+      continue;
+    end if;
+    -- A later deposit of the entry: its own analyses run, this one is left.
+    if exists (
+      select 1 from public.index_file f
+      join public.register_index_event e on e.id = f.event_id
+      join public.index_file mine on mine.id = v_candidate.file_id
+      join public.register_index_event me on me.id = mine.event_id
+      where f.entry_id = v_candidate.entry_id and e.seq > me.seq) then
+      insert into public.arrival_attempt (project_id, analysis_id, entry_id, outcome)
+      values (v_candidate.project_id, v_candidate.id, v_candidate.entry_id, 'superseded');
       continue;
     end if;
     v_expired := v_latest.outcome = 'started' and v_latest.lease_until <= now();
@@ -356,19 +381,8 @@ begin
     then
       continue;
     end if;
-    if v_latest.outcome = 'waiting_cap' and v_latest.created_at > now() - interval '15 minutes'
+    if v_latest.outcome = 'waiting_cap' and v_latest.created_at > now() - interval '1 hour'
     then
-      continue;
-    end if;
-    -- A later deposit of the entry: its own analyses run, this one is left.
-    if exists (
-      select 1 from public.index_file f
-      join public.register_index_event e on e.id = f.event_id
-      join public.index_file mine on mine.id = v_candidate.file_id
-      join public.register_index_event me on me.id = mine.event_id
-      where f.entry_id = v_candidate.entry_id and e.seq > me.seq) then
-      insert into public.arrival_attempt (project_id, analysis_id, entry_id, outcome)
-      values (v_candidate.project_id, v_candidate.id, v_candidate.entry_id, 'superseded');
       continue;
     end if;
     v_token := gen_random_uuid();
@@ -716,6 +730,45 @@ begin
 end;
 $$;
 
+/**
+ * Whether the design office that deposited the run's file reads a document, by the rule
+ * `can_read_document` applies to an external party (step 57): a shareable piece linked to one of
+ * its packages, or shared with its party. The analyses of its deposit rest only on what it reads
+ * (maintainer, 2026-12-16). Internal; the service role reaches it through the run's lease.
+ */
+create function public.arrival_depositor_reads(p_analysis_id uuid, p_document_id uuid)
+returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce((
+    select public.shareable_kind(d.type, d.piece_kind) and (
+      (public.default_external_kind(d.type, d.piece_kind) and exists (
+        select 1 from public.document_work_package l
+        where l.document_id = d.id
+          and l.work_package_id = any (public.member_packages(a.project_id, a.depositor_id))))
+      or coalesce((
+        select s.action = 'share' from public.document_share s
+        where s.document_id = d.id and s.party_id = (
+          select m.party_id from public.party_member m
+          where m.project_id = a.project_id and m.user_id = a.depositor_id
+            and m.revoked_at is null limit 1)
+        order by s.seq desc limit 1), false))
+    from public.arrival_analysis a
+    join public.document d on d.id = p_document_id and d.project_id = a.project_id
+    where a.id = p_analysis_id), false);
+$$;
+
+/** Of `p_document_ids`, those the run's depositor reads, under the run's lease. */
+create function public.arrival_readable_documents(p_analysis_id uuid, p_token uuid,
+  p_document_ids uuid[])
+returns setof uuid
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.arrival_lease_held(p_analysis_id, p_token);
+  return query select x from unnest(coalesce(p_document_ids, '{}')) x
+    where public.arrival_depositor_reads(p_analysis_id, x);
+end;
+$$;
+
 /** A datasheet compared on arrival with the requirements we validated (R22). */
 create function public.record_arrival_datasheet_comparison(p_analysis_id uuid, p_token uuid,
   p_outcome public.datasheet_outcome, p_requirement_count integer, p_removed integer,
@@ -728,6 +781,17 @@ begin
   v_analysis := public.arrival_lease_held(p_analysis_id, p_token);
   if v_analysis.kind <> 'datasheet_comparison' then
     raise exception 'not a datasheet run' using errcode = 'AR286';
+  end if;
+  -- Only requirements whose cited piece the design office reads (maintainer, 2026-12-16).
+  if jsonb_typeof(coalesce(p_rows, '[]')) = 'array' and exists (
+    select 1 from jsonb_array_elements(coalesce(p_rows, '[]')) r
+    left join public.requirement_version v
+      on v.id = (r.value ->> 'requirement_version_id')::uuid
+    left join public.fragment f on f.id = v.fragment_id
+    where r.value ->> 'requirement_version_id' is not null
+      and (f.id is null or not public.arrival_depositor_reads(p_analysis_id, f.document_id))) then
+    raise exception 'a requirement whose piece the design office does not read'
+      using errcode = 'AR288';
   end if;
   return public.insert_datasheet_comparison(v_analysis.document_id, p_outcome,
     p_requirement_count, p_removed, p_model, p_prompt_version, p_rows, null, v_analysis.id);
@@ -812,7 +876,11 @@ language sql stable security definer set search_path = '' as $$
       from public.datasheet_comparison c
       join public.datasheet_row x on x.comparison_id = c.id
       left join public.requirement_version v on v.id = x.requirement_version_id
-      where c.arrival_analysis_id = a.id and x.flag in ('gap', 'to_compare')), '[]'::jsonb),
+      where c.arrival_analysis_id = a.id and x.flag in ('gap', 'to_compare')
+        -- Never a requirement resting on a piece the office does not read.
+        and (x.requirement_version_id is null or exists (
+          select 1 from public.fragment fr where fr.id = v.fragment_id
+            and public.can_read_document(fr.document_id)))), '[]'::jsonb),
     coalesce(l.created_at, a.created_at)
   from public.arrival_analysis a
   join public.index_file f on f.id = a.file_id
@@ -826,26 +894,68 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- 10. A design office reads of its notes the items as they were proposed, never our decisions ------
--- (maintainer, 2026-12-16: "never sees what a person of the internal party decided or wrote").
--- Patched in place from the live definition: an external caller reads each item's first row,
--- shown as proposed, and the outcome of a check on it as before (step 57), never a later row.
+-- (maintainer, 2026-12-16: "never a value, a decision or a comment of the internal party"). An
+-- external caller reads each model item's first row, shown as proposed, never a later row nor a
+-- line a person of ours added or carried over; the outcome of a check (step 57) only while the
+-- value checked is still the one proposed, so that a result never sits beside a value it was not
+-- computed on. Our own accounts read as before.
 
-do $$
+create or replace function public.note_items(p_document_id uuid)
+returns table (item_id uuid, row_id uuid, seq bigint, status public.requirement_status,
+  quantity text, value text, unit text, inputs text[], fragment_id uuid, passage text,
+  anchor jsonb, origin text, model text, state text, outcome public.note_item_outcome_kind,
+  reason text, decided_by uuid, check_id uuid, rule public.check_rule, object_label text,
+  result_state text, assurance public.assurance_level, indicative boolean, input_name text,
+  carried_from_index text)
+language plpgsql stable security definer set search_path = '' as $$
 declare
-  v_def text;
-  v_old constant text := 'join public.note_item n on n.id = s.row_id';
-  v_status_old constant text := 'select n.item_id, n.id, n.seq, n.status, n.quantity, n.value, n.unit, n.inputs, n.fragment_id,';
+  v_external boolean;
 begin
-  v_def := pg_get_functiondef('public.note_items(uuid)'::regprocedure);
-  if position(v_old in v_def) = 0 or position(v_status_old in v_def) = 0 then
-    raise exception 'note_items: expected its join on the latest row and its status';
+  perform public.require_aal2();
+  if not public.can_read_note(p_document_id) then
+    raise exception 'note % not found', p_document_id using errcode = 'insufficient_privilege';
   end if;
-  v_def := replace(v_def, v_old,
-    'join public.note_item n on n.id = case when v_external then (select f.id from public.note_item f '
-    || 'where f.item_id = s.item_id and f.revises_id is null) else s.row_id end');
-  v_def := replace(v_def, v_status_old,
-    'select n.item_id, n.id, n.seq, case when v_external then ''proposed''::public.requirement_status else n.status end, n.quantity, n.value, n.unit, n.inputs, n.fragment_id,');
-  execute v_def;
+  v_external := public.access_level(
+    (select d.project_id from public.document d where d.id = p_document_id)) = 'external';
+  return query
+  select n.item_id, n.id, n.seq,
+    case when v_external then 'proposed'::public.requirement_status else n.status end,
+    n.quantity, n.value, n.unit, n.inputs, n.fragment_id, n.passage, n.anchor, n.origin,
+    n.model,
+    case when v_external then 'proposed' else s.state end,
+    case when v_external and not k.shown then null else o.kind end,
+    case when v_external then null else o.reason end,
+    case
+      when v_external then null
+      when o.id is not null then o.author_id
+      when n.status <> 'proposed' then n.author_id
+    end,
+    case when k.shown then c.id end, case when k.shown then c.rule end,
+    case when k.shown then c.object_label end,
+    case when k.shown then public.displayed_result_state(r.check_id, r.state::text, r.rule,
+      r.rule_version, r.requirement_version_id) end,
+    case when k.shown and public.displayed_result_state(r.check_id, r.state::text, r.rule,
+        r.rule_version, r.requirement_version_id) <> 'not_shown_fire_safety'
+      then r.assurance end,
+    case when k.shown then r.rule_version is not null
+      and public.subject_status('rule', r.rule::text, r.rule_version) <> 'validated' end,
+    case when k.shown then o.input_name end,
+    case when v_external then null else (
+      select a.index_label from public.note_item_carry y
+      join public.document a on a.id = y.earlier_document_id
+      where y.item_id = n.item_id and y.row_id = n.id) end
+  from public.note_item_states(p_document_id) s
+  join public.note_item latest on latest.id = s.row_id
+  join public.note_item n on n.id = case when v_external then (select f.id from public.note_item f
+    where f.item_id = s.item_id and f.revises_id is null) else s.row_id end
+  left join public.note_item_outcome o on o.id = s.outcome_id
+  left join public.rule_check c on c.id = s.check_id
+  left join public.check_result r on r.id = s.result_id
+  cross join lateral (select not v_external or (o.kind = 'check'
+    and latest.value is not distinct from n.value
+    and latest.unit is not distinct from n.unit) as shown) k
+  where not v_external or n.origin = 'llm'
+  order by n.seq;
 end;
 $$;
 
@@ -906,9 +1016,11 @@ revoke execute on function public.arrival_finding_guard, public.arrival_model_on
   public.record_arrival_note_item, public.record_arrival_note_examined,
   public.insert_tag_reading, public.record_arrival_tag_reading,
   public.insert_datasheet_comparison, public.record_arrival_datasheet_comparison,
-  public.request_arrival_analysis, public.design_office_findings
+  public.request_arrival_analysis, public.design_office_findings,
+  public.arrival_depositor_reads, public.arrival_readable_documents
   from public, anon, authenticated, service_role;
 grant execute on function public.claim_arrival_analysis, public.finish_arrival_analysis,
+  public.arrival_readable_documents,
   public.record_arrival_note_item, public.record_arrival_note_examined,
   public.record_arrival_tag_reading, public.record_arrival_datasheet_comparison,
   public.arrival_model_on to service_role;

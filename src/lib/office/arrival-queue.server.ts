@@ -26,8 +26,13 @@ import { all, currentPattern } from "../tags/tags.server";
 
 type Client = SupabaseClient<Database>;
 
-/** A run's lease: longer than one bounded step (20 model calls at most). */
-const LEASE_SECONDS = 900;
+/**
+ * A run's lease. One model call may take up to 15 minutes with its retries (llm.ts), so a step
+ * stops asking the model after STEP_SECONDS and leaves the rest for the next claim: the lease
+ * always outlasts the step it covers.
+ */
+const LEASE_SECONDS = 1800;
+const STEP_SECONDS = 600;
 /** Runs one advance takes at most, so that a request or a timer's run stays bounded. */
 const MAX_RUNS = 20;
 
@@ -93,10 +98,13 @@ export async function advanceArrivals(
 ): Promise<number> {
   const db = serviceClient();
   let runs = 0;
+  // Past the month's cap, the rest of this pass runs only the analyses without a model.
+  let capReached = false;
   while (runs < maxRuns) {
     const claimed = await db.rpc("claim_arrival_analysis", {
       p_seconds: LEASE_SECONDS,
-      ...(only && { p_document_id: only.documentId, p_model: false }),
+      ...(only && { p_document_id: only.documentId }),
+      ...((only || capReached) && { p_model: false }),
     });
     if (claimed.error) {
       console.warn(`arrivals: claim ${claimed.error.code}`);
@@ -111,19 +119,27 @@ export async function advanceArrivals(
     } catch (error) {
       ending = { outcome: "failed", error: codeOf(error) };
     }
-    const finished = await db.rpc("finish_arrival_analysis", {
-      p_analysis_id: run.analysis_id,
-      p_token: run.token,
-      p_outcome: ending.outcome,
-      p_error_code: ending.error,
-      p_counts: (ending.counts ?? {}) as Json,
-      p_findings: (ending.findings ?? []) as Json,
-    });
-    // A lease lost to another process (AR286): that process records the run.
+    if (ending.outcome === "waiting_cap") capReached = true;
+    let finished = await finish(db, run, ending);
+    // A lease lost to another process (AR286): that process records the run. Any other refusal
+    // (a finding the guard refuses, say) ends the run failed with its code, never left running.
+    if (finished.error && finished.error.code !== "AR286")
+      finished = await finish(db, run, { outcome: "failed", error: finished.error.code });
     if (finished.error) console.warn(`arrivals: ${run.kind} not recorded ${finished.error.code}`);
     else console.log(`arrivals: ${run.kind} ${ending.outcome}`);
   }
   return runs;
+}
+
+function finish(db: Client, run: Claimed, ending: Ending) {
+  return db.rpc("finish_arrival_analysis", {
+    p_analysis_id: run.analysis_id,
+    p_token: run.token,
+    p_outcome: ending.outcome,
+    p_error_code: ending.error,
+    p_counts: (ending.counts ?? {}) as Json,
+    p_findings: (ending.findings ?? []) as Json,
+  });
 }
 
 /** A short code, never an error's message: a message could hold a file's words. */
@@ -134,7 +150,11 @@ function codeOf(error: unknown): string {
 }
 
 async function runOne(db: Client, run: Claimed, resolve: Resolver): Promise<Ending> {
-  const arrival = { analysisId: run.analysis_id, token: run.token };
+  const arrival = {
+    analysisId: run.analysis_id,
+    token: run.token,
+    deadline: Date.now() + STEP_SECONDS * 1000,
+  };
   switch (run.kind) {
     case "tags":
       return tagsRun(db, run);

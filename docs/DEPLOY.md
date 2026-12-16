@@ -564,7 +564,7 @@ resumes after a restart and a run that failed (three tries at most, then "Run ag
 register) or waited for the monthly model cap is tried again.
 
 - **Cost.** The model runs count against the deployment's monthly call cap like any other
-  model call; a run past the cap waits and is tried again every quarter of an hour.
+  model call; a run past the cap waits and is tried again every hour.
 - **Turn the model analyses off.** A deployment administrator turns them off on the model
   settings screen; queued runs with a model then wait, and the reading, the form check, the tags
   and the table checks go on.

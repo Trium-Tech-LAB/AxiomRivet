@@ -4055,7 +4055,6 @@ export const en = {
         "{flag}: the datasheet states {value} {unit}; the requirement asks {comparator} {threshold} {thresholdUnit}.",
       tolerance: "Tolerance: {tolerance}.",
       contract: "Contract: “{passage}”",
-      noDifference: "No gap or value to compare shown.",
       comparators: { le: "≤", lt: "<", ge: "≥", gt: ">", eq: "=" },
       quote: "“{passage}”",
       auto: "Automatic on deposit",
