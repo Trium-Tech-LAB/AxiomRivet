@@ -201,6 +201,16 @@ function do1Expected(): Record<string, string[]> {
     "interface_scan",
     "interface_status",
     "interface_status_current",
+    // R141: the decisions of site meetings, never read by an external account.
+    "site_decision",
+    "site_decision_citation",
+    "site_decision_current",
+    "site_decision_due",
+    "site_decision_due_current",
+    "site_decision_scan",
+    "site_decision_status",
+    "site_decision_status_current",
+    "site_decision_version",
     // R39: prerequisites, needed-by dates and the project's delays, never read by an external
     // account.
     "project_duration_current",

@@ -147,6 +147,7 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
     precedences,
     tagReadings,
     remarkSorts,
+    siteDecisions,
   ] = await Promise.all([
     db
       .from("current_sampled_audit_verdict")
@@ -193,6 +194,10 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
       .select("id, document_id, page_count, occurrence_count, document(file_name)")
       .in("id", ids("tag_reading")),
     db.from("remark_sort").select("id, comment_id, action").in("id", ids("remark_sort")),
+    db
+      .from("site_decision_citation")
+      .select("version_id, fragment_id, passage, site_decision_version(kind, text)")
+      .in("version_id", ids("site_decision_version")),
   ]);
   // A drawn tag reading is reviewed with every tag it recorded, each opening the drawing at its
   // place, so two readings with equal counts are told apart (Codex review of PR 42).
@@ -304,6 +309,18 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
       { comment: comment.get(s.comment_id)?.original_text ?? null, action: s.action },
     ]),
   );
+  // R141: a site decision as the model proposed it, its passage opened in the minutes.
+  const siteDecision = new Map(
+    must(siteDecisions).map((x) => [
+      x.version_id,
+      {
+        kind: x.site_decision_version.kind,
+        text: x.site_decision_version.text,
+        passage: x.passage,
+        fragmentId: x.fragment_id,
+      },
+    ]),
+  );
   const tagReading = new Map(
     must(tagReadings).map((r) => [
       r.id,
@@ -393,6 +410,7 @@ export async function readAudits(db: Db, projectId: string, auditId?: string) {
           precedence: precedence.get(i.result_id) ?? null,
           tagReading: tagReading.get(i.result_id) ?? null,
           remarkSort: remarkSort.get(i.result_id) ?? null,
+          siteDecision: siteDecision.get(i.result_id) ?? null,
         };
       }),
     },

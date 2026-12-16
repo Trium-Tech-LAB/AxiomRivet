@@ -90,6 +90,7 @@ export const SECTIONS: readonly Section[] = [
       tab("dashboard", "dashboard.open"),
       tab("late-returns", "lateReturns.open"),
       tab("interfaces", "interfaces.open"),
+      tab("site-decisions", "siteDecisions.open"),
     ],
   },
   {
