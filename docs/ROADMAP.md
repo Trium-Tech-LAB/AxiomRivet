@@ -11,7 +11,8 @@ exchanges") was approved on 2026-12-09, and so were the calculation models after
 was approved on 2026-12-11 and version 1.12 (R125 to R136, section "Bulk upload through the
 screen and the API") on 2026-12-12. Version 1.13 (R137 and R138, section "Tender pieces and
 design office deposits through the API") was asked for on 2026-12-14, and step R139 (section
-"Reference texts in the vector index") on 2026-12-16. This document
+"Reference texts in the vector index") on 2026-12-16, and step R143 (section "Documents added
+by the design office, read on arrival") the same day. This document
 reorders and extends [PLAN-v3.md](PLAN-v3.md) and changes no decision D1 to D12. A step's text
 is the step of [PLAN-v2.md](PLAN-v2.md) or [PLAN-v3.md](PLAN-v3.md) it comes from (correspondence
 table at the end), amended by what this document says; a new step is specified here.
@@ -3534,7 +3535,9 @@ as a contract point (database tests).
 
 **Status.** Asked by the maintainer on 2026-12-16 ("il faut que le BE puisse rajouter des
 documents au besoin et que l'outil audit ce document automatiquement aussi"); the choice between
-the variants below is the maintainer's, recorded with the step once given. It amends R12's line
+the variants was the maintainer's: on 2026-12-16 he chose the direct addition with every
+analysis automatic, the model ones included, and the findings read by the design office without
+a review of ours first. It amends R12's line
 "the design office deposits the indices of its assigned entries, and nothing else": an external
 design office may also add an entry of its own to the register, then deposit its first index. It
 amends the reading of a deposit (R12, R15): every index a design office deposits is read by the
