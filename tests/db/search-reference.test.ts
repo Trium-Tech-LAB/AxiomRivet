@@ -87,7 +87,9 @@ async function importRegulation(db: Db, projectId: string) {
     {
       name: "FAB-REG-0031.md",
       type: "text/markdown",
-      bytes: md(`${REGULATION}\nFabricated run ${randomUUID()}.\n`),
+      // The run marker keeps each import a new file; in a section of its own, its random words
+      // never enter the vector of the obligation the tests look for.
+      bytes: md(`${REGULATION}\n## 9 Run\n\nFabricated run ${randomUUID()}.\n`),
     },
     { kind: "regulation", reference: "FAB-REG-0031" },
   );
@@ -100,6 +102,8 @@ async function importRegulation(db: Db, projectId: string) {
   if (rows.error) throw rows.error;
   const swept = rows.data.find((r) => r.text.includes("teal shaft is swept"));
   if (!swept) throw new Error("the regulation's obligation is not a fragment");
+  if (swept.text.includes("Fabricated run"))
+    throw new Error("the run marker joined the obligation");
   return { documentId: result.documentId, sweptId: swept.id };
 }
 

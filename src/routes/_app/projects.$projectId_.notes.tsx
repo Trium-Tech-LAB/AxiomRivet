@@ -3,6 +3,7 @@ import { useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
 import { NoteCarryPanel } from "@/components/notes/NoteCarryPanel";
+import { DeliverablePassages } from "@/components/pairing/DeliverablePassages";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -181,6 +182,7 @@ function NoteCard({ note, data }: { note: Note; data: Data }) {
           canCheck={data.canCheck}
         />
       )}
+      {!data.external && <DeliverablePassages documentId={note.document_id} />}
       <ul className="flex flex-col gap-3">
         {note.items.map((item) => (
           <ItemCard key={item.item_id} item={item} data={data} checks={noteChecks(note)} />

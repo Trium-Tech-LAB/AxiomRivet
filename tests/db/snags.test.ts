@@ -3,7 +3,6 @@ import { unzipSync } from "fflate";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Json } from "@/lib/database.types";
 import { importSnagList } from "@/lib/snags/import.server";
-import type { SnagMapping } from "@/lib/snags/sheet";
 import { readSnags } from "@/lib/snags/snags.server";
 import { countSnags, filterSnags } from "@/lib/snags/state";
 import { writeBackSnagSheet } from "@/lib/snags/writeback.server";
@@ -12,6 +11,7 @@ import { readSteeringInput } from "@/lib/steering/steering.server";
 import { addExternal } from "./access-setup";
 import { type Db, newUser, ownerSql } from "./helpers";
 import { must, registerTeam, TODAY } from "./register-setup";
+import { mapping, workbook } from "./snag-setup";
 
 // R104: the snag list of the handover. An import reconciles its count with the sheet's rows and
 // lists every unread row, records no model call, keeps a snag's states across lists by its
@@ -29,39 +29,6 @@ const inDays = (days: number, from = TODAY) => {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 };
-
-const mapping: SnagMapping = {
-  sheetName: "OPR",
-  headerRow: 1,
-  columns: {
-    reference: { column: "A", header: "N°" },
-    description: { column: "B", header: "Réserve" },
-    workPackage: { column: "C", header: "Lot" },
-    due: { column: "D", header: "Échéance" },
-    status: { column: "E", header: "Statut" },
-    statusDate: { column: "F", header: "Date levée" },
-  },
-};
-
-async function workbook(rows: (string | null)[][]) {
-  const wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet("OPR");
-  ws.getRow(1).values = [
-    "N°",
-    "Réserve",
-    "Lot",
-    "Échéance",
-    "Statut",
-    "Date levée",
-    "Commentaire MOE",
-  ];
-  rows.forEach((r, i) => {
-    r.forEach((v, j) => {
-      if (v !== null) ws.getCell(i + 2, j + 1).value = v;
-    });
-  });
-  return new Uint8Array(await wb.xlsx.writeBuffer());
-}
 
 type Account = Awaited<ReturnType<typeof newUser>>;
 let t: Awaited<ReturnType<typeof registerTeam>> & {
@@ -478,25 +445,4 @@ describe("R104 a list issued again", () => {
     );
     expect(files.split(",").sort()).toEqual(lists.map((l) => l.storage_path).sort());
   });
-});
-
-describe("R104 at the cap", () => {
-  it("imports a list of 5,000 snags and reads them within the statement timeout", async () => {
-    const team = await registerTeam();
-    const rows = Array.from({ length: 5000 }, (_, i) => [
-      `R-${i + 1}`,
-      `Réserve ${i + 1}`,
-      i % 2 ? "CVC" : null,
-      "31/01/2027",
-    ]);
-    const bytes = await workbook(rows);
-    const started = Date.now();
-    const done = await importSnagList(team.owner.db, team.projectId, "big.xlsx", bytes, mapping);
-    expect(done).toMatchObject({ ok: true, read: 5000 });
-    const read = await readSnags(team.owner.db, team.projectId);
-    expect(read).toHaveLength(5000);
-    // Each call runs under authenticated's 8 s statement timeout (measured locally: the import
-    // about 3 s with the reading of the sheet, the five pages of the read about 1.4 s).
-    expect(Date.now() - started).toBeLessThan(60_000);
-  }, 120_000);
 });
