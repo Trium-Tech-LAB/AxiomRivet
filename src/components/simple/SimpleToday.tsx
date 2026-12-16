@@ -114,7 +114,7 @@ export function SimpleToday({
     const [firstRow] = c.rows;
     const one = c.rows.length === 1 && firstRow;
     return (
-      <li key={c.step} className={card} data-testid={`simple-card-${c.step}`}>
+      <li key={`step-${c.step}`} className={card} data-testid={`simple-card-step-${c.step}`}>
         <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1">
           <h2 className="text-lg font-semibold sm:text-xl">
             {t.plural(`simple.today.steps.${c.step}`, c.rows.length)}
