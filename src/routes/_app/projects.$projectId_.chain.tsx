@@ -58,7 +58,9 @@ function ChainScreen() {
         >
           {t("chains.back")}
         </Link>
-        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{t("chains.title")}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
+          {t("chains.title")}
+        </h1>
         <p className="text-sm text-muted-foreground" data-testid="chain-no-code">
           {t("chains.noCode")}
         </p>

@@ -42,7 +42,9 @@ function PrecedencePage() {
   return (
     <section className="flex max-w-6xl flex-col gap-8 px-5 pt-2 pb-10">
       <div className="flex flex-col gap-2">
-        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{t("precedence.title")}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
+          {t("precedence.title")}
+        </h1>
         <p className="text-sm text-muted-foreground">{t("precedence.intro")}</p>
       </div>
       <CreateGroup projectId={project.id} candidates={precedence.candidates} />

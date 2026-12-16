@@ -48,7 +48,9 @@ export function TenderAudit({
   const t = useT();
   return (
     <section className="flex max-w-5xl flex-col gap-6 px-5 pt-2 pb-10">
-      <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{t("tender.audit.title")}</h1>
+      <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
+        {t("tender.audit.title")}
+      </h1>
       {!audits.allowed ? (
         <p className="text-sm" data-testid="tender-audit-forbidden">
           {t("tender.audit.forbidden")}

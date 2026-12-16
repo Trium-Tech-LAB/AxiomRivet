@@ -163,7 +163,9 @@ export function TenderHandover({ projectId, handover }: { projectId: string; han
   return (
     <section className="flex max-w-6xl flex-col gap-6 px-5 pt-2 pb-10">
       <div className="flex flex-col gap-2">
-        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{t("tender.handover.title")}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
+          {t("tender.handover.title")}
+        </h1>
         <p className="font-medium">{t("tender.handover.export.internal")}</p>
         <p className="text-sm text-muted-foreground">{t("tender.handover.intro")}</p>
         <p className="flex flex-wrap gap-4 text-sm">

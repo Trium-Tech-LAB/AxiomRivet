@@ -85,7 +85,9 @@ function SteeringPage() {
     <section className="flex max-w-6xl flex-col gap-8 px-5 pt-2 pb-10">
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
-          <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{t("steering.title")}</h1>
+          <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
+            {t("steering.title")}
+          </h1>
           {data.allowed && <Hint>{t("steering.intro")}</Hint>}
         </div>
         {data.allowed && data.reviewers.length > 0 && (

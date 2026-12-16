@@ -84,7 +84,9 @@ function SnagsPage() {
   if (!internal)
     return (
       <section className="max-w-4xl px-5 pt-2 pb-10">
-        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{t("snags.title")}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
+          {t("snags.title")}
+        </h1>
         <p className="mt-4 text-sm text-muted-foreground">{t("snags.empty")}</p>
       </section>
     );

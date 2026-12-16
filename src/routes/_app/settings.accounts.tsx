@@ -48,7 +48,9 @@ function AccountsPage() {
 
   return (
     <section className="flex max-w-4xl flex-col gap-6 px-5 py-10">
-      <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{t("accounts.title")}</h1>
+      <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
+        {t("accounts.title")}
+      </h1>
       {!loaded.ok ? (
         <p className="text-sm">{t("accounts.forbidden")}</p>
       ) : (

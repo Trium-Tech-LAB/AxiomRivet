@@ -65,7 +65,9 @@ function QuestionsPage() {
   return (
     <section className="flex max-w-4xl flex-col gap-6 px-5 pt-2 pb-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{t("questions.title")}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
+          {t("questions.title")}
+        </h1>
         {side && !composing && parties.length > 0 && (
           <Button disabled={!hydrated} onClick={() => setComposing(true)}>
             {t("questions.new")}

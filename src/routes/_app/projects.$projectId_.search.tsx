@@ -59,7 +59,9 @@ function SearchScreen() {
   return (
     <section className="flex max-w-4xl flex-col gap-6 px-5 pt-2 pb-10">
       <div>
-        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{t("search.title")}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
+          {t("search.title")}
+        </h1>
       </div>
 
       <search>

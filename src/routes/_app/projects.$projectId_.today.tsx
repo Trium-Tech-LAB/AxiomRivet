@@ -95,7 +95,9 @@ function TodayPage() {
     <section className="flex max-w-5xl flex-col gap-8 px-5 pt-2 pb-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{t("today.title")}</h1>
+          <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
+            {t("today.title")}
+          </h1>
           <p className="text-sm text-muted-foreground">
             {date.format(new Date(`${today}T12:00:00Z`))} · {project.name}
           </p>
