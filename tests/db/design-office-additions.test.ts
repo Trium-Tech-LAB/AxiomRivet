@@ -1,0 +1,266 @@
+import { createHash } from "node:crypto";
+import { beforeAll, describe, expect, it } from "vitest";
+import { readDepositOnArrival } from "@/lib/office/arrival.server";
+import { NOTE_PDF } from "../fixtures/calc-notes";
+import { addExternal } from "./access-setup";
+import { depositFile, fixtureBytes } from "./deposit-setup";
+import { digest, newUser, ownerSql, serviceClient } from "./helpers";
+import { must, newEntry, registerTeam } from "./register-setup";
+
+// R143: a design office adds an entry of its own with its first index; we confirm or refuse it;
+// only a confirmed entry goes on a submission; the server reads every deposit of a design office
+// on arrival, and the office reads the outcome and the form check, never the document.
+
+let t: Awaited<ReturnType<typeof registerTeam>> & {
+  office: Awaited<ReturnType<typeof newUser>>;
+  manager: Awaited<ReturnType<typeof newUser>>;
+  wp: string;
+  other: string;
+  party: string;
+};
+
+const stored = async (bytes: Uint8Array) => {
+  const sha = createHash("sha256").update(bytes).digest("hex");
+  const upload = await serviceClient()
+    .storage.from("documents")
+    .upload(`${t.projectId}/${sha}`, bytes, { contentType: "application/pdf" });
+  if (upload.error && !/exists/i.test(upload.error.message)) throw upload.error;
+  return sha;
+};
+
+const add = (
+  code: string,
+  extra: Partial<{
+    wp: string;
+    kind: "drawing" | "calculation_note";
+    sha: string;
+    db: typeof t.office.db;
+  }> = {},
+) =>
+  (extra.db ?? t.office.db)
+    .rpc("add_design_office_entry", {
+      p_project_id: t.projectId,
+      p_work_package_id: extra.wp ?? t.wp,
+      p_code: code,
+      p_title: `Document ${code}`,
+      p_kind: extra.kind ?? "drawing",
+      p_index: "A",
+      p_file_name: `${code}.pdf`,
+      p_sha256: extra.sha ?? digest(),
+      p_byte_size: 10,
+    })
+    .single();
+
+const decide = (db: typeof t.office.db, entryId: string, decision: string, reason = "") =>
+  db.rpc("decide_added_entry", { p_entry_id: entryId, p_decision: decision, p_reason: reason });
+
+beforeAll(async () => {
+  const team = await registerTeam();
+  const [office, manager] = await Promise.all([newUser(), newUser()]);
+  const wp = await must(
+    team.owner.db.rpc("create_work_package", {
+      p_project_id: team.projectId,
+      p_code: "CVC",
+      p_name: "Lot CVC",
+      p_trade: "hvac",
+    }),
+  );
+  const other = await must(
+    team.owner.db.rpc("create_work_package", {
+      p_project_id: team.projectId,
+      p_code: "PLB",
+      p_name: "Lot plomberie",
+      p_trade: "piping",
+    }),
+  );
+  const party = await must(
+    team.owner.db.rpc("create_party", { p_project_id: team.projectId, p_name: "BE Exemple" }),
+  );
+  await addExternal(team.owner.db, party, office.email, [wp]);
+  await must(
+    team.owner.db.rpc("grant_role", {
+      p_project_id: team.projectId,
+      p_email: manager.email,
+      p_role: "change_manager",
+    }),
+  );
+  t = { ...team, office, manager, wp, other, party };
+}, 120_000);
+
+describe("a design office adds an entry", () => {
+  it("records the entry, its party and its first index in one call", async () => {
+    const added = await must(add("BE-PL-001"));
+    const work = await must(t.office.db.rpc("design_office_work", { p_project_id: t.projectId }));
+    expect(work.find((w) => w.entry_id === added.entry_id)).toMatchObject({
+      index_label: "A",
+      holder: "us",
+    });
+    const additions = await must(
+      t.office.db.rpc("design_office_additions", { p_project_id: t.projectId }),
+    );
+    expect(additions.find((a) => a.entry_id === added.entry_id)).toMatchObject({
+      code: "BE-PL-001",
+      decision: null,
+    });
+    // Ours: the entry awaits our confirmation; the office reads none of our tables directly.
+    const ours = await must(
+      t.owner.db.from("register_entry_addition").select("entry_id, party_id"),
+    );
+    expect(ours).toContainEqual({ entry_id: added.entry_id, party_id: t.party });
+    expect(await must(t.office.db.from("register_entry_addition").select("entry_id"))).toEqual([]);
+  });
+
+  it("is refused outside the office's packages, for a taken code and for our own accounts", async () => {
+    expect((await add("BE-PL-002", { wp: t.other })).error?.code).toBe("AR280");
+    await must(add("BE-PL-003"));
+    expect((await add("BE-PL-003")).error?.code).toBe("AR282");
+    await newEntry(t.owner.db, t.projectId, "OURS-001", { work_package_id: t.wp });
+    expect((await add("OURS-001")).error?.code).toBe("AR282");
+    expect((await add("BE-PL-004", { db: t.owner.db })).error?.code).toBe("42501");
+    expect((await add("BE-PL-005", { db: t.outsider.db })).error?.code).toBe("42501");
+  });
+
+  it("stops at 50 additions in 24 hours for a party", async () => {
+    const before = Number(
+      ownerSql(`select count(*) from public.register_entry_addition where party_id = '${t.party}'`),
+    );
+    for (let i = before; i < 50; i++) await must(add(`BE-LIM-${i}`));
+    expect((await add("BE-LIM-OVER")).error?.code).toBe("AR281");
+  }, 120_000);
+});
+
+describe("our decision on an added entry", () => {
+  let entryId: string;
+  beforeAll(async () => {
+    // A fresh party so the day's limit of the test above does not apply.
+    const party = await must(
+      t.owner.db.rpc("create_party", { p_project_id: t.projectId, p_name: "BE Second" }),
+    );
+    const office = await newUser();
+    await addExternal(t.owner.db, party, office.email, [t.wp]);
+    t.office = office;
+    entryId = (await must(add("BE-DEC-001"))).entry_id;
+  }, 60_000);
+
+  it("is taken by the owner or a change manager, a refusal with its reason", async () => {
+    expect((await decide(t.checker.db, entryId, "confirmed")).error?.code).toBe("42501");
+    expect((await decide(t.office.db, entryId, "confirmed")).error?.code).toBe("AR283");
+    expect((await decide(t.manager.db, entryId, "refused")).error?.code).toBe("22023");
+    await must(decide(t.manager.db, entryId, "refused", "Not one of the deliverables we ordered"));
+    // Refused: out of the register's state for everyone, the office reads why.
+    expect(
+      await must(
+        t.owner.db.from("register_entry_state").select("entry_id").eq("entry_id", entryId),
+      ),
+    ).toEqual([]);
+    const work = await must(t.office.db.rpc("design_office_work", { p_project_id: t.projectId }));
+    expect(work.some((w) => w.entry_id === entryId)).toBe(false);
+    const additions = await must(
+      t.office.db.rpc("design_office_additions", { p_project_id: t.projectId }),
+    );
+    expect(additions.find((a) => a.entry_id === entryId)).toMatchObject({
+      decision: "refused",
+      reason: "Not one of the deliverables we ordered",
+    });
+    // No new index on a refused entry.
+    const again = await depositFile(
+      t.office.db,
+      t.projectId,
+      entryId,
+      "B",
+      "x.pdf",
+      new Uint8Array([1]),
+    );
+    expect(again.error?.code).toMatch(/AR005|42501/);
+    // The owner takes it back: the latest decision stands.
+    await must(decide(t.owner.db, entryId, "confirmed"));
+    expect(
+      await must(
+        t.owner.db.from("register_entry_state").select("entry_id").eq("entry_id", entryId),
+      ),
+    ).toHaveLength(1);
+    const decisions = await must(
+      t.owner.db
+        .from("register_entry_decision")
+        .select("decision")
+        .eq("entry_id", entryId)
+        .order("seq"),
+    );
+    expect(decisions.map((d) => d.decision)).toEqual(["refused", "confirmed"]);
+  });
+
+  it("is required before a submission, and a submitted entry is never refused", async () => {
+    const pending = (await must(add("BE-SUB-001"))).entry_id;
+    const insert = (code: string) =>
+      serviceClient().from("submission").insert({
+        project_id: t.projectId,
+        document_code: code,
+        revision: "A",
+      });
+    expect((await insert("BE-SUB-001")).error?.code).toBe("AR285");
+    await must(decide(t.owner.db, pending, "confirmed"));
+    expect((await insert("BE-SUB-001")).error).toBeNull();
+    expect((await decide(t.owner.db, pending, "refused", "Too late")).error?.code).toBe("AR284");
+  });
+});
+
+describe("a deposit read on arrival", () => {
+  it("is imported by the server, and the office reads the outcome and the form check only", async () => {
+    const bytes = fixtureBytes(NOTE_PDF.file);
+    const sha = await stored(bytes);
+    const added = await must(add("NDC-ARR-01", { kind: "calculation_note", sha }));
+    await readDepositOnArrival(added.entry_id, "A");
+    const documents = await must(
+      t.owner.db
+        .from("document")
+        .select("type, index_label, fragment(count)")
+        .eq("register_entry_id", added.entry_id),
+    );
+    expect(documents).toHaveLength(1);
+    expect(documents[0]).toMatchObject({ type: "execution_document", index_label: "A" });
+    expect(documents[0]?.fragment[0]?.count).toBeGreaterThan(0);
+    const readings = await must(
+      t.office.db.rpc("design_office_readings", { p_project_id: t.projectId }),
+    );
+    const reading = readings.find((r) => r.entry_id === added.entry_id);
+    expect(reading).toMatchObject({ outcome: "read", index_label: "A" });
+    expect(reading?.form_check).toMatchObject({ code: "NDC-ARR-01", index: "A" });
+    // The office reads neither the document nor the readings' table.
+    expect(
+      await must(t.office.db.from("document").select("id").eq("register_entry_id", added.entry_id)),
+    ).toEqual([]);
+    expect(await must(t.office.db.from("deposit_reading").select("id"))).toEqual([]);
+    // Read once: a second reading records nothing more.
+    await readDepositOnArrival(added.entry_id, "A");
+    expect(
+      await must(t.owner.db.from("deposit_reading").select("id").eq("entry_id", added.entry_id)),
+    ).toHaveLength(1);
+  });
+
+  it("records a scan as not read, with its reason", async () => {
+    const sha = await stored(fixtureBytes("scan.pdf"));
+    const added = await must(add("PLAN-SCAN-01", { sha }));
+    await readDepositOnArrival(added.entry_id, "A");
+    const readings = await must(
+      t.office.db.rpc("design_office_readings", { p_project_id: t.projectId }),
+    );
+    const reading = readings.find((r) => r.entry_id === added.entry_id);
+    expect(reading?.outcome).toBe("not_read");
+    expect(reading?.reason).toMatch(/^[a-zA-Z]+$/);
+  });
+
+  it("is recorded by the service role alone", async () => {
+    const added = await must(add("BE-RPC-01"));
+    const file = await must(
+      t.owner.db.from("index_file").select("id").eq("entry_id", added.entry_id).single(),
+    );
+    for (const db of [t.office.db, t.owner.db]) {
+      const forged = await db.rpc("read_deposit_on_arrival", {
+        p_file_id: file.id,
+        p_outcome: "read",
+        p_fragments: [{ ordinal: 0, text: "forged" }] as never,
+      });
+      expect(forged.error?.code).toBe("42501");
+    }
+  });
+});

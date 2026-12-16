@@ -161,7 +161,7 @@ test("bug 1: a .zip of pieces for the office's package imports every file", asyn
   expect(links).toEqual([]);
 });
 
-test("bug 2: a note the office deposits is read from the register before it can be verified", async ({
+test("bug 2: a note the office deposits is read on arrival, and verified only once settled", async ({
   page,
 }) => {
   test.setTimeout(300_000);
@@ -169,7 +169,8 @@ test("bug 2: a note the office deposits is read from the register before it can 
   const entryId = await newEntry(p.owner.db, p.projectId, "NDC-CVC-01", { work_package_id: p.cvc });
   must(await p.owner.db.rpc("assign_register_entry", { p_entry_id: entryId, p_party_id: p.party }));
 
-  // The office deposits index A of its note.
+  // The office deposits index A of its note; R143: the server reads it on arrival and the office
+  // sees the outcome and the form check, labelled as an automatic analysis.
   await signIn(page, p.office);
   await page.getByRole("link", { name: p.name }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(c.office.title);
@@ -181,32 +182,16 @@ test("bug 2: a note the office deposits is read from the register before it can 
   });
   await card.getByRole("button", { name: c.office.deposit.replace("{index}", "A") }).click();
   await expect(card.getByTestId("file")).toContainText(NOTE_PDF.file);
-
-  // Our checker sees it unread and cannot verify it; the project owner, who imports, reads it.
-  const entryUrl = `/projects/${p.projectId}/register?entry=${entryId}`;
-  await signIn(page, p.checker);
-  await page.goto(entryUrl);
-  await page.waitForLoadState("networkidle");
-  const unread = page.getByTestId("deposit-unread");
-  await expect(unread).toContainText(c.register.office.unread);
-  await expect(unread).toContainText(c.register.office.readWho);
-  await page.getByRole("button", { name: c.register.actions.verify }).first().click();
-  await expect(page.getByText(c.register.errors.noteNotSettled).first()).toBeVisible();
-
-  await signIn(page, p.owner);
-  await page.goto(entryUrl);
-  await page.waitForLoadState("networkidle");
-  await page
-    .getByTestId("deposit-unread")
-    .getByRole("button", { name: c.register.office.read })
-    .click();
-  await expect(page.getByTestId("deposit-unread")).toHaveCount(0, { timeout: 30_000 });
+  await expect(card.getByTestId("office-reading-outcome")).toHaveAttribute("data-outcome", "read");
+  await expect(card.getByTestId("office-reading")).toContainText(c.office.reading.label);
+  await expect(card.getByTestId("form-check")).toBeVisible();
   const documents = must(
     await p.owner.db.from("document").select("type, index_label").eq("register_entry_id", entryId),
   );
   expect(documents).toEqual([{ type: "execution_document", index_label: "A" }]);
 
   // Read, it still waits for its inventory: verification stays refused until it is settled.
+  const entryUrl = `/projects/${p.projectId}/register?entry=${entryId}`;
   await signIn(page, p.checker);
   await page.goto(entryUrl);
   await page.waitForLoadState("networkidle");

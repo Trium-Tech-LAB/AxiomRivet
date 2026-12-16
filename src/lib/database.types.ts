@@ -1597,6 +1597,50 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"deposit_reading": {
+                  Row: {
+                    "created_at": string,"depositor_id": string | null,"document_id": string | null,"entry_id": string,"file_id": string,"form_check": Json | null,"id": string,"index_label": string,"not_read_count": number | null,"outcome": string,"project_id": string,"reason": string | null,"seq": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"depositor_id"?: string | null,"document_id"?: string | null,"entry_id": string,"file_id": string,"form_check"?: Json | null,"id"?: string,"index_label": string,"not_read_count"?: number | null,"outcome": string,"project_id": string,"reason"?: string | null,"seq"?: never
+                  }
+                  Update: {
+                    "created_at"?: string,"depositor_id"?: string | null,"document_id"?: string | null,"entry_id"?: string,"file_id"?: string,"form_check"?: Json | null,"id"?: string,"index_label"?: string,"not_read_count"?: number | null,"outcome"?: string,"project_id"?: string,"reason"?: string | null,"seq"?: never
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "deposit_reading_document_id_project_id_fkey"
+      columns: ["document_id","project_id"]
+isOneToOne: false
+      referencedRelation: "document"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "deposit_reading_entry_id_project_id_fkey"
+      columns: ["entry_id","project_id"]
+isOneToOne: false
+      referencedRelation: "register_entry"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "deposit_reading_entry_id_project_id_fkey"
+      columns: ["entry_id","project_id"]
+isOneToOne: false
+      referencedRelation: "register_entry_state"
+      referencedColumns: ["entry_id","project_id"]
+    },{
+      foreignKeyName: "deposit_reading_file_id_fkey"
+      columns: ["file_id"]
+isOneToOne: false
+      referencedRelation: "index_file"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "deposit_reading_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"derogation": {
                   Row: {
                     "author_id": string,"check_id": string,"content_digest": string,"created_at": string,"id": string,"project_id": string,"reason": string,"result_id": string,"revision_id": string,"signature": string
@@ -4737,6 +4781,70 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "work_package"
       referencedColumns: ["id","project_id"]
+    }
+                  ]
+                },"register_entry_addition": {
+                  Row: {
+                    "author_id": string,"created_at": string,"entry_id": string,"id": string | null,"party_id": string,"project_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id"?: string,"created_at"?: string,"entry_id": string,"id"?: never,"party_id": string,"project_id": string
+                  }
+                  Update: {
+                    "author_id"?: string,"created_at"?: string,"entry_id"?: string,"id"?: never,"party_id"?: string,"project_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "register_entry_addition_entry_id_project_id_fkey"
+      columns: ["entry_id","project_id"]
+isOneToOne: false
+      referencedRelation: "register_entry"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "register_entry_addition_entry_id_project_id_fkey"
+      columns: ["entry_id","project_id"]
+isOneToOne: false
+      referencedRelation: "register_entry_state"
+      referencedColumns: ["entry_id","project_id"]
+    },{
+      foreignKeyName: "register_entry_addition_party_id_project_id_fkey"
+      columns: ["party_id","project_id"]
+isOneToOne: false
+      referencedRelation: "party"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "register_entry_addition_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"register_entry_decision": {
+                  Row: {
+                    "author_id": string,"created_at": string,"decision": string,"entry_id": string,"id": string,"project_id": string,"reason": string | null,"seq": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id"?: string,"created_at"?: string,"decision": string,"entry_id": string,"id"?: string,"project_id": string,"reason"?: string | null,"seq"?: never
+                  }
+                  Update: {
+                    "author_id"?: string,"created_at"?: string,"decision"?: string,"entry_id"?: string,"id"?: string,"project_id"?: string,"reason"?: string | null,"seq"?: never
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "register_entry_decision_entry_id_fkey"
+      columns: ["entry_id"]
+isOneToOne: false
+      referencedRelation: "register_entry_addition"
+      referencedColumns: ["entry_id"]
+    },{
+      foreignKeyName: "register_entry_decision_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "project"
+      referencedColumns: ["id"]
     }
                   ]
                 },"register_entry_party": {
@@ -9063,6 +9171,11 @@ isOneToOne: false
               "new_on_unchanged": number,"re_raised": number
             }[]
                            },
+"add_design_office_entry":
+{ Args: { "p_byte_size": number,"p_code": string,"p_file_name": string,"p_index": string,"p_kind": Database["public"]['Enums']["register_kind"],"p_project_id": string,"p_sha256": string,"p_title": string,"p_work_package_id": string }; Returns: {
+              "entry_id": string,"file_id": string
+            }[]
+                           },
 "add_party_member":
 { Args: { "p_confirmed_ids"?: (string)[],"p_email": string,"p_party_id": string,"p_work_package_ids"?: (string)[] }; Returns: string
                            },
@@ -9489,6 +9602,9 @@ isOneToOne: false
 "datasheet_value_written":
 { Args: { "p_passage": string,"p_unit": string,"p_value": string }; Returns: boolean
                            },
+"decide_added_entry":
+{ Args: { "p_decision": string,"p_entry_id": string,"p_reason": string }; Returns: string
+                           },
 "decide_approval_form_line":
 { Args: { "p_article": string,"p_difference": string,"p_proposed": string,"p_required": string,"p_row_id": string,"p_status": Database["public"]['Enums']["approval_line_status"] }; Returns: string
                            },
@@ -9554,6 +9670,16 @@ isOneToOne: false
 "deposits_waiting":
 { Args: { "p_batch_id"?: string,"p_ordinal"?: number,"p_project_id": string }; Returns: {
               "batch_id": string,"byte_size": number,"declared_hours": number,"entry_id": string,"expires_at": string,"index_label": string,"ordinal": number,"path": string,"sent_at": string,"sha256": string,"token_name": string
+            }[]
+                           },
+"design_office_additions":
+{ Args: { "p_project_id": string }; Returns: {
+              "added_at": string,"code": string,"decided_at": string,"decision": string,"entry_id": string,"kind": Database["public"]['Enums']["register_kind"],"reason": string,"title": string,"work_package_id": string
+            }[]
+                           },
+"design_office_readings":
+{ Args: { "p_project_id": string }; Returns: {
+              "entry_id": string,"file_id": string,"form_check": Json,"index_label": string,"not_read_count": number,"outcome": string,"read_at": string,"reason": string
             }[]
                            },
 "design_office_work":
@@ -9628,6 +9754,9 @@ isOneToOne: false
 "enter_check_label":
 { Args: { "p_check_id": string,"p_fragment_id"?: string,"p_label": string,"p_name": string,"p_note"?: string,"p_passage"?: string,"p_source": Database["public"]['Enums']["value_source"] }; Returns: string
                            },
+"entry_awaits_confirmation":
+{ Args: { "p_entry_id": string }; Returns: boolean
+                           },
 "entry_check_states":
 { Args: { "p_entry_id": string }; Returns: {
               "blocking": number,"checks": number,"index_label": string,"state": string
@@ -9656,6 +9785,9 @@ isOneToOne: false
       } },
 "entry_party":
 { Args: { "p_entry_id": string }; Returns: string
+                           },
+"entry_refused":
+{ Args: { "p_entry_id": string }; Returns: boolean
                            },
 "extend_baseline_review":
 { Args: { "p_calls": number,"p_review_id": string }; Returns: undefined
@@ -10233,6 +10365,9 @@ isOneToOne: false
 { Args: { "p_project_id": string }; Returns: {
               "comment_id": string,"entry_id": string,"party_id": string,"raised_as_id": string,"sent_at": string
             }[]
+                           },
+"read_deposit_on_arrival":
+{ Args: { "p_file_id": string,"p_form_check"?: Json,"p_fragments"?: Json,"p_language"?: Database["public"]['Enums']["document_language"],"p_outcome": string,"p_reason"?: string,"p_skipped_entries"?: Json,"p_source_entry_count"?: number }; Returns: string
                            },
 "readable_documents":
 { Args: Record<PropertyKey, never>; Returns: string[]

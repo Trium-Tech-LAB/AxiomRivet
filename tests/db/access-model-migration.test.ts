@@ -421,6 +421,13 @@ describe("the catalog (design test 2)", () => {
         "reply_index_remark",
         "return_index",
         "send_rework_package",
+        // R143: an entry the design office adds on a package of its party, our decision on it by
+        // the owner or a change manager who reads it, and what the office reads of both and of
+        // the server's readings of its deposits.
+        "add_design_office_entry",
+        "decide_added_entry",
+        "design_office_additions",
+        "design_office_readings",
       ],
       // R13: our role and every work package, or an account of the order's party; the alert reads
       // the caller's level and party. Audit lot 5: the pieces a later index replaces today, among
@@ -639,6 +646,8 @@ describe("the catalog (design test 2)", () => {
         "can_read_entry",
         "can_read_intake",
         "can_read_object",
+        // R143: whether our latest decision refuses an added entry, read by register_entry_state.
+        "entry_refused",
         "external_projects",
         "external_remarks",
         "follows_remark",

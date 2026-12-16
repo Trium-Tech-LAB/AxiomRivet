@@ -5,6 +5,7 @@ import type { Database } from "../database.types";
 import { serviceClient } from "../service.server";
 import { purgeExpiredUploads, receivedBytes } from "../upload/batch.server";
 import { outcome } from "../workflow/workflow";
+import { readDepositOnArrival } from "./arrival.server";
 
 /** The type a deposited file is stored with, from its name; the bytes are what they are. */
 const TYPES: Record<string, string> = {
@@ -73,5 +74,7 @@ export async function depositSent(
     p_batch_id: batchId,
     p_ordinal: ordinal,
   });
+  // R143: the server reads the deposit on arrival, as for a file deposited from the screen.
+  if (!error) await readDepositOnArrival(file.entry_id, file.index_label);
   return outcome(error);
 }

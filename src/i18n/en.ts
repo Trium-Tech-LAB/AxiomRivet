@@ -1689,6 +1689,14 @@ export const en = {
         "Passages of this calculation note that hold a number were examined by no run. Continue its inventory on the Calculation notes screen, or verify with the reason for leaving them out.",
       noteNotSettled:
         "A calculation note of this index has not been read, has no inventory, or has items still pending: read the deposit, then settle its items on the Calculation notes screen.",
+      notOurPackage: "This work package is not one of your design office's.",
+      additionsUsedUp:
+        "Your design office added 50 documents in the last 24 hours: add this one later.",
+      codeTaken: "This code is already in the project's register: choose another one.",
+      notAnAddition: "This document was not added by a design office.",
+      entrySubmitted: "This document already went to the project manager: it is no longer refused.",
+      notConfirmed:
+        "A document a design office added goes to the project manager once confirmed: confirm it first, on the Register screen.",
       noAccount: "No account has this e-mail.",
       invalid: "This action was refused.",
     },
@@ -3556,6 +3564,17 @@ export const en = {
     },
   },
   register: {
+    additions: {
+      title: "Documents added by design offices",
+      intro:
+        "A design office added these documents itself, with their first index; the server read them on arrival. Confirm one to keep it in the register and let it go to the project manager later; refuse one, with its reason, to take it out of the register. The design office reads your decision and its reason.",
+      item: "{code} {title} ({kind}), added by {party}",
+      pending: "To confirm",
+      refusedBadge: "Refused: {reason}",
+      confirm: "Confirm",
+      refuse: "Refuse",
+      reason: "Reason for refusing",
+    },
     indexReturns: {
       title: {
         one: "File returned for this index",
@@ -3936,6 +3955,14 @@ export const en = {
       prerequisiteItemNotValidated: "Only a validated interface item can wait on a document.",
       prerequisiteWithdrawn: "This prerequisite is already withdrawn.",
       citationNotFound: "This passage is not in any contract piece you read, word for word.",
+      notOurPackage: "This work package is not one of your design office's.",
+      additionsUsedUp:
+        "Your design office added 50 documents in the last 24 hours: add this one later.",
+      codeTaken: "This code is already in the project's register: choose another one.",
+      notAnAddition: "This document was not added by a design office.",
+      entrySubmitted: "This document already went to the project manager: it is no longer refused.",
+      notConfirmed:
+        "A document a design office added goes to the project manager once confirmed: confirm it first, on the Register screen.",
       citationAmbiguous: "This passage is in several places of the contract: quote more of it.",
     },
     office: {
@@ -3959,6 +3986,37 @@ export const en = {
     },
   },
   office: {
+    add: {
+      open: "Add a document",
+      intro:
+        "A document that is not in the contractor's register yet. The server reads and checks it as soon as it arrives; the contractor confirms it afterwards. Nothing goes to the project manager without the contractor.",
+      code: "Code",
+      title: "Title",
+      kind: "Type",
+      workPackage: "Work package",
+      index: "First index",
+      submit: "Add and deposit",
+      noPackage:
+        "No work package is assigned to your account on this project: nothing can be added.",
+      done: "Document added and deposited.",
+    },
+    added: {
+      pending: "Added by you, awaiting the contractor's confirmation",
+      confirmed: "Added by you, confirmed by the contractor",
+      refusedTitle: "Documents refused by the contractor",
+      refused: "{code} {title}: {reason}",
+    },
+    reading: {
+      title: "Automatic reading of index {index}",
+      label: "Automatic analysis, not the contractor's review. Not validated, indicative result.",
+      read: "Read on arrival.",
+      notReadItems: {
+        one: "Read on arrival; {count} item could not be read.",
+        other: "Read on arrival; {count} items could not be read.",
+      },
+      not_read: "Not read: {reason}",
+      waiting: "Not read automatically: the contractor will read it.",
+    },
     title: "Deliverables",
     empty: "No deliverable is assigned to you on this project.",
     deposit: "Deposit index {index}",

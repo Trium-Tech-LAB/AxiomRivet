@@ -183,6 +183,11 @@ function do1Expected(): Record<string, string[]> {
     "checklist_item",
     "checklist_item_state",
     "checklist_tick",
+    // R143: additions, our decisions and the server's readings, read by our accounts only; the
+    // office reads its own through functions (design-office-additions.test.ts).
+    "deposit_reading",
+    "register_entry_addition",
+    "register_entry_decision",
     // R12: rows of the entries its party produces; this fixture has none (design-office.test.ts).
     "index_file",
     "index_remark",

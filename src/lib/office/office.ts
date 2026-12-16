@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import type { FormCheck } from "../deposit-check/deposit-check.server";
 import { readDepositFile } from "../execution/import.server";
 import { hoursOffered, readOrders } from "../orders/orders.server";
 import { CAUSES } from "../refusals/list";
@@ -10,8 +11,9 @@ import { readUpload, sha256 } from "../specification/import.server";
 import { requireUser } from "../supabase.server";
 import { cleanText } from "../text";
 import { outcome } from "../workflow/workflow";
+import { readDepositOnArrival } from "./arrival.server";
 import { depositSent, depositsWaiting } from "./deposit-sent.server";
-import { noExchange, readExchanges } from "./office.server";
+import { noExchange, officePackages, readExchanges } from "./office.server";
 
 /** An account of an external design office, on every project of the deployment (R11, D9). */
 export const isExternalAccount = createServerFn({ method: "GET" }).handler(async () => {
@@ -31,18 +33,25 @@ export const getOfficeWork = createServerFn({ method: "GET" })
     const work = await supabase.rpc("design_office_work", { p_project_id: data.projectId });
     if (work.error) throw new Error(work.error.message);
     const ids = work.data.map((w) => w.entry_id);
-    const [entries, deposited, exchanges, orders, sent] = await Promise.all([
-      supabase.from("register_entry").select("id, code, title, kind").in("id", ids),
-      supabase
-        .from("register_index_event")
-        .select("entry_id, index_label")
-        .in("entry_id", ids)
-        .eq("kind", "deposited"),
-      readExchanges(supabase, ids, false),
-      readOrders(supabase, data.projectId),
-      // R138: the files the person sent through the API for its deposits, waiting here.
-      depositsWaiting(supabase, data.projectId),
-    ]);
+    const [entries, deposited, exchanges, orders, sent, readings, additions, packages] =
+      await Promise.all([
+        supabase.from("register_entry").select("id, code, title, kind").in("id", ids),
+        supabase
+          .from("register_index_event")
+          .select("entry_id, index_label")
+          .in("entry_id", ids)
+          .eq("kind", "deposited"),
+        readExchanges(supabase, ids, false),
+        readOrders(supabase, data.projectId),
+        // R138: the files the person sent through the API for its deposits, waiting here.
+        depositsWaiting(supabase, data.projectId),
+        // R143: the server's reading of each deposit, the entries the office added, and the work
+        // packages it may add an entry on.
+        supabase.rpc("design_office_readings", { p_project_id: data.projectId }),
+        supabase.rpc("design_office_additions", { p_project_id: data.projectId }),
+        officePackages(supabase, data.projectId),
+      ]);
+    for (const r of [readings, additions]) if (r.error) throw new Error(r.error.message);
     const hours = hoursOffered(orders);
     for (const r of [entries, deposited]) if (r.error) throw new Error(r.error.message);
     const entriesOf = work.data.map((w) => {
@@ -62,6 +71,17 @@ export const getOfficeWork = createServerFn({ method: "GET" })
             : nextIndexName(w.index_label),
         exchange: exchanges.get(w.entry_id) ?? noExchange(),
         hours: hours.has(w.entry_id),
+        readings: (readings.data ?? [])
+          .filter((r) => r.entry_id === w.entry_id)
+          .map((r) => ({
+            index: r.index_label,
+            outcome: r.outcome as "read" | "not_read" | "waiting",
+            reason: r.reason,
+            notRead: r.not_read_count,
+            formCheck: r.form_check as FormCheck | null,
+            at: r.read_at,
+          })),
+        added: addedState(additions.data ?? [], w.entry_id),
         sent: sent
           .filter((f) => f.entry_id === w.entry_id)
           .map((f) => ({
@@ -75,7 +95,11 @@ export const getOfficeWork = createServerFn({ method: "GET" })
           })),
       };
     });
-    return { orders, entries: entriesOf };
+    // An entry we refused leaves the office's work; it reads the refusal and its reason here.
+    const refused = (additions.data ?? [])
+      .filter((a) => a.decision === "refused")
+      .map((a) => ({ entryId: a.entry_id, code: a.code, title: a.title, reason: a.reason ?? "" }));
+    return { orders, entries: entriesOf, refused, packages };
   });
 
 /**
@@ -123,8 +147,22 @@ export const depositIndex = createServerFn({ method: "POST" })
       p_byte_size: upload.bytes.length,
       p_declared_hours: hours,
     });
+    // R143: the server reads the deposit on arrival; the design office sees the outcome.
+    if (!error) await readDepositOnArrival(entryId, index.normalize("NFC"));
     return outcome(error);
   });
+
+/** R143: an entry the office added: awaiting our confirmation, confirmed, or refused. */
+function addedState(
+  additions: { entry_id: string; decision: string | null }[],
+  entryId: string,
+): "pending" | "confirmed" | "refused" | null {
+  const added = additions.find((a) => a.entry_id === entryId);
+  if (!added) return null;
+  return added.decision === "confirmed" || added.decision === "refused"
+    ? added.decision
+    : "pending";
+}
 
 /** R138: deposits a file the person sent through the API (deposit-sent.server.ts). */
 export const depositSentFile = createServerFn({ method: "POST" })
