@@ -13,7 +13,10 @@ import {
 import {
   type CSSProperties,
   createContext,
+  type Dispatch,
   type ReactNode,
+  type RefObject,
+  type SetStateAction,
   useCallback,
   useContext,
   useEffect,
@@ -75,6 +78,36 @@ function IconButton({
   );
 }
 
+/** Wheel distance, in pixels, that moves the zoom one step (a trackpad pinch sends small ones). */
+const WHEEL_STEP = 60;
+
+/**
+ * Ctrl + wheel (and a trackpad pinch, which browsers send as one) zooms the document in the
+ * box, one step of ZOOMS per WHEEL_STEP, instead of zooming the whole page. The listener is not
+ * passive, so that the browser's own page zoom can be prevented.
+ */
+function useWheelZoom(
+  box: RefObject<HTMLElement | null>,
+  setZoom: Dispatch<SetStateAction<number>>,
+) {
+  useEffect(() => {
+    const element = box.current;
+    if (!element) return;
+    let travelled = 0;
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      travelled += event.deltaY;
+      const steps = Math.trunc(travelled / WHEEL_STEP);
+      if (steps === 0) return;
+      travelled -= steps * WHEEL_STEP;
+      setZoom((zoom) => Math.min(Math.max(zoom - steps, 0), ZOOMS.length - 1));
+    };
+    element.addEventListener("wheel", onWheel, { passive: false });
+    return () => element.removeEventListener("wheel", onWheel);
+  }, [box, setZoom]);
+}
+
 function Zoom({ zoom, setZoom }: { zoom: number; setZoom: (zoom: number) => void }) {
   const t = useT();
   return (
@@ -86,7 +119,11 @@ function Zoom({ zoom, setZoom }: { zoom: number; setZoom: (zoom: number) => void
       >
         <Minus aria-hidden />
       </IconButton>
-      <span className="w-12 text-center tabular-nums" data-testid="source-zoom">
+      <span
+        className="w-12 text-center tabular-nums"
+        data-testid="source-zoom"
+        title={t("source.zoomHint")}
+      >
         {Math.round((ZOOMS[zoom] ?? 1) * 100)} %
       </span>
       <IconButton
@@ -144,6 +181,8 @@ function PdfSource({
   const [pages, setPages] = useState<number | null>(null);
   const [typedPage, setTypedPage] = useState(String(view.page));
   const [zoom, setZoom] = useState(FIT);
+  const pdfBox = useRef<HTMLDivElement>(null);
+  useWheelZoom(pdfBox, setZoom);
   const [typed, setTyped] = useState("");
   const [query, setQuery] = useState("");
   // The page of every occurrence found, in reading order; `hit` is the current one.
@@ -273,7 +312,11 @@ function PdfSource({
           </IconButton>
         </form>
       </Bar>
-      <div className="min-h-0 flex-1 overflow-auto bg-muted p-4">
+      <div
+        ref={pdfBox}
+        className="min-h-0 flex-1 overflow-auto bg-muted p-4"
+        data-testid="source-pdf-box"
+      >
         {/* The page fits this box's content width, padding excluded. */}
         <div>
           <PdfPage
@@ -296,6 +339,8 @@ function PdfSource({
 
 function SheetSource({ view, onClose }: { view: View<"sheet">; onClose?: () => void }) {
   const [zoom, setZoom] = useState(FIT);
+  const sheetBox = useRef<HTMLDivElement>(null);
+  useWheelZoom(sheetBox, setZoom);
   const cited = useRef<HTMLTableCellElement>(null);
   // Braces: scrollIntoView returns a promise in recent browsers, never a cleanup.
   useEffect(() => {
@@ -308,7 +353,7 @@ function SheetSource({ view, onClose }: { view: View<"sheet">; onClose?: () => v
         <Zoom zoom={zoom} setZoom={setZoom} />
       </Bar>
       {/* biome-ignore lint/a11y/noNoninteractiveTabindex: focusable so that the keyboard scrolls the grid */}
-      <div tabIndex={0} className="min-h-0 flex-1 overflow-auto bg-muted p-4">
+      <div ref={sheetBox} tabIndex={0} className="min-h-0 flex-1 overflow-auto bg-muted p-4">
         <table aria-label={view.sheet} className="source-grid" style={{ zoom: ZOOMS[zoom] }}>
           <thead>
             <tr>

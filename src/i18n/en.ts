@@ -1048,6 +1048,7 @@ export const en = {
     previousPage: "Previous page",
     nextPage: "Next page",
     page: "Page",
+    zoomHint: "Ctrl + wheel to zoom in the document",
     zoomIn: "Zoom in",
     zoomOut: "Zoom out",
     find: "Find",
@@ -6831,6 +6832,12 @@ export const en = {
     placeholder: "What is the nominal flow of the air handling unit?",
     ask: "Ask",
     asking: "Searching…",
+    live: {
+      title: "Answer being written",
+      note: "Each sentence appears once its quoted passages are found word for word in the pieces. The full answer replaces these sentences when it is ready.",
+      cut: "The connection ended before the answer was shown. If it was completed, it is in the history below.",
+      failed: "The answer could not be completed. Nothing was kept.",
+    },
     askingStatus:
       "Searching the pieces, then the model writes its answer. This can take up to a minute: leave the page open.",
     asOf: "At the date of",

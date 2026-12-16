@@ -10,8 +10,9 @@ import { databaseArms, type SearchArm } from "../search/arms";
 import { searchArmsInForce } from "../search/arms.server";
 import type { Variants } from "../search/reformulation";
 import { fuseById, variantsOf } from "../search/reformulation.server";
-import { type KeptAnswer, keepAnswer, type SentPassage } from "./answer";
+import { checkSentence, type KeptAnswer, keepAnswer, type SentPassage } from "./answer";
 import { EXCERPT_CHARS, excerpt } from "./excerpt";
+import { completedSentences } from "./partial";
 import { asCandidates, assistantPrompt } from "./prompt";
 import {
   ASSISTANT_VERSION,
@@ -245,6 +246,12 @@ export async function askQuestion(
   db: Db,
   resolve: () => Promise<AssistantModel>,
   q: Question,
+  /**
+   * Called with each sentence of the model's answer as soon as it is whole and passes the checks
+   * the final answer gets (invariant 2: its citations are exact passages of fragments sent). The
+   * stored exchange is still built from the final answer alone, which may end in an error.
+   */
+  onSentence?: (sentence: StoredSentence) => void,
 ): Promise<string> {
   const g = await gatherQuestion(db, q);
   const recordedAt = g.recordedAt;
@@ -269,17 +276,47 @@ export async function askQuestion(
       const sent = rows.map((row) => withExcerpt(sentOf(row), terms));
       const client = await resolve();
       model = client.model;
+      const sentById = new Map(sent.map((p) => [p.id, p]));
+      // The sentences shown while the answer was written: the final answer must keep each one.
+      const shown: StoredSentence[] = [];
+      let read = 0;
+      let scanned = 0;
+      let listening = true;
+      const onText =
+        onSentence &&
+        ((text: string) => {
+          // A sentence can only become whole where a brace closes: no rescan before one.
+          if (!text.includes("}", scanned)) return;
+          scanned = text.length;
+          const whole = completedSentences(text);
+          for (; read < whole.length; read++) {
+            const sentence = whole[read];
+            const checked = sentence && checkSentence(sentence, sentById);
+            if (!checked) continue;
+            shown.push(checked);
+            // A listener that fails (its reader left) changes nothing of the answer.
+            if (listening)
+              try {
+                onSentence(checked);
+              } catch {
+                listening = false;
+              }
+          }
+        });
       try {
         const proposal = await client.answerQuestion(
           assistantPrompt(q.question, sent),
           asCandidates(sent),
+          onText,
         );
-        kept = keepAnswer(
-          proposal,
-          new Map(sent.map((p) => [p.id, p])),
-          await precedenceAt(db, q.projectId, recordedAt),
-        );
+        kept = keepAnswer(proposal, sentById, await precedenceAt(db, q.projectId, recordedAt));
         status = kept.sentences.length > 0 ? "answered" : "not_found";
+        // A final text whose sentences differ from those it streamed (a key given twice, say)
+        // is not stored as an answer: what was shown and what is kept never disagree.
+        if (shown.some((s) => !kept.sentences.some((k) => k.text === s.text))) {
+          kept = { sentences: [], removed: kept.removed, contradictions: [] };
+          status = "error";
+        }
       } catch (error) {
         if (error instanceof CallCapError) throw error;
         if (!(error instanceof LlmError)) throw error;

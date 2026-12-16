@@ -15,7 +15,8 @@ import { type ExchangeMemory, MEMORY_KINDS } from "@/lib/assistant/memory";
 import {
   ASSISTANT_PIECE_KINDS,
   type AskError,
-  askFn,
+  type AskEvent,
+  askStreamFn,
   assistantScreen,
   type Exchange,
   type PresetGroup,
@@ -26,6 +27,7 @@ import {
   type CitationLabels,
   MAX_QUESTION_CHARS,
   type StoredCitation,
+  type StoredSentence,
 } from "@/lib/assistant/values";
 import type { CallCapUsage } from "@/lib/llm";
 import { askOfferFn, getOfferAssistant, type OfferAskError } from "@/lib/tender/offer-assistant";
@@ -74,13 +76,19 @@ function AssistantScreen() {
 function QuestionForm({ data }: { data: Screen }) {
   const t = useT();
   const router = useRouter();
-  const ask = useServerFn(askFn);
+  const askStream = useServerFn(askStreamFn);
   const askOffer = useServerFn(askOfferFn);
   const params = Route.useParams();
   const hydrated = useHydrated();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<AskError | OfferAskError | null>(null);
   const [usage, setUsage] = useState<CallCapUsage | null>(null);
+  // The sentences of the answer being written, each shown once checked (PR 2 of the simple
+  // interface); null when no streamed answer is open.
+  const [live, setLive] = useState<StoredSentence[] | null>(null);
+  const [indicative, setIndicative] = useState(true);
+  // "failed": the server could not finish; "cut": the connection ended before the answer did.
+  const [failed, setFailed] = useState<"failed" | "cut" | null>(null);
   return (
     <form
       className="flex flex-col gap-3"
@@ -96,22 +104,51 @@ function QuestionForm({ data }: { data: Screen }) {
         setPending(true);
         setError(null);
         setUsage(null);
+        setFailed(null);
+        const data = {
+          projectId: params.projectId,
+          question: String(form.get("question") ?? ""),
+          asOf: value("asOf") ?? today(),
+          phase: value("phase") as (typeof ASSISTANT_PHASES)[number] | null,
+          pieceKind: value("kind") as (typeof ASSISTANT_PIECE_KINDS)[number] | null,
+          workPackageId: value("wp"),
+        };
         try {
-          const result = await (withOffer ? askOffer : ask)({
-            data: {
-              projectId: params.projectId,
-              question: String(form.get("question") ?? ""),
-              asOf: value("asOf") ?? today(),
-              phase: value("phase") as (typeof ASSISTANT_PHASES)[number] | null,
-              pieceKind: value("kind") as (typeof ASSISTANT_PIECE_KINDS)[number] | null,
-              workPackageId: value("wp"),
-            },
-          });
-          if (!result.ok) {
-            setError(result.error);
-            setUsage("usage" in result ? (result.usage ?? null) : null);
-          } else await router.invalidate();
+          if (withOffer) {
+            const result = await askOffer({ data });
+            if (!result.ok) {
+              setError(result.error);
+              setUsage("usage" in result ? (result.usage ?? null) : null);
+            } else await router.invalidate();
+            return;
+          }
+          setLive([]);
+          const reader = (await askStream({ data })).getReader();
+          let end: AskEvent | null = null;
+          for (;;) {
+            const { value: event, done } = await reader.read();
+            if (done) break;
+            if (event.kind === "start") setIndicative(event.indicative);
+            else if (event.kind === "sentence") {
+              const sentence = event.sentence;
+              setLive((shown) => [...(shown ?? []), sentence]);
+            } else end = event;
+          }
+          if (end?.kind === "done") await router.invalidate();
+          else if (end?.kind === "refused") {
+            setError(end.error);
+            setUsage(end.usage ?? null);
+          } else if (end?.kind === "failed") setFailed("failed");
+          else {
+            setFailed("cut");
+            await router.invalidate();
+          }
+        } catch {
+          // The server may still finish and store the answer: the history shows it if it did.
+          setFailed("cut");
+          await router.invalidate();
         } finally {
+          setLive(null);
           setPending(false);
         }
       }}
@@ -187,6 +224,14 @@ function QuestionForm({ data }: { data: Screen }) {
       >
         {pending && t("assistant.askingStatus")}
       </p>
+      {live && live.length > 0 && (
+        <LiveAnswer sentences={live} indicative={indicative} data={data} />
+      )}
+      {failed && (
+        <p role="alert" className="text-sm text-destructive" data-testid="assistant-live-failed">
+          {t(failed === "cut" ? "assistant.live.cut" : "assistant.live.failed")}
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error === "settingOff" ? (
@@ -206,6 +251,43 @@ function QuestionForm({ data }: { data: Screen }) {
  * The cap counts every call of the deployment, not the questions counted beside the button: the
  * message says so, with the count and the day it starts again when the database gave them.
  */
+/** The checked sentences of the answer being written, replaced by the stored exchange. */
+function LiveAnswer({
+  sentences,
+  indicative,
+  data,
+}: {
+  sentences: StoredSentence[];
+  indicative: boolean;
+  data: Screen;
+}) {
+  const t = useT();
+  return (
+    <div
+      className="flex flex-col gap-3 rounded-md border border-dashed p-4"
+      aria-live="polite"
+      data-testid="assistant-live"
+    >
+      <div className="flex flex-col gap-1">
+        <p className="font-medium">{t("assistant.live.title")}</p>
+        <p className="text-xs text-muted-foreground">{t("assistant.live.note")}</p>
+        {indicative && <p className="text-xs font-medium">{t("assistant.indicative")}</p>}
+      </div>
+      <ul className="flex flex-col gap-3">
+        {sentences.map((s, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: sentences are only ever appended
+          <li key={i} className="flex flex-col gap-1 text-sm" data-testid="assistant-live-sentence">
+            {s.lead && <span>{s.lead}</span>}
+            {s.citations.map((c) => (
+              <Citation key={`${c.fragment_id}:${c.passage}`} citation={c} data={data} />
+            ))}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function CallCapMessage({ usage }: { usage: CallCapUsage | null }) {
   const t = useT();
   const day = useDateFormat({ dateStyle: "long" });

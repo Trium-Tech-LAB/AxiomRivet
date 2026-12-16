@@ -22,6 +22,15 @@ the simple interface covers what it does.
   an act whatever the screen shows: the cards are a reading, never a right.
 - **One thing at a time**: the screens that follow (sort a remark, check a calculation note value
   by value, approve, add files) show one item and its decision, never a table of all of them.
+- **The assistant's answer arrives sentence by sentence** (maintainer, 2026-12-16), in both
+  interfaces. The model's answer is streamed to the server; each sentence is shown as soon as it is
+  whole and passes the checks the final answer gets (its citations exact passages of the fragments
+  sent, no verdict word, no number or reference its sources do not hold). Nothing is shown token
+  by token, and contradictions appear only with the full answer. The stored exchange is built from
+  the final, validated answer alone, and replaces the provisional sentences; an answer that fails
+  at the end keeps nothing.
+- **The source viewer zooms with Ctrl + wheel** (and a trackpad pinch) inside the document, not
+  the whole page.
 - The rare and setup screens (tender file, standards, per-trade calculations, audit, project and
   server settings) stay in the complete interface. Their pending actions still reach To do as
   cards.

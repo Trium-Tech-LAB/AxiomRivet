@@ -240,17 +240,14 @@ export interface InterfaceModel {
  * different things (sentence and citation indexes): the server alone decides whether it is a
  * contradiction.
  */
+/** One sentence of the assistant's answer: its own words and the passages it cites. */
+export const assistantSentenceSchema = z.object({
+  lead: z.string().max(600),
+  citations: z.array(z.object({ fragment_id: z.string(), passage: z.string().max(2000) })).max(4),
+});
+
 export const assistantAnswerSchema = z.object({
-  sentences: z
-    .array(
-      z.object({
-        lead: z.string().max(600),
-        citations: z
-          .array(z.object({ fragment_id: z.string(), passage: z.string().max(2000) }))
-          .max(4),
-      }),
-    )
-    .max(8),
+  sentences: z.array(assistantSentenceSchema).max(8),
   differing: z
     .array(
       z.object({
@@ -268,7 +265,34 @@ export type AssistantAnswer = AssistantProposal & { usage?: TokenUsage };
 /** What the assistant needs from a model (R43). */
 export interface AssistantModel {
   readonly model: string;
-  answerQuestion(prompt: Prompt, passages: CandidateFragment[]): Promise<AssistantAnswer>;
+  /**
+   * `onText`, when given, receives the answer's raw text as it grows (streaming): the caller
+   * may show what it can check of it early, but only the resolved answer is validated and kept.
+   */
+  answerQuestion(
+    prompt: Prompt,
+    passages: CandidateFragment[],
+    onText?: TextListener,
+  ): Promise<AssistantAnswer>;
+}
+
+/** Receives the whole text received so far, each time it grows. */
+export type TextListener = (text: string) => void;
+
+/**
+ * A listener that cannot change the call's outcome: whatever it throws (a reader that left, say)
+ * is dropped, and it is not called again. The answer is still read, validated and returned.
+ */
+export function isolated(listener: TextListener): TextListener {
+  let broken = false;
+  return (text) => {
+    if (broken) return;
+    try {
+      listener(text);
+    } catch {
+      broken = true;
+    }
+  };
 }
 
 /**
@@ -444,13 +468,17 @@ export type ModelClient = AssessmentModel &
   };
 
 /** What AnthropicModel needs from the SDK client: tests inject a stub with this shape. */
+type MessageResult = Pick<Anthropic.Message, "stop_reason" | "content"> & {
+  usage?: Pick<Anthropic.Usage, "input_tokens" | "output_tokens">;
+};
 export type MessagesClient = {
   messages: {
-    create(params: Anthropic.MessageCreateParamsNonStreaming): Promise<
-      Pick<Anthropic.Message, "stop_reason" | "content"> & {
-        usage?: Pick<Anthropic.Usage, "input_tokens" | "output_tokens">;
-      }
-    >;
+    create(params: Anthropic.MessageCreateParamsNonStreaming): Promise<MessageResult>;
+    /** The SDK's streaming helper: text deltas, then the final message. */
+    stream?(params: Anthropic.MessageCreateParamsNonStreaming): {
+      on(event: "text", listener: (delta: string) => void): unknown;
+      finalMessage(): Promise<MessageResult>;
+    };
   };
 };
 
@@ -489,8 +517,12 @@ export class AnthropicModel implements ModelClient {
     return this.call(prompt, interfaceProposalSchema);
   }
 
-  async answerQuestion(prompt: Prompt): Promise<AssistantAnswer> {
-    return this.call(prompt, assistantAnswerSchema);
+  async answerQuestion(
+    prompt: Prompt,
+    _passages?: CandidateFragment[],
+    onText?: TextListener,
+  ): Promise<AssistantAnswer> {
+    return this.call(prompt, assistantAnswerSchema, onText);
   }
 
   async proposeNoteItems(prompt: Prompt): Promise<NoteInventoryAnswer> {
@@ -520,16 +552,35 @@ export class AnthropicModel implements ModelClient {
   private async call<T extends z.ZodType>(
     prompt: Prompt,
     schema: T,
+    onText?: TextListener,
   ): Promise<z.infer<T> & { usage?: TokenUsage }> {
-    let response: Awaited<ReturnType<MessagesClient["messages"]["create"]>>;
+    let response: MessageResult;
+    const params: Anthropic.MessageCreateParamsNonStreaming = {
+      model: this.model,
+      max_tokens: MAX_TOKENS,
+      system: prompt.system,
+      messages: [{ role: "user", content: prompt.user }],
+      output_config: { effort: this.effort, format: zodOutputFormat(schema) },
+    };
     try {
-      response = await this.client.messages.create({
-        model: this.model,
-        max_tokens: MAX_TOKENS,
-        system: prompt.system,
-        messages: [{ role: "user", content: prompt.user }],
-        output_config: { effort: this.effort, format: zodOutputFormat(schema) },
-      });
+      // The stream helper would run the format's own `parse` on the final text and throw before
+      // the stop reason is read: it gets the bare JSON schema, and this method parses as always.
+      const { parse: _parse, ...bare } = zodOutputFormat(schema);
+      const stream =
+        onText &&
+        this.client.messages.stream?.({
+          ...params,
+          output_config: { effort: this.effort, format: bare },
+        });
+      if (stream && onText) {
+        let text = "";
+        const listen = isolated(onText);
+        stream.on("text", (delta) => {
+          text += delta;
+          listen(text);
+        });
+        response = await stream.finalMessage();
+      } else response = await this.client.messages.create(params);
     } catch (error) {
       // A request the API refuses (400, 413) concerns this comment only. Authentication,
       // permission, rate-limit, server and connection errors concern the whole run: they pass.
@@ -584,8 +635,14 @@ export class SimulatedModel implements ModelClient {
    * The first sentence of each of the first three passages (at least 20 letters), quoted with
    * no words of its own: it measures the pipeline and its guards, never a model.
    */
-  async answerQuestion(_prompt: Prompt, passages: CandidateFragment[]): Promise<AssistantProposal> {
-    return simulatedAnswer(passages);
+  async answerQuestion(
+    _prompt: Prompt,
+    passages: CandidateFragment[],
+    onText?: TextListener,
+  ): Promise<AssistantProposal> {
+    const answer = simulatedAnswer(passages);
+    if (onText) isolated(onText)(JSON.stringify(answer));
+    return answer;
   }
 
   async proposeInterfaces(
@@ -833,6 +890,57 @@ type ChatCompletion = {
   usage?: { prompt_tokens?: unknown; completion_tokens?: unknown };
 };
 
+/**
+ * Reads a chat completion streamed as server-sent events into the shape of one completion:
+ * the text of every delta in order, the last finish reason, and the usage of the final chunk.
+ * A stream that ends without a finish reason is refused, as an early end of the body.
+ */
+export async function readChatStream(
+  body: ReadableStream<Uint8Array>,
+  onText: TextListener,
+): Promise<ChatCompletion> {
+  const decoder = new TextDecoder();
+  let pending = "";
+  let text = "";
+  let finish: string | null = null;
+  let usage: ChatCompletion["usage"];
+  const line = (raw: string) => {
+    const data = raw.startsWith("data:") ? raw.slice(5).trim() : null;
+    if (!data || data === "[DONE]") return;
+    let chunk: {
+      choices?: { delta?: { content?: string | null }; finish_reason?: string | null }[];
+      usage?: ChatCompletion["usage"];
+      error?: unknown;
+    };
+    try {
+      chunk = JSON.parse(data);
+    } catch {
+      throw new LlmError("stream chunk is not JSON");
+    }
+    if (chunk.error) throw new LlmError("provider error in the stream");
+    if (chunk.usage) usage = chunk.usage;
+    const choice = chunk.choices?.[0];
+    if (choice?.finish_reason) finish = choice.finish_reason;
+    const delta = choice?.delta?.content;
+    if (delta) {
+      text += delta;
+      onText(text);
+    }
+  };
+  for await (const bytes of body) {
+    pending += decoder.decode(bytes, { stream: true });
+    const lines = pending.split(/\r?\n/);
+    pending = lines.pop() ?? "";
+    for (const l of lines) line(l);
+  }
+  pending += decoder.decode();
+  if (pending) line(pending);
+  // A body that closes before any finish reason was cut: the text may parse, but the
+  // generation never ended, so the truncation and refusal checks could not run.
+  if (!finish) throw new LlmError("stream ended before the completion finished");
+  return { choices: [{ finish_reason: finish, message: { content: text } }], usage };
+}
+
 const isOpenRouter = (baseURL: string) => {
   // "openrouter.ai." (fully qualified) reaches the same host: it gets the policy too.
   const host = URL.parse(baseURL)?.hostname.replace(/\.$/, "");
@@ -1001,12 +1109,17 @@ export class OpenAiCompatibleModel implements ModelClient {
     );
   }
 
-  async answerQuestion(prompt: Prompt): Promise<AssistantAnswer> {
+  async answerQuestion(
+    prompt: Prompt,
+    _passages?: CandidateFragment[],
+    onText?: TextListener,
+  ): Promise<AssistantAnswer> {
     return this.call(
       prompt,
       assistantAnswerSchema,
       schemaInstruction(assistantAnswerSchema),
       "assistant",
+      onText,
     );
   }
 
@@ -1050,6 +1163,7 @@ export class OpenAiCompatibleModel implements ModelClient {
     schema: T,
     instruction: string,
     task: LlmTask,
+    onText?: TextListener,
   ): Promise<z.infer<T> & { usage?: TokenUsage }> {
     const effort = this.efforts[task];
     const response = await this.post({
@@ -1065,16 +1179,28 @@ export class OpenAiCompatibleModel implements ModelClient {
       // OpenRouter's unified parameter; other servers take OpenAI's.
       ...(effort &&
         (isOpenRouter(this.baseURL) ? { reasoning: { effort } } : { reasoning_effort: effort })),
+      ...(onText && { stream: true, stream_options: { include_usage: true } }),
     });
+    // A server that refuses the stream parameters gets the same request without them.
+    if (onText && response.status === 400) {
+      await response.body?.cancel();
+      return this.call(prompt, schema, instruction, task);
+    }
     // A request the API refuses (400, 413) concerns this comment only; any other failure
     // (authentication, permission, unknown route) concerns the whole run.
     if (response.status === 400 || response.status === 413)
       throw new LlmRejectedError(`request rejected (${response.status})`);
     if (!response.ok) throw new Error(`LLM provider error (${response.status})`);
     let completion: ChatCompletion;
+    // A server that ignores `stream` answers in one JSON body: read either.
+    const streamed = response.headers.get("content-type")?.includes("text/event-stream") ?? false;
     try {
-      completion = (await response.json()) as ChatCompletion;
-    } catch {
+      completion =
+        onText && streamed && response.body
+          ? await readChatStream(response.body, isolated(onText))
+          : ((await response.json()) as ChatCompletion);
+    } catch (error) {
+      if (error instanceof LlmError) throw error;
       throw new LlmError("response is not JSON");
     }
     const choice = completion.choices?.[0];

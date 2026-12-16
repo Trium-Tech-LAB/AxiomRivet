@@ -1056,6 +1056,7 @@ export const fr: Messages = {
     previousPage: "Page précédente",
     nextPage: "Page suivante",
     page: "Page",
+    zoomHint: "Ctrl + molette pour zoomer dans le document",
     zoomIn: "Agrandir",
     zoomOut: "Réduire",
     find: "Rechercher",
@@ -6939,6 +6940,12 @@ export const fr: Messages = {
     placeholder: "Quel est le débit nominal de la centrale de traitement d'air ?",
     ask: "Demander",
     asking: "Recherche…",
+    live: {
+      title: "Réponse en cours de rédaction",
+      note: "Chaque phrase s'affiche une fois ses passages cités retrouvés mot pour mot dans les pièces. La réponse complète remplace ces phrases quand elle est prête.",
+      cut: "La connexion s'est interrompue avant l'affichage de la réponse. Si elle a été terminée, elle figure dans l'historique ci-dessous.",
+      failed: "La réponse n'a pas pu être terminée. Rien n'a été conservé.",
+    },
     askingStatus:
       "Recherche dans les pièces, puis rédaction de la réponse par le modèle. Cela peut prendre jusqu'à une minute : gardez la page ouverte.",
     asOf: "À la date du",

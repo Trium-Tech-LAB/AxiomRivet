@@ -231,6 +231,78 @@ describe("a free question", () => {
     expect(notAsker.error?.code).toBe("42501");
   });
 
+  it("streams the checked sentences only, and stores no answer that disagrees with them", async () => {
+    const db = b.owner.db;
+    const flow = fragmentOf("cctp", "Le débit nominal de la CTA-01 est de 6 000");
+    const good = {
+      lead: "Selon le CCTP",
+      citations: [
+        { fragment_id: flow.id, passage: "Le débit nominal de la CTA-01 est de 6 000 m³/h" },
+      ],
+    };
+    const invented = {
+      lead: "Ailleurs",
+      citations: [{ fragment_id: flow.id, passage: "Le débit nominal est de 9 999 m³/h" }],
+    };
+    // The model writes its JSON in pieces, as a stream does.
+    const streaming = (raw: string, final: unknown): AssistantModel => ({
+      model: "test",
+      answerQuestion: async (_prompt, _passages, onText) => {
+        for (let cut = 10; cut < raw.length; cut += 10) onText?.(raw.slice(0, cut));
+        onText?.(raw);
+        return final as Awaited<ReturnType<AssistantModel["answerQuestion"]>>;
+      },
+    });
+    const ask = async (model: AssistantModel) => {
+      const shown: unknown[] = [];
+      const id = await askQuestion(
+        db,
+        async () => model,
+        {
+          arms: [],
+          projectId: b.projectId,
+          question: "Quel est le débit nominal de la CTA-01 ?",
+          asOf: NOW.x,
+          recordedAt: b.checkpoints.T2,
+          filters: {},
+        },
+        (sentence) => shown.push(sentence),
+      );
+      return { shown, row: await exchange(db, id) };
+    };
+
+    const answer = { sentences: [good, invented], differing: [] };
+    const plain = await ask(streaming(JSON.stringify(answer), answer));
+    expect(plain.shown).toHaveLength(1);
+    expect(plain.row.status).toBe("answered");
+    expect(plain.row.sentences).toEqual(plain.shown);
+
+    // A key given twice: JSON.parse keeps the last, empty list, after the first was shown.
+    const twice = `{"sentences":[${JSON.stringify(good)}],"sentences":[],"differing":[]}`;
+    const doubled = await ask(streaming(twice, { sentences: [], differing: [] }));
+    expect(doubled.shown).toHaveLength(1);
+    expect(doubled.row.status).toBe("error");
+    expect(doubled.row.sentences).toEqual([]);
+
+    // A reader that left: its listener throws, the answer is still stored.
+    const left = await askQuestion(
+      db,
+      async () => streaming(JSON.stringify(answer), answer),
+      {
+        arms: [],
+        projectId: b.projectId,
+        question: "Quel est le débit nominal de la CTA-01 ?",
+        asOf: NOW.x,
+        recordedAt: b.checkpoints.T2,
+        filters: {},
+      },
+      () => {
+        throw new TypeError("Invalid state: Controller is already closed");
+      },
+    ).catch((e: unknown) => e);
+    expect(typeof left).toBe("string");
+  });
+
   it("gives another project's user nothing: no source, no passage, no exchange", async () => {
     const db = b.other.db;
     expect(
