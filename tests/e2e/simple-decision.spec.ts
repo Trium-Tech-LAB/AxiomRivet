@@ -151,8 +151,17 @@ test("a note verified value by value, then approved by another person (fr)", asy
     if (settled > 60) throw new Error("the calculations never ran out");
   }
 
+  // The checklist of recurring remarks, when the deployment holds some, never blocks: left for later.
+  const results = screen.getByTestId("simple-results");
+  const checklist = screen.getByTestId("simple-checklist");
+  await expect(results.or(checklist)).toBeVisible();
+  if (await checklist.isVisible())
+    await checklist
+      .getByRole("button", { name: t("simple.decision.verify.checklistLater") })
+      .click();
+
   // Every value decided: the results, then the verification itself.
-  await expect(screen.getByTestId("simple-results")).toBeVisible();
+  await expect(results).toBeVisible();
   const verify = screen.getByRole("button", { name: t("simple.decision.verify.verify") });
   await verify.click();
   const reason = screen.getByLabel(t("register.actions.verifyReason"));
