@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type CheckOutcome, runCheck } from "@/lib/checks/run.server";
 import { inviteAs } from "@/lib/parties/invite.server";
@@ -222,9 +223,10 @@ describe("retired roles", () => {
       ownerSql(`select scope_all from public.party_member where project_id = '${projectId}'
         and user_id = '${limitedLead.userId}'`),
     ).toBe("f");
-    // One for every work package keeps its lead role.
-    const lead = await old("change_manager", null);
-    expect(rolesOf(projectId, lead)).toBe("administrator,change_manager");
+    // One for every work package contributes too: nobody becomes a lead by an old invitation
+    // (a lead reads the tender file and names members).
+    const changeManager = await old("change_manager", null);
+    expect(rolesOf(projectId, changeManager)).toBe("checker,producer");
   });
 });
 
@@ -636,4 +638,97 @@ describe("the dashboard", () => {
     expect((await counts(other)).error?.code).toBe(PERMISSION_DENIED);
     expect((await items(other)).error?.code).toBe(PERMISSION_DENIED);
   });
+});
+
+describe("the migration of rows written before the bundles", () => {
+  it("maps every old role, completes the bundles, makes nobody an administrator and brings no revoked member back", async () => {
+    // Section 2 of the migration, replayed on rows written as before it: the triggers are off
+    // while the old rows go in (session_replication_role), as no trigger checked them then.
+    const migration = readFileSync(
+      new URL("../../supabase/migrations/20270211107000_role_bundles.sql", import.meta.url),
+      "utf8",
+    );
+    const section = migration.slice(
+      migration.indexOf("-- 2. The rows already written"),
+      migration.indexOf("-- 3. Bundles kept by the database"),
+    );
+    expect(section).toContain("insert into public.project_member");
+    const [oldOwner, officer, management, adminOnly, fullManager, limitedManager] =
+      await Promise.all([newUser(), newUser(), newUser(), newUser(), newUser(), newUser()]);
+    const [producerOnly, checkerOnly, revoked] = await Promise.all([
+      newUser(),
+      newUser(),
+      newUser(),
+    ]);
+    const old = (
+      await must(oldOwner.db.from("project").insert({ name: "Old roles" }).select("id").single())
+    ).id;
+    const party = ownerSql(
+      `select id from public.party where project_id = '${old}' and kind = 'internal'`,
+    );
+    const members: [Account, boolean, string | null, string[]][] = [
+      [officer, true, null, ["compliance_officer"]],
+      [management, true, null, ["management"]],
+      [adminOnly, true, null, ["administrator"]],
+      [fullManager, true, null, ["change_manager"]],
+      [limitedManager, false, null, ["change_manager"]],
+      [producerOnly, true, null, ["producer"]],
+      [checkerOnly, true, null, ["checker"]],
+      [revoked, true, "now()", ["producer"]],
+    ];
+    ownerSql(`begin;
+      set local session_replication_role = replica;
+      delete from public.project_member where project_id = '${old}'
+        and user_id = '${oldOwner.userId}' and role in ('checker', 'approver');
+      ${members
+        .map(
+          ([who, all, revokedAt, roles]) => `
+      insert into public.party_member (project_id, user_id, party_id, scope_all, revoked_at)
+        values ('${old}', '${who.userId}', '${party}', ${all}, ${revokedAt ?? "null"});
+      ${roles
+        .map(
+          (role) => `insert into public.project_member (project_id, user_id, role, granted_by)
+        values ('${old}', '${who.userId}', '${role}', '${oldOwner.userId}');`,
+        )
+        .join("\n")}`,
+        )
+        .join("\n")}
+      commit;`);
+    expect(rolesOf(old, oldOwner)).toBe("administrator,change_manager,producer");
+    ownerSql(`begin;\n${section}\ncommit;`);
+    expect(rolesOf(old, oldOwner)).toBe("administrator,approver,change_manager,checker,producer");
+    expect(rolesOf(old, officer)).toBe("approver");
+    expect(rolesOf(old, management)).toBe("");
+    expect(rolesOf(old, adminOnly)).toBe("administrator,change_manager");
+    expect(rolesOf(old, fullManager)).toBe("checker,producer");
+    expect(rolesOf(old, limitedManager)).toBe("checker,producer");
+    expect(rolesOf(old, producerOnly)).toBe("checker,producer");
+    expect(rolesOf(old, checkerOnly)).toBe("checker,producer");
+    // A revoked member keeps its leftover row and stays out of the project.
+    expect(rolesOf(old, revoked)).toBe("producer");
+    expect(
+      ownerSql(`select count(*) from public.party_member where project_id = '${old}'
+        and user_id = '${revoked.userId}' and revoked_at is null`),
+    ).toBe("0");
+    // Management reads on as a member with no role.
+    expect(
+      ownerSql(`select count(*) from public.party_member where project_id = '${old}'
+        and user_id = '${management.userId}' and revoked_at is null`),
+    ).toBe("1");
+    // Administrators are exactly the owner and the one that already was.
+    expect(
+      ownerSql(`select string_agg(user_id::text, ',' order by user_id::text)
+        from public.project_member where project_id = '${old}' and role = 'administrator'`),
+    ).toBe([oldOwner.userId, adminOnly.userId].sort().join(","));
+    // The rows the migration removed or added name no grantor: nobody acted.
+    expect(
+      ownerSql(`select count(*) from public.project_member where project_id = '${old}'
+        and user_id in ('${officer.userId}', '${fullManager.userId}')
+        and granted_by is not null`),
+    ).toBe("0");
+    // Run again, it changes nothing.
+    ownerSql(`begin;\n${section}\ncommit;`);
+    expect(rolesOf(old, fullManager)).toBe("checker,producer");
+    expect(rolesOf(old, revoked)).toBe("producer");
+  }, 120_000);
 });

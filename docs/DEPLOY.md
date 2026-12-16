@@ -790,7 +790,16 @@ The same screen lists every project of the deployment by its name and its owner,
 content, and lets a deployment administrator pass a project to another account, with a reason:
 for instance when its owner has left and can no longer pass it on from the project's page. The
 new owner is an active account of the organisation that reads every work package of the project;
-it becomes a project lead (administrator and change manager) of the project. The
+it becomes a project lead (administrator and change manager) of the project.
+
+Roles (since the migration `20270211107000_role_bundles.sql`): a project lead (administrator and
+change manager), a contributor (producer and checker), an approver, and a reader with no role.
+Before applying it on a server, list the accounts it changes: each compliance officer becomes an
+approver, each management account a reader, each change manager who is not an administrator a
+contributor (it loses the change manager's acts until a lead makes it a lead again), each
+producer or checker a contributor, and each owner holds the three roles. A checker named as a
+reader of the tender file then writes in it, and a former compliance officer or management
+account that has trades reads only the work packages of its trades. The
 deployment administrator gains no membership and reads nothing of the project by it, and cannot
 take a project for their own account. Each transfer is kept with both accounts, its author and
 its reason (table `project_owner_change`, insert-only, in the audit chain), and listed on the

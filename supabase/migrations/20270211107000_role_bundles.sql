@@ -28,7 +28,12 @@
 -- administrator becomes a contributor, and the project's administrators make them a lead if they
 -- choose to (an administrator reads the tender file, the assistant exchanges and the sampled
 -- audits, and names members). The owner of an existing project gets the three roles, as the
--- owner of a new project does.
+-- owner of a new project does. Rows are added only for active members (an insert would bring a
+-- revoked member back, project_member_rules). Two effects follow, said in docs/DEPLOY.md: a
+-- checker named as a reader of the tender file becomes a contributor and writes in it, as a
+-- producer named there did; a former compliance officer or management account that has trades
+-- (account_domain) reads only the work packages of its trades, the dashboard and the tender file
+-- no longer.
 
 -- 1. Bundles --------------------------------------------------------------------------------------
 
@@ -45,8 +50,8 @@ language sql immutable set search_path = '' as $$
   end;
 $$;
 
--- The account kind lock stays first, as before; the separation of administrators goes; a retired
--- role is refused. The trigger keeps its name so that it still fires before project_member_rules.
+-- The account kind lock stays, as before; the separation of administrators goes; a retired role is
+-- refused. The trigger keeps its name and its place among the triggers of project_member.
 create or replace function public.project_member_separation() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -73,6 +78,8 @@ where role in ('compliance_officer', 'management')
 insert into public.project_member (project_id, user_id, role, granted_by)
 select m.project_id, m.user_id, 'approver', null
 from public.project_member m where m.role = 'compliance_officer'
+  and exists (select 1 from public.party_member pm
+             where pm.project_id = m.project_id and pm.user_id = m.user_id and pm.revoked_at is null)
 on conflict do nothing;
 
 -- A change manager who is not an administrator contributes.
@@ -83,6 +90,8 @@ cross join (values ('producer'::public.project_role), ('checker')) r (role)
 where m.role = 'change_manager' and not exists (
   select 1 from public.project_member a
   where a.project_id = m.project_id and a.user_id = m.user_id and a.role = 'administrator')
+  and exists (select 1 from public.party_member pm
+             where pm.project_id = m.project_id and pm.user_id = m.user_id and pm.revoked_at is null)
 on conflict do nothing;
 
 delete from public.project_member m
@@ -96,6 +105,8 @@ insert into public.project_member (project_id, user_id, role, granted_by)
 select m.project_id, m.user_id, b.role, null
 from public.project_member m
 cross join lateral unnest(public.role_bundle(m.role)) b (role)
+where exists (select 1 from public.party_member pm
+             where pm.project_id = m.project_id and pm.user_id = m.user_id and pm.revoked_at is null)
 on conflict do nothing;
 
 -- The owner of a project holds the three roles, as the owner of a new project does (section 4).
@@ -275,8 +286,8 @@ end;
 $$;
 
 -- An invitation written before this migration with a retired role grants its successor; one
--- naming a change manager with a list of work packages grants a contributor (a lead reads every
--- work package).
+-- naming a change manager grants a contributor, as the migration does to change managers (the
+-- screens invite a lead as `administrator`, so such a row is always an old one).
 create or replace function public.accept_invitation(p_token text)
 returns uuid
 language plpgsql security definer set search_path = '' as $$
@@ -305,7 +316,7 @@ begin
   v_role := case
     when v.role = 'compliance_officer' then 'approver'
     when v.role = 'management' then null
-    when v.role = 'change_manager' and v.work_package_ids is not null then 'producer'
+    when v.role = 'change_manager' then 'producer'
     else v.role
   end;
   insert into public.party_member (project_id, user_id, party_id, scope_all, granted_by)
@@ -435,7 +446,24 @@ begin
 end;
 $$;
 
--- 7. The dashboard --------------------------------------------------------------------------------
+-- 7. Fire safety marks -------------------------------------------------------------------------
+
+-- A contributor marks a requirement as a fire safety one; lifting a mark stays with a lead or an
+-- approver (before: change manager, checker or approver, and a producer did not lift). A checker
+-- now always produces, and the check of a lifted requirement is set up and run by producers.
+do $$
+declare
+  v_def text := pg_get_functiondef('public.set_requirement_fire_safety'::regproc);
+  v_old text := $old$when v_lift then array['change_manager', 'checker', 'approver']$old$;
+begin
+  if position(v_old in v_def) = 0 then
+    raise exception 'public.set_requirement_fire_safety: the roles of a lift are not found';
+  end if;
+  execute replace(v_def, v_old, $new$when v_lift then array['change_manager', 'approver']$new$);
+end;
+$$;
+
+-- 8. The dashboard --------------------------------------------------------------------------------
 
 -- Every member of the contractor who reads the whole project reads its dashboard, a reader
 -- included; an account limited to some work packages, an external one or a stranger does not.

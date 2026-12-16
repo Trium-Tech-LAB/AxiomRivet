@@ -3847,8 +3847,15 @@ reader, and the four-eyes rule asks for two persons on both circuits. Migration
   once another person checked); a derogation and the fire safety acknowledgement still come from a
   person who neither produced nor checked the revision. On an index the author does not verify it
   (nor tick its checklist, nor return it at verification) and the checker does not approve it.
-- An administrator may now check and approve; the owner of a new project holds the three roles,
-  so that two persons can run a project. Nobody grants a role to themself.
+- An administrator may now check and approve; the owner of a project (new, or existing at the
+  migration) holds the three roles, so that two persons can run a project. Nobody grants a role
+  to themself.
+- A contributor marks a requirement as a fire safety one; lifting a mark stays with a project
+  lead or an approver who did not set up or run a check of it.
+- At the migration, a checker named as a reader of the tender file becomes a contributor and
+  writes in it; a former compliance officer or management account that has trades reads only
+  the work packages of its trades. An older invitation naming a change manager grants a
+  contributor.
 - The dashboard opens to every account of the contractor that reads every work package.
 - Unchanged: parties (an external design office holds no role and never reads the tender file nor
   our returns), the work packages an account reads, the trades of an account, the named readers

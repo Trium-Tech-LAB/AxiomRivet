@@ -513,7 +513,7 @@ export const en = {
   ownership: {
     title: "Project owner",
     intro:
-      "The owner manages the members of the project and may pass it to another account of the organisation that has full access and holds no checking or approval role on it. The new owner becomes a project lead; you stay a member with your roles. The transfer and its reason are recorded in the audit trail.",
+      "The owner manages the members of the project and may pass it to another account of the organisation that has full access. The new owner becomes a project lead; you stay a member with your roles. The transfer and its reason are recorded in the audit trail.",
     formLabel: "Pass the project {name} to another account",
     owner: "Current owner: {email}",
     newOwner: "New owner",
@@ -522,7 +522,7 @@ export const en = {
     transfer: "Transfer ownership",
     confirm:
       "Pass the project {name} to {email}? Only the new owner or a deployment administrator can undo it.",
-    none: "No other account can receive this project: the new owner needs an active account with full access, and no checking or approval role on the project.",
+    none: "No other account can receive this project: the new owner needs an active account with full access to the project.",
     history: "Changes of owner",
     change: "{date}: from {from} to {to}, by {author}. Reason: {reason}",
     changeByAdmin:
@@ -538,7 +538,7 @@ export const en = {
       forbidden:
         "Only the owner of the project or a deployment administrator transfers it, and never to the account that already owns it.",
       notEligible:
-        "This account cannot receive the project: it needs an active account with full access, and no checking or approval role on the project.",
+        "This account cannot receive the project: it needs an active account with full access to the project.",
       invalid: "The transfer was refused. Give a reason and choose an account from the list.",
     },
   },
@@ -1771,7 +1771,7 @@ export const en = {
     },
     readerOption: "Reader (no role)",
     ownerHasAll:
-      "The owner holds all three roles; they never check their own work nor approve what they checked.",
+      "The owner of a project starts with all three roles; nobody checks their own work nor approves what they checked.",
     revokeExpels:
       "Removing a person's last role takes them out of the project; to keep them as a reader, invite them with no role.",
     errors: {
@@ -2233,7 +2233,7 @@ export const en = {
       emergencyLighting:
         "This requirement is an emergency lighting illuminance: check it with the emergency lighting rule, which shows possible gaps only. A requirement checked with that rule takes no other rule.",
       markSeparation:
-        "An account that set up or ran a check of this requirement does not say it is not a fire safety one: another account with the project lead, contributor or approver role does.",
+        "An account that set up or ran a check of this requirement does not say it is not a fire safety one: another account with the project lead or approver role does.",
     },
   },
   requirements: {
@@ -2632,7 +2632,7 @@ export const en = {
         reason: "A correction takes a reason.",
         ranked: "The order of precedence ranks this piece by itself: its kind is kept.",
         separation:
-          "Moving a work package out of a fire safety trade is for a project lead, a contributor or an approver who neither set up nor ran a check of it.",
+          "Moving a work package out of a fire safety trade is for a project lead who neither set up nor ran a check of it.",
         exposureChanged:
           "What the parties read changed while you were confirming: start the correction again.",
         smokeDeliverable:

@@ -518,7 +518,7 @@ export const fr: Messages = {
   ownership: {
     title: "Propriétaire du projet",
     intro:
-      "Le propriétaire gère les membres du projet et peut le transmettre à un autre compte de l'organisation qui a un accès complet et ne tient aucun rôle de vérification ou d'approbation sur ce projet. Le nouveau propriétaire devient responsable du projet ; vous restez membre avec vos rôles. Le transfert et son motif sont inscrits au journal d'audit.",
+      "Le propriétaire gère les membres du projet et peut le transmettre à un autre compte de l'organisation qui a un accès complet. Le nouveau propriétaire devient responsable du projet ; vous restez membre avec vos rôles. Le transfert et son motif sont inscrits au journal d'audit.",
     formLabel: "Transmettre le projet {name} à un autre compte",
     owner: "Propriétaire actuel : {email}",
     newOwner: "Nouveau propriétaire",
@@ -527,7 +527,7 @@ export const fr: Messages = {
     transfer: "Transférer la propriété",
     confirm:
       "Transmettre le projet {name} à {email} ? Seul le nouveau propriétaire ou un administrateur du déploiement pourra revenir en arrière.",
-    none: "Aucun autre compte ne peut recevoir ce projet : le nouveau propriétaire doit avoir un compte actif avec un accès complet, sans rôle de vérification ou d'approbation sur le projet.",
+    none: "Aucun autre compte ne peut recevoir ce projet : le nouveau propriétaire doit avoir un compte actif avec un accès complet au projet.",
     history: "Changements de propriétaire",
     change: "{date} : de {from} à {to}, par {author}. Motif : {reason}",
     changeByAdmin:
@@ -543,7 +543,7 @@ export const fr: Messages = {
       forbidden:
         "Seul le propriétaire du projet ou un administrateur du déploiement le transfère, et jamais au compte qui le possède déjà.",
       notEligible:
-        "Ce compte ne peut pas recevoir le projet : il lui faut un compte actif avec un accès complet, sans rôle de vérification ou d'approbation sur le projet.",
+        "Ce compte ne peut pas recevoir le projet : il lui faut un compte actif avec un accès complet au projet.",
       invalid: "Le transfert a été refusé. Donnez un motif et choisissez un compte de la liste.",
     },
   },
@@ -1790,7 +1790,7 @@ export const fr: Messages = {
     },
     readerOption: "Lecteur (aucun rôle)",
     ownerHasAll:
-      "Le propriétaire tient les trois rôles ; il ne vérifie jamais son propre travail ni n'approuve ce qu'il a vérifié.",
+      "Le propriétaire d'un projet commence avec les trois rôles ; personne ne vérifie son propre travail ni n'approuve ce qu'il a vérifié.",
     revokeExpels:
       "Retirer le dernier rôle d'une personne la sort du projet ; pour la garder en lecture, invitez-la sans rôle.",
     errors: {
@@ -2266,7 +2266,7 @@ export const fr: Messages = {
       emergencyLighting:
         "Cette exigence porte sur l'éclairement de sécurité : vérifiez-la avec la règle d'éclairage de sécurité, qui ne montre que des écarts possibles. Une exigence vérifiée avec cette règle n'en prend pas d'autre.",
       markSeparation:
-        "Un compte qui a créé ou lancé une vérification de cette exigence ne dit pas qu'elle n'est pas de sécurité incendie : un autre compte ayant le rôle de responsable du projet, de contributeur ou d'approbateur le fait.",
+        "Un compte qui a créé ou lancé une vérification de cette exigence ne dit pas qu'elle n'est pas de sécurité incendie : un autre compte ayant le rôle de responsable du projet ou d'approbateur le fait.",
     },
   },
   requirements: {
@@ -2669,7 +2669,7 @@ export const fr: Messages = {
         reason: "Une correction demande un motif.",
         ranked: "L'ordre de préséance classe cette pièce en propre : son type est conservé.",
         separation:
-          "Sortir un lot d'un métier de sécurité incendie revient à un responsable du projet, un contributeur ou un approbateur qui n'a ni créé ni lancé une vérification de ce lot.",
+          "Sortir un lot d'un métier de sécurité incendie revient à un responsable du projet qui n'a ni créé ni lancé une vérification de ce lot.",
         notReplaceable:
           "Refusé : la pièce est déjà hors de la base marché, ou l'autre n'est pas son dernier indice dans la base marché.",
         confirmCommon: "Confirmez que la pièce devient commune au projet.",
