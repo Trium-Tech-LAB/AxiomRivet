@@ -151,12 +151,13 @@ function SimpleOffer() {
 function AppLayout() {
   const { deploymentAdmin, external, preferences } = Route.useRouteContext();
   const { projectId } = useParams({ strict: false }) as { projectId?: string };
-  // A design office keeps its own screens until the simple interface has its home.
-  if (preferences.uiMode === "simple" && !external)
+  // A design office has its own home in the simple interface: its To do is its office screen.
+  if (preferences.uiMode === "simple")
     return (
       <SimpleShell
         projectId={projectId}
         deploymentAdmin={deploymentAdmin}
+        external={external}
         switcher={projectId && <ProjectSwitcher projectId={projectId} simple />}
       >
         <Outlet />

@@ -5399,6 +5399,25 @@ export const fr: Messages = {
     serverSettings: "Réglages du serveur",
     deadlines: "Échéances de tous les projets",
     toFull: "Passer à l'interface complète",
+    office: {
+      nothing: "Rien à faire pour l'instant",
+      count: { one: "{count} chose à faire", other: "{count} choses à faire" },
+      intro: "Ce que l'entreprise attend de vous sur ce projet, puis vos documents.",
+      empty:
+        "Aucun indice à déposer, aucune remarque à laquelle répondre, aucune commande à accuser. Vous pouvez ajouter un document à vous.",
+      orders: "Commandes à traiter",
+      due: "Documents qui vous attendent",
+      mine: "Vos documents",
+      allOrders: "Toutes les commandes",
+      openFull: "Ouvrir l'écran complet",
+      add: {
+        title: "Ajouter un document",
+        intro:
+          "Un document à vous, avec son premier indice, sur l'un de vos lots. Le serveur le lit à son arrivée ; l'entreprise confirme la ligne avant qu'elle parte à la maîtrise d'œuvre.",
+        back: "Revenir à À faire",
+        open: "Ajouter un document",
+      },
+    },
     find: {
       label: "Chercher un document, un passage, ou poser une question",
       search: "Chercher",

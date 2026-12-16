@@ -5314,6 +5314,25 @@ export const en = {
     serverSettings: "Server settings",
     deadlines: "Deadlines of every project",
     toFull: "Switch to the complete interface",
+    office: {
+      nothing: "Nothing to do for now",
+      count: { one: "{count} thing to do", other: "{count} things to do" },
+      intro: "What the company is waiting for from you on this project, then your documents.",
+      empty:
+        "No index to deposit, no remark to answer, no order to acknowledge. You can add a document of your own.",
+      orders: "Orders to answer",
+      due: "Documents waiting for you",
+      mine: "Your documents",
+      allOrders: "Every order",
+      openFull: "Open the complete screen",
+      add: {
+        title: "Add a document",
+        intro:
+          "A document of your own, with its first index, on one of your work packages. The server reads it on arrival; the company confirms the entry before it goes to the project manager.",
+        back: "Back to To do",
+        open: "Add a document",
+      },
+    },
     find: {
       label: "Search a document or a passage, or ask a question",
       search: "Search",

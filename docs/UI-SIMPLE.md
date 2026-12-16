@@ -53,6 +53,13 @@ the simple interface covers what it does.
   own search (a model is called only when an administrator turned the question variants on), its
   filters folded under "Refine". The assistant starts only from its own button, which writes the
   question in the assistant's box; the person asks it.
+- **A design office's home** (its office screen, `/projects/$projectId/office`; `?full=true`
+  shows the complete one) leads with what the company waits for from it: orders to acknowledge
+  or whose hours clause to answer, indices to deposit, remarks of ours without its answer, files
+  sent through the API to deposit. Its other documents follow, one line each, opened in place.
+  "Add" opens the addition of a document of its own (R143); "Documents" is the search of the
+  pieces it reads, without the assistant, which answers our accounts only. The deposit, the
+  answers and the addition are the office screen's own parts and server functions.
 - **The assistant's answer arrives sentence by sentence** (maintainer, 2026-12-16), in both
   interfaces. The model's answer is streamed to the server; each sentence is shown as soon as it is
   whole and passes the checks the final answer gets (its citations exact passages of the fragments

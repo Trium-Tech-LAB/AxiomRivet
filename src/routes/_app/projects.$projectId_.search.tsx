@@ -39,8 +39,7 @@ export const Route = createFileRoute("/_app/projects/$projectId_/search")({
       hits: found.hits,
       how: found.search,
       external: context.external,
-      // A design office keeps the complete interface (its own screens) for now.
-      simple: context.preferences.uiMode === "simple" && !context.external,
+      simple: context.preferences.uiMode === "simple",
     };
   },
   component: SearchScreen,
@@ -72,6 +71,7 @@ function SearchScreen() {
             projectId={params.projectId}
             q={search.q}
             filters={{ phase: search.phase, wp: search.wp, kind: search.kind, on: search.on }}
+            ask={!external}
           />
         </div>
       ) : (

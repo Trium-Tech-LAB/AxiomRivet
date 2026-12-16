@@ -14,11 +14,14 @@ export function SimpleFind({
   projectId,
   q,
   filters,
+  ask = true,
 }: {
   projectId: string;
   q?: string;
   /** On the search screen, a new search keeps the filters chosen under "Refine". */
   filters?: Omit<z.infer<typeof searchSchema>, "q">;
+  /** The assistant answers our accounts only: a design office searches. */
+  ask?: boolean;
 }) {
   const t = useT();
   const id = useId();
@@ -62,28 +65,30 @@ export function SimpleFind({
             <Search aria-hidden />
             {t("simple.find.search")}
           </Button>
-          <Button
-            type="button"
-            size="lg"
-            variant="outline"
-            disabled={!hydrated}
-            data-testid="simple-find-ask"
-            onClick={() => {
-              const q = question();
-              void navigate({
-                to: "/projects/$projectId/assistant",
-                params: { projectId },
-                search: q ? { q } : {},
-              });
-            }}
-          >
-            <span className="rounded-full border border-dashed border-amber-500 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
-              {t("simple.find.ai")}
-            </span>
-            {t("simple.find.ask")}
-          </Button>
+          {ask && (
+            <Button
+              type="button"
+              size="lg"
+              variant="outline"
+              disabled={!hydrated}
+              data-testid="simple-find-ask"
+              onClick={() => {
+                const q = question();
+                void navigate({
+                  to: "/projects/$projectId/assistant",
+                  params: { projectId },
+                  search: q ? { q } : {},
+                });
+              }}
+            >
+              <span className="rounded-full border border-dashed border-amber-500 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                {t("simple.find.ai")}
+              </span>
+              {t("simple.find.ask")}
+            </Button>
+          )}
         </div>
-        <p className="text-sm text-muted-foreground">{t("simple.find.hint")}</p>
+        {ask && <p className="text-sm text-muted-foreground">{t("simple.find.hint")}</p>}
       </form>
     </search>
   );
