@@ -265,6 +265,11 @@ function do1Expected(): Record<string, string[]> {
     "note_item_outcome",
     // R13: the orders to its party, their packages, acknowledgements and clause decisions; this
     // fixture sends none (orders.test.ts). A piece's revision: never read by an external party.
+    // R142: pairings of a deliverable's passages, made and read by our party only
+    // (deliverable-pairing.test.ts).
+    "pairing_candidate",
+    "pairing_decision",
+    "pairing_proposal",
     "party_order",
     "party_order_ack",
     "party_order_clause",
@@ -467,6 +472,7 @@ function do1Expected(): Record<string, string[]> {
     "current_assessment",
     "current_check_input",
     "current_feedback_triage",
+    "current_pairing_decision",
     "current_requirement",
     "current_sampled_audit_verdict",
     "current_validation",

@@ -23,7 +23,7 @@ export async function readDatasheets(
   supabase: Client,
   data: { projectId: string; documentId?: string },
 ) {
-  const [roles, entries, validated, deliverables] = await Promise.all([
+  const [roles, entries, validated, deliverables, external] = await Promise.all([
     supabase.rpc("my_roles", { p_project_id: data.projectId }),
     supabase
       .from("register_entry")
@@ -36,7 +36,9 @@ export async function readDatasheets(
       .from("deliverable")
       .select("id, title, work_package_id")
       .eq("project_id", data.projectId),
+    supabase.rpc("is_external_account"),
   ]);
+  if (external.error) throw new Error(external.error.message);
   const entryOf = new Map(must(entries).map((e) => [e.id, e]));
   const documents = (
     entryOf.size === 0
@@ -121,6 +123,8 @@ export async function readDatasheets(
   });
   return {
     roles: must(roles) as ProjectRole[],
+    // R142: the passages proposed for a datasheet are read by our party, with or without a role.
+    external: external.data === true,
     documents,
     document,
     // A check is made on a deliverable of the datasheet's work package.

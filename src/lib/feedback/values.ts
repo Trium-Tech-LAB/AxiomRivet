@@ -24,6 +24,7 @@ export const RESULT_KINDS = [
   "tender_assistant_exchange",
   "load_reconciliation_item",
   "points_reconciliation_item",
+  "deliverable_pairing",
   "site_decision_version",
   "arrival_finding",
 ] as const;

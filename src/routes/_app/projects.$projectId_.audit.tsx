@@ -286,6 +286,35 @@ function ItemCard({ item }: { item: Item }) {
           </span>
         </p>
       )}
+      {item.kind === "deliverable_pairing" && !item.pairing && (
+        <p className="text-muted-foreground" data-testid="audit-summary">
+          {t("pairing.audit.unreadable")}
+        </p>
+      )}
+      {item.pairing && (
+        <div className="flex flex-col gap-1" data-testid="audit-summary">
+          <p className="flex items-start gap-2">
+            <span className="font-medium">{t("pairing.audit.deliverable")}</span>
+            <q className="line-clamp-3">{item.pairing.passage ?? t("pairing.audit.unreadable")}</q>
+            <SourceButton source={{ fragmentId: item.pairing.fragmentId }} />
+          </p>
+          <p className="flex items-start gap-2">
+            <span className="font-medium">
+              {t(`pairing.sides.${item.pairing.side}`)} ·{" "}
+              {t("pairing.rank", { rank: item.pairing.rank })}
+            </span>
+            {item.pairing.source ? (
+              <>
+                <q className="line-clamp-3">{item.pairing.source.text}</q>
+                <SourceButton source={{ fragmentId: item.pairing.source.fragmentId }} />
+              </>
+            ) : (
+              <span>{t("pairing.audit.unreadable")}</span>
+            )}
+          </p>
+          <p className="text-xs text-muted-foreground">{t("pairing.similarityOnly")}</p>
+        </div>
+      )}
       {item.tagReading && (
         <div className="flex flex-col gap-1" data-testid="audit-tag-reading">
           <p className="flex items-center gap-2" data-testid="audit-summary">
