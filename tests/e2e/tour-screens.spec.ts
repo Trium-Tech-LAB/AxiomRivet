@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { type Locale, translate } from "../../src/i18n";
 import { importExecutionFile } from "../../src/lib/execution/import.server";
+import { addExternal, piece } from "../db/access-setup";
 import { projectWithAirVelocity } from "../db/checks-setup";
 import { type Db, newUser } from "../db/helpers";
 import { event, newEntry } from "../db/register-setup";
@@ -267,6 +268,88 @@ test("each simple screen explains itself, and offers its tour once (fr)", async 
 
   await page.getByRole("button", { name: t("simple.decision.approve.approve") }).click();
   await expect(page.getByTestId("simple-approved")).toBeVisible();
+  await explainedEverywhere(page);
+});
+
+const must = <T>(r: { data: T; error: { message: string } | null }): NonNullable<T> => {
+  if (r.error || r.data === null || r.data === undefined)
+    throw new Error(r.error?.message ?? "no data");
+  return r.data as NonNullable<T>;
+};
+
+test("a design office's To do and Add explain themselves (fr)", async ({ page }) => {
+  test.setTimeout(240_000);
+  const locale = "fr";
+  const t = (key: Parameters<typeof translate>[1], values?: Record<string, string | number>) =>
+    translate(locale, key, values);
+  const [owner, office] = await Promise.all([newUser(), newUser()]);
+  const name = `E2E ${Math.random().toString(36).slice(2, 10)}`;
+  const projectId = must(await owner.db.from("project").insert({ name }).select("id").single()).id;
+  const wp = must(
+    await owner.db.rpc("create_work_package", {
+      p_project_id: projectId,
+      p_code: "CVC",
+      p_name: "Lot CVC",
+      p_trade: "hvac",
+    }),
+  );
+  const party = must(
+    await owner.db.rpc("create_party", { p_project_id: projectId, p_name: "BE Exemple" }),
+  );
+  const cctp = await piece(owner.db, projectId, "cctp", [wp], "Le lot CVC fixe les gaines.");
+  await addExternal(owner.db, party, office.email, [wp]);
+  const entryId = await newEntry(owner.db, projectId, "NDC-BE-TOUR", { work_package_id: wp });
+  must(await owner.db.rpc("assign_register_entry", { p_entry_id: entryId, p_party_id: party }));
+  const due = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
+  must(
+    await owner.db.rpc("send_order", {
+      p_party_id: party,
+      p_entries: [{ entry_id: entryId, due_on: due }],
+      p_instructions: "Note de calcul des débits.",
+      p_formats: ["pdf_text_layer"],
+      p_document_ids: [cctp],
+    }),
+  );
+  must(
+    await owner.db.rpc("ask_question", {
+      p_party_id: party,
+      p_body: "Quel débit retenir ?",
+      p_due_on: due,
+      p_entry_id: entryId,
+    }),
+  );
+  await simpleWithTours(office);
+
+  // Its To do: the welcome of a design office, ending on what is expected of it.
+  await signIn(page, locale, office);
+  await page.getByRole("link", { name }).click();
+  await expect(page).toHaveURL(/\/office$/);
+  await expect(page.getByTestId("simple-office")).toBeVisible();
+  const offer = page.getByTestId("tour-offer");
+  await expect(offer).toContainText(t("tour.offer.title", { roles: t("tour.audience.office") }));
+  await page.getByTestId("tour-start").click();
+  await expect(page.getByTestId("tour-bubble")).toContainText(t("tour.welcome.todayOffice"));
+  for (let step = 1; step < 4; step++) await page.getByTestId("tour-next").click();
+  await expect(page.getByTestId("tour-bubble")).toContainText(t("tour.welcome.cardOffice"));
+  await page.getByTestId("tour-next").click();
+  await expect(page.getByTestId("tour-bubble")).toHaveCount(0);
+  await explainedEverywhere(page);
+  await expectAccessible(page);
+
+  // Add: its own tour once, every control explained.
+  await page
+    .getByRole("banner")
+    .getByRole("link", { name: t("simple.nav.addOne") })
+    .click();
+  await expect(page.getByTestId("simple-office-add")).toBeVisible();
+  await takeOfferedTour(page, locale, 2);
+  await explainedEverywhere(page);
+  await expectAccessible(page);
+
+  // Documents: the search box (no assistant for a design office here).
+  await page.goto(`/projects/${projectId}/search?q=gaines`);
+  await expect(page.getByTestId("simple-find")).toBeVisible();
+  await page.getByText(t("simple.find.refine")).click();
   await explainedEverywhere(page);
 });
 

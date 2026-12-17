@@ -53,6 +53,19 @@ the simple interface covers what it does.
   own search (a model is called only when an administrator turned the question variants on), its
   filters folded under "Refine". The assistant starts only from its own button, which writes the
   question in the assistant's box; the person asks it.
+- **A design office's home** (its office screen, `/projects/$projectId/office`; `?full=true`
+  shows the complete one) leads with what the contractor waits for from it: orders to acknowledge,
+  whose hours clause to answer or whose inputs changed, indices to deposit (each with its deposit
+  date from the latest order, the earliest first, a late one marked), remarks of ours on its
+  current index without its answer, files sent through the API to deposit, and the contractor's
+  open questions. Then the entries whose latest deposit the server could not read, or where it
+  found a gap of form or a possible gap (labelled not validated), shown open. Its other documents
+  follow, one line each, opened in place. Links lead to its questions and calculation notes.
+  "Add" lists the indices expected of it first, each with its deposit form, then the addition of a
+  document of its own (R143). "Documents" is the search of the pieces it reads; it reaches the
+  assistant through the complete interface, for an entry it was ordered (the database decides).
+  The deposit, the answers and the addition are the office screen's own parts and server
+  functions. Its refusals, parties and contract lists stay in the complete interface.
 - **The assistant's answer arrives sentence by sentence** (maintainer, 2026-12-16), in both
   interfaces. The model's answer is streamed to the server; each sentence is shown as soon as it is
   whole and passes the checks the final answer gets (its citations exact passages of the fragments
@@ -115,7 +128,7 @@ Rules:
   sets `full`; `tests/e2e/simple.spec.ts` switches to the simple interface.
 - Accounts that existed when the column was added were set to `full` and are offered the simple
   interface once (`ui_offer_hidden` records their answer).
-- A design office's account keeps its own screens until the simple interface has its home.
+- A design office's account gets the same choice; its simple To do is its office screen.
 
 ## Rules that keep two interfaces maintainable
 

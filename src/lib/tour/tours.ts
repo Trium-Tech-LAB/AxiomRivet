@@ -91,11 +91,12 @@ const WELCOME: Record<Audience, { anchor: TourAnchor; text: WelcomeKey; act?: bo
     { anchor: "navDocuments", text: "documents" },
     { anchor: "help", text: "help" },
   ],
+  // A design office's To do has no cards: the indices expected of it, deposited in place.
   office: [
     { anchor: "navToday", text: "todayOffice" },
     { anchor: "add", text: "addOffice" },
     { anchor: "help", text: "help" },
-    { anchor: "todoCard", text: "cardOffice", act: true },
+    { anchor: "officeDue", text: "cardOffice" },
   ],
   serverAdmin: [
     { anchor: "account", text: "accountAdmin" },
@@ -112,11 +113,13 @@ const ORDER: TourAnchor[] = [
   "site",
   "account",
   "help",
+  "officeDue",
   "todoCard",
 ];
 /** Which anchors go first when a joined tour is longer than MAX_STEPS. */
 const PRIORITY: TourAnchor[] = [
   "todoCard",
+  "officeDue",
   "navToday",
   "help",
   "add",
@@ -238,6 +241,13 @@ const SCREENS: ScreenTours = {
       { anchor: "decisionDocument", text: "document" },
       { anchor: "decisionSteps", text: "steps" },
       { anchor: "giveBack", text: "giveBack" },
+    ],
+  },
+  officeAdd: {
+    audiences: ["office"],
+    steps: [
+      { anchor: "officeExpected", text: "expected" },
+      { anchor: "officeNew", text: "new" },
     ],
   },
   approve: {

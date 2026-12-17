@@ -96,6 +96,8 @@ function shownElement(anchor: string): HTMLElement | null {
 }
 
 const TODAY = /^\/projects\/[^/]+\/today\/?$/;
+/** A design office's To do: its own screen, the same address with `add` being its Add. */
+const OFFICE = /^\/projects\/[^/]+\/office\/?$/;
 
 export function TourProvider({
   projectId,
@@ -113,7 +115,13 @@ export function TourProvider({
   const save = useServerFn(saveTourState);
   const readRoles = useServerFn(getMyRoles);
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  // Where the welcome plays: To do, a design office's own To do, or the list of projects.
+  const onHome = projectId
+    ? external
+      ? OFFICE.test(pathname) && !(search as { add?: unknown }).add
+      : TODAY.test(pathname)
+    : pathname === "/projects";
   const [state, setState] = useState(initial);
   const [roles, setRoles] = useState<{ projectId?: string; roles: ProjectRole[] } | null>(null);
   const [offer, setOffer] = useState<Offered | null>(null);
@@ -199,9 +207,8 @@ export function TourProvider({
   // first visit; neither once the person stopped the offers.
   useEffect(() => {
     if (active || help.on || mine || !mayOffer(state)) return setOffer(null);
-    const home = projectId ? TODAY.test(pathname) : pathname === "/projects";
     const welcome =
-      home && audiences.length > 0 && !declined.current.has("welcome")
+      onHome && audiences.length > 0 && !declined.current.has("welcome")
         ? welcomeToOffer(audiences, state.seen)
         : null;
     if (welcome) return setOffer({ kind: "welcome", ...welcome });
@@ -214,17 +221,17 @@ export function TourProvider({
     )
       return setOffer({ kind: "screen", screen, steps });
     setOffer(null);
-  }, [audiences, state, pathname, projectId, active, help.on, mine, screen]);
+  }, [audiences, state, onHome, active, help.on, mine, screen]);
 
   // A replay asked for from another screen starts once To do is shown.
   useEffect(() => {
-    if (!pending || !(projectId ? TODAY.test(pathname) : true)) return;
+    if (!pending || !onHome) return;
     const timer = setTimeout(() => {
       setPending(false);
       begin(welcomeSteps(audiences), audiences.map(welcomeId), false);
     }, 150);
     return () => clearTimeout(timer);
-  }, [pending, pathname, projectId, audiences, begin]);
+  }, [pending, onHome, audiences, begin]);
 
   // Leaving the screen ends a tour: its anchors are gone. Two screens may share an address (the
   // documents list and the decision on one of them), so the screen counts too.
@@ -241,9 +248,13 @@ export function TourProvider({
   }, [pathname, screen, record]);
 
   const startWelcome = () => {
-    if (projectId && !TODAY.test(pathname)) {
+    if (projectId && !onHome) {
       setPending(true);
-      void navigate({ to: "/projects/$projectId/today", params: { projectId } });
+      void navigate(
+        external
+          ? { to: "/projects/$projectId/office", params: { projectId }, search: {} }
+          : { to: "/projects/$projectId/today", params: { projectId } },
+      );
     } else begin(welcomeSteps(audiences), audiences.map(welcomeId), false);
   };
   const startScreen = (of: Screen) => begin(screenSteps(of), [screenId(of)], false);
