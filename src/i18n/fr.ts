@@ -5602,6 +5602,78 @@ export const fr: Messages = {
     serverSettings: "Réglages du serveur",
     deadlines: "Échéances de tous les projets",
     toFull: "Passer à l'interface complète",
+    admin: {
+      heading: "Le serveur",
+      version: "Version {version}",
+      count: { one: "Le serveur : {count} action", other: "Le serveur : {count} actions" },
+      none: "Rien n'attend sur le serveur.",
+      reading: "Lecture de l'état du serveur…",
+      model: {
+        title: "Régler le modèle d'IA",
+        detail:
+          "Pas de fournisseur ou pas de clé : aucun modèle ne lit rien, ni propositions, ni notes de calcul, ni réponses de l'assistant.",
+        action: "Régler le modèle",
+      },
+      cap: {
+        title: "Les {cap} appels au modèle du mois sont utilisés",
+        detail:
+          "Jusqu'au mois prochain ou à un plafond plus haut, aucun appel au modèle ne part : propositions, lectures et réponses de l'assistant attendent.",
+        action: "Voir le plafond mensuel",
+      },
+      mail: {
+        title: "Régler les e-mails",
+        detail:
+          "Aucun e-mail ne part du serveur : les codes de connexion et les e-mails d'événements l'attendent.",
+        problem:
+          "Le mot de passe enregistré ne s'ouvre plus avec la clé de ce serveur : saisissez-le de nouveau pour que les e-mails partent.",
+        action: "Régler les e-mails",
+      },
+      patterns: {
+        title: {
+          one: "{count} motif de nommage à valider",
+          other: "{count} motifs de nommage à valider",
+        },
+        detail:
+          "Proposés à partir des corrections des personnes ; aucun ne classe un fichier avant que vous le validiez.",
+        action: "Relire les motifs",
+      },
+      update: {
+        title: "Installer la version {latest}",
+        detail:
+          "Une sauvegarde est faite avant. Lisez ce que la version change avant de l'installer.",
+        failedTitle: "La version {latest} ne s'est pas installée",
+        failedDetail:
+          "Le serveur a gardé sa version. L'écran d'état dit ce qui a arrêté l'installation ; vous pouvez réessayer depuis lui.",
+        action: "Voir et installer",
+      },
+      settings: "Réglages du serveur",
+      tiles: {
+        modelOn: "Fournisseur réglé · {calls} appels ce mois",
+        modelCap: "Fournisseur réglé · {calls} appels sur {cap} ce mois",
+        modelOff: "Non réglé",
+        mailScreen: "Réglé dans les réglages des e-mails",
+        mailEnvironment: "Réglé sur le serveur",
+        mailNone: "Non réglé",
+        mailProblem: "Mot de passe à saisir de nouveau",
+        accounts: { one: "{count} compte", other: "{count} comptes" },
+        accountsDisabled: { one: "{count} désactivé", other: "{count} désactivés" },
+        references: "Textes importés pour ce serveur, jamais publiés",
+        search: {
+          one: "{count} méthode facultative active",
+          other: "{count} méthodes facultatives actives",
+        },
+        classification: {
+          one: "{count} motif de nommage à valider",
+          other: "{count} motifs de nommage à valider",
+        },
+        classificationNone: "Aucun motif de nommage n'attend",
+        apiOn: "Activée",
+        apiOff: "Désactivée",
+        status: "Versions et santé de chaque partie",
+        validations: "Règles et fonctions qu'un praticien valide",
+        unknown: "Lecture impossible",
+      },
+    },
     office: {
       nothing: "Rien à faire pour l'instant",
       count: { one: "{count} chose à faire", other: "{count} choses à faire" },
