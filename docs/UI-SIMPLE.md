@@ -113,8 +113,11 @@ three layers:
   queues): two or three bubbles, offered once. Each screen gets its own once its simple version is
   merged.
 - **The "?" button**, always in the top bar. "Explain the buttons" outlines every explained control
-  of the screen; touching one shows its sentence and runs nothing (the click stops before the
-  screen's handlers). "Replay the tour" and "My guides" replay any tour of the person's roles.
+  of the screen; touching one shows its sentence and runs nothing (the click, and every key but
+  Tab and Escape, stop before the screen's handlers; Enter explains the focused control). "Replay
+  the tour" replays the tour of the screen shown, or the welcome. "My guides" lists the welcome and
+  the tours of the person's screens: the welcome replays from anywhere, a screen's tour on its own
+  screen, where its controls are.
 
 Rules:
 
