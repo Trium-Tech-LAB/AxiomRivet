@@ -393,16 +393,24 @@ function ChangeOrderForm({ data }: { data: AddData }) {
           // The same file imported before under this number: only the statuses it does not hold
           // yet are recorded. A draft goes on to its submission like a new order.
           let current: string | null = null;
+          let currentDate: string | null = null;
           if (imported.duplicate) {
             const known = await readOrders({ data: { projectId } });
-            current =
-              known.changeOrders.find((o) => o.documentId === imported.documentId)?.status ?? null;
+            const order = known.changeOrders.find((o) => o.documentId === imported.documentId);
+            current = order?.status ?? null;
+            currentDate = order?.effectiveOn ?? null;
           }
           if (current === "draft") current = null;
           const wanted: FmStatus[] = status === "submitted" ? ["submitted"] : ["submitted", status];
           const already = current === null ? 0 : wanted.indexOf(current as FmStatus) + 1;
           if (current !== null && already === 0) {
             setNotice({ error: true, key: "simple.add.changeOrder.otherStatus", number });
+            return;
+          }
+          // Already accepted from another date: a correction of the date is made on the change
+          // orders screen, never taken as nothing to do.
+          if (current === "accepted" && status === "accepted" && currentDate !== effectiveOn) {
+            setNotice({ error: true, key: "simple.add.changeOrder.otherDate", number });
             return;
           }
           let recorded: FmStatus | null = null;

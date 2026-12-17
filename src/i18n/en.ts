@@ -5411,6 +5411,8 @@ export const en = {
         },
         otherStatus:
           "Change order {number} was already imported with another status: change it on the change orders screen.",
+        otherDate:
+          "Change order {number} was already accepted with another effective date: nothing was recorded. Correct the date on the change orders screen.",
         otherNumber:
           "This file was already imported as change order {existing}, not {number}: nothing was recorded. Check the number, or follow change order {existing} on the change orders screen.",
         failed: {

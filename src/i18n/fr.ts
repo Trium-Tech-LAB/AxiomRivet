@@ -5501,6 +5501,8 @@ export const fr: Messages = {
         },
         otherStatus:
           "La fiche modificative {number} était déjà importée avec un autre statut : changez-le sur l'écran des fiches modificatives.",
+        otherDate:
+          "La fiche modificative {number} était déjà acceptée avec une autre date d'effet : rien n'a été enregistré. Corrigez la date sur l'écran des fiches modificatives.",
         otherNumber:
           "Ce fichier était déjà importé comme fiche modificative {existing}, pas {number} : rien n'a été enregistré. Vérifiez le numéro, ou suivez la fiche {existing} sur l'écran des fiches modificatives.",
         failed: {
