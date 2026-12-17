@@ -7,8 +7,9 @@ criteria and its gate, if it has one, has run ([BUILD-STATUS.md](BUILD-STATUS.md
 ## Cutting a release
 
 1. On the release's branch, once its pull request is ready: set `version` in `package.json` to
-   the release (`1.0.0`), update [BUILD-STATUS.md](BUILD-STATUS.md), and write the notes below
-   into `docs/releases/<version>.md`.
+   the release (`1.0.0`), run `pnpm api:client` (the OpenAPI document carries the version),
+   update [BUILD-STATUS.md](BUILD-STATUS.md), and write the notes below into
+   `docs/releases/<version>.md`.
 2. `pnpm check`, `pnpm test`, `pnpm e2e` and `pnpm eval` pass; the install is tried on a clean
    server (`deploy/install.sh --demo`, then `sudo axr selftest`), and the upgrade from the
    previous release on a copy of a server that runs it.
