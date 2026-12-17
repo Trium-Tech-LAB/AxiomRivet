@@ -5486,6 +5486,110 @@ export const fr: Messages = {
       try: "Essayer",
       dismiss: "Non merci",
     },
+    decision: {
+      document: "Le document",
+      steps: "Étapes",
+      noFile:
+        "Aucun fichier n'a été enregistré pour cet indice : ouvrez-le depuis le registre pour voir son historique.",
+      byOffice: "rédigé par {office}",
+      byUs: "rédigé par nous",
+      next: "Suivant : {title}",
+      backToToday: "Revenir à « À faire »",
+      openFull: "Ouvrir ce document dans l'interface complète",
+      openNotes: "Ouvrir l'écran des notes de calcul",
+      returnTo: "Renvoyer à {who}",
+      returnIt: "Renvoyer pour reprise",
+      returned:
+        "Renvoyé. L'indice revient en rédaction avec votre cause, votre motif et vos remarques.",
+      remarks: "Ce qu'il faut reprendre, un point par ligne",
+      verify: {
+        title: "Vérifier un document",
+        titleNote: "Vérifier une note de calcul",
+        notYours:
+          "Vérifier ce document revient à une personne qui a le rôle de vérificateur sur ce projet. Vous pouvez le lire ici.",
+        steps: {
+          values: "Confirmer les valeurs lues",
+          calcs: "Faire calculer ou régler chaque valeur",
+          checklist: "Passer la liste de contrôle",
+          decide: "Lire les résultats et décider",
+        },
+        noInventory: "Les valeurs de cette note n'ont pas encore été lues",
+        readDetail:
+          "L'assistant lit les passages de la note qui portent un nombre et propose chaque valeur ; vous les confirmez ensuite une par une face à la note.",
+        read: "Lire la note",
+        readMore: {
+          one: "Continuer la lecture : {count} passage restant",
+          other: "Continuer la lecture : {count} passages restants",
+        },
+        nothingRead: "L'assistant n'a trouvé aucune valeur à proposer dans cette note.",
+        position: "Valeur {position} sur {total}",
+        readByModel: "Lu par l'assistant, à confirmer",
+        question: "Est-ce bien la valeur écrite dans la note ?",
+        yes: "Oui, c'est bien ça",
+        correct: "Non, je corrige la valeur",
+        saveCorrection: "Enregistrer la valeur corrigée",
+        notInNote: "Cette valeur n'est pas dans la note",
+        noUnconfirmed: "Aucun calcul ne part d'une valeur que personne n'a confirmée.",
+        producerDone:
+          "Chaque valeur de cette note est décidée et a son calcul. Un vérificateur vérifie la note.",
+        unread: "Le fichier déposé pour cet indice n'a pas encore été lu",
+        unreadDetail:
+          "{file} : ses valeurs et ses contrôles apparaissent une fois qu'il est lu. Un fichier redéposé après un renvoi est relu.",
+        readDeposit: "Lire le fichier",
+        moreToRead: {
+          one: "{count} passage chiffré pas encore lu",
+          other: "{count} passages chiffrés pas encore lus",
+        },
+        readLater: "Continuer sans les lire",
+        calcPosition: "Calcul {position} sur {total}",
+        calcQuestion: "Comment cette valeur est-elle vérifiée ?",
+        calcEngine: "La faire calculer par le moteur de règles",
+        calcByMe: "Je l'ai vérifiée moi-même",
+        calcSave: "Enregistrer",
+        calcHint:
+          "La note peut être vérifiée quand chaque valeur confirmée est calculée par le moteur ou réglée par une personne avec un motif.",
+        checklistPosition: "Point {position} sur {total} de la liste de contrôle",
+        handled: "Fait",
+        notApplicable: "Sans objet ici",
+        checklistLater: "Laisser la suite de la liste pour plus tard",
+        results: "Ce que le moteur de règles a calculé",
+        noChecks: "Aucune vérification n'a encore été calculée sur cette note.",
+        waiting: {
+          one: "{count} valeur confirmée attend encore sa vérification : elle se prépare et se lance dans l'écran des notes de calcul.",
+          other:
+            "{count} valeurs confirmées attendent encore leur vérification : elles se préparent et se lancent dans l'écran des notes de calcul.",
+        },
+        verify: "Marquer le document comme vérifié",
+        done: "Vérifié. Il attend maintenant son approbation par une autre personne.",
+      },
+      approve: {
+        title: "Approuver un document",
+        drafted: "Rédigé par",
+        us: "Nous",
+        verified: "Vérifié par",
+        you: "Vous",
+        someone: "Un membre du projet",
+        approval: "Approuvé par",
+        anotherPerson: "une autre personne que celle qui l'a vérifié",
+        checks: "Les vérifications de cette note à cet indice",
+        blocking: {
+          one: "{count} vérification bloque l'approbation : son écart est à régler d'abord.",
+          other:
+            "{count} vérifications bloquent l'approbation : leurs écarts sont à régler d'abord.",
+        },
+        approve: "J'approuve ce document",
+        notYours:
+          "Approuver ce document revient à une personne qui a le rôle d'approbateur sur ce projet. Vous pouvez le lire ici.",
+        fourEyes: "Vous avez vérifié ce document : une autre personne doit l'approuver.",
+        fourEyesDetail:
+          "C'est la règle des quatre yeux. Ces personnes peuvent l'approuver et le voient dans leur « À faire » :",
+        noOther:
+          "Personne d'autre n'a le rôle d'approbateur sur ce projet : demandez à son administrateur de le donner à quelqu'un.",
+        done: "Approuvé.",
+        depositHint:
+          "AxiomRivet ne dépose rien chez la maîtrise d'œuvre : le dépôt se note dans le registre une fois que vous l'avez fait.",
+      },
+    },
     today: {
       count: { one: "{count} chose à faire", other: "{count} choses à faire" },
       nothing: "Rien ne vous attend aujourd'hui.",
@@ -5513,6 +5617,10 @@ export const fr: Messages = {
         detail: "Leurs valeurs ont changé depuis le calcul.",
         action: "Revoir",
       },
+      compute: {
+        one: "Faire calculer les valeurs de {count} note de calcul",
+        other: "Faire calculer les valeurs de {count} notes de calcul",
+      },
       steps: {
         drafting: { one: "Rédiger {count} document", other: "Rédiger {count} documents" },
         verification: { one: "Vérifier {count} document", other: "Vérifier {count} documents" },
@@ -5533,6 +5641,7 @@ export const fr: Messages = {
       },
       late: { one: "{count} en retard", other: "{count} en retard" },
       open: "Ouvrir",
+      start: "Commencer",
       openList: "Voir la liste",
       more: { one: "Voir {count} autre carte", other: "Voir {count} autres cartes" },
       others: "Chez les autres",

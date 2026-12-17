@@ -314,6 +314,8 @@ function PdfSource({
       </Bar>
       <div
         ref={pdfBox}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: focusable so that the keyboard scrolls the page (axe scrollable-region-focusable)
+        tabIndex={0}
         className="min-h-0 flex-1 overflow-auto bg-muted p-4"
         data-testid="source-pdf-box"
       >
@@ -416,7 +418,8 @@ function TenderRowsSource({ view, onClose }: { view: View<"tenderRows">; onClose
   return (
     <>
       <Bar title={view.fileName} meta={view.sheet ?? undefined} onClose={onClose} />
-      <div className="min-h-0 flex-1 overflow-auto p-4">
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: focusable so that the keyboard scrolls it (axe scrollable-region-focusable) */}
+      <div tabIndex={0} className="min-h-0 flex-1 overflow-auto p-4">
         <p className="mb-2 text-sm text-muted-foreground">{t("tender.beside.viewer")}</p>
         <table aria-label={view.sheet ?? view.fileName} className="source-grid">
           <thead>
@@ -471,7 +474,8 @@ function TextSource({ view, onClose }: { view: View<"text">; onClose?: () => voi
   return (
     <>
       <Bar title={view.fileName} onClose={onClose} />
-      <div className="min-h-0 flex-1 overflow-auto p-4">
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: focusable so that the keyboard scrolls it (axe scrollable-region-focusable) */}
+      <div tabIndex={0} className="min-h-0 flex-1 overflow-auto p-4">
         <p className="max-w-[70ch] whitespace-pre-line leading-relaxed">
           {at < 0 ? (
             view.text

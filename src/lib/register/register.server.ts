@@ -334,7 +334,7 @@ export async function readEntry(
   const [events, remarks, sorts, refused, links, impacts, routeLists] = await Promise.all([
     supabase
       .from("register_index_event")
-      .select("id, index_label, kind, occurred_on, reason, created_at")
+      .select("id, index_label, kind, occurred_on, reason, created_at, author_id")
       .eq("entry_id", entryId)
       .order("seq"),
     // Read page by page: the files of the index together may hold more remarks than one answer

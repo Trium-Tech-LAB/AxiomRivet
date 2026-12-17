@@ -110,6 +110,51 @@ describe("To do cards", () => {
     expect(card?.kind === "step" && card.rows.map((r) => r.entryId)).toEqual(["a"]);
   });
 
+  it("leaves out of the approval card the indices this person verified (four-eyes rule)", () => {
+    const rows = [
+      row("a", { step: "approval", index: "A" }),
+      row("b", { step: "approval", index: "A" }),
+      row("c", { step: "approval", index: "B" }),
+    ];
+    const cards = todayCards({
+      rows,
+      today: TODAY,
+      roles: ["checker", "approver"],
+      toSort: 0,
+      toRevalidate: 0,
+      external: {},
+      // "c" was verified at an earlier index only: its current index is not this person's.
+      verifiedByMe: new Set(["a/A", "c/A"]),
+    });
+    const approval = cards.find((c) => c.kind === "step" && c.step === "approval");
+    expect(approval?.kind === "step" && approval.rows.map((r) => r.entryId)).toEqual(["b", "c"]);
+  });
+
+  it("gives a producer who does not check the notes whose values are open", () => {
+    const rows = [
+      row("a", { index: "A" }),
+      row("b", { index: "A" }),
+      row("c", { index: "B" }),
+      row("d", { index: "A", step: "approval" }),
+    ];
+    const input = {
+      rows,
+      today: TODAY,
+      toSort: 0,
+      toRevalidate: 0,
+      external: {},
+      notesOpen: new Set(["a/A", "c/A", "d/A"]),
+    };
+    const producer = todayCards({ ...input, roles: ["producer"] });
+    const compute = producer.find((c) => c.kind === "compute");
+    expect(compute?.kind === "compute" && compute.rows.map((r) => r.entryId)).toEqual(["a"]);
+    expect(todayCount(producer)).toBe(1);
+    // A checker already has the verification card: no second card for the same notes.
+    expect(
+      todayCards({ ...input, roles: ["producer", "checker"] }).some((c) => c.kind === "compute"),
+    ).toBe(false);
+  });
+
   it("has no card for an account without a role, except what the server counted for it", () => {
     const rows = [row("a", {})];
     expect(

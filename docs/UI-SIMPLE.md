@@ -22,6 +22,20 @@ the simple interface covers what it does.
   an act whatever the screen shows: the cards are a reading, never a right.
 - **One thing at a time**: the screens that follow (sort a remark, check a calculation note value
   by value, approve, add files) show one item and its decision, never a table of all of them.
+- **Checking and approving an entry** open from the verification and approval cards of To do, on
+  the register's own address with the entry selected (`?entry=`; `&full=true` shows the complete
+  screen). The document of the current index sits beside the decision (above it on a phone), at
+  the passage of the value being decided. Checking a calculation note goes in steps, each shown
+  only while it has something left: confirm each value the model read (or correct it, or say it is
+  not in the note); have each confirmed value computed by the rule engine (the producer sets the
+  check up) or settled by a person with a reason, since the database refuses to verify a note
+  with an open value; go through the checklist of recurring remarks (checker, never blocking); read
+  the results per rule, never a verdict on the note, then verify or give the index back with a
+  cause, a reason and remarks. Approving shows who drafted and who verified the index, the note's
+  check counts and blocking checks, then the approval or the return; a person who verified any
+  draft of the index is told they cannot approve it and who can (the four-eyes rule, which the
+  database enforces). After the act, the screen says what was recorded and links to the next
+  entry waiting at the same step.
 - **The assistant's answer arrives sentence by sentence** (maintainer, 2026-12-16), in both
   interfaces. The model's answer is streamed to the server; each sentence is shown as soon as it is
   whole and passes the checks the final answer gets (its citations exact passages of the fragments

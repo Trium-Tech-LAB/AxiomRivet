@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { FileSpreadsheet, Plus, Tags, Upload } from "lucide-react";
+import { useState } from "react";
 import { z } from "zod";
 import { TransmittalPanel } from "@/components/deposit-check/DepositCheck";
 import { AddedEntriesPanel } from "@/components/office/Additions";
@@ -19,8 +20,10 @@ import {
 } from "@/components/register/RegisterParts";
 import { SteeringPanel } from "@/components/register/Steering";
 import { ReviewerFilter } from "@/components/reviewers/ReviewerFilter";
+import { type Acted, SimpleDecision } from "@/components/simple/SimpleDecision";
 import { buttonVariants } from "@/components/ui/button";
 import { useLocale, useT } from "@/i18n";
+import { getNotes } from "@/lib/calc-note/notes";
 import { getEntryLinks } from "@/lib/links/links";
 import { getAddedEntries } from "@/lib/office/additions";
 import { getArrivalAnalyses } from "@/lib/office/analyses-ours";
@@ -37,6 +40,8 @@ import {
 } from "@/lib/register/rank";
 import { getRegister } from "@/lib/register/register";
 import { keptByReviewer, reviewerFilterSchema } from "@/lib/reviewers/reviewers";
+import { getEntryDocuments, getMyWork, getProjectPeople } from "@/lib/simple/people";
+import { SIMPLE_DECISION_STEPS } from "@/lib/simple/today";
 import { cn } from "@/lib/utils";
 
 const searchSchema = z.object({
@@ -46,23 +51,33 @@ const searchSchema = z.object({
   entry: z.uuid().optional(),
   panel: z.enum(["add", "list", "codes", "transmittal"]).optional(),
   reviewer: reviewerFilterSchema.optional(),
+  /** The simple interface opens an entry's complete view with this (docs/UI-SIMPLE.md). */
+  full: z.boolean().optional(),
 });
 
 export const Route = createFileRoute("/_app/projects/$projectId_/register")({
   validateSearch: searchSchema,
-  loaderDeps: ({ search }) => ({ entry: search.entry }),
-  loader: async ({ params, deps }) => {
+  loaderDeps: ({ search }) => ({ entry: search.entry, full: search.full }),
+  loader: async ({ params, deps, context }) => {
     const data = { projectId: params.projectId };
-    const [project, register, links, added, analyses] = await Promise.all([
-      getProject({ data }),
-      getRegister({ data: { ...data, entryId: deps.entry } }),
-      deps.entry ? getEntryLinks({ data: { ...data, entryId: deps.entry } }) : null,
-      // R143: the entries design offices added, to confirm or refuse.
-      getAddedEntries({ data }),
-      // R143: the analyses run on their deposits without a click.
-      getArrivalAnalyses({ data }),
-    ]);
-    return { project, register, links, added, analyses };
+    // The simple interface decides one entry at a time, beside its document: it reads the note
+    // of the entry and the members who did each step (docs/UI-SIMPLE.md).
+    const simple = context.preferences.uiMode === "simple" && deps.entry && !deps.full;
+    const [project, register, links, added, analyses, notes, people, documents, work] =
+      await Promise.all([
+        getProject({ data }),
+        getRegister({ data: { ...data, entryId: deps.entry } }),
+        deps.entry ? getEntryLinks({ data: { ...data, entryId: deps.entry } }) : null,
+        // R143: the entries design offices added, to confirm or refuse.
+        getAddedEntries({ data }),
+        // R143: the analyses run on their deposits without a click.
+        getArrivalAnalyses({ data }),
+        simple ? getNotes({ data }) : null,
+        simple ? getProjectPeople({ data }) : null,
+        simple && deps.entry ? getEntryDocuments({ data: { entryId: deps.entry } }) : null,
+        simple ? getMyWork({ data }) : null,
+      ]);
+    return { project, register, links, added, analyses, notes, people, documents, work };
   },
   component: RegisterScreen,
 });
@@ -77,8 +92,36 @@ const PANELS = [
 function RegisterScreen() {
   const t = useT();
   const locale = useLocale();
-  const { project, register, links, added, analyses } = Route.useLoaderData();
+  const { project, register, links, added, analyses, notes, people, documents, work } =
+    Route.useLoaderData();
   const search = Route.useSearch();
+  const { uiMode } = Route.useRouteContext().preferences;
+  const decided = register.entry;
+  // The act just recorded in the simple interface: the entry has moved on to its next step, and
+  // the person still sees what they did and the next entry to decide.
+  // The step it was decided at is kept: a return moves the entry back to drafting.
+  const [acted, setActed] = useState<{ entryId: string; kind: Acted; step: string } | null>(null);
+  const actedHere = acted && decided && acted.entryId === decided.row.entryId ? acted : null;
+  if (
+    uiMode === "simple" &&
+    !search.full &&
+    decided &&
+    (actedHere || (SIMPLE_DECISION_STEPS as readonly string[]).includes(decided.row.step))
+  )
+    return (
+      <SimpleDecision
+        projectId={project.id}
+        register={register}
+        entry={decided}
+        notes={notes}
+        people={people}
+        documents={documents ?? []}
+        verifiedByMe={work?.verified ?? []}
+        acted={actedHere?.kind ?? null}
+        actedAt={actedHere?.step ?? null}
+        onActed={(kind) => setActed({ entryId: decided.row.entryId, kind, step: decided.row.step })}
+      />
+    );
   const { rows, today, workPackages, roles } = register;
   const packageName = (id: string) =>
     id === NO_WORK_PACKAGE
