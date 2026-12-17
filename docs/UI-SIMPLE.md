@@ -81,14 +81,18 @@ the simple interface covers what it does.
   and snags themselves stay on the complete screens the cards open. Whoever drafted an index is
   not offered to verify it, nor to give it back at verification; they still decide a note's values
   and their calculations.
-- **The server's administrator** (part 7) opens on the projects list with what the server waits
-  for from them first: a part that does not answer, the AI model or the e-mails not set up (or a
-  saved password the server's key no longer opens), naming patterns to validate, a newer version
-  to install. Each card opens the settings screen where the act is done; nothing is done from the
-  home. Then a tile per server setting with one line of its state, read through that screen's own
-  server function (a reading that fails says so, never a zero). Their projects follow. Bug reports
-  are reviewed per project by its administrator and stay on the project's feedback screen. Roles
-  are still given in a project's settings, in the complete interface.
+- **The server's administrator** (part 7) opens on what the server waits for from them: the AI
+  model not set up (neither on its settings screen nor in the server's environment), the month's
+  model calls used up, the e-mails not set up (or no public address, or a saved password the
+  server's key no longer opens), naming patterns to validate, a newer version to install or one
+  whose installation failed. Each card opens the settings screen where the act is done; nothing is
+  done from the home. Their projects follow, then a tile per server setting with one line of its
+  state, read after the page shows through that screen's own server function (a reading that
+  fails says so, never a zero). The health of each part (engine, Lean, search, model digests) is
+  too heavy to compute on every visit: its tile opens the status screen. Bug reports are reviewed
+  per project by its administrator and stay on the project's feedback screen. Installing a
+  version, accounts' trades and roles, the anonymised classification report and the search
+  reindex stay on the complete screens.
 - **The assistant's answer arrives sentence by sentence** (maintainer, 2026-12-16), in both
   interfaces. The model's answer is streamed to the server; each sentence is shown as soon as it is
   whole and passes the checks the final answer gets (its citations exact passages of the fragments

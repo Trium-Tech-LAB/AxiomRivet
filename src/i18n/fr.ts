@@ -5405,19 +5405,18 @@ export const fr: Messages = {
       version: "Version {version}",
       count: { one: "Le serveur : {count} action", other: "Le serveur : {count} actions" },
       none: "Rien n'attend sur le serveur.",
-      partsDown: {
-        title: {
-          one: "{count} partie ne répond pas",
-          other: "{count} parties ne répondent pas",
-        },
-        detail: "{parts}. L'écran d'état dit quoi vérifier sur le serveur.",
-        action: "Voir l'état",
-      },
+      reading: "Lecture de l'état du serveur…",
       model: {
         title: "Régler le modèle d'IA",
         detail:
           "Pas de fournisseur ou pas de clé : aucun modèle ne lit rien, ni propositions, ni notes de calcul, ni réponses de l'assistant.",
         action: "Régler le modèle",
+      },
+      cap: {
+        title: "Les {cap} appels au modèle du mois sont utilisés",
+        detail:
+          "Jusqu'au mois prochain ou à un plafond plus haut, aucun appel au modèle ne part : propositions, lectures et réponses de l'assistant attendent.",
+        action: "Voir le plafond mensuel",
       },
       mail: {
         title: "Régler les e-mails",
@@ -5429,17 +5428,20 @@ export const fr: Messages = {
       },
       patterns: {
         title: {
-          one: "{count} règle de nommage à valider",
-          other: "{count} règles de nommage à valider",
+          one: "{count} motif de nommage à valider",
+          other: "{count} motifs de nommage à valider",
         },
         detail:
-          "Proposées à partir des corrections des personnes ; aucune ne classe un fichier avant que vous la validiez.",
-        action: "Relire",
+          "Proposés à partir des corrections des personnes ; aucun ne classe un fichier avant que vous le validiez.",
+        action: "Relire les motifs",
       },
       update: {
         title: "Installer la version {latest}",
         detail:
           "Une sauvegarde est faite avant. Lisez ce que la version change avant de l'installer.",
+        failedTitle: "La version {latest} ne s'est pas installée",
+        failedDetail:
+          "Le serveur a gardé sa version. L'écran d'état dit ce qui a arrêté l'installation ; vous pouvez réessayer depuis lui.",
         action: "Voir et installer",
       },
       settings: "Réglages du serveur",
@@ -5447,7 +5449,7 @@ export const fr: Messages = {
         modelOn: "Fournisseur réglé · {calls} appels ce mois",
         modelCap: "Fournisseur réglé · {calls} appels sur {cap} ce mois",
         modelOff: "Non réglé",
-        mailScreen: "Réglé sur cet écran",
+        mailScreen: "Réglé dans les réglages des e-mails",
         mailEnvironment: "Réglé sur le serveur",
         mailNone: "Non réglé",
         mailProblem: "Mot de passe à saisir de nouveau",
@@ -5455,25 +5457,20 @@ export const fr: Messages = {
         accountsDisabled: { one: "{count} désactivé", other: "{count} désactivés" },
         references: "Textes importés pour ce serveur, jamais publiés",
         search: {
-          one: "{count} méthode de recherche active",
-          other: "{count} méthodes de recherche actives",
+          one: "{count} méthode facultative active",
+          other: "{count} méthodes facultatives actives",
         },
         classification: {
-          one: "{count} règle à valider",
-          other: "{count} règles à valider",
+          one: "{count} motif de nommage à valider",
+          other: "{count} motifs de nommage à valider",
         },
-        classificationNone: "Aucune règle n'attend",
-        apiOn: "Activé",
-        apiOff: "Désactivé",
-        statusOk: "Toutes les parties répondent",
-        statusDown: {
-          one: "{count} partie ne répond pas",
-          other: "{count} parties ne répondent pas",
-        },
+        classificationNone: "Aucun motif de nommage n'attend",
+        apiOn: "Activée",
+        apiOff: "Désactivée",
+        status: "Versions et santé de chaque partie",
         validations: "Règles et fonctions qu'un praticien valide",
         unknown: "Lecture impossible",
       },
-      projects: "Vos projets, avec les actions de vos rôles dans chacun.",
     },
     office: {
       nothing: "Rien à faire pour l'instant",

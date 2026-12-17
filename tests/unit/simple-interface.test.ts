@@ -212,7 +212,6 @@ describe("the server's administrator", () => {
   const quiet: ServerAdminHome = {
     current: "1.14.0",
     update: null,
-    partsDown: [],
     patterns: 0,
     model: { configured: true, calls: 3, cap: null },
     mail: { state: "screen" },
@@ -221,26 +220,30 @@ describe("the server's administrator", () => {
     search: { arms: 1 },
   };
 
-  it("has nothing to do on a server that answers and is set up", () => {
+  it("has nothing to do on a server that is set up", () => {
     expect(serverActions(quiet)).toEqual([]);
   });
 
-  it("lists a part down first and an update last", () => {
+  it("lists what stops work first and an update last", () => {
     expect(
       serverActions({
         ...quiet,
-        update: { latest: "1.15.0" },
-        partsDown: ["qdrant"],
+        update: { latest: "1.15.0", failed: false },
         patterns: 2,
         model: { configured: false, calls: 0, cap: null },
         mail: { state: "problem" },
       }),
-    ).toEqual(["partsDown", "model", "mail", "patterns", "update"]);
+    ).toEqual(["model", "mail", "patterns", "update"]);
+  });
+
+  it("asks to raise the cap only once the month's calls reach it", () => {
+    const capped = (calls: number) =>
+      serverActions({ ...quiet, model: { configured: true, calls, cap: 100 } });
+    expect(capped(99)).toEqual([]);
+    expect(capped(100)).toEqual(["cap"]);
   });
 
   it("asks for nothing it could not read", () => {
-    expect(
-      serverActions({ ...quiet, partsDown: null, patterns: null, model: null, mail: null }),
-    ).toEqual([]);
+    expect(serverActions({ ...quiet, patterns: null, model: null, mail: null })).toEqual([]);
   });
 });

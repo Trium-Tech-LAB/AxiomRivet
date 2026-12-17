@@ -1,25 +1,22 @@
 import { createFileRoute, Link, useHydrated, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import { SimpleServerAdmin } from "@/components/simple/SimpleServerAdmin";
+import {
+  ServerActions,
+  ServerSettings,
+  useServerAdminHome,
+} from "@/components/simple/SimpleServerAdmin";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useLocale, useT } from "@/i18n";
 import { PROJECT_SETTINGS, type ProjectSetting, type SettingsTaken } from "@/lib/project-settings";
 import { createProject, listProjects, listSettingsSources } from "@/lib/projects";
-import { readServerAdmin } from "@/lib/simple/server-admin";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/projects/")({
-  loader: async ({ context }) => {
-    // The simple interface opens on the server's actions for its administrator (part 7).
-    const admin = context.preferences.uiMode === "simple" && context.deploymentAdmin;
-    const [projects, sources, server] = await Promise.all([
-      listProjects(),
-      listSettingsSources(),
-      admin ? readServerAdmin() : null,
-    ]);
-    return { projects, sources, server };
+  loader: async () => {
+    const [projects, sources] = await Promise.all([listProjects(), listSettingsSources()]);
+    return { projects, sources };
   },
   component: Projects,
 });
@@ -29,8 +26,12 @@ type Outcome = { id: string; name: string; taken: SettingsTaken | null; takeFail
 function Projects() {
   const t = useT();
   const locale = useLocale();
-  const { projects, sources, server } = Route.useLoaderData();
-  const { external } = Route.useRouteContext();
+  const { projects, sources } = Route.useLoaderData();
+  const { external, preferences, deploymentAdmin } = Route.useRouteContext();
+  // The simple interface opens on the server's actions for its administrator (part 7), read
+  // after the page shows so the list of projects never waits for them.
+  const admin = preferences.uiMode === "simple" && deploymentAdmin;
+  const home = useServerAdminHome(admin);
   const router = useRouter();
   // R105: settings taken from an earlier project the person administers, each by its own choice.
   const [sourceId, setSourceId] = useState("");
@@ -39,16 +40,15 @@ function Projects() {
   const hydrated = useHydrated();
 
   return (
-    <section className={cn("px-5 py-10", server ? "flex max-w-5xl flex-col gap-10" : "max-w-3xl")}>
-      {server && <SimpleServerAdmin home={server} />}
+    <section className={cn("px-5 py-10", admin ? "flex max-w-5xl flex-col gap-10" : "max-w-3xl")}>
+      {admin && <ServerActions home={home} />}
       <div>
-        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
-          {t("projects.title")}
-        </h1>
-        {server && (
-          <p className="mt-1 text-[0.9375rem] text-muted-foreground">
-            {t("simple.admin.projects")}
-          </p>
+        {admin ? (
+          <h2 className="text-xl font-bold">{t("projects.title")}</h2>
+        ) : (
+          <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
+            {t("projects.title")}
+          </h1>
         )}
         <form
           className="mt-6 flex flex-col gap-4"
@@ -203,6 +203,7 @@ function Projects() {
           </ul>
         )}
       </div>
+      {admin && <ServerSettings home={home} external={external} />}
     </section>
   );
 }

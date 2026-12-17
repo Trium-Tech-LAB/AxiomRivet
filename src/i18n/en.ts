@@ -5320,16 +5320,18 @@ export const en = {
       version: "Version {version}",
       count: { one: "The server: {count} action", other: "The server: {count} actions" },
       none: "Nothing waits on the server.",
-      partsDown: {
-        title: { one: "{count} part does not answer", other: "{count} parts do not answer" },
-        detail: "{parts}. The status screen says what to check on the server.",
-        action: "See the status",
-      },
+      reading: "Reading the server's state…",
       model: {
         title: "Set up the AI model",
         detail:
           "No provider or no key: nothing is read by a model, neither proposals, nor calculation notes, nor the assistant's answers.",
         action: "Set up the model",
+      },
+      cap: {
+        title: "The {cap} model calls of the month are used",
+        detail:
+          "Until next month or a higher cap, no model call leaves: proposals, readings and the assistant's answers wait.",
+        action: "See the monthly cap",
       },
       mail: {
         title: "Set up the e-mails",
@@ -5344,11 +5346,14 @@ export const en = {
           other: "{count} naming patterns to validate",
         },
         detail: "Proposed from people's corrections; none sorts a file before you validate it.",
-        action: "Review",
+        action: "Review the patterns",
       },
       update: {
         title: "Install version {latest}",
         detail: "A backup is made first. Read what the version changes before installing it.",
+        failedTitle: "Version {latest} did not install",
+        failedDetail:
+          "The server kept its version. The status screen says what stopped the installation; you can try again from it.",
         action: "See and install",
       },
       settings: "Server settings",
@@ -5356,27 +5361,28 @@ export const en = {
         modelOn: "Provider set · {calls} calls this month",
         modelCap: "Provider set · {calls} of {cap} calls this month",
         modelOff: "Not set up",
-        mailScreen: "Set up on this screen",
+        mailScreen: "Set up in the mail settings",
         mailEnvironment: "Set up on the server",
         mailNone: "Not set up",
         mailProblem: "Password to enter again",
         accounts: { one: "{count} account", other: "{count} accounts" },
         accountsDisabled: { one: "{count} disabled", other: "{count} disabled" },
         references: "Texts imported for this server, never published",
-        search: { one: "{count} search method on", other: "{count} search methods on" },
-        classification: {
-          one: "{count} pattern to validate",
-          other: "{count} patterns to validate",
+        search: {
+          one: "{count} optional method on",
+          other: "{count} optional methods on",
         },
-        classificationNone: "No pattern waits",
+        classification: {
+          one: "{count} naming pattern to validate",
+          other: "{count} naming patterns to validate",
+        },
+        classificationNone: "No naming pattern waits",
         apiOn: "On",
         apiOff: "Off",
-        statusOk: "Every part answers",
-        statusDown: { one: "{count} part does not answer", other: "{count} parts do not answer" },
+        status: "Versions and health of each part",
         validations: "Rules and features a practitioner validates",
         unknown: "Could not be read",
       },
-      projects: "Your projects, with the actions of your roles in each.",
     },
     office: {
       nothing: "Nothing to do for now",
