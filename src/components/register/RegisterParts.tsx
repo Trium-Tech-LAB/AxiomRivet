@@ -1052,7 +1052,7 @@ const NOTE_CHECK_STATES = [
  * state they show, with what the approval of the index waits for, and the checks an earlier index
  * left with a gap. Counts, never a statement on the note.
  */
-function NoteChecks({
+export function NoteChecks({
   projectId,
   index,
   checks,

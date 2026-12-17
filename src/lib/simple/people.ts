@@ -1,0 +1,86 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireUser } from "../supabase.server";
+import { all } from "../tags/tags.server";
+import type { ProjectRole } from "../workflow/workflow";
+
+/**
+ * The members of a project with their roles, as `project_members` lists them to the caller: the
+ * simple interface names who did each step of an entry and who else may approve it. A reading
+ * only; the database decides every act.
+ */
+export const getProjectPeople = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase, user } = await requireUser();
+    const members = await supabase.rpc("project_members", { p_project_id: data.projectId });
+    if (members.error) throw new Error(members.error.message);
+    const people = new Map<string, { userId: string; email: string; roles: ProjectRole[] }>();
+    for (const m of members.data ?? []) {
+      const person = people.get(m.user_id) ?? { userId: m.user_id, email: m.email, roles: [] };
+      person.roles.push(m.role);
+      people.set(m.user_id, person);
+    }
+    return { me: user.id, people: [...people.values()] };
+  });
+
+/**
+ * What the simple interface's To do needs beyond the register: the indices this person verified
+ * (whoever verified an index does not approve it, register_approver_not_checker), and the
+ * calculation notes with values still open (a producer confirms them and sets their checks up).
+ * Keys are `entryId/index`.
+ */
+export const getMyWork = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase, user } = await requireUser();
+    // Paged in a stable order: a page past the server's row limit would hide an index this
+    // person verified, and offer it to them for approval.
+    const [verified, notes] = await Promise.all([
+      all((from, to) =>
+        supabase
+          .from("register_index_event")
+          .select("entry_id, index_label")
+          .eq("project_id", data.projectId)
+          .eq("kind", "verified")
+          .eq("author_id", user.id)
+          .order("id")
+          .range(from, to),
+      ),
+      all((from, to) =>
+        supabase
+          .rpc("note_list", { p_project_id: data.projectId })
+          .order("document_id")
+          .range(from, to),
+      ),
+    ]);
+    return {
+      verified: [...new Set(verified.map((v) => `${v.entry_id}/${v.index_label}`))],
+      notesOpen: [
+        ...new Set(
+          notes
+            .filter((n) => n.entry_id && n.index_label && n.pending > 0)
+            .map((n) => `${n.entry_id}/${n.index_label}`),
+        ),
+      ],
+    };
+  });
+
+/**
+ * The documents read for an entry, oldest first: the file of an index imported as its execution
+ * document (R15), whoever produced it. The simple interface shows the latest one of the current
+ * index beside the decision.
+ */
+export const getEntryDocuments = createServerFn({ method: "GET" })
+  .validator(z.object({ entryId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const documents = await supabase
+      .from("document")
+      .select("id, index_label, sha256, imported_at")
+      .eq("register_entry_id", data.entryId)
+      .eq("type", "execution_document")
+      .order("imported_at");
+    if (documents.error) throw new Error(documents.error.message);
+    return documents.data ?? [];
+  });
