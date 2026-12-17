@@ -231,7 +231,12 @@ export function SimpleToday({
       );
     if (c.kind === "queue")
       return (
-        <li key={c.queue} className={card} data-testid={`simple-card-${c.queue}`}>
+        <li
+          key={c.queue}
+          className={card}
+          data-testid={`simple-card-${c.queue}`}
+          data-tour="todoCard"
+        >
           <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1">
             <h2 className="text-lg font-semibold sm:text-xl">
               {t.plural(`simple.today.queues.${c.queue}.title`, c.count)}

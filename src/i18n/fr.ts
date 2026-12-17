@@ -843,6 +843,7 @@ export const fr: Messages = {
       documents: "Visite de Documents",
       verify: "Visite de la vérification",
       approve: "Visite de l'approbation",
+      queue: "Visite des décisions une à une",
       officeAdd: "Visite de Ajouter un document",
     },
     help: {
@@ -921,6 +922,16 @@ export const fr: Messages = {
       officeExpected: "Les indices attendus de vous : déposez-les ici.",
       officeNew: "Un nouveau document à vous : l'entreprise le confirme.",
       officeBack: "Retour à À faire.",
+      queueDocument: "Le document cité, ouvert au passage. Un onglet par source.",
+      queueMove: "Votre place dans la liste. Les flèches changent d'élément.",
+      queueValidate: "Juste tel qu'écrit : validé en votre nom.",
+      queueReject: "Faux ou inutile : écarté en votre nom.",
+      queueCancel: "Annuler : rien n'est enregistré.",
+      reqTolerance: "La tolérance admise sur cette valeur.",
+      findingQuestion: "Le marquer comme question à poser à la MOE.",
+      findingDismiss: "Pas un problème : l'écarter, avec la raison.",
+      additionConfirm: "Le prendre dans le registre. Alors seulement il peut partir.",
+      additionRefuse: "Le refuser, avec une raison que le BE lira.",
     },
     screens: {
       add: {
@@ -941,6 +952,11 @@ export const fr: Messages = {
         who: "Qui a rédigé, qui a vérifié. Vous devez être une autre personne.",
         document: "Le document reste à côté, à la bonne page.",
         giveBack: "Un problème ? Rendez-le avec la raison.",
+      },
+      queue: {
+        document: "Le document cité reste à côté, ouvert au passage.",
+        move: "Un élément à la fois. Les flèches parcourent la liste.",
+        full: "Pour corriger, l'écran complet est à un clic.",
       },
       officeAdd: {
         expected: "Attendu de vous : déposez ici le nouvel indice.",

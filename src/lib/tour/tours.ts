@@ -243,6 +243,14 @@ const SCREENS: ScreenTours = {
       { anchor: "giveBack", text: "giveBack" },
     ],
   },
+  queue: {
+    audiences: ["lead", "contributor", "approver"],
+    steps: [
+      { anchor: "queueDocument", text: "document" },
+      { anchor: "queueMove", text: "move" },
+      { anchor: "decisionFull", text: "full" },
+    ],
+  },
   officeAdd: {
     audiences: ["office"],
     steps: [

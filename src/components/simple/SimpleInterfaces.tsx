@@ -137,6 +137,7 @@ export function SimpleInterfaces({
             size="lg"
             disabled={busy}
             onClick={() => void act("validated")}
+            data-tour="queueValidate"
           >
             {t("interfaces.decide.validate")}
           </Button>
@@ -146,16 +147,19 @@ export function SimpleInterfaces({
             variant="outline"
             disabled={busy}
             onClick={() => void act("rejected")}
+            data-tour="queueReject"
           >
             {t("interfaces.decide.reject")}
           </Button>
         </div>
         {errorAlert}
-        <FeedbackButton
-          key={item.versionId}
-          kind="interface_item_version"
-          subjectId={item.versionId}
-        />
+        <div data-tour="feedback">
+          <FeedbackButton
+            key={item.versionId}
+            kind="interface_item_version"
+            subjectId={item.versionId}
+          />
+        </div>
       </div>
     </SimpleQueue>
   );

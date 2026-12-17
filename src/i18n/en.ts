@@ -837,6 +837,7 @@ export const en = {
       documents: "Tour of Documents",
       verify: "Tour of checking",
       approve: "Tour of approving",
+      queue: "Tour of the decisions one at a time",
       officeAdd: "Tour of Add a document",
     },
     help: {
@@ -915,6 +916,16 @@ export const en = {
       officeExpected: "Indices expected from you: deposit them here.",
       officeNew: "A new document of yours: the company confirms it.",
       officeBack: "Back to To do.",
+      queueDocument: "The cited document, open at its passage. One tab per source.",
+      queueMove: "Your place in the list. The arrows change item.",
+      queueValidate: "Right as written: validated in your name.",
+      queueReject: "Wrong or useless: set aside in your name.",
+      queueCancel: "Cancel: nothing is recorded.",
+      reqTolerance: "The tolerance allowed on this value.",
+      findingQuestion: "Mark it as a question for the project manager.",
+      findingDismiss: "Not a problem: set it aside, with the reason.",
+      additionConfirm: "Take it into the register. Only then can it be sent.",
+      additionRefuse: "Refuse it, with a reason the design office reads.",
     },
     screens: {
       add: {
@@ -935,6 +946,11 @@ export const en = {
         who: "Who drafted, who checked. You must be someone else.",
         document: "The document stays beside you, at the right page.",
         giveBack: "Something wrong? Give it back with the reason.",
+      },
+      queue: {
+        document: "The cited document stays beside you, at its passage.",
+        move: "One item at a time. The arrows move along the list.",
+        full: "To correct something, the complete screen is one click away.",
       },
       officeAdd: {
         expected: "Expected from you: deposit the new index here.",

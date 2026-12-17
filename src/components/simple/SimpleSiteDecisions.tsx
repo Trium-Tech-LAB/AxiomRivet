@@ -129,6 +129,7 @@ export function SimpleSiteDecisions({
             size="lg"
             disabled={busy}
             onClick={() => void act("validated")}
+            data-tour="queueValidate"
           >
             {t("siteDecisions.decide.validate")}
           </Button>
@@ -138,16 +139,19 @@ export function SimpleSiteDecisions({
             variant="outline"
             disabled={busy}
             onClick={() => void act("rejected")}
+            data-tour="queueReject"
           >
             {t("siteDecisions.decide.reject")}
           </Button>
         </div>
         {errorAlert}
-        <FeedbackButton
-          key={item.versionId}
-          kind="site_decision_version"
-          subjectId={item.versionId}
-        />
+        <div data-tour="feedback">
+          <FeedbackButton
+            key={item.versionId}
+            kind="site_decision_version"
+            subjectId={item.versionId}
+          />
+        </div>
       </div>
     </SimpleQueue>
   );
