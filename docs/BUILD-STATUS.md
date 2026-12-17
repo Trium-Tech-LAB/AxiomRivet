@@ -115,6 +115,10 @@ times it out ([releases/1.13.4.md](releases/1.13.4.md)).
 Release 1.14.0 adds the regulations and standards held as text to the vector index of hybrid
 search, read by the search screen (R139), the register of site meeting decisions (R141) and the
 validated memory beside the assistant's answers (R140) ([releases/1.14.0.md](releases/1.14.0.md)).
+Release 1.15.0 adds the simple interface, task first, beside the complete one, its guided tours
+per role, three roles and a reader with a four-eyes rule of two persons, the documents a design
+office adds and their reading on arrival (R143), and the passages proposed for a design office
+deliverable (R142) ([releases/1.15.0.md](releases/1.15.0.md)).
 
 | R | Step | State | Notes |
 | --- | --- | --- | --- |
@@ -333,6 +337,20 @@ Built in the cloud on fabricated data.
 |---|---|---|---|
 | R140 | What people validated, beside each answer of the assistant | built | Migration `20270211103900`: `project_memory(exchange ids, per kind)`, security invoker, no model. For each free question of an internal account, the validated replies (R47's definition), the requirements whose applicable decision is validated (`requirement_version_applicable`) and the validated, non-cancelled site decisions (R141) that hold at least two of the question's words (all when it has fewer), ranked by the share of words held, three per kind with the total. Never sent to the model, never cited by the answer; the assistant screen shows it apart ("Already validated in this project") with author, date, and "validated after your question" where it applies. Today's state, not the question's. Test `tests/db/project-memory.test.ts` (4). |
 | R141 | Decisions and actions of site meetings, as a register | built, proposal `not_validated` | Migrations `20270211103700` (enum values) and `20270211103800`: `site_decision`, `_version`, `_citation`, `_due`, `_status`, `_scan`, insert-only and audited; one decision per dated minutes, every citation an exact passage of those minutes (23514), AR261 for its rules. Model task `site_decision_proposal` (prompt `sitedecision-1`, 20 passages per click, passages over 6,000 characters counted `too_long`, never cut), checked by the server (`guardSiteDecision`) and the database. Screen Steering > Site decisions (`/projects/$projectId/site-decisions`): propose, validate, correct or reject, record by hand from a passage, status and due date. Feedback, sampled audit (`audit_population`) and the archive's JSON lines. Test `tests/db/site-decisions.test.ts` (11). |
+
+## 1.15 — Simple interface, fewer roles, design office deliverables (R142, R143)
+
+Specified in `docs/ROADMAP.md`, sections "Passages proposed for a design office deliverable",
+"Documents added by the design office, read on arrival" and "Fewer roles", and in
+`docs/UI-SIMPLE.md` (maintainer, 2026-12-16). Built in the cloud on fabricated data.
+
+| Step | Content | State | Notes |
+|---|---|---|---|
+| R142 | Passages of the contract and of the standards proposed for a design office deliverable | built, M-pairing waived before activation, pending | Migrations `20270211104000` and `20270211104100`: insert-only proposals, candidates and decisions, full-text and vector search on both sides, no model call; a person of the internal party confirms or rejects; shown "not validated, indicative result" on the notes and datasheets screens. |
+| R143 | Entries added by the design office, deposits read and analysed on arrival | built, analyses `not_validated` | Migrations `20270211105100` to `20270211105300`: an external design office adds an entry with its first index, confirmed or refused by the internal party; every deposit read on arrival, form check, tags, note tables (engine and Lean, possible gaps only), then with a model the inventory and the datasheet comparison, queued under the monthly cap and resumed by `axiomrivet-arrivals.timer`. `expert` review of the external writes handled. |
+| Fewer roles | Three roles and a reader, four eyes with two persons | built | Migration `20270211107000`: bundles written together by triggers on `project_member`; `AR002` on revisions and indexes; existing rows migrated (see DEPLOY.md, "Roles"). `expert` review handled. |
+| Guided tours | Tours per role and per screen of the simple interface | built, user test not run | Migration `20270211108000` (`person` tour state); a welcome per role, a tour offered on the first visit of each simple screen, the "?" help mode that runs nothing, "My guides"; `AXR_TOUR_OFFERS` (on by default); every visible control of the simple interface is explained (end-to-end coverage check). PR 118. |
+| Simple interface | Task-first interface beside the complete one | built, user test not run | Migration `20270211105000` (`person.ui_mode`, offer hidden); parts 1 to 7 (PRs 111, 114, 115, 117, 119, 120, 121) and the shared style (PR 112); each screen has an end-to-end test with axe on desktop and phone; an independent review walked each journey the part touched, role by role and on phone, its gaps listed in each PR and in the release notes. |
 
 ## Model spend
 
