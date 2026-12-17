@@ -106,11 +106,14 @@ export function SimpleShell({
   projectId,
   switcher,
   deploymentAdmin,
+  external = false,
   children,
 }: {
   projectId?: string;
   switcher: ReactNode;
   deploymentAdmin: boolean;
+  /** A design office: its To do is its own screen, and it adds documents of its own there. */
+  external?: boolean;
   children: ReactNode;
 }) {
   const t = useT();
@@ -119,6 +122,9 @@ export function SimpleShell({
   const onSearch = useRouterState({
     select: (s) => s.location.pathname.endsWith("/search"),
   });
+  // A design office's To do and Add are one screen: To do is current only without `add`.
+  const todoSearch = external ? { add: undefined } : {};
+  const todoActive = { includeSearch: external, explicitUndefined: external };
   return (
     <div className="flex min-h-screen flex-col bg-background" data-interface="simple">
       <a
@@ -141,11 +147,17 @@ export function SimpleShell({
         <div className="min-w-0 flex-1 lg:max-w-48 lg:flex-none xl:max-w-xs">{switcher}</div>
         {params ? (
           <nav aria-label={t("simple.nav.label")} className="hidden flex-1 gap-1 lg:flex">
-            <Link to="/projects/$projectId/today" params={params} className={entry}>
+            <Link
+              to={external ? "/projects/$projectId/office" : "/projects/$projectId/today"}
+              params={params}
+              search={todoSearch}
+              activeOptions={todoActive}
+              className={entry}
+            >
               {t("simple.nav.today")}
             </Link>
             <Link
-              to="/projects/$projectId/register"
+              to={external ? "/projects/$projectId/search" : "/projects/$projectId/register"}
               params={params}
               className={cn(entry, onSearch && "bg-selected text-foreground")}
             >
@@ -157,14 +169,17 @@ export function SimpleShell({
         )}
         {params && (
           <Link
-            to="/projects/$projectId"
+            to={external ? "/projects/$projectId/office" : "/projects/$projectId"}
             params={params}
-            activeOptions={{ exact: true }}
+            search={external ? { add: true } : {}}
+            activeOptions={{ exact: true, includeSearch: true }}
             className="hidden min-h-11 items-center gap-2 whitespace-nowrap rounded-lg bg-primary px-4 text-[0.9375rem] font-semibold text-primary-foreground hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:flex"
           >
             <Plus aria-hidden className="size-[18px]" />
             <span className="xl:hidden">{t("simple.nav.addShort")}</span>
-            <span className="max-xl:hidden">{t("simple.nav.add")}</span>
+            <span className="max-xl:hidden">
+              {t(external ? "simple.nav.addOne" : "simple.nav.add")}
+            </span>
           </Link>
         )}
         <BugButton iconOnly />
@@ -184,12 +199,18 @@ export function SimpleShell({
           aria-label={t("simple.nav.phone")}
           className="fixed inset-x-0 bottom-0 z-30 flex gap-1 border-t bg-card px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] lg:hidden"
         >
-          <Link to="/projects/$projectId/today" params={params} className={phoneEntry}>
+          <Link
+            to={external ? "/projects/$projectId/office" : "/projects/$projectId/today"}
+            params={params}
+            search={todoSearch}
+            activeOptions={todoActive}
+            className={phoneEntry}
+          >
             <ListTodo aria-hidden />
             {t("simple.nav.today")}
           </Link>
           <Link
-            to="/projects/$projectId/register"
+            to={external ? "/projects/$projectId/search" : "/projects/$projectId/register"}
             params={params}
             className={cn(phoneEntry, onSearch && "text-link")}
           >
@@ -197,9 +218,10 @@ export function SimpleShell({
             {t("simple.nav.documents")}
           </Link>
           <Link
-            to="/projects/$projectId"
+            to={external ? "/projects/$projectId/office" : "/projects/$projectId"}
             params={params}
-            activeOptions={{ exact: true }}
+            search={external ? { add: true } : {}}
+            activeOptions={{ exact: true, includeSearch: true }}
             className={phoneEntry}
           >
             <Plus aria-hidden />

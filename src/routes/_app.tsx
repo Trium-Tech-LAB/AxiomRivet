@@ -59,7 +59,16 @@ export const Route = createFileRoute("/_app")({
  * The current project, and the others one click away: on their "To do" in the simple interface,
  * which opens on it (docs/UI-SIMPLE.md), on the project page in the complete one.
  */
-function ProjectSwitcher({ projectId, simple = false }: { projectId: string; simple?: boolean }) {
+function ProjectSwitcher({
+  projectId,
+  simple = false,
+  external = false,
+}: {
+  projectId: string;
+  simple?: boolean;
+  /** A design office opens a project on its own view. */
+  external?: boolean;
+}) {
   const t = useT();
   const projects = Route.useLoaderData();
   const current = projects.find((p) => p.id === projectId);
@@ -78,7 +87,13 @@ function ProjectSwitcher({ projectId, simple = false }: { projectId: string; sim
         {projects.map((p) => (
           <Link
             key={p.id}
-            to={simple ? "/projects/$projectId/today" : "/projects/$projectId"}
+            to={
+              external
+                ? "/projects/$projectId/office"
+                : simple
+                  ? "/projects/$projectId/today"
+                  : "/projects/$projectId"
+            }
             params={{ projectId: p.id }}
             onClick={close}
             className="truncate rounded-md px-3 py-2 text-sm hover:bg-muted aria-[current=page]:font-semibold"
@@ -151,13 +166,14 @@ function SimpleOffer() {
 function AppLayout() {
   const { deploymentAdmin, external, preferences } = Route.useRouteContext();
   const { projectId } = useParams({ strict: false }) as { projectId?: string };
-  // A design office keeps its own screens until the simple interface has its home.
-  if (preferences.uiMode === "simple" && !external)
+  // A design office has its own home in the simple interface: its To do is its office screen.
+  if (preferences.uiMode === "simple")
     return (
       <SimpleShell
         projectId={projectId}
         deploymentAdmin={deploymentAdmin}
-        switcher={projectId && <ProjectSwitcher projectId={projectId} simple />}
+        external={external}
+        switcher={projectId && <ProjectSwitcher projectId={projectId} simple external={external} />}
       >
         <Outlet />
       </SimpleShell>
@@ -251,7 +267,7 @@ function FullLayout() {
       </aside>
       <div className="flex min-w-0 flex-col border-t bg-card md:mt-2 md:rounded-tl-2xl md:border-l">
         <header className="flex min-h-14 items-center gap-2 px-5">
-          {projectId && <ProjectSwitcher projectId={projectId} />}
+          {projectId && <ProjectSwitcher projectId={projectId} external={external} />}
           <span className="flex-1" />
           {projectId && !external && preferences.guideHidden && <ShowGuide />}
           <BugButton />

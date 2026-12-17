@@ -26,7 +26,8 @@ async function signIn(page: Page, locale: Locale, who: Who) {
   await page.context().clearCookies();
   await page.goto("/login");
   const language = page.getByLabel(translate("en", "language.label"));
-  await expect(language).toBeEnabled();
+  // Disabled until the page hydrates, which can take longer on the first visit of a run.
+  await expect(language).toBeEnabled({ timeout: 30_000 });
   await language.selectOption(locale);
   await expect(page.locator("html")).toHaveAttribute("lang", locale);
   await page.getByLabel(t("auth.email")).fill(who.email);
@@ -250,16 +251,17 @@ test("a person without import rights is told who adds the files, before choosing
   test.setTimeout(180_000);
   const locale = "en";
   const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);
-  const [owner, checker] = await Promise.all([newUser(), newUser()]);
+  // An approver imports nothing: granting "checker" would also grant "producer", who imports.
+  const [owner, approver] = await Promise.all([newUser(), newUser()]);
   const { projectId } = await projectWithAirVelocity(owner.db);
   const granted = await owner.db.rpc("grant_role", {
     p_project_id: projectId,
-    p_email: checker.email,
-    p_role: "checker",
+    p_email: approver.email,
+    p_role: "approver",
   });
   if (granted.error) throw new Error(granted.error.message);
-  await simple(checker);
-  await signIn(page, locale, checker);
+  await simple(approver);
+  await signIn(page, locale, approver);
 
   await page.goto(`/projects/${projectId}?origin=contract`);
   await expect(page.getByTestId("simple-add-no-right")).toHaveText(

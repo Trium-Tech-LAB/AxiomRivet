@@ -29,9 +29,12 @@ function refusalKey(error: string): MessageKey {
 export function AddDocumentForm({
   projectId,
   packages,
+  heading = true,
 }: {
   projectId: string;
   packages: { id: string; code: string; name: string }[];
+  /** False under a heading of the screen's own that already names the form. */
+  heading?: boolean;
 }) {
   const t = useT();
   const id = useId();
@@ -63,7 +66,7 @@ export function AddDocumentForm({
         }
       }}
     >
-      <h2 className="text-lg font-semibold">{t("office.add.open")}</h2>
+      {heading && <h2 className="text-lg font-semibold">{t("office.add.open")}</h2>}
       <p className="text-sm text-muted-foreground">{t("office.add.intro")}</p>
       <div className="flex flex-wrap items-end gap-3">
         {field(
@@ -175,14 +178,21 @@ export function ReadingStatus({ readings }: { readings: Reading[] }) {
 
 export function RefusedAdditions({
   refused,
+  level = 2,
 }: {
   refused: { entryId: string; code: string; title: string; reason: string }[];
+  /** The heading level of its title: 3 inside a section that has its own heading. */
+  level?: 2 | 3;
 }) {
   const t = useT();
   if (refused.length === 0) return null;
   return (
     <section aria-label={t("office.added.refusedTitle")} className="flex flex-col gap-2">
-      <h2 className="text-lg font-semibold">{t("office.added.refusedTitle")}</h2>
+      {level === 3 ? (
+        <h3 className="text-lg font-semibold">{t("office.added.refusedTitle")}</h3>
+      ) : (
+        <h2 className="text-lg font-semibold">{t("office.added.refusedTitle")}</h2>
+      )}
       <ul className="flex flex-col gap-1 text-sm" data-testid="office-refused">
         {refused.map((r) => (
           <li key={r.entryId}>{t("office.added.refused", r)}</li>

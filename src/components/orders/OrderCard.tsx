@@ -25,16 +25,20 @@ export function OrderCard({
   order,
   title,
   pieceAction,
+  level = 2,
   children,
 }: {
   order: Order;
   title: string;
+  /** The heading level of its title: 3 inside a section that has its own heading. */
+  level?: 2 | 3;
   pieceAction?: (piece: Order["pieces"][number]) => ReactNode;
   children?: ReactNode;
 }) {
   const t = useT();
   const date = new Intl.DateTimeFormat(useLocale(), { dateStyle: "short" });
   const day = (iso: string) => date.format(new Date(`${iso}T12:00:00`));
+  const Heading = level === 3 ? "h3" : "h2";
   return (
     <article
       aria-label={title}
@@ -42,7 +46,7 @@ export function OrderCard({
       data-testid="order"
     >
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 className="text-lg font-semibold">{title}</h2>
+        <Heading className="text-lg font-semibold">{title}</Heading>
         <span className="text-sm text-muted-foreground">
           {t("orders.sentOn", { date: date.format(new Date(order.at)) })}
         </span>

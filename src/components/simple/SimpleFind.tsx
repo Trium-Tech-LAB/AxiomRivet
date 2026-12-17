@@ -14,11 +14,14 @@ export function SimpleFind({
   projectId,
   q,
   filters,
+  ask = true,
 }: {
   projectId: string;
   q?: string;
   /** On the search screen, a new search keeps the filters chosen under "Refine". */
   filters?: Omit<z.infer<typeof searchSchema>, "q">;
+  /** False for a design office: its home offers search; the assistant is in the complete interface. */
+  ask?: boolean;
 }) {
   const t = useT();
   const id = useId();
@@ -27,7 +30,10 @@ export function SimpleFind({
   const box = useRef<HTMLInputElement>(null);
   const question = () => box.current?.value.trim() ?? "";
   return (
-    <search className="w-full" aria-label={t("simple.find.label")}>
+    <search
+      className="w-full"
+      aria-label={t(ask ? "simple.find.label" : "simple.find.labelSearch")}
+    >
       <form
         className="flex flex-col gap-3 rounded-2xl border bg-card p-5 sm:p-6"
         data-testid="simple-find"
@@ -46,7 +52,7 @@ export function SimpleFind({
         }}
       >
         <label htmlFor={`${id}-q`} className="text-lg font-semibold">
-          {t("simple.find.label")}
+          {t(ask ? "simple.find.label" : "simple.find.labelSearch")}
         </label>
         <Input
           id={`${id}-q`}
@@ -62,28 +68,30 @@ export function SimpleFind({
             <Search aria-hidden />
             {t("simple.find.search")}
           </Button>
-          <Button
-            type="button"
-            size="lg"
-            variant="outline"
-            disabled={!hydrated}
-            data-testid="simple-find-ask"
-            onClick={() => {
-              const q = question();
-              void navigate({
-                to: "/projects/$projectId/assistant",
-                params: { projectId },
-                search: q ? { q } : {},
-              });
-            }}
-          >
-            <span className="rounded-full border border-dashed border-amber-500 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
-              {t("simple.find.ai")}
-            </span>
-            {t("simple.find.ask")}
-          </Button>
+          {ask && (
+            <Button
+              type="button"
+              size="lg"
+              variant="outline"
+              disabled={!hydrated}
+              data-testid="simple-find-ask"
+              onClick={() => {
+                const q = question();
+                void navigate({
+                  to: "/projects/$projectId/assistant",
+                  params: { projectId },
+                  search: q ? { q } : {},
+                });
+              }}
+            >
+              <span className="rounded-full border border-dashed border-amber-500 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                {t("simple.find.ai")}
+              </span>
+              {t("simple.find.ask")}
+            </Button>
+          )}
         </div>
-        <p className="text-sm text-muted-foreground">{t("simple.find.hint")}</p>
+        {ask && <p className="text-sm text-muted-foreground">{t("simple.find.hint")}</p>}
       </form>
     </search>
   );
