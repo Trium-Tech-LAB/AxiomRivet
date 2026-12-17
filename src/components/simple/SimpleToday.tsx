@@ -194,7 +194,7 @@ export function SimpleToday({
     const primary = i === 0;
     if (c.kind === "sort")
       return (
-        <li key="sort" className={card} data-testid="simple-card-sort">
+        <li key="sort" className={card} data-testid="simple-card-sort" data-tour="todoCard">
           <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1">
             <h2 className="text-lg font-semibold sm:text-xl">
               {t.plural("simple.today.sort.title", c.count)}
@@ -210,7 +210,12 @@ export function SimpleToday({
       );
     if (c.kind === "revalidate")
       return (
-        <li key="revalidate" className={card} data-testid="simple-card-revalidate">
+        <li
+          key="revalidate"
+          className={card}
+          data-testid="simple-card-revalidate"
+          data-tour="todoCard"
+        >
           <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1">
             <h2 className="text-lg font-semibold sm:text-xl">
               {t.plural("simple.today.revalidate.title", c.count)}
@@ -226,7 +231,12 @@ export function SimpleToday({
       );
     if (c.kind === "queue")
       return (
-        <li key={c.queue} className={card} data-testid={`simple-card-${c.queue}`}>
+        <li
+          key={c.queue}
+          className={card}
+          data-testid={`simple-card-${c.queue}`}
+          data-tour="todoCard"
+        >
           <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1">
             <h2 className="text-lg font-semibold sm:text-xl">
               {t.plural(`simple.today.queues.${c.queue}.title`, c.count)}
@@ -255,7 +265,7 @@ export function SimpleToday({
     const decidedOneByOne = (SIMPLE_DECISION_STEPS as readonly string[]).includes(step);
     const id = c.kind === "compute" ? "compute" : `step-${c.step}`;
     return (
-      <li key={id} className={card} data-testid={`simple-card-${id}`}>
+      <li key={id} className={card} data-testid={`simple-card-${id}`} data-tour="todoCard">
         <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1">
           <h2 className="text-lg font-semibold sm:text-xl">
             {c.kind === "compute"
@@ -323,6 +333,7 @@ export function SimpleToday({
             to="/projects/$projectId"
             params={params}
             className={cn(buttonVariants({ size: "lg" }), "min-h-12 px-5 text-base")}
+            data-tour="add"
           >
             <Plus aria-hidden />
             {t("simple.nav.add")}
@@ -334,6 +345,7 @@ export function SimpleToday({
         <p
           className="rounded-2xl border bg-card px-5 py-4 text-[0.9375rem]"
           data-testid="simple-no-role"
+          data-tour="noRole"
         >
           {t("simple.today.noRole")}
         </p>
@@ -350,13 +362,14 @@ export function SimpleToday({
           className="-mt-4 self-start px-0 text-base"
           onClick={() => setShowAll(true)}
           data-testid="simple-more"
+          data-tour="todoMore"
         >
           {t.plural("simple.today.more", cards.length - SHOWN)}
         </Button>
       )}
 
       {open.length > 0 && (
-        <section aria-labelledby="simple-others" className="flex flex-col gap-3">
+        <section aria-labelledby="simple-others" className="flex flex-col gap-3" data-tour="site">
           <div className="flex flex-col gap-0.5">
             <h2 id="simple-others" className="text-xl font-semibold">
               {t("simple.today.others")}

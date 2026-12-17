@@ -109,6 +109,48 @@ the simple interface covers what it does.
 Mockups (fabricated data) were reviewed in the project's design canvas; they are not part of the
 repository.
 
+## Guided tours
+
+Approved by the maintainer on 2026-12-17, for 1.15, in the simple interface only: a guide on the
+real screens and the real buttons, adapted to each role, each explanation one very short sentence.
+A tour that runs over every button in a row is not finished and teaches nothing, so the guide has
+three layers:
+
+- **A welcome per role**, on To do: at most five bubbles, offered once. Its audiences are the
+  person's roles on the project (project lead, contributor, approver, reader), a design office and
+  a server administrator; a person holding several roles gets one tour that joins them, and a
+  person given a new role later sees only what that role adds. The last bubble waits for the
+  person's own click on a card, which opens it as usual.
+- **A first-visit tour per screen** (sort a remark, check a note, approve, add, the decision
+  queues): two or three bubbles, offered once. Each screen gets its own once its simple version is
+  merged.
+- **The "?" button**, always in the top bar. "Explain the buttons" outlines every explained control
+  of the screen; touching one shows its sentence and runs nothing (the click, and every key but
+  Tab and Escape, stop before the screen's handlers; Enter explains the focused control). "Replay
+  the tour" replays the tour of the screen shown, or the welcome. "My guides" lists the welcome and
+  the tours of the person's screens: the welcome replays from anywhere, a screen's tour on its own
+  screen, where its controls are.
+
+Rules:
+
+1. **Never required.** Every tour has Skip and Escape. After two offered tours skipped in a row, no
+   tour opens by itself; the "?" button keeps them all. A person turns the offers off or on in
+   their settings or in "My guides"; `AXR_TOUR_OFFERS=off` makes off the deployment's default for
+   people who never chose (the end-to-end suite sets it, and `tests/e2e/tour.spec.ts` turns the
+   offers on).
+2. **Never a decision.** A bubble may wait for the person's click on something that opens (a card, a
+   document), never on Validate, Approve, Refuse or Send: on a real project that click would make a
+   real decision. The bubble shows those buttons and says the person decides.
+3. **One short sentence**, at most twelve words, from the catalogs (`tour.*`); a help sentence
+   exists for every `data-tour` anchor, which `tsc` checks, and `tests/unit/tours.test.ts` checks
+   the length and the verdict words in every language.
+4. **Every control explained.** `tests/e2e/tour.spec.ts` fails when a visible control of a simple
+   screen has no `data-tour` anchor, or when a step points at a control that is gone, on a desktop
+   and on a phone, with an accessibility check while a bubble is open.
+5. **The person's own row.** What a person saw, their switch and their count of skips live in
+   `person_preference` (`tours_seen`, `tours_off`, `tours_skipped`); nothing leaves the deployment
+   and nothing is counted about anyone else.
+
 ## Who gets which interface
 
 - `person_preference.ui_mode`: `simple`, `full`, or null for the deployment's default.

@@ -127,6 +127,7 @@ export function SimpleAdditions({
         {refusing ? (
           <form
             className="flex flex-col gap-3"
+            data-tour="additionRefuse"
             onSubmit={(e) => {
               e.preventDefault();
               void run(
@@ -164,6 +165,7 @@ export function SimpleAdditions({
                 size="lg"
                 variant="outline"
                 onClick={() => setRefusing(false)}
+                data-tour="queueCancel"
               >
                 {t("simple.queue.cancel")}
               </Button>
@@ -181,6 +183,7 @@ export function SimpleAdditions({
                   done,
                 )
               }
+              data-tour="additionConfirm"
             >
               {t("register.additions.confirm")}
             </Button>
@@ -190,6 +193,7 @@ export function SimpleAdditions({
               variant="outline"
               disabled={busy}
               onClick={() => setRefusing(true)}
+              data-tour="additionRefuse"
             >
               {t("register.additions.refuse")}
             </Button>
@@ -197,7 +201,9 @@ export function SimpleAdditions({
         )}
         {errorAlert}
       </div>
-      <ArrivalAnalysesPanel analyses={analyses.filter((a) => a.code === item.code)} />
+      <div className="empty:hidden" data-tour="documentsAnalyses">
+        <ArrivalAnalysesPanel analyses={analyses.filter((a) => a.code === item.code)} />
+      </div>
     </SimpleQueue>
   );
 }

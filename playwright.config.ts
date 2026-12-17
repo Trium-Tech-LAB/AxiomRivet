@@ -32,6 +32,9 @@ export default defineConfig({
           AXR_PRESENTATION_VIDEO: "/media/presentation-test.mp4",
           // The suite's accounts open on the complete interface; simple.spec.ts switches.
           AXR_DEFAULT_INTERFACE: "full",
+          // Guided tours are offered only to a person who turns the offers on (tour.spec.ts), so
+          // that no offer covers a control another test clicks.
+          AXR_TOUR_OFFERS: "off",
         },
         timeout: 300_000,
       },

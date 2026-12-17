@@ -11,6 +11,7 @@ import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
 import { NoteChecks, Refusal } from "@/components/register/RegisterParts";
 import { SourceViewer } from "@/components/source/SourceViewer";
+import { ScreenTour } from "@/components/tour/Tour";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -177,10 +178,12 @@ export function SimpleDecision({
 
   return (
     <section className="flex flex-col gap-6 px-4 pt-6 pb-12 sm:px-6" data-testid="simple-decision">
+      <ScreenTour screen={step === "approval" ? "approve" : "verify"} />
       <div className="flex flex-col gap-2">
         <Link
           to="/projects/$projectId/today"
           params={{ projectId }}
+          data-tour="decisionBack"
           className="inline-flex items-center gap-1 text-[0.9375rem] text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-4" aria-hidden />
@@ -236,6 +239,7 @@ function Split({ source, children }: { source: Source | null; children: ReactNod
       <section
         className="h-[45vh] min-h-72 overflow-hidden rounded-2xl border bg-card lg:sticky lg:top-[calc(var(--preview-h)+4.5rem)] lg:h-[calc(100vh-var(--preview-h)-6rem)]"
         aria-label={t("simple.decision.document")}
+        data-tour="decisionDocument"
       >
         {source ? (
           <SourceViewer key={JSON.stringify(source)} source={source} />
@@ -253,7 +257,11 @@ function Split({ source, children }: { source: Source | null; children: ReactNod
 function Steps({ steps, at }: { steps: MessageKey[]; at: number }) {
   const t = useT();
   return (
-    <ol className="flex flex-wrap gap-2 text-[0.9375rem]" aria-label={t("simple.decision.steps")}>
+    <ol
+      className="flex flex-wrap gap-2 text-[0.9375rem]"
+      aria-label={t("simple.decision.steps")}
+      data-tour="decisionSteps"
+    >
       {steps.map((s, i) => (
         <li
           key={s}
@@ -280,6 +288,7 @@ function NextLink({ projectId, next }: { projectId: string; next: RegisterRow | 
       params={{ projectId }}
       search={{ entry: next.entryId }}
       className={buttonVariants({ size: "lg" })}
+      data-tour="decisionNext"
     >
       {t("simple.decision.next", { title: next.title })}
     </Link>
@@ -288,6 +297,7 @@ function NextLink({ projectId, next }: { projectId: string; next: RegisterRow | 
       to="/projects/$projectId/today"
       params={{ projectId }}
       className={buttonVariants({ size: "lg" })}
+      data-tour="decisionNext"
     >
       {t("simple.decision.backToToday")}
     </Link>
@@ -309,6 +319,7 @@ function FullLink({
       to="/projects/$projectId/notes"
       params={{ projectId }}
       className="text-[0.9375rem] text-link underline"
+      data-tour="decisionFull"
     >
       {t("simple.decision.openNotes")}
     </Link>
@@ -318,6 +329,7 @@ function FullLink({
       params={{ projectId }}
       search={{ entry: entryId, full: true }}
       className="text-[0.9375rem] text-link underline"
+      data-tour="decisionFull"
     >
       {t("simple.decision.openFull")}
     </Link>
@@ -461,7 +473,7 @@ function ReadDeposit({ file }: { file: DepositFile }) {
   const read = useServerFn(readDepositFn);
   const { run, error, busy } = useAction();
   return (
-    <div className={card} data-testid="simple-unread">
+    <div className={card} data-testid="simple-unread" data-tour="readDeposit">
       <h2 className="text-xl font-semibold">{t("simple.decision.verify.unread")}</h2>
       <p className="text-[0.9375rem] text-muted-foreground">
         {t("simple.decision.verify.unreadDetail", { file: file.fileName })}
@@ -543,7 +555,7 @@ function Calcs({
   );
 
   return (
-    <section className={card} data-testid="simple-calc" aria-label={item.quantity}>
+    <section className={card} data-testid="simple-calc" aria-label={item.quantity} data-tour="calc">
       <p className="text-[0.9375rem] text-muted-foreground">
         {t("simple.decision.verify.calcPosition", {
           position: settled + 1,
@@ -727,7 +739,7 @@ function Values({
     const started = note.items.length > 0;
     const left = run ? run.remaining : unexamined;
     return (
-      <div className={card} data-testid="simple-read-note">
+      <div className={card} data-testid="simple-read-note" data-tour="readNote">
         <h2 className="text-xl font-semibold">
           {started
             ? t.plural("simple.decision.verify.moreToRead", left)
@@ -814,13 +826,19 @@ function Values({
               key={value}
               size="lg"
               disabled={busy}
+              data-tour="valueYes"
               onClick={() => decide("validated", { value })}
             >
               {t("notes.readAs", { value: plain.format(Number(value)), unit: first.unit ?? "" })}
             </Button>
           ))
         ) : (
-          <Button size="lg" disabled={busy} onClick={() => decide("validated")}>
+          <Button
+            size="lg"
+            disabled={busy}
+            onClick={() => decide("validated")}
+            data-tour="valueYes"
+          >
             {t("simple.decision.verify.yes")}
           </Button>
         )}
@@ -830,12 +848,14 @@ function Values({
           disabled={busy}
           aria-expanded={correcting}
           onClick={() => setCorrecting((c) => !c)}
+          data-tour="valueCorrect"
         >
           {t("simple.decision.verify.correct")}
         </Button>
         {correcting && (
           <form
             className="flex flex-wrap items-end gap-2"
+            data-tour="valueCorrect"
             onSubmit={(event) => {
               event.preventDefault();
               const form = new FormData(event.currentTarget);
@@ -869,13 +889,23 @@ function Values({
             </Button>
           </form>
         )}
-        <Button size="lg" variant="ghost" disabled={busy} onClick={() => decide("rejected")}>
+        <Button
+          size="lg"
+          variant="ghost"
+          disabled={busy}
+          onClick={() => decide("rejected")}
+          data-tour="valueReject"
+        >
           {t("simple.decision.verify.notInNote")}
         </Button>
       </div>
       {errorAlert}
       <p className="text-sm text-muted-foreground">{t("simple.decision.verify.noUnconfirmed")}</p>
-      {first.proposalId && <FeedbackButton kind="note_item" subjectId={first.proposalId} />}
+      {first.proposalId && (
+        <div data-tour="feedback">
+          <FeedbackButton kind="note_item" subjectId={first.proposalId} />
+        </div>
+      )}
       <FullLink projectId={projectId} entryId="" notes />
     </section>
   );
@@ -892,7 +922,7 @@ function Checklist({ entry, onSkip }: { entry: Entry; onSkip: () => void }) {
   const act = (m: "handled" | "not_applicable") =>
     run(() => mark({ data: { entryId: entry.row.entryId, itemId: first.itemId, mark: m } }));
   return (
-    <div className={card} data-testid="simple-checklist">
+    <div className={card} data-testid="simple-checklist" data-tour="checklist">
       <p className="text-[0.9375rem] text-muted-foreground">
         {t("simple.decision.verify.checklistPosition", {
           position,
@@ -953,7 +983,7 @@ function VerifyDecision({
   return (
     <>
       {note && (
-        <div className={card} data-testid="simple-results">
+        <div className={card} data-testid="simple-results" data-tour="results">
           <h2 className="text-xl font-semibold">{t("simple.decision.verify.results")}</h2>
           <p className="text-[0.9375rem]">
             {t("notes.counts", {
@@ -1014,7 +1044,7 @@ function VerifyDecision({
           <FullLink projectId={projectId} entryId="" notes />
         </div>
       )}
-      <div className={card}>
+      <div className={card} data-tour="verify">
         {error === "noteNotExamined" && (
           <div className="flex flex-col gap-1">
             <Label htmlFor="simple-verify-reason">{t("register.actions.verifyReason")}</Label>
@@ -1060,7 +1090,7 @@ function GiveBack({
     ? t("simple.decision.returnTo", { who: office })
     : t("simple.decision.returnIt");
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3" data-tour="giveBack">
       <Button
         variant="outline"
         size="lg"
@@ -1196,7 +1226,7 @@ function Approve({
 
   return (
     <Split source={documentSource}>
-      <ol className={cn(card, "gap-3")} aria-label={t("simple.decision.steps")}>
+      <ol className={cn(card, "gap-3")} aria-label={t("simple.decision.steps")} data-tour="whoDid">
         <li className="flex flex-col">
           <span className="font-semibold">1. {t("simple.decision.approve.drafted")}</span>
           <span className="text-[0.9375rem] text-muted-foreground">
@@ -1226,7 +1256,11 @@ function Approve({
         </li>
       </ol>
       {row.kind === "calculation_note" && (
-        <div className="flex flex-col gap-3" data-testid="simple-note-checks">
+        <div
+          className="flex flex-col gap-3"
+          data-testid="simple-note-checks"
+          data-tour="noteChecks"
+        >
           <NoteChecks projectId={projectId} index={row.index} checks={noteChecks} />
           <FireSafetyStatement />
           <FullLink projectId={projectId} entryId="" notes />
@@ -1239,7 +1273,7 @@ function Approve({
             <FullLink projectId={projectId} entryId={row.entryId} />
           </>
         ) : checkedByMe ? (
-          <div className="flex flex-col gap-2" data-testid="simple-four-eyes">
+          <div className="flex flex-col gap-2" data-testid="simple-four-eyes" data-tour="fourEyes">
             <h2 className="text-xl font-semibold">{t("simple.decision.approve.fourEyes")}</h2>
             <p className="text-[0.9375rem]">{t("simple.decision.approve.fourEyesDetail")}</p>
             {others.length > 0 ? (
@@ -1268,7 +1302,7 @@ function Approve({
                 {t.plural("simple.decision.approve.blocking", noteChecks.blocking)}
               </p>
             ) : (
-              <Button size="lg" disabled={busy} onClick={() => void approve()}>
+              <Button size="lg" disabled={busy} onClick={() => void approve()} data-tour="approve">
                 {t("simple.decision.approve.approve")}
               </Button>
             )}
