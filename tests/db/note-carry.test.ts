@@ -522,10 +522,18 @@ describe("a check computed again on the next index (R96)", () => {
   it("sets the check up on B and the engine computes a new result, never a copy", async () => {
     const before = ok(await owner.db.from("displayed_check_result").select("id").eq("check_id", k));
     expect((await checksOf(b)).find((c) => c.earlier_check_id === k)?.reason).toBeNull();
-    // Only a producer sets a check up.
+    // Only a contributor sets a check up: an approver alone does not.
+    const approver = await newUser();
+    await must(
+      owner.db.rpc("grant_role", {
+        p_project_id: projectId,
+        p_email: approver.email,
+        p_role: "approver",
+      }),
+    );
     expect(
       code(
-        await checker.db.rpc("set_up_carried_check", { p_document_id: b, p_earlier_check_id: k }),
+        await approver.db.rpc("set_up_carried_check", { p_document_id: b, p_earlier_check_id: k }),
       ),
     ).toBe("42501");
     const created = ok(

@@ -39,7 +39,7 @@ The condition is met when your last message contains a table "Step | Criterion |
 2. Engine: 2000 m3/h on 0.20 m2 against 3 m/s prints `satisfied` with value 25/9; 0.18 m2 prints `violated`; mixed units and a missing input print `not_verifiable`. Show the three outputs.
 3. Lean: the pinned toolchain version is displayed; the first example is `proved`, the second `refuted`; a certificate altered by one unit is rejected; a planted `sorry` is detected; the axioms printed are within the allow-list; with `lean` removed from PATH the result is `proof_unavailable`, never `satisfied`.
 4. The differential test engine against Lean passes on seeded random inputs, boundary included, and its count of cases is displayed.
-5. Database tests prove, with error codes: a check refused on an unvalidated requirement or value; each refusal of the permission matrix; producer, checker and approver of one revision being three distinct accounts; approval of a stale snapshot refused; no UPDATE or DELETE on results, transitions and audit rows.
+5. Database tests prove, with error codes: a check refused on an unvalidated requirement or value; each refusal of the permission matrix; the checker of one revision being none of its authors and its approver not its checker (two persons, "Fewer roles" in ROADMAP.md); approval of a stale snapshot refused; no UPDATE or DELETE on results, transitions and audit rows.
 6. A validated change of a requirement turns the dependent check to `to_revalidate`, and the state read as of the earlier approval date is unchanged (test shown).
 7. Altering one audit row as service role makes `pnpm audit:verify` fail (show it, then restore).
 8. The Playwright scenario of step 27 passes with three accounts, in English and French.

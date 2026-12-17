@@ -42,6 +42,9 @@ specification and a flag on requests that fall outside the contract. A human val
 - The simple interface ([docs/UI-SIMPLE.md](docs/UI-SIMPLE.md)) is approved too (maintainer,
   2026-12-16): a task-first interface switchable with the complete one in each person's settings,
   simple by default for new accounts, under the rules of that file.
+- Fewer roles are approved too (maintainer, 2026-12-16; section "Fewer roles" of ROADMAP.md):
+  three roles (project lead, contributor, approver) and a reader, and a four-eyes rule of two
+  persons on revisions and register indexes, amending step 24 of PLAN-v2.
 - Earlier plans: [docs/PLAN.md](docs/PLAN.md) (v0) and [docs/PLAN-v1.md](docs/PLAN-v1.md) (v1) are delivered and
   measured in [docs/MEASUREMENT-v0.md](docs/MEASUREMENT-v0.md) and
   [docs/MEASUREMENT-v1.md](docs/MEASUREMENT-v1.md); steps 20 to 27 of v2 are delivered on fabricated

@@ -142,6 +142,10 @@ passes in both languages; a check on an unvalidated value is refused by the data
 
 ## 24 — Roles and workflow · Opus, `expert` review
 
+> Amended (maintainer, 2026-12-16): the profiles are granted as three roles and a reader, and one
+> revision needs two persons, not three; administrators may check and approve. See "Fewer roles"
+> in [ROADMAP.md](ROADMAP.md).
+
 ```text
 Project membership with the seven profiles of the report as role identifiers: change manager,
 producer, checker, approver, compliance officer, management, administrator. Permissions follow

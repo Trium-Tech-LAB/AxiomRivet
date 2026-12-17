@@ -6,16 +6,17 @@ import { must } from "./register-setup";
 
 // Audit of 1.7, lot 2b: the ownership of a project passes to another account, by its owner or by
 // a deployment administrator (maintainer, 2026-12-08). The receiver is an active account of the
-// contractor that reads every work package and neither checks nor approves.
+// contractor that reads every work package, whatever its roles (a lead, a contributor, an approver
+// or a reader): the owner holds every role, so nothing in them bars an account from owning.
 
 /** Created the project. */
 let owner: Account;
-/** Full access, change manager: may receive the project. */
+/** Full access, lead (administrator and change manager): may receive the project. */
 let heir: Account;
-/** Full access, producer: may receive it too. */
+/** Full access, contributor (producer and checker): may receive it too. */
 let second: Account;
-/** Full access, checker. */
-let checker: Account;
+/** Full access, approver and nothing else: may receive it as well. */
+let approver: Account;
 /** In-house, limited to package A. */
 let limited: Account;
 /** A design office's account, scoped to package A. */
@@ -24,7 +25,7 @@ let office: Account;
 let stranger: Account;
 /** Deployment administrator, no membership in the project. */
 let admin: Account;
-/** Full access, producer, then disabled. */
+/** Full access, contributor, then disabled. */
 let disabled: Account;
 let projectId: string;
 
@@ -57,7 +58,7 @@ const roles = async (who: Account) =>
     .sort();
 
 beforeAll(async () => {
-  [owner, heir, second, checker, limited, office, stranger, admin, disabled] = await Promise.all([
+  [owner, heir, second, approver, limited, office, stranger, admin, disabled] = await Promise.all([
     newUser(),
     newUser(),
     newUser(),
@@ -107,7 +108,7 @@ beforeAll(async () => {
   };
   await member(heir, "change_manager");
   await member(second, "producer");
-  await member(checker, "checker");
+  await member(approver, "approver");
   await member(limited, "producer", [A]);
   await member(disabled, "producer");
   const party = await must(
@@ -126,18 +127,19 @@ describe("who may receive a project", () => {
     const mine = rows.filter((r) => r.project_id === projectId);
     expect(mine).toHaveLength(1);
     expect(mine[0]?.owner_email).toBe(owner.email);
-    expect(candidates(mine[0])).toEqual([heir.email, second.email].sort());
+    // Whatever its roles, an account that reads every work package may receive the project.
+    expect(candidates(mine[0])).toEqual([heir.email, second.email, approver.email].sort());
   });
 
   it("lists nothing of the project to a member who does not own it, nor to a design office", async () => {
-    for (const who of [heir, checker, limited, office, stranger]) {
+    for (const who of [heir, approver, limited, office, stranger]) {
       const rows = await must(who.db.rpc("transferable_projects"));
       expect(rows.filter((r) => r.project_id === projectId)).toEqual([]);
     }
   });
 
   it("refuses the transfer to anyone but its owner or a deployment administrator", async () => {
-    for (const who of [heir, checker, limited, office, stranger])
+    for (const who of [heir, approver, limited, office, stranger])
       expect(code(await transfer(who, second))).toBe("42501");
     expect(ownerOf()).toBe(owner.userId);
     expect(changes()).toBe(0);
@@ -145,7 +147,7 @@ describe("who may receive a project", () => {
 
   it("refuses an account that may not own, and a transfer without a reason", async () => {
     expect(code(await transfer(owner, owner))).toBe("42501");
-    for (const to of [checker, limited, office, stranger, disabled])
+    for (const to of [limited, office, stranger, disabled])
       expect(code(await transfer(owner, to))).toBe("AR030");
     expect(code(await transfer(owner, heir, "   "))).toBe("23514");
     // An account that never opened its invitation would own a project it cannot reach.
@@ -197,7 +199,9 @@ describe("a transfer by the owner", () => {
         [],
       );
     }
-    const listed = await must(checker.db.rpc("project_owner_changes", { p_project_id: projectId }));
+    const listed = await must(
+      approver.db.rpc("project_owner_changes", { p_project_id: projectId }),
+    );
     expect(listed).toHaveLength(1);
     expect(listed[0]).toMatchObject({
       id: changeId,
@@ -269,7 +273,7 @@ describe("a transfer by a deployment administrator", () => {
     const rows = await must(admin.db.rpc("transferable_projects"));
     const row = rows.find((r) => r.project_id === projectId);
     expect(row).toMatchObject({ name: "Ownership", owner_email: heir.email });
-    expect(candidates(row)).toEqual([owner.email, second.email].sort());
+    expect(candidates(row)).toEqual([owner.email, second.email, approver.email].sort());
     expect(await must(admin.db.from("project").select("id").eq("id", projectId))).toEqual([]);
   });
 
@@ -281,7 +285,8 @@ describe("a transfer by a deployment administrator", () => {
     expect(ownerOf()).toBe(heir.userId);
     const changeId = await must(transfer(admin, second, "Owner left the company"));
     expect(ownerOf()).toBe(second.userId);
-    expect(await roles(second)).toEqual(["administrator", "producer"]);
+    // The administrator role comes with its change manager sibling, beside the contributor's.
+    expect(await roles(second)).toEqual(["administrator", "change_manager", "checker", "producer"]);
     const row = ownerSql(`select from_user_id || ' ' || to_user_id || ' ' || author_id || ' ' ||
       by_deployment_admin from public.project_owner_change where id = '${changeId}'`).trim();
     expect(row).toBe(`${heir.userId} ${second.userId} ${admin.userId} true`);
@@ -323,7 +328,7 @@ describe("a transfer by a deployment administrator", () => {
   });
 });
 
-describe("an administrator does not check or approve", () => {
+describe("roles beside the administrator role", () => {
   const sqlError = (query: string) => {
     try {
       ownerSql(query);
@@ -333,55 +338,82 @@ describe("an administrator does not check or approve", () => {
     }
   };
 
-  it("holds for a role written by any path, not by grant_role alone", async () => {
-    // The owner is an administrator: a checker role written past grant_role's own test.
+  it("writes the whole bundle on every path, not by grant_role alone", async () => {
+    // An administrator may check and approve: the bundles are written by the database itself.
+    const roleOf = (who: Account) =>
+      ownerSql(`select string_agg(role::text, ',' order by role::text) from public.project_member
+        where project_id = '${projectId}' and user_id = '${who.userId}'`);
+    const [lead, contributor] = await Promise.all([newUser(), newUser()]);
+    for (const [who, role] of [
+      [lead, "administrator"],
+      [contributor, "checker"],
+    ] as const)
+      expect(
+        sqlError(`insert into public.project_member (project_id, user_id, role)
+          values ('${projectId}', '${who.userId}', '${role}')`),
+      ).toBe("");
+    expect(roleOf(lead)).toBe("administrator,change_manager");
+    expect(roleOf(contributor)).toBe("checker,producer");
+    // Removing one row of a bundle removes the other.
     expect(
-      sqlError(`insert into public.project_member (project_id, user_id, role)
-        values ('${projectId}', '${owner.userId}', 'checker')`),
-    ).toMatch(/an administrator does not check or approve/);
-    expect(
-      sqlError(`insert into public.project_member (project_id, user_id, role)
-        values ('${projectId}', '${checker.userId}', 'administrator')`),
-    ).toMatch(/an administrator does not check or approve/);
+      sqlError(`delete from public.project_member where project_id = '${projectId}'
+        and user_id = '${contributor.userId}' and role = 'producer'`),
+    ).toBe("");
+    expect(roleOf(contributor)).toBe("");
+    // A retired role is written by no path.
+    for (const retired of ["compliance_officer", "management"])
+      expect(
+        sqlError(`insert into public.project_member (project_id, user_id, role)
+          values ('${projectId}', '${stranger.userId}', '${retired}')`),
+      ).toMatch(/is no longer granted/);
   });
 
-  it("holds when a transfer and a grant of the checker role run at once", async () => {
-    // One session transfers the project to `second` and stays open for two seconds; meanwhile
-    // the owner grants `second` the checker role. Whichever comes first, never both roles.
-    const claims = JSON.stringify({ sub: owner.userId, aal: "aal2", role: "authenticated" });
-    const session = spawn(
-      "psql",
-      [
-        DB_URL,
-        "-q",
-        "-v",
-        "ON_ERROR_STOP=1",
-        "-c",
-        `begin;
-         select set_config('request.jwt.claims', '${claims}', true);
-         set local role authenticated;
-         select public.transfer_project_ownership('${projectId}', '${second.userId}', 'Race');
-         select pg_sleep(2);
-         commit;`,
-      ],
-      { stdio: "ignore" },
+  it("lets a contributor and an approver receive the project, with the administrator role beside theirs", async () => {
+    const [first, contributor, approving] = await Promise.all([newUser(), newUser(), newUser()]);
+    const project = (
+      await must(first.db.from("project").insert({ name: "Roles to own" }).select("id").single())
+    ).id;
+    const internal = (
+      await must(
+        first.db
+          .from("party")
+          .select("id")
+          .eq("project_id", project)
+          .eq("kind", "internal")
+          .single(),
+      )
+    ).id;
+    for (const [who, role] of [
+      [contributor, "checker"],
+      [approving, "approver"],
+    ] as const) {
+      await must(first.db.rpc("add_party_member", { p_party_id: internal, p_email: who.email }));
+      await must(
+        first.db.rpc("grant_role", { p_project_id: project, p_email: who.email, p_role: role }),
+      );
+    }
+    const heldBy = (who: Account) =>
+      ownerSql(`select string_agg(role::text, ',' order by role::text) from public.project_member
+        where project_id = '${project}' and user_id = '${who.userId}'`);
+    await must(
+      first.db.rpc("transfer_project_ownership", {
+        p_project_id: project,
+        p_to: contributor.userId,
+        p_reason: "To a contributor",
+      }),
     );
-    const transferred = new Promise<boolean>((resolve) =>
-      session.on("close", (status) => resolve(status === 0)),
+    expect(heldBy(contributor)).toBe("administrator,change_manager,checker,producer");
+    await must(
+      contributor.db.rpc("transfer_project_ownership", {
+        p_project_id: project,
+        p_to: approving.userId,
+        p_reason: "To an approver",
+      }),
     );
-    await new Promise((resolve) => setTimeout(resolve, 700));
-    const granted = await owner.db.rpc("grant_role", {
-      p_project_id: projectId,
-      p_email: second.email,
-      p_role: "checker",
-    });
-    const passed = await transferred;
-    const held = await roles(second);
-    expect(held.includes("administrator") && held.includes("checker")).toBe(false);
-    // Exactly one of the two went through.
-    expect([passed, granted.error === null]).toContain(true);
-    expect(passed && granted.error === null).toBe(false);
-    expect(ownerOf()).toBe(passed ? second.userId : owner.userId);
+    expect(heldBy(approving)).toBe("administrator,approver,change_manager");
+    expect(ownerSql(`select owner_id from public.project where id = '${project}'`).trim()).toBe(
+      approving.userId,
+    );
   });
 
   it("keeps the administrator role of an account a transfer makes the owner", async () => {

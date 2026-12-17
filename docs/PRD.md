@@ -14,8 +14,8 @@ One person: the HVAC project manager or design lead who replies to the client. N
 approver, no management view in v0.
 
 From v2, an organisation that adopts this open-source tool deploys it on its own server for its
-people: producer, checker, approver and the other roles of [PLAN-v2.md](PLAN-v2.md) step 24, each
-with their own account. One deployment serves one organisation; multi-tenancy is not built.
+people: project leads, contributors, approvers and readers (section "Fewer roles" of
+[ROADMAP.md](ROADMAP.md), amending [PLAN-v2.md](PLAN-v2.md) step 24), each with their own account. One deployment serves one organisation; multi-tenancy is not built.
 Hosting, directory, LLM provider and which documents go on the server are that organisation's
 choices, explained in `docs/DEPLOY.md` (step 29).
 

@@ -116,7 +116,11 @@ describe("inviting an address (R31)", () => {
 
     // Accepted: the party, every work package and the role.
     expect(await must(db.rpc("accept_invitation", { p_token: token }))).toBe(projectId);
-    expect(await must(db.rpc("my_roles", { p_project_id: projectId }))).toEqual(["producer"]);
+    // The role is a contributor's: its bundle, the producer and the checker, is granted whole.
+    expect((await must(db.rpc("my_roles", { p_project_id: projectId }))).sort()).toEqual([
+      "checker",
+      "producer",
+    ]);
     const members = await must(owner.db.rpc("party_members", { p_project_id: projectId }));
     expect(members.find((m) => m.email === address)).toMatchObject({
       party_id: internal,

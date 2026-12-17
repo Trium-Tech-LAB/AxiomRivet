@@ -127,10 +127,16 @@ test("a note verified value by value, then approved by another person (fr)", asy
   expect(decided).toBeGreaterThan(0);
 
   // Each confirmed value is then computed or settled: the first checked by the person, the rest
-  // without object, each with a reason. Without a producer role, the engine is not offered.
+  // without object, each with a reason. A contributor also produces, so the engine is offered
+  // (or the requirement it would check is named as missing), never refused for want of a role.
   const calc = screen.getByTestId("simple-calc");
   await expect(calc).toBeVisible();
-  await expect(calc.getByText(t("notes.checkNeedsProducer"))).toBeVisible();
+  await expect(
+    calc
+      .getByRole("button", { name: t("simple.decision.verify.calcEngine") })
+      .or(calc.getByText(t("notes.checkNeedsRequirement"))),
+  ).toBeVisible();
+  await expect(calc.getByText(t("notes.checkNeedsProducer"))).toHaveCount(0);
   await expectAccessible(page);
   let settled = 0;
   while (await calc.isVisible()) {

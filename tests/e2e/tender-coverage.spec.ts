@@ -119,7 +119,7 @@ for (const locale of ["en", "fr"] as const) {
       owner.db.rpc("grant_role", {
         p_project_id: projectId,
         p_email: checker.email,
-        p_role: "checker",
+        p_role: "approver",
       }),
     ]) {
       const done = await call;

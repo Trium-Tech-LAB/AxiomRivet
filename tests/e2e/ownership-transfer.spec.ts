@@ -35,7 +35,7 @@ for (const locale of ["en", "fr"] as const) {
   }) => {
     test.setTimeout(180_000);
     const t = (key: Key, vars?: Record<string, string | number>) => translate(locale, key, vars);
-    const [owner, heir, checker, admin] = await Promise.all([
+    const [owner, heir, approver, admin] = await Promise.all([
       newUser(),
       newUser(),
       newUser(),
@@ -47,7 +47,7 @@ for (const locale of ["en", "fr"] as const) {
     const projectId = created.data.id;
     for (const [who, role] of [
       [heir, "change_manager"],
-      [checker, "checker"],
+      [approver, "approver"],
     ] as const) {
       const granted = await owner.db.rpc("grant_role", {
         p_project_id: projectId,
@@ -67,7 +67,8 @@ for (const locale of ["en", "fr"] as const) {
     };
     const section = () => page.getByRole("region", { name: t("ownership.title") });
 
-    // 1. The owner: the checker is not offered, the change manager is.
+    // 1. The owner: every account that reads every work package is offered, whatever its roles,
+    // in the order of the e-mail addresses.
     await signIn(page, locale, owner);
     await open(`/projects/${projectId}/settings`);
     const form = section().getByRole("form", { name: t("ownership.formLabel", { name }) });
@@ -75,7 +76,10 @@ for (const locale of ["en", "fr"] as const) {
       t("ownership.owner", { email: owner.email }),
     );
     const choice = form.getByLabel(t("ownership.newOwner"));
-    await expect(choice.locator("option")).toHaveText([t("ownership.choose"), heir.email]);
+    await expect(choice.locator("option")).toHaveText([
+      t("ownership.choose"),
+      ...[heir.email, approver.email].sort(),
+    ]);
     await choice.selectOption({ label: heir.email });
     await form.getByLabel(t("ownership.reason")).fill("Hand-over of the job");
     await form.getByRole("button", { name: t("ownership.transfer"), exact: true }).click();

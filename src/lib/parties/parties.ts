@@ -3,7 +3,7 @@ import { z } from "zod";
 import { type Locale, locales } from "@/i18n";
 import { serviceClient } from "../service.server";
 import { requireUser } from "../supabase.server";
-import { PROJECT_ROLES } from "../workflow/workflow";
+import { GRANTED_ROLES } from "../workflow/workflow";
 import { inviteAs, refusal, reissueAs } from "./invite.server";
 
 export type PartyRefusal = ReturnType<typeof refusal> | "notPending" | "operatorOnly";
@@ -160,7 +160,7 @@ export const inviteMemberFn = createServerFn({ method: "POST" })
       // null: every work package of the project (the contractor's own accounts only).
       workPackageIds: packages.nullable(),
       confirmedIds: packages.nullable(),
-      role: z.enum(PROJECT_ROLES).nullable(),
+      role: z.enum(GRANTED_ROLES).nullable(),
       locale: z.enum(locales as [Locale, ...Locale[]]),
     }),
   )

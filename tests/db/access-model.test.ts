@@ -874,7 +874,7 @@ describe("common and shared pieces (D1, D2)", () => {
     for (const document of [t.docs.ccapA, t.docs.dpgfA, t.comment.document_id])
       expect((await share(document)).error?.code).toBe(SHARE_RULE);
     expect((await share(t.docs.cctpA, t.parties.internal)).error?.code).toBe(SHARE_RULE);
-    // A limited change manager shares nothing outside its packages.
+    // A limited contributor shares nothing outside its packages.
     const limitedShare = await t.limited.db.rpc("share_document", {
       p_document_id: t.docs.cctpB,
       p_party_id: t.parties.X,
@@ -1050,7 +1050,12 @@ describe("parties and scopes", () => {
         p_work_package_ids: [t.wp.B],
       }),
     );
-    for (const role of ["administrator", "compliance_officer", "management"] as const)
+    for (const role of [
+      "administrator",
+      "change_manager",
+      "compliance_officer",
+      "management",
+    ] as const)
       expect(
         (
           await t.owner.db.rpc("grant_role", {

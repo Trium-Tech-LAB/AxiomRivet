@@ -16,6 +16,8 @@ const code = (r: { error: { code?: string } | null }) => r.error?.code;
 let owner: User;
 let limited: User;
 let office: User;
+/** A second lead: reads every work package and writes prerequisites like the owner. */
+let lead: User;
 let projectId: string;
 let wp: { cvc: string; elec: string };
 let e: Record<"A" | "B" | "C" | "D", string>;
@@ -26,7 +28,7 @@ async function waitingOf(db: Db, entryId: string) {
 }
 
 beforeAll(async () => {
-  [owner, limited, office] = await Promise.all([newUser(), newUser(), newUser()]);
+  [owner, limited, office, lead] = await Promise.all([newUser(), newUser(), newUser(), newUser()]);
   projectId = (
     await must(owner.db.from("project").insert({ name: "Ranking R39" }).select("id").single())
   ).id;
@@ -67,7 +69,14 @@ beforeAll(async () => {
     owner.db.rpc("grant_role", {
       p_project_id: projectId,
       p_email: limited.email,
-      p_role: "change_manager",
+      p_role: "producer",
+    }),
+  );
+  await must(
+    owner.db.rpc("grant_role", {
+      p_project_id: projectId,
+      p_email: lead.email,
+      p_role: "administrator",
     }),
   );
   const party = await must(
@@ -111,23 +120,25 @@ describe("R39 ranking criteria 2 and 3", () => {
     expect(
       code(await owner.db.rpc("set_needed_by", { p_entry_id: e.C, p_needed_on: "2027-01-01" })),
     ).toBeDefined();
-    // The limited account sets a date on an entry it reads, never on one it does not.
+    // Setting a date is a lead's, and a lead reads every work package: the limited account, a
+    // contributor, sets none, on an entry it reads or on one it does not.
+    for (const entry of [e.C, e.B])
+      expect(
+        code(
+          await limited.db.rpc("set_needed_by", {
+            p_entry_id: entry,
+            p_needed_on: "2027-06-30",
+            p_need: "schedule",
+          }),
+        ),
+      ).toBe("42501");
     await must(
-      limited.db.rpc("set_needed_by", {
+      owner.db.rpc("set_needed_by", {
         p_entry_id: e.C,
         p_needed_on: "2027-06-30",
         p_need: "schedule",
       }),
     );
-    expect(
-      code(
-        await limited.db.rpc("set_needed_by", {
-          p_entry_id: e.B,
-          p_needed_on: "2027-06-30",
-          p_need: "schedule",
-        }),
-      ),
-    ).toBe("42501");
     const rows = await readRegister(owner.db, projectId);
     expect(rows.find((r) => r.entryId === e.A)?.latestSubmit).toEqual({
       on: "2027-03-01",
@@ -302,7 +313,7 @@ describe("R39 ranking criteria 2 and 3", () => {
     ];
     const results = await Promise.all([
       owner.db.rpc("add_prerequisite", { p_prerequisite_entry_id: x, p_waiting_entry_id: y }),
-      limited.db.rpc("add_prerequisite", { p_prerequisite_entry_id: y, p_waiting_entry_id: x }),
+      lead.db.rpc("add_prerequisite", { p_prerequisite_entry_id: y, p_waiting_entry_id: x }),
     ]);
     expect(results.filter((r) => r.error === null)).toHaveLength(1);
     expect(results.filter((r) => r.error?.code === "AR110")).toHaveLength(1);
@@ -379,7 +390,8 @@ describe("R39 ranking criteria 2 and 3", () => {
       need: "site" as const,
       prerequisites: "E",
     };
-    // A limited account importing a row outside its scope imports nothing at all.
+    // A limited account imports nothing at all: the import is a lead's, and a lead reads every
+    // work package.
     const outside = new ExcelJS.Workbook();
     outside.addWorksheet("Liste").addRows([
       ["Code", "Titre", "Lot", "Besoin", "Prealables"],
@@ -427,16 +439,16 @@ describe("R39 ranking criteria 2 and 3", () => {
     expect(sources).toEqual([{ origin: "imported" }]);
   });
 
-  it("imports prerequisites without a needed-by column, and skips a code it cannot see", async () => {
+  it("imports prerequisites without a needed-by column", async () => {
     const workbook = new ExcelJS.Workbook();
     workbook.addWorksheet("Liste").addRows([
       ["Code", "Titre", "Lot", "Besoin", "Prealables"],
-      // A code of package 12, which this account does not read: counted as already there.
+      // A code already there is counted as such.
       ["12-PLN-B", "Plan", "07", "", ""],
       ["07-IMP-K", "Plan K", "07", "", "07-PLN-A\n07-PLN-C"],
     ]);
     const imported = await importRegisterList(
-      limited.db,
+      owner.db,
       projectId,
       new Uint8Array(await workbook.xlsx.writeBuffer()),
       {

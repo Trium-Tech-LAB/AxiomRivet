@@ -220,8 +220,10 @@ describe("the checklist before sending (R37b)", () => {
 
     const mark = (db: Db, m: "handled" | "not_applicable" | "cleared") =>
       db.rpc("mark_checklist_item", { p_entry_id: p.atVerification, p_item_id: item, p_mark: m });
-    // The checker marks; the producer does not, nor the service role.
-    expect(code(await mark(p.owner.db, "handled"))).toBe(PERMISSION_DENIED);
+    // The checker marks. The drafter of the index does not (it holds the checker role too, and
+    // drafted this round), nor does an approver, who is no checker, nor the service role.
+    expect(code(await mark(p.owner.db, "handled"))).toBe("AR002");
+    expect(code(await mark(p.approver.db, "handled"))).toBe(PERMISSION_DENIED);
     expect(code(await mark(serviceClient(), "handled"))).toBe(PERMISSION_DENIED);
     await must(mark(p.checker.db, "handled"));
     expect(await list()).toEqual([

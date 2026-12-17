@@ -126,14 +126,8 @@ beforeAll(async () => {
   await addExternal(owner.db, Y, do2.email, [B]);
   // A second account of X, on package B only: it never reads what X is asked about package A.
   await addExternal(owner.db, X, do1b.email, [B]);
-  // A role that does not deal with a design office.
-  await must(
-    owner.db.rpc("grant_role", {
-      p_project_id: projectId,
-      p_email: manager.email,
-      p_role: "management",
-    }),
-  );
+  // A reader (no role) does not deal with a design office.
+  await must(owner.db.rpc("add_party_member", { p_party_id: internal, p_email: manager.email }));
   const orderX = await must(
     owner.db.rpc("send_order", {
       p_party_id: X,

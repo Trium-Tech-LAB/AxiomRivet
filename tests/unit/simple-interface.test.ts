@@ -43,10 +43,11 @@ describe("To do cards", () => {
     expect(mayAct("approval", ["approver"])).toBe(true);
     expect(mayAct("drafting", ["producer"])).toBe(true);
     expect(mayAct("deposit", ["change_manager"])).toBe(true);
-    expect(mayAct("deposit", ["management"])).toBe(false);
+    // A reader holds no role: it acts on nothing.
+    expect(mayAct("deposit", [])).toBe(false);
     expect(mayAct("sort", ["checker"])).toBe(true);
     expect(mayAct("sort", ["approver"])).toBe(true);
-    expect(mayAct("sort", ["management"])).toBe(false);
+    expect(mayAct("sort", [])).toBe(false);
   });
 
   it("gives one card per step, only for entries we hold, late entries first", () => {

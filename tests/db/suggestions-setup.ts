@@ -10,8 +10,8 @@ import { event, must } from "./register-setup";
 // R22a: the bench's fabricated project written through the application's own paths (register,
 // import, R19's items decided by a person, R21's reading of each drawing), for the database tests
 // and the end-to-end test. Accounts: the owner (administrator, change manager, producer), an
-// internal account limited to CVC with the checker role, an internal account with the management
-// role only, and a design office scoped to CVC.
+// internal account limited to CVC with the checker role (and so the producer role), an internal
+// account with no role (a reader), and a design office scoped to CVC.
 
 const file = (name: string) => ({
   name,
@@ -117,14 +117,15 @@ export async function suggestionsProject() {
       p_work_package_ids: [packages.CVC],
     }),
   );
-  // A role granted to an account outside the party makes it a member with every work package.
-  for (const [who, role] of [
-    [limited, "checker"],
-    [manager, "management"],
-  ] as const)
-    await must(
-      owner.db.rpc("grant_role", { p_project_id: projectId, p_email: who.email, p_role: role }),
-    );
+  await must(
+    owner.db.rpc("grant_role", {
+      p_project_id: projectId,
+      p_email: limited.email,
+      p_role: "checker",
+    }),
+  );
+  // A reader: a member of the contractor's party who reads every work package and holds no role.
+  await must(owner.db.rpc("add_party_member", { p_party_id: internal.id, p_email: manager.email }));
   const X = await must(
     owner.db.rpc("create_party", { p_project_id: projectId, p_name: "BE Exemple S" }),
   );

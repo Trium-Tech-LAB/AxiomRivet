@@ -86,12 +86,13 @@ test("the demonstration opens on today's work, and held-back actions say which r
   await expect(page.getByTestId("entry-PLN-CVC-101")).toBeVisible();
   await expect(page.locator('[data-testid^="entry-"]')).toHaveCount(1);
 
-  // Index A of the ventilation note waits for a check: this account is not a checker, and the
-  // register says so instead of an empty action column.
+  // Index A of the ventilation note waits for a check. The owner holds the three roles (fewer
+  // roles, 2026-12-16): the register offers the check instead of naming the role it waits for.
   await page.goto(page.url().replace(/\?.*$/, ""));
   await hydrated(page);
   const note = page.getByTestId("entry-NDC-CVC-001");
-  await expect(note.getByTestId("awaited-role")).toContainText(c.workflow.roles.checker);
+  await expect(note.getByRole("button", { name: c.register.actions.verify })).toBeVisible();
+  await expect(note.getByTestId("awaited-role")).toHaveCount(0);
 
   // Nothing to check yet: the checks screen opens on its first steps, each a link.
   await page.goto(page.url().replace(/\/register.*$/, "/checks"));

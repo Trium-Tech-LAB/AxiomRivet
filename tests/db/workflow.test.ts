@@ -13,8 +13,11 @@ type Account = { db: Db; userId: string; email: string };
 
 const account = newUser;
 
-/** A project of `owner` (administrator, change manager, producer) with roles granted to others. */
-async function team(grants: [Account, string][]) {
+/**
+ * A project of `owner` (every role: administrator, change manager, producer, checker, approver)
+ * with roles granted to others, and readers: members of the contractor's party with no role.
+ */
+async function team(grants: [Account, string][], readers: Account[] = []) {
   const owner = await account();
   const setup = await projectWithAirVelocity(owner.db);
   for (const [who, role] of grants)
@@ -25,6 +28,18 @@ async function team(grants: [Account, string][]) {
         p_role: role as never,
       }),
     );
+  if (readers.length > 0) {
+    const internal = ok(
+      await owner.db
+        .from("party")
+        .select("id")
+        .eq("project_id", setup.projectId)
+        .eq("kind", "internal")
+        .single(),
+    );
+    for (const who of readers)
+      ok(await owner.db.rpc("add_party_member", { p_party_id: internal.id, p_email: who.email }));
+  }
   return { owner, ...setup };
 }
 
@@ -60,9 +75,12 @@ const decide = (
     p_content_digest: digest,
   });
 
-describe("roles and the three-stage workflow", () => {
+describe("roles, bundles and the two-person rule of the workflow", () => {
+  /** A contributor: producer and checker. */
   let checker: Account;
+  /** An approver, and nothing else. */
   let approver: Account;
+  /** A reader: a member of the contractor's party with no role. */
   let manager: Account;
   let outsider: Account;
   let t: Awaited<ReturnType<typeof team>>;
@@ -74,10 +92,35 @@ describe("roles and the three-stage workflow", () => {
       account(),
       account(),
     ]);
-    t = await team([
-      [checker, "checker"],
-      [approver, "approver"],
-      [manager, "management"],
+    t = await team(
+      [
+        [checker, "checker"],
+        [approver, "approver"],
+      ],
+      [manager],
+    );
+  });
+
+  it("writes the bundles: a contributor is producer and checker, the owner holds every role", async () => {
+    const rolesOf = async (userId: string) =>
+      ok(
+        await serviceClient()
+          .from("project_member")
+          .select("role")
+          .eq("project_id", t.projectId)
+          .eq("user_id", userId),
+      )
+        .map((r) => r.role)
+        .sort();
+    expect(await rolesOf(checker.userId)).toEqual(["checker", "producer"]);
+    expect(await rolesOf(approver.userId)).toEqual(["approver"]);
+    expect(await rolesOf(manager.userId)).toEqual([]);
+    expect(await rolesOf(t.owner.userId)).toEqual([
+      "administrator",
+      "approver",
+      "change_manager",
+      "checker",
+      "producer",
     ]);
   });
 
@@ -106,7 +149,7 @@ describe("roles and the three-stage workflow", () => {
   describe("each refusal of the permission matrix, with its error code", () => {
     it.each([
       [
-        "management decides a requirement",
+        "a reader decides a requirement",
         () =>
           manager.db.rpc("decide_requirement", {
             p_revises_id: t.validatedVersionId as string,
@@ -116,7 +159,7 @@ describe("roles and the three-stage workflow", () => {
           }),
       ],
       [
-        "the checker decides a requirement",
+        "the contributor decides a requirement",
         () =>
           checker.db.rpc("decide_requirement", {
             p_revises_id: t.validatedVersionId as string,
@@ -126,7 +169,7 @@ describe("roles and the three-stage workflow", () => {
           }),
       ],
       [
-        "management creates a deliverable",
+        "a reader creates a deliverable",
         () => manager.db.rpc("create_deliverable", { p_project_id: t.projectId, p_title: "x" }),
       ],
       [
@@ -138,7 +181,7 @@ describe("roles and the three-stage workflow", () => {
         () => outsider.db.rpc("create_deliverable", { p_project_id: t.projectId, p_title: "x" }),
       ],
       [
-        "management grants a role",
+        "a reader grants a role",
         () =>
           manager.db.rpc("grant_role", {
             p_project_id: t.projectId,
@@ -159,29 +202,37 @@ describe("roles and the three-stage workflow", () => {
       expect((await call()).error?.code).toBe(PERMISSION_DENIED);
     });
 
-    it("refuses submit, check and approve to every role but its own (42501)", async () => {
+    it("refuses submit, check and approve to every account that lacks the role (42501)", async () => {
       const { deliverableId, revisionId, digest } = await submitted(
         t.owner,
         t.projectId,
         t.requirementId,
       );
-      for (const who of [checker, approver, manager, outsider])
+      // Submitting is the producer's: an approver, a reader and a stranger do not.
+      for (const who of [approver, manager, outsider])
         expect(
           (await who.db.rpc("submit_revision", { p_deliverable_id: deliverableId, p_label: "Z" }))
             .error?.code,
         ).toBe(PERMISSION_DENIED);
-      for (const who of [t.owner, approver, manager, outsider])
+      // Checking is the checker's: an approver, a reader and a stranger do not hold it.
+      for (const who of [approver, manager, outsider])
         expect(
           (await decide(who.db, "check_revision", revisionId, "validate", digest)).error?.code,
         ).toBe(PERMISSION_DENIED);
+      // The owner holds every role, and is the author of this revision: the role is no bar, the
+      // two-person rule is.
+      expect(
+        (await decide(t.owner.db, "check_revision", revisionId, "validate", digest)).error?.code,
+      ).toBe(SEPARATION);
       done(await decide(checker.db, "check_revision", revisionId, "validate", digest));
-      for (const who of [t.owner, checker, manager, outsider])
+      // Approving is the approver's: a contributor, a reader and a stranger do not hold it.
+      for (const who of [checker, manager, outsider])
         expect(
           (await decide(who.db, "approve_revision", revisionId, "approve", digest)).error?.code,
         ).toBe(PERMISSION_DENIED);
     });
 
-    it("refuses to make an administrator a checker or an approver (AR002)", async () => {
+    it("lets an administrator be a checker and an approver, and a checker be an administrator", async () => {
       const admin = await account();
       ok(
         await t.owner.db.rpc("grant_role", {
@@ -190,18 +241,43 @@ describe("roles and the three-stage workflow", () => {
           p_role: "administrator",
         }),
       );
-      const granted = await t.owner.db.rpc("grant_role", {
-        p_project_id: t.projectId,
-        p_email: admin.email,
-        p_role: "approver",
-      });
-      expect(granted.error?.code).toBe(SEPARATION);
-      const reverse = await t.owner.db.rpc("grant_role", {
-        p_project_id: t.projectId,
-        p_email: checker.email,
-        p_role: "administrator",
-      });
-      expect(reverse.error?.code).toBe(SEPARATION);
+      for (const [email, role] of [
+        [admin.email, "approver"],
+        [checker.email, "administrator"],
+      ] as const)
+        done(
+          await t.owner.db.rpc("grant_role", {
+            p_project_id: t.projectId,
+            p_email: email,
+            p_role: role,
+          }),
+        );
+      const rolesOf = async (userId: string) =>
+        ok(
+          await serviceClient()
+            .from("project_member")
+            .select("role")
+            .eq("project_id", t.projectId)
+            .eq("user_id", userId),
+        )
+          .map((r) => r.role)
+          .sort();
+      expect(await rolesOf(admin.userId)).toEqual(["administrator", "approver", "change_manager"]);
+      expect(await rolesOf(checker.userId)).toEqual([
+        "administrator",
+        "change_manager",
+        "checker",
+        "producer",
+      ]);
+      // Taken back, the lead bundle leaves the contributor as it was.
+      done(
+        await t.owner.db.rpc("revoke_role", {
+          p_project_id: t.projectId,
+          p_user_id: checker.userId,
+          p_role: "change_manager",
+        }),
+      );
+      expect(await rolesOf(checker.userId)).toEqual(["checker", "producer"]);
     });
 
     it("gives an outsider nothing to read", async () => {
@@ -227,7 +303,7 @@ describe("roles and the three-stage workflow", () => {
         ).toEqual([]);
     });
 
-    it("lets management read but not decide", async () => {
+    it("lets a reader read but not decide", async () => {
       expect(
         (await manager.db.from("revision").select("id").eq("project_id", t.projectId)).data?.length,
       ).toBeGreaterThan(0);

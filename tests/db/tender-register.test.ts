@@ -21,7 +21,7 @@ import {
   buildSignedPieces,
   buildTenderFile,
 } from "../fixtures/tender";
-import { type AccessProject, accessProject, ok } from "./access-setup";
+import { type AccessProject, accessProject, leaveApproverOnly, ok } from "./access-setup";
 import { type Db, ownerSql, serviceClient, storedAt } from "./helpers";
 import { must } from "./register-setup";
 
@@ -94,6 +94,7 @@ async function cells(file: { base64: string }) {
 
 beforeAll(async () => {
   t = await accessProject();
+  await leaveApproverOnly(t);
   const fixture = await buildTenderFile();
   const paths = [AS_PRICED.cctp, AS_PRICED.dpgf, AS_PRICED.drawing];
   const kinds = ["cctp", "dpgf", "drawing"] as const;
