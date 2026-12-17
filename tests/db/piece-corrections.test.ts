@@ -514,13 +514,13 @@ describe("the trade of a work package is corrected", () => {
     );
     const { checkId, deliverableId } = await ductCheck(owner.db, projectId, requirementId);
     await runCheck(owner.db, serviceClient(), owner.userId, checkId);
-    // An administrator who holds none of the roles that lift a fire safety mark.
-    const administrator = await newUser();
+    // A contributor: not a project lead, so it corrects no trade.
+    const contributor = await newUser();
     done(
       await owner.db.rpc("grant_role", {
         p_project_id: projectId,
-        p_email: administrator.email,
-        p_role: "administrator",
+        p_email: contributor.email,
+        p_role: "producer",
       }),
     );
     const shown = async () =>
@@ -564,8 +564,9 @@ describe("the trade of a work package is corrected", () => {
     // Out of it: the mark the package gave is lifted, which is not for the account that set up
     // or ran a check of the package.
     expect(code(await correct(owner.db, "hvac"))).toBe(SEPARATION);
-    // Nor for an administrator who is neither change manager, checker nor approver.
-    expect(code(await correct(administrator.db, "hvac"))).toBe(SEPARATION);
+    // Nor for a contributor, who corrects no trade: every project lead holds the change manager
+    // role that lifts the mark.
+    expect(code(await correct(contributor.db, "hvac"))).toBe(FORBIDDEN);
     done(await correct(manager.db, "hvac"));
     expect(await shown()).toEqual({ rule: "duct_air_velocity_max", displayed_state: "satisfied" });
   }, 180_000);
