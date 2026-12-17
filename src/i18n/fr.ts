@@ -5630,6 +5630,7 @@ export const fr: Messages = {
         saveCorrection: "Enregistrer la valeur corrigée",
         notInNote: "Cette valeur n'est pas dans la note",
         noUnconfirmed: "Aucun calcul ne part d'une valeur que personne n'a confirmée.",
+        draftedByYou: "Vous avez rédigé cet indice : une autre personne le vérifie ou le renvoie.",
         producerDone:
           "Chaque valeur de cette note est décidée et a son calcul. Un vérificateur vérifie la note.",
         unread: "Le fichier déposé pour cet indice n'a pas encore été lu",
@@ -5747,6 +5748,121 @@ export const fr: Messages = {
       others: "Chez les autres",
       othersHint: "Ce qui attend le bureau d'études, la maîtrise d'œuvre, et ce qui est en retard.",
       site: "Voir tout le chantier",
+      queues: {
+        findings: {
+          title: {
+            one: "Trier {count} constat de la revue du marché",
+            other: "Trier {count} constats de la revue du marché",
+          },
+          detail:
+            "Un à la fois, à côté des pièces qu'il cite : l'écarter avec une raison, ou poser la question à la maîtrise d'œuvre.",
+          action: "Commencer",
+        },
+        requirements: {
+          title: {
+            one: "Valider ou rejeter {count} exigence proposée",
+            other: "Valider ou rejeter {count} exigences proposées",
+          },
+          detail:
+            "Une à la fois, à côté du passage d'où elle vient. Seule une exigence validée sert à un contrôle.",
+          action: "Commencer",
+        },
+        interfaces: {
+          title: {
+            one: "Valider ou rejeter {count} interface proposée",
+            other: "Valider ou rejeter {count} interfaces proposées",
+          },
+          detail: "Ce que deux lots se doivent, à côté des passages de chaque côté.",
+          action: "Commencer",
+        },
+        siteDecisions: {
+          title: {
+            one: "Valider ou rejeter {count} décision lue dans les comptes rendus",
+            other: "Valider ou rejeter {count} décisions lues dans les comptes rendus",
+          },
+          detail:
+            "Les décisions et actions que le modèle a lues dans les comptes rendus de réunion, à côté de leur passage.",
+          action: "Commencer",
+        },
+        additions: {
+          title: {
+            one: "Confirmer ou refuser {count} document ajouté par un bureau d'études",
+            other: "Confirmer ou refuser {count} documents ajoutés par un bureau d'études",
+          },
+          detail: "À côté de son fichier et de ce que le serveur a trouvé à son arrivée.",
+          action: "Commencer",
+        },
+        pmQuestions: {
+          title: {
+            one: "Suivre {count} question à la maîtrise d'œuvre",
+            other: "Suivre {count} questions à la maîtrise d'œuvre",
+          },
+          detail:
+            "À envoyer, sans réponse à la date attendue, ou dont la réponse change le marché sans fiche modificative.",
+          action: "Voir la liste",
+        },
+        supplies: {
+          title: {
+            one: "Commander {count} fourniture à long délai",
+            other: "Commander {count} fournitures à long délai",
+          },
+          detail: "Sa date de commande au plus tard est passée ou proche.",
+          action: "Voir la liste",
+        },
+        snags: {
+          title: { one: "Lever {count} réserve", other: "Lever {count} réserves" },
+          detail: "Listées par la maîtrise d'œuvre à la réception, pas encore levées.",
+          action: "Voir la liste",
+        },
+      },
+    },
+    queue: {
+      sources: "Sources",
+      noSource: "Aucun document à afficher pour cet élément.",
+      position: "{index} sur {total}",
+      previous: "Précédent",
+      next: "Suivant",
+      recorded: "Enregistré. Voici le suivant.",
+      passage: "Passage",
+      cancel: "Annuler",
+      requirements: {
+        kind: "Une exigence à valider ou rejeter",
+        none: "Aucune exigence n'attend de décision.",
+        hint: "Valider la garde telle qu'elle est écrite. Pour corriger son texte, son passage ou sa valeur, ouvrez l'écran complet.",
+        classOnFull: "Une exigence de classe se décide sur l'écran complet.",
+        full: "Ouvrir l'écran complet des exigences",
+      },
+      interfaces: {
+        kind: "Une interface à valider ou rejeter entre {a} et {b}",
+        none: "Aucune interface n'attend de décision.",
+        hint: "Valider la garde telle qu'elle est écrite. Pour la corriger ou la joindre à un autre élément, ouvrez l'écran complet.",
+        full: "Ouvrir l'écran complet des interfaces",
+      },
+      siteDecisions: {
+        kind: {
+          decision: "Une décision à valider ou rejeter",
+          action: "Une action à valider ou rejeter",
+        },
+        none: "Aucune décision de réunion n'attend de décision.",
+        hint: "Valider la garde telle qu'elle est écrite. Pour la corriger, ou suivre une action, ouvrez l'écran complet.",
+        full: "Ouvrir l'écran complet des décisions de chantier",
+      },
+      findings: {
+        kind: "Un constat de la revue du marché à trier",
+        none: "Aucun constat n'attend d'être trié.",
+        hint: "Posez la question à la maîtrise d'œuvre, ou écartez-le avec une raison. Pour le trancher par une exigence que vous avez validée, ouvrez l'écran complet.",
+        question: "Poser la question à la maîtrise d'œuvre",
+        dismissOpen: "Écarter",
+        dismiss: "Écarter avec cette raison",
+        full: "Ouvrir l'écran complet de la revue du marché",
+      },
+      additions: {
+        kind: "Un document ajouté par {party}",
+        none: "Aucun document ajouté par un bureau d'études n'attend de décision.",
+        addedOn: "Ajouté par {party} le {date}",
+        hint: "Confirmez-le pour le prendre dans le registre ; seul un document confirmé part dans une transmission à la maîtrise d'œuvre. Un refus dit pourquoi.",
+        full: "Ouvrir le registre complet",
+      },
     },
   },
   today: {

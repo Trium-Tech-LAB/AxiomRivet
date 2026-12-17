@@ -4,7 +4,9 @@ import { useState } from "react";
 import { PARTY_ICON, partyColor } from "@/components/Party";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useLocale, useT } from "@/i18n";
+import type { PmFilter } from "@/lib/pm-questions/state";
 import { HOLDERS, isLate, type RegisterRow } from "@/lib/register/rank";
+import type { QueueCount, QueueKind } from "@/lib/simple/queues";
 import { SIMPLE_DECISION_STEPS, type TodayCard, todayCards, todayCount } from "@/lib/simple/today";
 import { cn } from "@/lib/utils";
 import type { ProjectRole } from "@/lib/workflow/workflow";
@@ -51,6 +53,98 @@ function Action({
   );
 }
 
+/** Where each kind of decision is taken: one at a time where the simple interface has it. */
+function QueueAction({
+  projectId,
+  queue,
+  primary,
+  pmFilter,
+}: {
+  projectId: string;
+  queue: QueueKind;
+  primary: boolean;
+  pmFilter?: PmFilter;
+}) {
+  const t = useT();
+  const className = cn(
+    buttonVariants({ size: "lg", variant: primary ? "default" : "outline" }),
+    "min-h-12 px-5 text-base",
+  );
+  const params = { projectId };
+  const label = t(`simple.today.queues.${queue}.action`);
+  const body = (
+    <>
+      {label}
+      <ArrowRight aria-hidden />
+    </>
+  );
+  switch (queue) {
+    case "findings":
+      return (
+        <Link to="/projects/$projectId/baseline-review" params={params} className={className}>
+          {body}
+        </Link>
+      );
+    case "requirements":
+      return (
+        <Link to="/projects/$projectId/requirements" params={params} className={className}>
+          {body}
+        </Link>
+      );
+    case "interfaces":
+      return (
+        <Link to="/projects/$projectId/interfaces" params={params} className={className}>
+          {body}
+        </Link>
+      );
+    case "siteDecisions":
+      return (
+        <Link to="/projects/$projectId/site-decisions" params={params} className={className}>
+          {body}
+        </Link>
+      );
+    case "additions":
+      return (
+        <Link
+          to="/projects/$projectId/register"
+          params={params}
+          search={{ added: true }}
+          className={className}
+        >
+          {body}
+        </Link>
+      );
+    case "pmQuestions":
+      return (
+        <Link
+          to="/projects/$projectId/pm-questions"
+          params={params}
+          search={{ state: pmFilter }}
+          className={className}
+        >
+          {body}
+        </Link>
+      );
+    case "supplies":
+      return (
+        <Link to="/projects/$projectId/equipment" params={params} className={className}>
+          {body}
+        </Link>
+      );
+    case "snags":
+      return (
+        <Link
+          to="/projects/$projectId/snags"
+          params={params}
+          search={{ state: "toClear" }}
+          className={className}
+        >
+          {body}
+        </Link>
+      );
+  }
+}
+
 export function SimpleToday({
   project,
   rows,
@@ -60,7 +154,9 @@ export function SimpleToday({
   toRevalidate,
   external,
   verifiedByMe,
+  draftedByMe,
   notesOpen,
+  queues,
 }: {
   project: { id: string; name: string };
   rows: RegisterRow[];
@@ -70,7 +166,9 @@ export function SimpleToday({
   toSort: number;
   toRevalidate: number;
   verifiedByMe: string[];
+  draftedByMe: string[];
   notesOpen: string[];
+  queues: Partial<Record<QueueKind, QueueCount>>;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -84,7 +182,9 @@ export function SimpleToday({
     toRevalidate,
     external,
     verifiedByMe: new Set(verifiedByMe),
+    draftedByMe: new Set(draftedByMe),
     notesOpen: new Set(notesOpen),
+    queues,
   });
   const open = rows.filter((r) => r.step !== "done");
   const late = rows.filter((r) => isLate(r, today));
@@ -122,6 +222,31 @@ export function SimpleToday({
           <Action to="/projects/$projectId/checks" params={params} primary={primary}>
             {t("simple.today.revalidate.action")}
           </Action>
+        </li>
+      );
+    if (c.kind === "queue")
+      return (
+        <li key={c.queue} className={card} data-testid={`simple-card-${c.queue}`}>
+          <div className="flex min-w-0 flex-1 basis-80 flex-col gap-1">
+            <h2 className="text-lg font-semibold sm:text-xl">
+              {t.plural(`simple.today.queues.${c.queue}.title`, c.count)}
+            </h2>
+            <p className="text-[0.9375rem] text-muted-foreground">
+              {t(`simple.today.queues.${c.queue}.detail`)}
+              {c.late > 0 && (
+                <span className="font-semibold text-destructive">
+                  {" · "}
+                  {t.plural("simple.today.late", c.late)}
+                </span>
+              )}
+            </p>
+          </div>
+          <QueueAction
+            projectId={project.id}
+            queue={c.queue}
+            primary={primary}
+            pmFilter={c.pmFilter}
+          />
         </li>
       );
     const [firstRow] = c.rows;

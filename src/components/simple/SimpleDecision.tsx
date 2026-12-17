@@ -102,6 +102,7 @@ export function SimpleDecision({
   people,
   documents,
   verifiedByMe,
+  draftedByMe,
   acted,
   actedAt,
   onActed,
@@ -115,6 +116,8 @@ export function SimpleDecision({
   documents: Documents;
   /** `entryId/index` of the indices this person verified (getMyWork). */
   verifiedByMe: string[];
+  /** `entryId/index` of the indices this person drafted (getMyWork): they do not verify them. */
+  draftedByMe: string[];
   /** The act this person just recorded on this entry: shown until they leave, whatever reloads. */
   acted: Acted | null;
   /** The step the entry was at when that act was recorded. */
@@ -152,13 +155,16 @@ export function SimpleDecision({
             : "verification"
           : row.step;
   const mine = new Set(verifiedByMe);
+  const drafted = new Set(draftedByMe);
   const waiting = register.rows.filter(
     (r) =>
       r.step === step &&
       r.entryId !== row.entryId &&
       r.holder === "us" &&
-      // The four-eyes rule: an index this person verified waits for another approver.
-      !(step === "approval" && mine.has(`${r.entryId}/${r.index ?? ""}`)),
+      // The four-eyes rule: an index this person verified waits for another approver, one they
+      // drafted for another checker.
+      !(step === "approval" && mine.has(`${r.entryId}/${r.index ?? ""}`)) &&
+      !(step === "verification" && drafted.has(`${r.entryId}/${r.index ?? ""}`)),
   );
   const next = waiting.find((r) => isLate(r, register.today)) ?? waiting[0];
   const who = office ? t("simple.decision.byOffice", { office }) : t("simple.decision.byUs");
@@ -203,6 +209,7 @@ export function SimpleDecision({
           documentSource={documentSource}
           unread={unread}
           office={office}
+          draftedByMe={drafted.has(`${row.entryId}/${row.index ?? ""}`)}
           onActed={onActed}
         />
       ) : (
@@ -227,7 +234,7 @@ function Split({ source, children }: { source: Source | null; children: ReactNod
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       <section
-        className="h-[45vh] min-h-72 overflow-hidden rounded-2xl border bg-card lg:sticky lg:top-4 lg:h-[calc(100vh-8rem)]"
+        className="h-[45vh] min-h-72 overflow-hidden rounded-2xl border bg-card lg:sticky lg:top-[calc(var(--preview-h)+4.5rem)] lg:h-[calc(100vh-var(--preview-h)-6rem)]"
         aria-label={t("simple.decision.document")}
       >
         {source ? (
@@ -331,6 +338,7 @@ function Verify({
   documentSource,
   unread,
   office,
+  draftedByMe,
   onActed,
 }: {
   projectId: string;
@@ -343,14 +351,20 @@ function Verify({
   documentSource: Source | null;
   unread: DepositFile | null;
   office: string | null;
+  /** This person drafted the index: another checker verifies it (the four-eyes rule). */
+  draftedByMe: boolean;
   onActed: (kind: Acted) => void;
 }) {
   const t = useT();
   const { row } = entry;
-  const checker = has(roles, "checker");
+  // Whoever drafted the index neither verifies it, nor ticks its checklist, nor gives it back.
+  const checker = has(roles, "checker") && !draftedByMe;
   // A producer confirms the values and sets their checks up too (require_note_checker); only a
   // checker verifies the index.
-  const decides = checker || (row.kind === "calculation_note" && has(roles, "producer"));
+  const decides = checker || (row.kind === "calculation_note" && has(roles, "producer", "checker"));
+  const notVerifying = draftedByMe
+    ? t("simple.decision.verify.draftedByYou")
+    : t("simple.decision.verify.producerDone");
   const proposed = note?.items.filter((i) => i.state === "proposed") ?? [];
   // Values confirmed whose calculation is still open: the database refuses to verify the note
   // until each one is computed by the engine or settled by a person with a reason (AR070).
@@ -388,7 +402,11 @@ function Verify({
     return (
       <Split source={documentSource}>
         <div className={card}>
-          <p className="text-[0.9375rem]">{t("simple.decision.verify.notYours")}</p>
+          <p className="text-[0.9375rem]">
+            {draftedByMe
+              ? t("simple.decision.verify.draftedByYou")
+              : t("simple.decision.verify.notYours")}
+          </p>
           <FullLink projectId={projectId} entryId={row.entryId} />
         </div>
       </Split>
@@ -424,7 +442,7 @@ function Verify({
           <VerifyDecision projectId={projectId} entry={entry} note={note} onActed={onActed} />
         ) : (
           <div className={card} data-testid="simple-producer-done">
-            <p className="text-[0.9375rem]">{t("simple.decision.verify.producerDone")}</p>
+            <p className="text-[0.9375rem]">{notVerifying}</p>
           </div>
         ))}
       {checker && (

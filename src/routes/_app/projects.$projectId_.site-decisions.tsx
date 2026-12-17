@@ -1,7 +1,9 @@
 import { createFileRoute, useHydrated, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
+import { z } from "zod";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
+import { SimpleSiteDecisions } from "@/components/simple/SimpleSiteDecisions";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,9 +29,28 @@ import type {
 } from "@/lib/site-decisions/decisions.server";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/site-decisions")({
+  // `full` opens the complete screen from the simple interface (docs/UI-SIMPLE.md).
+  validateSearch: z.object({ full: z.boolean().optional() }),
   loader: ({ params }) => getSiteDecisions({ data: { projectId: params.projectId } }),
-  component: SiteDecisionsPage,
+  component: SiteDecisionsScreen,
 });
+
+/** The simple interface decides the proposals one at a time; `full` opens this screen. */
+function SiteDecisionsScreen() {
+  const data = Route.useLoaderData();
+  const search = Route.useSearch();
+  const { projectId } = Route.useParams();
+  const { uiMode } = Route.useRouteContext().preferences;
+  if (uiMode === "simple" && !search.full && data.readable && data.canWrite)
+    return (
+      <SimpleSiteDecisions
+        projectId={projectId}
+        decisions={data.decisions}
+        packages={data.packages}
+      />
+    );
+  return <SiteDecisionsPage />;
+}
 
 type Register = SiteDecisionRegister & { canWrite: boolean };
 const KINDS = ["decision", "action"] as const;

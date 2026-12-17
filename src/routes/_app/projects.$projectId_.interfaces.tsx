@@ -2,6 +2,7 @@ import { createFileRoute, Link, useHydrated, useNavigate, useRouter } from "@tan
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
+import { SimpleInterfaces } from "@/components/simple/SimpleInterfaces";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,8 +35,19 @@ export const Route = createFileRoute("/_app/projects/$projectId_/interfaces")({
   loaderDeps: ({ search }) => ({ fragment: search.fragment }),
   loader: ({ params, deps }) =>
     getInterfaces({ data: { projectId: params.projectId, fragment: deps.fragment } }),
-  component: InterfacesPage,
+  component: InterfacesScreen,
 });
+
+/** The simple interface decides the proposals one at a time; `full` opens this screen. */
+function InterfacesScreen() {
+  const data = Route.useLoaderData();
+  const search = Route.useSearch();
+  const { projectId } = Route.useParams();
+  const { uiMode } = Route.useRouteContext().preferences;
+  if (uiMode === "simple" && !search.full && !search.fragment && data.readable && data.canWrite)
+    return <SimpleInterfaces projectId={projectId} items={data.items} packages={data.packages} />;
+  return <InterfacesPage />;
+}
 
 type Register = InterfaceRegister & {
   canWrite: boolean;
