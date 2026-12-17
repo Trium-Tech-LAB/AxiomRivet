@@ -98,10 +98,13 @@ const WELCOME: Record<Audience, { anchor: TourAnchor; text: WelcomeKey; act?: bo
     { anchor: "help", text: "help" },
     { anchor: "officeDue", text: "cardOffice" },
   ],
+  // A server administrator's home is the list of projects: the server's actions above it, its
+  // settings below. No step waits on a click: an action card opens a setting, never a decision.
   serverAdmin: [
-    { anchor: "account", text: "accountAdmin" },
+    { anchor: "adminActions", text: "cardAdmin" },
+    { anchor: "adminSettings", text: "settingsAdmin" },
+    { anchor: "projectsList", text: "projectsAdmin" },
     { anchor: "help", text: "help" },
-    { anchor: "todoCard", text: "cardAdmin", act: true },
   ],
 };
 
@@ -112,6 +115,9 @@ const ORDER: TourAnchor[] = [
   "navDocuments",
   "site",
   "account",
+  "adminActions",
+  "adminSettings",
+  "projectsList",
   "help",
   "officeDue",
   "todoCard",
@@ -120,11 +126,14 @@ const ORDER: TourAnchor[] = [
 const PRIORITY: TourAnchor[] = [
   "todoCard",
   "officeDue",
+  "adminActions",
   "navToday",
   "help",
   "add",
   "navDocuments",
   "account",
+  "adminSettings",
+  "projectsList",
   "site",
 ];
 

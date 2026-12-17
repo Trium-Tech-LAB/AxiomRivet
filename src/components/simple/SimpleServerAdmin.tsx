@@ -116,7 +116,12 @@ export function ServerActions({ home }: { home: ServerAdminHome | null }) {
   const t = useT();
   const actions = home ? serverActions(home) : [];
   return (
-    <section className="flex flex-col gap-5" data-testid="simple-admin" aria-busy={home === null}>
+    <section
+      className="flex flex-col gap-5"
+      data-testid="simple-admin"
+      data-tour="adminActions"
+      aria-busy={home === null}
+    >
       <div className="flex flex-col gap-1">
         {home?.current && (
           <p className="text-[0.9375rem] text-muted-foreground">
@@ -248,6 +253,7 @@ export function ServerSettings({
       className="flex flex-col gap-4"
       aria-labelledby="simple-admin-settings"
       data-testid="simple-admin-settings"
+      data-tour="adminSettings"
     >
       <h2 id="simple-admin-settings" className="text-xl font-bold">
         {t("simple.admin.settings")}

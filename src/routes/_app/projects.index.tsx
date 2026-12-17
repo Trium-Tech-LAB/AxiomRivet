@@ -52,6 +52,7 @@ function Projects() {
         )}
         <form
           className="mt-6 flex flex-col gap-4"
+          data-tour="projectsCreate"
           onSubmit={async (event) => {
             event.preventDefault();
             const form = event.currentTarget;
@@ -89,7 +90,10 @@ function Projects() {
             <Button type="submit">{t("projects.create")}</Button>
           </div>
           {sources.length > 0 && (
-            <fieldset className="flex flex-col gap-3 rounded-md border p-4 text-sm">
+            <fieldset
+              className="flex flex-col gap-3 rounded-md border p-4 text-sm"
+              data-tour="projectsSettingsFrom"
+            >
               <legend className="px-1 font-medium">{t("projects.settingsFrom.title")}</legend>
               <p className="text-muted-foreground">{t("projects.settingsFrom.intro")}</p>
               <div className="flex flex-col gap-2">
@@ -139,7 +143,11 @@ function Projects() {
           )}
         </form>
         {outcome && (
-          <div role="status" className="mt-6 flex flex-col gap-2 rounded-md border p-4 text-sm">
+          <div
+            role="status"
+            className="mt-6 flex flex-col gap-2 rounded-md border p-4 text-sm"
+            data-tour="projectsTaken"
+          >
             {outcome.takeFailed ? (
               <p>{t("projects.settingsFrom.failed", { name: outcome.name })}</p>
             ) : (
@@ -182,7 +190,7 @@ function Projects() {
         {projects.length === 0 ? (
           <p className="mt-8 text-sm text-muted-foreground">{t("projects.empty")}</p>
         ) : (
-          <ul className="mt-8 divide-y rounded-md border">
+          <ul className="mt-8 divide-y rounded-md border" data-tour="projectsList">
             {projects.map((project) => (
               <li key={project.id}>
                 <Link

@@ -934,6 +934,12 @@ export const fr: Messages = {
       findingDismiss: "Pas un problème : l'écarter, avec la raison.",
       additionConfirm: "Le prendre dans le registre. Alors seulement il peut partir.",
       additionRefuse: "Le refuser, avec une raison que le BE lira.",
+      adminActions: "Ce que le serveur attend de vous. Chaque carte ouvre son réglage.",
+      adminSettings: "Chaque réglage du serveur. La ligne dessous dit son état.",
+      projectsCreate: "Nommez un nouveau projet et créez-le.",
+      projectsSettingsFrom: "Reprendre des réglages d'un projet précédent, un par un.",
+      projectsList: "Vos projets. Ouvrez-en un pour voir son travail.",
+      projectsTaken: "Ce qui a été repris du projet précédent. Ouvrez le nouveau.",
     },
     screens: {
       add: {
@@ -978,8 +984,9 @@ export const fr: Messages = {
       todayOffice: "Ce que l'entreprise attend de vous, avec la date.",
       addOffice: "Déposez votre document ici. Il part à l'entreprise.",
       cardOffice: "Déposez ici ce qui est attendu, avant la date.",
-      accountAdmin: "Réglages du serveur : modèle d'IA, e-mails, comptes.",
       cardAdmin: "Ce que le serveur attend de vous.",
+      settingsAdmin: "Chaque réglage du serveur, avec son état en une ligne.",
+      projectsAdmin: "Vos projets. Ouvrez-en un, ou créez-en un ici.",
     },
   },
   specification: {

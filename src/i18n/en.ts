@@ -928,6 +928,12 @@ export const en = {
       findingDismiss: "Not a problem: set it aside, with the reason.",
       additionConfirm: "Take it into the register. Only then can it be sent.",
       additionRefuse: "Refuse it, with a reason the design office reads.",
+      adminActions: "What the server waits on you for. Each card opens its setting.",
+      adminSettings: "Each server setting. The line under it says its state.",
+      projectsCreate: "Name a new project and create it.",
+      projectsSettingsFrom: "Take settings from an earlier project, one by one.",
+      projectsList: "Your projects. Open one to see its work.",
+      projectsTaken: "What was taken from the earlier project. Open the new one.",
     },
     screens: {
       add: {
@@ -972,8 +978,9 @@ export const en = {
       todayOffice: "What the company expects from you, with the date.",
       addOffice: "Deposit your document here. It goes to the company.",
       cardOffice: "Deposit here what is expected, before the date.",
-      accountAdmin: "Server settings: AI model, e-mails, accounts.",
       cardAdmin: "What the server is waiting on you for.",
+      settingsAdmin: "Every server setting, with its state in one line.",
+      projectsAdmin: "Your projects. Open one, or create one here.",
     },
   },
   specification: {
