@@ -11,6 +11,7 @@ import { getProject } from "@/lib/projects";
 import { HOLDERS, isLate, type RegisterRow, STEPS } from "@/lib/register/rank";
 import { getRegister } from "@/lib/register/register";
 import { countRemarksToDecide } from "@/lib/review";
+import { getMyWork } from "@/lib/simple/people";
 import { cn } from "@/lib/utils";
 import { getMyRoles } from "@/lib/workflow/workflow";
 
@@ -20,9 +21,9 @@ import { getMyRoles } from "@/lib/workflow/workflow";
 // that the register does not show.
 
 export const Route = createFileRoute("/_app/projects/$projectId_/today")({
-  loader: async ({ params }) => {
+  loader: async ({ params, context }) => {
     const data = { projectId: params.projectId };
-    const [project, register, dashboard, toSort, roles] = await Promise.all([
+    const [project, register, dashboard, toSort, roles, work] = await Promise.all([
       getProject({ data }),
       getRegister({ data }),
       // The counts of checks: an account without a role on them is not allowed and has none.
@@ -31,6 +32,8 @@ export const Route = createFileRoute("/_app/projects/$projectId_/today")({
       countRemarksToDecide({ data }),
       // The simple interface shows only the cards of the caller's own roles.
       getMyRoles({ data }),
+      // The indices this person verified and the notes with values open (simple interface only).
+      context.preferences.uiMode === "simple" ? getMyWork({ data }) : null,
     ]);
     const count = (metric: string, key: string) =>
       dashboard.allowed
@@ -43,6 +46,7 @@ export const Route = createFileRoute("/_app/projects/$projectId_/today")({
       register,
       toSort,
       roles,
+      work,
       // Checks whose inputs changed since they were computed.
       toRevalidate: count("to_revalidate", "check"),
     };
@@ -53,7 +57,7 @@ export const Route = createFileRoute("/_app/projects/$projectId_/today")({
 /** The interface the person chose: the simple one's home, or the complete "Today". */
 function TodayScreen() {
   const { uiMode } = Route.useRouteContext().preferences;
-  const { project, register, toSort, toRevalidate, roles } = Route.useLoaderData();
+  const { project, register, toSort, toRevalidate, roles, work } = Route.useLoaderData();
   if (uiMode === "simple")
     return (
       <SimpleToday
@@ -64,6 +68,8 @@ function TodayScreen() {
         roles={roles}
         toSort={toSort}
         toRevalidate={toRevalidate}
+        verifiedByMe={work?.verified ?? []}
+        notesOpen={work?.notesOpen ?? []}
       />
     );
   return <TodayPage />;
