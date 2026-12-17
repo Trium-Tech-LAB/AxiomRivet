@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RegisterRow } from "@/lib/register/rank";
-import { type ServerAdminHome, serverActions } from "@/lib/simple/server-admin";
+import { pendingUpdate, type ServerAdminHome, serverActions } from "@/lib/simple/server-admin";
 import { mayAct, todayCards, todayCount } from "@/lib/simple/today";
 import { defaultUiMode, resolveUiMode } from "@/lib/ui-mode";
 
@@ -245,5 +245,33 @@ describe("the server's administrator", () => {
 
   it("asks for nothing it could not read", () => {
     expect(serverActions({ ...quiet, patterns: null, model: null, mail: null })).toEqual([]);
+  });
+
+  it("says the last installation of the newer release failed, matching its tag", () => {
+    const check = {
+      channel: "on",
+      current: "1.14.0",
+      latest: "1.15.0",
+      available: true,
+      notesUrl: null,
+    } as const;
+    const request = (tag: string, state: "failed" | "refused" | "succeeded", open = false) => ({
+      tag,
+      requestedAt: "2026-12-17T10:00:00Z",
+      open,
+      state,
+      detail: null,
+      recordedAt: "2026-12-17T10:05:00Z",
+    });
+    expect(pendingUpdate(check, null)).toEqual({ latest: "1.15.0", failed: false });
+    expect(pendingUpdate(check, request("v1.15.0", "failed"))).toEqual({
+      latest: "1.15.0",
+      failed: true,
+    });
+    expect(pendingUpdate(check, request("v1.15.0", "refused"))?.failed).toBe(true);
+    expect(pendingUpdate(check, request("v1.14.0", "failed"))?.failed).toBe(false);
+    expect(pendingUpdate(check, request("v1.15.0", "failed", true))).toBeNull();
+    expect(pendingUpdate({ ...check, available: false }, null)).toBeNull();
+    expect(pendingUpdate({ channel: "off" }, null)).toBeNull();
   });
 });

@@ -11,10 +11,29 @@ import { getClassificationSettings } from "../intake/classification";
 import { getMailSettings } from "../mail-settings/settings";
 import { getModelSettings } from "../model-settings/settings";
 import { getSearchSettings } from "../search/settings";
-import { getUpdateState } from "../updates";
+import { getUpdateState, type UpgradeRequestView } from "../updates";
+import type { UpdateCheck } from "../updates.server";
 import { environmentModelReady } from "./server-admin.server";
 
 const quietly = <T>(read: Promise<T>) => read.catch(() => null);
+
+/**
+ * A newer release to install, unless its installation is under way; `failed` when the last request
+ * for that release failed or was refused. A request names the release by its tag (`v1.15.0`), the
+ * update channel by its version (`1.15.0`).
+ */
+export function pendingUpdate(
+  check: UpdateCheck,
+  request: UpgradeRequestView | null,
+): ServerAdminHome["update"] {
+  if (check.channel !== "on" || !check.available || request?.open === true) return null;
+  return {
+    latest: check.latest,
+    failed:
+      request?.tag === `v${check.latest}` &&
+      (request.state === "failed" || request.state === "refused"),
+  };
+}
 
 export type ServerAdminHome = {
   /** The release this server runs, when the update channel answered. */
@@ -60,15 +79,7 @@ export const getServerAdminHome = createServerFn({ method: "GET" }).handler(
     const settings = model?.ok ? model.settings : null;
     return {
       current: check?.channel === "on" ? check.current : null,
-      update:
-        check?.channel === "on" && check.available && request?.open !== true
-          ? {
-              latest: check.latest,
-              failed:
-                request?.tag === check.latest &&
-                (request.state === "failed" || request.state === "refused"),
-            }
-          : null,
+      update: check ? pendingUpdate(check, request) : null,
       patterns: classification?.ok ? classification.proposals.length : null,
       model: settings
         ? {
