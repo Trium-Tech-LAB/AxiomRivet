@@ -6,6 +6,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { type Locale, translate } from "../../src/i18n";
 import { expandMenu } from "./menu";
 import { passSecondFactor } from "./second-factor";
+import { unexplained } from "./tour-help";
 
 // The guided tours of the simple interface (docs/UI-SIMPLE.md, "Guided tours"), on the
 // demonstration project: the welcome offered once to the owner (project lead and contributor),
@@ -46,28 +47,6 @@ async function expectAccessible(page: Page) {
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
-}
-
-/**
- * The controls of the simple interface that a person can see and that have no help sentence: a
- * `data-tour` on the control or around it. The tour's own controls and the skip link are left out.
- */
-function unexplained(page: Page) {
-  return page.evaluate(() =>
-    [
-      ...document.querySelectorAll<HTMLElement>(
-        "[data-interface=simple] :is(a, button, summary, select, input, textarea)",
-      ),
-    ]
-      .filter(
-        (el) =>
-          el.getClientRects().length > 0 &&
-          !el.classList.contains("sr-only") &&
-          !el.closest("[data-tour-ui]") &&
-          !el.closest("[data-tour]"),
-      )
-      .map((el) => el.outerHTML.slice(0, 160)),
-  );
 }
 
 test.skip(process.env.E2E_BASE_URL !== undefined, "loads the demonstration project locally");
@@ -179,7 +158,9 @@ test("guided tours of the simple interface (fr)", async ({ page }) => {
   const mine = page.getByTestId("tour-mine");
   await expect(mine).toBeVisible();
   await expect(mine).toContainText(t("tour.titles.welcome"));
-  await expect(page.getByTestId("tour-mine-welcome")).toHaveText(t("tour.mine.replay"));
+  await expect(page.getByTestId("tour-mine-welcome").getByRole("button")).toHaveText(
+    t("tour.mine.replay"),
+  );
   await expectAccessible(page);
   await page.getByTestId("tour-offer-setting").uncheck();
   await page.keyboard.press("Escape");

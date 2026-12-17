@@ -31,6 +31,7 @@ export function SimpleFind({
       <form
         className="flex flex-col gap-3 rounded-2xl border bg-card p-5 sm:p-6"
         data-testid="simple-find"
+        data-tour="find"
         onSubmit={(event) => {
           event.preventDefault();
           const q = question();
@@ -68,6 +69,7 @@ export function SimpleFind({
             variant="outline"
             disabled={!hydrated}
             data-testid="simple-find-ask"
+            data-tour="findAsk"
             onClick={() => {
               const q = question();
               void navigate({

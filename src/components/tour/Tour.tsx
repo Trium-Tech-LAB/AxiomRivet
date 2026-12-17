@@ -20,6 +20,10 @@ import {
   audiencesOf,
   mayOffer,
   presentSteps,
+  type Screen,
+  screenId,
+  screenSteps,
+  screensFor,
   type TourAnchor,
   type TourStep,
   welcomeId,
@@ -45,10 +49,20 @@ type Active = {
   offered: boolean;
 };
 
+/** What the tool offers by itself: the welcome on To do, or a screen's tour on its first visit. */
+type Offered =
+  | ({ kind: "welcome" } & NonNullable<ReturnType<typeof welcomeToOffer>>)
+  | { kind: "screen"; screen: Screen; steps: TourStep[] };
+
 type Ctx = {
   audiences: Audience[];
   state: TourState;
+  /** The screen shown now, when it has a tour of its own. */
+  screen: Screen | null;
+  setScreen: (screen: Screen | null) => void;
   startWelcome: () => void;
+  /** Replays the tour of the screen shown now, or the welcome on To do and elsewhere. */
+  replay: () => void;
   startHelp: () => void;
   openMine: () => void;
   setOff: (off: boolean) => Promise<void>;
@@ -58,6 +72,20 @@ const TourContext = createContext<Ctx | null>(null);
 
 export function useTour() {
   return useContext(TourContext);
+}
+
+/**
+ * Names the screen shown, for its first-visit tour and for "Replay the tour". Renders nothing; a
+ * screen without it has the welcome's replay and the help mode only.
+ */
+export function ScreenTour({ screen }: { screen: Screen }) {
+  const set = useContext(TourContext)?.setScreen;
+  useEffect(() => {
+    if (!set) return;
+    set(screen);
+    return () => set(null);
+  }, [set, screen]);
+  return null;
 }
 
 /** The first element of an anchor that is shown now (the phone bar and the top bar share some). */
@@ -88,7 +116,8 @@ export function TourProvider({
   const { pathname } = useLocation();
   const [state, setState] = useState(initial);
   const [roles, setRoles] = useState<{ projectId?: string; roles: ProjectRole[] } | null>(null);
-  const [offer, setOffer] = useState<ReturnType<typeof welcomeToOffer>>(null);
+  const [offer, setOffer] = useState<Offered | null>(null);
+  const [screen, setScreen] = useState<Screen | null>(null);
   const [active, setActive] = useState<Active | null>(null);
   const [help, setHelp] = useState<{ on: boolean; el: HTMLElement | null; anchor: string | null }>({
     on: false,
@@ -97,8 +126,8 @@ export function TourProvider({
   });
   const [mine, setMine] = useState(false);
   const [pending, setPending] = useState(false);
-  // "Later" hides the offer until the next page load; it never marks the tour seen.
-  const declined = useRef(false);
+  // "Later" hides that offer until the next page load; it never marks the tour seen.
+  const declined = useRef(new Set<string>());
   // The settings screen saves the switch of offers too: the stored state wins once reloaded.
   const stored = `${initial.off}|${initial.skipped}|${initial.seen.join(",")}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: follows the stored state's value.
@@ -166,14 +195,26 @@ export function TourProvider({
     [record],
   );
 
-  // The welcome is offered once, on To do, when the roles are known and the person did not stop
-  // the offers.
+  // The welcome is offered once, on To do, when the roles are known; a screen's tour once, on its
+  // first visit; neither once the person stopped the offers.
   useEffect(() => {
-    if (active || help.on || mine || declined.current || !mayOffer(state)) return setOffer(null);
+    if (active || help.on || mine || !mayOffer(state)) return setOffer(null);
     const home = projectId ? TODAY.test(pathname) : pathname === "/projects";
-    if (!home || audiences.length === 0) return setOffer(null);
-    setOffer(welcomeToOffer(audiences, state.seen));
-  }, [audiences, state, pathname, projectId, active, help.on, mine]);
+    const welcome =
+      home && audiences.length > 0 && !declined.current.has("welcome")
+        ? welcomeToOffer(audiences, state.seen)
+        : null;
+    if (welcome) return setOffer({ kind: "welcome", ...welcome });
+    const steps = screen ? presentSteps(screenSteps(screen), (a) => shownElement(a) !== null) : [];
+    if (
+      screen &&
+      steps.length > 0 &&
+      !state.seen.includes(screenId(screen)) &&
+      !declined.current.has(screenId(screen))
+    )
+      return setOffer({ kind: "screen", screen, steps });
+    setOffer(null);
+  }, [audiences, state, pathname, projectId, active, help.on, mine, screen]);
 
   // A replay asked for from another screen starts once To do is shown.
   useEffect(() => {
@@ -185,28 +226,34 @@ export function TourProvider({
     return () => clearTimeout(timer);
   }, [pending, pathname, projectId, audiences, begin]);
 
-  // Leaving the screen ends a tour: its anchors are gone.
-  const shownOn = useRef(pathname);
+  // Leaving the screen ends a tour: its anchors are gone. Two screens may share an address (the
+  // documents list and the decision on one of them), so the screen counts too.
+  const shownOn = useRef(`${pathname}|${screen}`);
   useEffect(() => {
-    if (shownOn.current !== pathname) {
-      shownOn.current = pathname;
+    if (shownOn.current !== `${pathname}|${screen}`) {
+      shownOn.current = `${pathname}|${screen}`;
       setHelp({ on: false, el: null, anchor: null });
       setActive((a) => {
         if (a) void record({ seen: a.ids });
         return null;
       });
     }
-  }, [pathname, record]);
+  }, [pathname, screen, record]);
 
+  const startWelcome = () => {
+    if (projectId && !TODAY.test(pathname)) {
+      setPending(true);
+      void navigate({ to: "/projects/$projectId/today", params: { projectId } });
+    } else begin(welcomeSteps(audiences), audiences.map(welcomeId), false);
+  };
+  const startScreen = (of: Screen) => begin(screenSteps(of), [screenId(of)], false);
   const ctx: Ctx = {
     audiences,
     state,
-    startWelcome: () => {
-      if (projectId && !TODAY.test(pathname)) {
-        setPending(true);
-        void navigate({ to: "/projects/$projectId/today", params: { projectId } });
-      } else begin(welcomeSteps(audiences), audiences.map(welcomeId), false);
-    },
+    screen,
+    setScreen,
+    startWelcome,
+    replay: () => (screen ? startScreen(screen) : startWelcome()),
     startHelp: () => {
       setActive(null);
       setOffer(null);
@@ -222,12 +269,14 @@ export function TourProvider({
       {children}
       {offer && !active && (
         <Offer
-          audiences={offer.audiences}
-          count={offer.steps.length}
-          delta={offer.delta}
-          onStart={() => begin(offer.steps, offer.audiences.concat(audiences).map(welcomeId), true)}
+          offer={offer}
+          onStart={() =>
+            offer.kind === "welcome"
+              ? begin(offer.steps, offer.audiences.concat(audiences).map(welcomeId), true)
+              : begin(offer.steps, [screenId(offer.screen)], true)
+          }
           onLater={() => {
-            declined.current = true;
+            declined.current.add(offer.kind === "welcome" ? "welcome" : screenId(offer.screen));
             setOffer(null);
             void record({ outcome: "skipped" });
           }}
@@ -259,7 +308,9 @@ export function TourProvider({
         <MyGuides
           audiences={audiences}
           state={state}
-          onStart={ctx.startWelcome}
+          screen={screen}
+          onStart={startWelcome}
+          onScreen={startScreen}
           onOff={(off) => void ctx.setOff(off)}
           onClose={() => setMine(false)}
         />
@@ -277,22 +328,20 @@ function useRoleNames(audiences: Audience[]) {
   );
 }
 
-/** The one-time offer of the welcome tour, at the bottom of the screen, never in the way. */
+/** The one-time offer of a tour, at the bottom of the screen, never in the way. */
 function Offer({
-  audiences,
-  count,
-  delta,
+  offer,
   onStart,
   onLater,
 }: {
-  audiences: Audience[];
-  count: number;
-  delta: boolean;
+  offer: Offered;
   onStart: () => void;
   onLater: () => void;
 }) {
   const t = useT();
-  const roles = useRoleNames(audiences);
+  const roles = useRoleNames(offer.kind === "welcome" ? offer.audiences : []);
+  // The steps whose element the screen shows: the count the person will go through.
+  const shown = presentSteps(offer.steps, (a) => shownElement(a) !== null).length;
   return (
     <aside
       aria-label={t("tour.offer.label")}
@@ -301,9 +350,15 @@ function Offer({
       className="fixed right-4 bottom-24 left-4 z-40 flex flex-col gap-3 rounded-2xl border bg-card p-5 shadow-xl sm:left-auto sm:w-96 lg:right-6 lg:bottom-6"
     >
       <p className="text-lg font-semibold">
-        {delta ? t("tour.offer.titleDelta", { roles }) : t("tour.offer.title", { roles })}
+        {offer.kind === "screen"
+          ? t("tour.offer.screenTitle")
+          : offer.delta
+            ? t("tour.offer.titleDelta", { roles })
+            : t("tour.offer.title", { roles })}
       </p>
-      <p className="text-[0.9375rem]">{t.plural("tour.offer.length", count)}</p>
+      <p className="text-[0.9375rem]">
+        {t.plural("tour.offer.length", shown || offer.steps.length)}
+      </p>
       <div className="flex flex-wrap gap-2">
         <Button size="lg" onClick={onStart} data-testid="tour-start">
           {t("tour.offer.start")}
@@ -608,17 +663,24 @@ function isAnchor(value: string): value is TourAnchor {
   return Object.hasOwn(en.tour.help, value);
 }
 
-/** The person's guides: the tours of their roles, each replayable, and the switch for offers. */
+/**
+ * The person's guides: the welcome of their roles and the tours of their screens, each replayable
+ * (a screen's tour on its screen), and the switch for offers.
+ */
 function MyGuides({
   audiences,
   state,
+  screen,
   onStart,
+  onScreen,
   onOff,
   onClose,
 }: {
   audiences: Audience[];
   state: TourState;
+  screen: Screen | null;
   onStart: () => void;
+  onScreen: (screen: Screen) => void;
   onOff: (off: boolean) => void;
   onClose: () => void;
 }) {
@@ -631,6 +693,8 @@ function MyGuides({
   }, []);
   const welcome = welcomeSteps(audiences);
   const seen = audiences.length > 0 && audiences.every((a) => state.seen.includes(welcomeId(a)));
+  // The screen shown now first, even when none of the person's roles is meant for it.
+  const screens = [...new Set([...(screen ? [screen] : []), ...screensFor(audiences)])];
   return (
     <dialog
       ref={ref}
@@ -654,29 +718,39 @@ function MyGuides({
             {t("tour.mine.roles", { roles })}
           </p>
         )}
-        {welcome.length === 0 ? (
+        {welcome.length === 0 && screens.length === 0 ? (
           <p className="text-[0.9375rem]">{t("tour.mine.none")}</p>
         ) : (
           <ul className="flex flex-col gap-2">
-            <li className="flex items-center gap-3 rounded-xl border p-3">
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="font-semibold">{t("tour.titles.welcome")}</span>
-                <span className="text-sm text-muted-foreground">
-                  {t.plural("tour.mine.steps", welcome.length)}
-                  {seen && ` · ${t("tour.mine.seen")}`}
-                </span>
-              </span>
-              <Button
-                variant="outline"
-                onClick={() => {
+            {welcome.length > 0 && (
+              <Guide
+                title={t("tour.titles.welcome")}
+                steps={welcome.length}
+                seen={seen}
+                onStart={() => {
                   ref.current?.close();
                   onStart();
                 }}
-                data-testid="tour-mine-welcome"
-              >
-                {seen ? t("tour.mine.replay") : t("tour.mine.start")}
-              </Button>
-            </li>
+                testId="tour-mine-welcome"
+              />
+            )}
+            {screens.map((s) => (
+              <Guide
+                key={s}
+                title={t(`tour.titles.${s}`)}
+                steps={screenSteps(s).length}
+                seen={state.seen.includes(screenId(s))}
+                onStart={
+                  s === screen
+                    ? () => {
+                        ref.current?.close();
+                        onScreen(s);
+                      }
+                    : null
+                }
+                testId={`tour-mine-${s}`}
+              />
+            ))}
           </ul>
         )}
         <span className="flex-1" />
@@ -693,6 +767,41 @@ function MyGuides({
         <p className="text-sm text-muted-foreground">{t("tour.mine.note")}</p>
       </div>
     </dialog>
+  );
+}
+
+/** One guide of the list: its title, its length, whether it was seen, and its button. */
+function Guide({
+  title,
+  steps,
+  seen,
+  onStart,
+  testId,
+}: {
+  title: string;
+  steps: number;
+  seen: boolean;
+  /** None when the guide plays on another screen. */
+  onStart: (() => void) | null;
+  testId: string;
+}) {
+  const t = useT();
+  return (
+    <li className="flex items-center gap-3 rounded-xl border p-3" data-testid={testId}>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="font-semibold">{title}</span>
+        <span className="text-sm text-muted-foreground">
+          {t.plural("tour.mine.steps", steps)}
+          {seen && ` · ${t("tour.mine.seen")}`}
+          {!onStart && ` · ${t("tour.mine.onScreen")}`}
+        </span>
+      </span>
+      {onStart && (
+        <Button variant="outline" onClick={onStart}>
+          {seen ? t("tour.mine.replay") : t("tour.mine.start")}
+        </Button>
+      )}
+    </li>
   );
 }
 
@@ -734,11 +843,11 @@ export function HelpButton() {
           <span className="font-semibold">{t("tour.menu.explain")}</span>
           <span className="text-sm text-muted-foreground">{t("tour.menu.explainHint")}</span>
         </button>
-        {tour.audiences.length > 0 && (
+        {(tour.audiences.length > 0 || tour.screen) && (
           <button
             type="button"
             className={helpItem}
-            onClick={pick(tour.startWelcome)}
+            onClick={pick(tour.replay)}
             data-testid="tour-replay"
             disabled={!hydrated}
           >

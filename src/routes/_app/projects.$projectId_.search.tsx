@@ -10,6 +10,7 @@ import { PieceKind } from "@/components/project/piece";
 import { VariantsNote } from "@/components/search/VariantsNote";
 import { SimpleFind } from "@/components/simple/SimpleFind";
 import { useOpenSource } from "@/components/source/SourceViewer";
+import { ScreenTour } from "@/components/tour/Tour";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLocale, useT } from "@/i18n";
@@ -67,6 +68,7 @@ function SearchScreen() {
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
             {t("simple.nav.documents")}
           </h1>
+          <ScreenTour screen="documents" />
           <SimpleFind
             key={search.q}
             projectId={params.projectId}
@@ -184,7 +186,7 @@ function SearchScreen() {
       </search>
 
       {search.q && (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3" data-tour="searchResults">
           <p className="text-sm text-muted-foreground" role="status">
             {hits.length === 0 ? t("search.none") : t.plural("search.results", hits.length)}
             {hits.length >= LIMIT && ` · ${t("search.limit", { count: LIMIT })}`}
@@ -211,7 +213,7 @@ function Refine({ simple, children }: { simple: boolean; children: React.ReactNo
   const t = useT();
   if (!simple) return children;
   return (
-    <details className="rounded-2xl border bg-card px-5 py-3">
+    <details className="rounded-2xl border bg-card px-5 py-3" data-tour="searchRefine">
       <summary className="min-h-11 cursor-pointer content-center font-semibold">
         {t("simple.find.refine")}
       </summary>

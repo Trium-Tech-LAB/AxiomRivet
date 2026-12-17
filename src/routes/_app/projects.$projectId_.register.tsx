@@ -22,6 +22,7 @@ import { SteeringPanel } from "@/components/register/Steering";
 import { ReviewerFilter } from "@/components/reviewers/ReviewerFilter";
 import { type Acted, SimpleDecision } from "@/components/simple/SimpleDecision";
 import { SimpleFind } from "@/components/simple/SimpleFind";
+import { ScreenTour } from "@/components/tour/Tour";
 import { buttonVariants } from "@/components/ui/button";
 import { useLocale, useT } from "@/i18n";
 import { getNotes } from "@/lib/calc-note/notes";
@@ -145,7 +146,7 @@ function RegisterScreen() {
             <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
               {t("register.title")}
             </h1>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2" data-tour="documentsTools">
               {PANELS.map(([panel, label, Icon]) => (
                 <Link
                   key={panel}
@@ -163,39 +164,58 @@ function RegisterScreen() {
             </div>
           </div>
 
-          {uiMode === "simple" && !search.full && <SimpleFind projectId={project.id} />}
-          {search.panel === "add" && (
-            <AddEntryForm projectId={project.id} workPackages={workPackages} />
+          {uiMode === "simple" && !search.full && (
+            <>
+              <ScreenTour screen="documents" />
+              <SimpleFind projectId={project.id} />
+            </>
           )}
-          {search.panel === "list" && <ListImport projectId={project.id} />}
-          {search.panel === "transmittal" && <TransmittalPanel projectId={project.id} />}
-          {search.panel === "codes" && (
-            <CodesPanel
-              projectId={project.id}
-              codes={register.codes}
-              reviewers={register.reviewers}
-              keeps={register.keepsReviewers}
-            />
+          {/* The help mode of the simple interface explains each block (data-tour). */}
+          {search.panel && (
+            <div data-tour="documentsPanel">
+              {search.panel === "add" && (
+                <AddEntryForm projectId={project.id} workPackages={workPackages} />
+              )}
+              {search.panel === "list" && <ListImport projectId={project.id} />}
+              {search.panel === "transmittal" && <TransmittalPanel projectId={project.id} />}
+              {search.panel === "codes" && (
+                <CodesPanel
+                  projectId={project.id}
+                  codes={register.codes}
+                  reviewers={register.reviewers}
+                  keeps={register.keepsReviewers}
+                />
+              )}
+            </div>
           )}
-          <AddedEntriesPanel added={added} />
-          <ArrivalAnalysesPanel analyses={analyses} />
+          <div className="empty:hidden" data-tour="documentsAdded">
+            <AddedEntriesPanel added={added} />
+          </div>
+          <div className="empty:hidden" data-tour="documentsAnalyses">
+            <ArrivalAnalysesPanel analyses={analyses} />
+          </div>
           {register.internal && (
-            <CalibrationPanel
-              projectId={project.id}
-              calibration={register.calibration}
-              workPackages={workPackages}
-              canManage={
-                register.fullAccess &&
-                (roles.includes("change_manager") || roles.includes("administrator"))
-              }
-            />
+            <div data-tour="documentsCalibration">
+              <CalibrationPanel
+                projectId={project.id}
+                calibration={register.calibration}
+                workPackages={workPackages}
+                canManage={
+                  register.fullAccess &&
+                  (roles.includes("change_manager") || roles.includes("administrator"))
+                }
+              />
+            </div>
           )}
 
           {rows.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("register.empty")}</p>
           ) : (
             <>
-              <div className="flex flex-wrap items-center gap-3 text-sm">
+              <div
+                className="flex flex-wrap items-center gap-3 text-sm"
+                data-tour="documentsFilters"
+              >
                 <ReviewerFilter reviewers={register.reviewers} value={search.reviewer} />
                 <fieldset
                   aria-label={t("register.holderFilter")}
@@ -250,6 +270,7 @@ function RegisterScreen() {
               <section
                 className="overflow-x-auto rounded-xl border"
                 aria-label={t("register.scrollLabel")}
+                data-tour="documentsList"
                 // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region must take focus to scroll by keyboard.
                 tabIndex={0}
               >
@@ -364,7 +385,11 @@ function RegisterScreen() {
                 </table>
               </section>
 
-              <table className="w-full max-w-2xl text-sm" aria-label={t("register.countsLabel")}>
+              <table
+                className="w-full max-w-2xl text-sm"
+                aria-label={t("register.countsLabel")}
+                data-tour="documentsCounts"
+              >
                 <thead className="text-left text-xs text-muted-foreground">
                   <tr>
                     <th className="py-1 font-semibold">{t("register.columns.workPackage")}</th>
@@ -402,25 +427,27 @@ function RegisterScreen() {
           )}
 
           {register.entry && (
-            <EntryDetail
-              projectId={project.id}
-              entry={register.entry}
-              roles={roles}
-              today={today}
-              office={register.offices[register.entry.row.entryId]}
-              parties={register.parties}
-              links={links}
-              internal={register.internal}
-            />
-          )}
-          {register.entry && register.internal && (
-            <SteeringPanel
-              projectId={project.id}
-              entry={register.entry}
-              rows={rows}
-              canWrite={roles.includes("change_manager")}
-              today={today}
-            />
+            <div className="flex flex-col gap-6" data-tour="documentsEntry">
+              <EntryDetail
+                projectId={project.id}
+                entry={register.entry}
+                roles={roles}
+                today={today}
+                office={register.offices[register.entry.row.entryId]}
+                parties={register.parties}
+                links={links}
+                internal={register.internal}
+              />
+              {register.internal && (
+                <SteeringPanel
+                  projectId={project.id}
+                  entry={register.entry}
+                  rows={rows}
+                  canWrite={roles.includes("change_manager")}
+                  today={today}
+                />
+              )}
+            </div>
           )}
         </section>
       </FormChecks>

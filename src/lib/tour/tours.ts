@@ -197,3 +197,73 @@ export function toursOffByDefault(env: Record<string, string | undefined>): bool
 export function mayOffer(state: { off: boolean; skipped: number }): boolean {
   return !state.off && state.skipped < SKIPS_TO_STOP;
 }
+
+// ---------------------------------------------------------------------------------------------
+// First-visit tours of a screen
+
+/** The screens with a tour of their own, as named in the catalogs (`tour.screens.<screen>`). */
+export type Screen = keyof Messages["tour"]["screens"];
+
+type ScreenTours = {
+  [S in Screen]: {
+    /** Who the screen is for: its tour is listed in their guides. */
+    audiences: readonly Audience[];
+    steps: { anchor: TourAnchor; text: keyof Messages["tour"]["screens"][S] }[];
+  };
+};
+
+/**
+ * Two or three bubbles on the first visit of a screen, on its main controls. None waits for a
+ * click: a decision screen's tour only shows where things are.
+ */
+const SCREENS: ScreenTours = {
+  add: {
+    audiences: ["lead", "contributor", "office"],
+    steps: [
+      { anchor: "addOrigin", text: "origin" },
+      { anchor: "addUnknown", text: "unknown" },
+    ],
+  },
+  documents: {
+    audiences: AUDIENCES.filter((a) => a !== "serverAdmin"),
+    steps: [
+      { anchor: "find", text: "find" },
+      { anchor: "findAsk", text: "ask" },
+      { anchor: "documentsList", text: "list" },
+    ],
+  },
+  verify: {
+    audiences: ["contributor"],
+    steps: [
+      { anchor: "decisionDocument", text: "document" },
+      { anchor: "decisionSteps", text: "steps" },
+      { anchor: "giveBack", text: "giveBack" },
+    ],
+  },
+  approve: {
+    audiences: ["approver"],
+    steps: [
+      { anchor: "whoDid", text: "who" },
+      { anchor: "decisionDocument", text: "document" },
+      { anchor: "giveBack", text: "giveBack" },
+    ],
+  },
+};
+
+export const SCREEN_NAMES = Object.keys(SCREENS) as Screen[];
+
+/** The steps of a screen's tour, their texts as `tour.*` keys. */
+export function screenSteps(screen: Screen): TourStep[] {
+  return SCREENS[screen].steps.map((s) => ({
+    anchor: s.anchor,
+    text: `screens.${screen}.${String(s.text)}`,
+  }));
+}
+
+/** The record that a person saw a screen's tour: kept across projects. */
+export const screenId = (screen: Screen) => `screen:${screen}`;
+
+/** The screens whose tours a person's guides list: those of their audiences. */
+export function screensFor(audiences: readonly Audience[]): Screen[] {
+  return SCREEN_NAMES.filter((s) => SCREENS[s].audiences.some((a) => audiences.includes(a)));
+}

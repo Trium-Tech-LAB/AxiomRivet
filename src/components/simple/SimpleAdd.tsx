@@ -11,6 +11,7 @@ import { CommentsPanel } from "@/components/project/CommentsPanel";
 import { PhaseSourcesPanel } from "@/components/project/PhaseSourcesPanel";
 import { ReplySheetPanel } from "@/components/project/ReplySheetPanel";
 import { SpecificationPanel } from "@/components/project/SpecificationPanel";
+import { ScreenTour } from "@/components/tour/Tour";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +23,7 @@ import {
   importChangeOrder,
   recordChangeOrderStatusFn,
 } from "@/lib/change-orders/change-orders";
+import type { TourAnchor } from "@/lib/tour/tours";
 import { cn } from "@/lib/utils";
 
 export const ORIGINS = ["office", "manager", "contract", "unknown"] as const;
@@ -58,6 +60,7 @@ export function SimpleAdd({ origin, data }: { origin: Origin | undefined; data: 
       className="flex flex-col gap-6 px-4 pt-8 pb-12 sm:px-6 md:pt-10"
       data-testid="simple-add"
     >
+      <ScreenTour screen="add" />
       <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{t("simple.add.title")}</h1>
       {origin ? <Chosen projectId={projectId} origin={origin} /> : <Choose projectId={projectId} />}
       {origin === "contract" && <Contract data={data} />}
@@ -69,6 +72,7 @@ export function SimpleAdd({ origin, data }: { origin: Origin | undefined; data: 
         params={{ projectId }}
         search={{ full: true }}
         className="self-start text-[0.9375rem] font-semibold text-link underline underline-offset-4"
+        data-tour="addFull"
       >
         {t("simple.add.openFull")}
       </Link>
@@ -83,7 +87,7 @@ function Choose({ projectId }: { projectId: string }) {
       <h2 id="simple-add-origin" className="text-xl font-semibold">
         {t("simple.add.question")}
       </h2>
-      <ul className="grid gap-3 md:grid-cols-3">
+      <ul className="grid gap-3 md:grid-cols-3" data-tour="addOrigin">
         {(["office", "manager", "contract"] as const).map((o) => {
           const Icon = ICON[o];
           return (
@@ -113,6 +117,7 @@ function Choose({ projectId }: { projectId: string }) {
           params={{ projectId }}
           search={{ origin: "unknown" }}
           data-testid="simple-origin-unknown"
+          data-tour="addUnknown"
           className="font-semibold text-link underline underline-offset-4"
         >
           {t("simple.add.unknownLink")}
@@ -146,6 +151,7 @@ function Chosen({ projectId, origin }: { projectId: string; origin: Origin }) {
         params={{ projectId }}
         search={{}}
         className="text-[0.9375rem] font-semibold text-link underline underline-offset-4"
+        data-tour="addChange"
       >
         {t("simple.add.change")}
       </Link>
@@ -159,14 +165,17 @@ function Pointer({
   text,
   children,
   testId,
+  tour,
 }: {
   title: string;
   text: string;
   children: ReactNode;
   testId?: string;
+  /** The help sentence of the card (data-tour). */
+  tour: TourAnchor;
 }) {
   return (
-    <div className={card} data-testid={testId}>
+    <div className={card} data-testid={testId} data-tour={tour}>
       <h2 className="text-lg font-semibold">{title}</h2>
       <p className="text-[0.9375rem] text-muted-foreground">{text}</p>
       <div className="flex flex-wrap gap-3">{children}</div>
@@ -179,7 +188,11 @@ const pointerLink = cn(buttonVariants({ variant: "outline" }), "min-h-11");
 /** Said instead of a panel this person's roles do not allow, before any file is chosen. */
 function NoRight({ text }: { text: string }) {
   return (
-    <p className={cn(card, "text-[0.9375rem]")} data-testid="simple-add-no-right">
+    <p
+      className={cn(card, "text-[0.9375rem]")}
+      data-testid="simple-add-no-right"
+      data-tour="addNoRight"
+    >
       {text}
     </p>
   );
@@ -191,11 +204,15 @@ function Contract({ data }: { data: AddData }) {
   if (!data.rights.contract) return <NoRight text={t("simple.add.noRight.contract")} />;
   return (
     <>
-      <div className={card}>
+      <div className={card} data-tour="addSpecification">
         <SpecificationPanel projectId={projectId} {...data.specification} />
       </div>
       <ChangeOrderForm data={data} />
-      <Pointer title={t("simple.add.standards.title")} text={t("simple.add.standards.text")}>
+      <Pointer
+        title={t("simple.add.standards.title")}
+        text={t("simple.add.standards.text")}
+        tour="addStandards"
+      >
         <Link to="/projects/$projectId/references" params={{ projectId }} className={pointerLink}>
           {t("simple.add.standards.open")}
         </Link>
@@ -211,18 +228,22 @@ function Manager({ data }: { data: AddData }) {
     <>
       {data.rights.returns ? (
         <>
-          <div className={card}>
+          <div className={card} data-tour="addComments">
             <CommentsPanel projectId={projectId} sources={data.comments} />
           </div>
-          <Pointer title={t("simple.add.visa.title")} text={t("simple.add.visa.text")}>
+          <Pointer
+            title={t("simple.add.visa.title")}
+            text={t("simple.add.visa.text")}
+            tour="addVisa"
+          >
             <Link to="/projects/$projectId/register" params={{ projectId }} className={pointerLink}>
               {t("simple.add.visa.open")}
             </Link>
           </Pointer>
-          <div className={card}>
+          <div className={card} data-tour="addChains">
             <ChainsPanel projectId={projectId} {...data.chains} />
           </div>
-          <div className={card}>
+          <div className={card} data-tour="addReplySheet">
             <ReplySheetPanel projectId={projectId} {...data.replySheet} />
           </div>
         </>
@@ -230,7 +251,7 @@ function Manager({ data }: { data: AddData }) {
         <NoRight text={t("simple.add.noRight.returns")} />
       )}
       {data.rights.contract && (
-        <div className={card}>
+        <div className={card} data-tour="addMinutes">
           <PhaseSourcesPanel
             projectId={projectId}
             sources={data.phaseSources}
@@ -238,12 +259,20 @@ function Manager({ data }: { data: AddData }) {
           />
         </div>
       )}
-      <Pointer title={t("simple.add.snags.title")} text={t("simple.add.snags.text")}>
+      <Pointer
+        title={t("simple.add.snags.title")}
+        text={t("simple.add.snags.text")}
+        tour="addSnags"
+      >
         <Link to="/projects/$projectId/snags" params={{ projectId }} className={pointerLink}>
           {t("simple.add.snags.open")}
         </Link>
       </Pointer>
-      <Pointer title={t("simple.add.answers.title")} text={t("simple.add.answers.text")}>
+      <Pointer
+        title={t("simple.add.answers.title")}
+        text={t("simple.add.answers.text")}
+        tour="addAnswers"
+      >
         <Link to="/projects/$projectId/pm-questions" params={{ projectId }} className={pointerLink}>
           {t("simple.add.answers.open")}
         </Link>
@@ -262,13 +291,14 @@ function Office({ data }: { data: AddData }) {
         title={t("simple.add.index.title")}
         text={t("simple.add.index.text")}
         testId="simple-add-index"
+        tour="addIndex"
       >
         <Link to="/projects/$projectId/register" params={{ projectId }} className={pointerLink}>
           {t("simple.add.index.open")}
         </Link>
       </Pointer>
       {executionEntries.size > 0 ? (
-        <div className={card}>
+        <div className={card} data-tour="addExecution">
           <PhaseSourcesPanel
             projectId={projectId}
             sources={{
@@ -281,7 +311,11 @@ function Office({ data }: { data: AddData }) {
       ) : (
         <NoRight text={t("simple.add.noRight.execution")} />
       )}
-      <Pointer title={t("simple.add.order.title")} text={t("simple.add.order.text")}>
+      <Pointer
+        title={t("simple.add.order.title")}
+        text={t("simple.add.order.text")}
+        tour="addOrder"
+      >
         <Link to="/projects/$projectId/orders" params={{ projectId }} className={pointerLink}>
           {t("simple.add.order.open")}
         </Link>
@@ -297,7 +331,7 @@ function Unknown({ projectId }: { projectId: string }) {
     <div className={card} data-testid="simple-add-unknown">
       <h2 className="text-lg font-semibold">{t("simple.add.unknown.title")}</h2>
       <p className="text-[0.9375rem] text-muted-foreground">{t("simple.add.unknown.text")}</p>
-      <ul className="flex flex-col gap-3">
+      <ul className="flex flex-col gap-3" data-tour="addOrigin">
         {(["office", "manager", "contract"] as const).map((o) => (
           <li key={o} className="flex flex-col gap-1 rounded-xl border p-4">
             <span className="font-semibold">{t(`simple.add.origins.${o}.title`)}</span>
@@ -351,6 +385,7 @@ function ChangeOrderForm({ data }: { data: AddData }) {
       aria-labelledby={`${id}-title`}
       className={card}
       data-testid="simple-change-order"
+      data-tour="addChangeOrder"
       onSubmit={async (event) => {
         event.preventDefault();
         const form = event.currentTarget;

@@ -8,6 +8,10 @@ import {
   MAX_STEPS,
   mayOffer,
   presentSteps,
+  SCREEN_NAMES,
+  screenId,
+  screenSteps,
+  screensFor,
   TOUR_ID,
   welcomeId,
   welcomeSteps,
@@ -92,6 +96,36 @@ describe("welcome tour", () => {
   });
 });
 
+describe("screen tours", () => {
+  it("are two or three bubbles that never wait for a click", () => {
+    for (const screen of SCREEN_NAMES) {
+      const steps = screenSteps(screen);
+      expect(steps.length, screen).toBeGreaterThanOrEqual(2);
+      expect(steps.length, screen).toBeLessThanOrEqual(3);
+      expect(steps.some((s) => s.act)).toBe(false);
+      expect(TOUR_ID.test(screenId(screen))).toBe(true);
+    }
+  });
+  it("point at an element the help mode explains, with a text in every language", () => {
+    for (const screen of SCREEN_NAMES)
+      for (const step of screenSteps(screen)) {
+        expect(Object.hasOwn(en.tour.help, step.anchor), step.anchor).toBe(true);
+        const [, name, key] = step.text.split(".");
+        for (const catalog of [en, fr])
+          expect(
+            (catalog.tour.screens as Record<string, Record<string, string>>)[name as string]?.[
+              key as string
+            ],
+          ).toBeTruthy();
+      }
+  });
+  it("are listed in the guides of the roles each screen is for", () => {
+    expect(screensFor(["approver"])).toEqual(["documents", "approve"]);
+    expect(screensFor(["contributor"])).toEqual(["add", "documents", "verify"]);
+    expect(screensFor(["serverAdmin"])).toEqual([]);
+  });
+});
+
 describe("offers", () => {
   it("stop when turned off or after two skips in a row", () => {
     expect(mayOffer({ off: false, skipped: 0 })).toBe(true);
@@ -105,6 +139,7 @@ describe("texts", () => {
   const sentences = (catalog: typeof en) => [
     ...Object.values(catalog.tour.help),
     ...Object.values(catalog.tour.welcome),
+    ...Object.values(catalog.tour.screens).flatMap((screen) => Object.values(screen)),
   ];
   it("are one short sentence of at most twelve words in every language", () => {
     for (const catalog of [en, fr])
