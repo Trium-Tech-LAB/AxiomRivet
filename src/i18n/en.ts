@@ -5315,6 +5315,75 @@ export const en = {
     serverSettings: "Server settings",
     deadlines: "Deadlines of every project",
     toFull: "Switch to the complete interface",
+    admin: {
+      heading: "The server",
+      version: "Version {version}",
+      count: { one: "The server: {count} action", other: "The server: {count} actions" },
+      none: "Nothing waits on the server.",
+      reading: "Reading the server's state…",
+      model: {
+        title: "Set up the AI model",
+        detail:
+          "No provider or no key: nothing is read by a model, neither proposals, nor calculation notes, nor the assistant's answers.",
+        action: "Set up the model",
+      },
+      cap: {
+        title: "The {cap} model calls of the month are used",
+        detail:
+          "Until next month or a higher cap, no model call leaves: proposals, readings and the assistant's answers wait.",
+        action: "See the monthly cap",
+      },
+      mail: {
+        title: "Set up the e-mails",
+        detail: "No e-mail leaves the server: sign-in codes and event e-mails wait for it.",
+        problem:
+          "The saved password no longer opens with this server's key: enter it again so that e-mails leave.",
+        action: "Set up the e-mails",
+      },
+      patterns: {
+        title: {
+          one: "{count} naming pattern to validate",
+          other: "{count} naming patterns to validate",
+        },
+        detail: "Proposed from people's corrections; none sorts a file before you validate it.",
+        action: "Review the patterns",
+      },
+      update: {
+        title: "Install version {latest}",
+        detail: "A backup is made first. Read what the version changes before installing it.",
+        failedTitle: "Version {latest} did not install",
+        failedDetail:
+          "The server kept its version. The status screen says what stopped the installation; you can try again from it.",
+        action: "See and install",
+      },
+      settings: "Server settings",
+      tiles: {
+        modelOn: "Provider set · {calls} calls this month",
+        modelCap: "Provider set · {calls} of {cap} calls this month",
+        modelOff: "Not set up",
+        mailScreen: "Set up in the mail settings",
+        mailEnvironment: "Set up on the server",
+        mailNone: "Not set up",
+        mailProblem: "Password to enter again",
+        accounts: { one: "{count} account", other: "{count} accounts" },
+        accountsDisabled: { one: "{count} disabled", other: "{count} disabled" },
+        references: "Texts imported for this server, never published",
+        search: {
+          one: "{count} optional method on",
+          other: "{count} optional methods on",
+        },
+        classification: {
+          one: "{count} naming pattern to validate",
+          other: "{count} naming patterns to validate",
+        },
+        classificationNone: "No naming pattern waits",
+        apiOn: "On",
+        apiOff: "Off",
+        status: "Versions and health of each part",
+        validations: "Rules and features a practitioner validates",
+        unknown: "Could not be read",
+      },
+    },
     office: {
       nothing: "Nothing to do for now",
       count: { one: "{count} thing to do", other: "{count} things to do" },
