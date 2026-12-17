@@ -5497,6 +5497,8 @@ export const fr: Messages = {
         },
         otherStatus:
           "La fiche modificative {number} était déjà importée avec un autre statut : changez-le sur l'écran des fiches modificatives.",
+        otherNumber:
+          "Ce fichier était déjà importé comme fiche modificative {existing}, pas {number} : rien n'a été enregistré. Vérifiez le numéro, ou suivez la fiche {existing} sur l'écran des fiches modificatives.",
         failed: {
           forbidden:
             "La fiche modificative {number} est ajoutée, mais votre compte ne peut pas enregistrer son statut : un administrateur ou un gestionnaire des modifications l'enregistre sur l'écran des fiches modificatives.",

@@ -326,9 +326,12 @@ function ChangeOrderForm({ data }: { data: AddData }) {
   const readOrders = useServerFn(getChangeOrders);
   const [status, setStatus] = useState<FmStatus>("submitted");
   const [pending, setPending] = useState(false);
-  const [notice, setNotice] = useState<{ error: boolean; key: MessageKey; number?: string } | null>(
-    null,
-  );
+  const [notice, setNotice] = useState<{
+    error: boolean;
+    key: MessageKey;
+    number?: string;
+    existing?: string;
+  } | null>(null);
   const { projectId } = data;
   const workPackages = data.specification.workPackages;
   return (
@@ -365,12 +368,23 @@ function ChangeOrderForm({ data }: { data: AddData }) {
             });
             return;
           }
-          // The same file imported before: only the statuses it does not hold yet are recorded.
+          // The same file imported before: only the statuses it does not hold yet are recorded,
+          // and only when it was imported under the number given now. A decision is never applied
+          // to an order the person did not name.
           let current: string | null = null;
           if (imported.duplicate) {
             const known = await readOrders({ data: { projectId } });
-            current =
-              known.changeOrders.find((o) => o.documentId === imported.documentId)?.status ?? null;
+            const order = known.changeOrders.find((o) => o.documentId === imported.documentId);
+            if (order && order.number.trim() !== number) {
+              setNotice({
+                error: true,
+                key: "simple.add.changeOrder.otherNumber",
+                number,
+                existing: order.number,
+              });
+              return;
+            }
+            current = order?.status ?? null;
           }
           const wanted: FmStatus[] = status === "submitted" ? ["submitted"] : ["submitted", status];
           const already = current === null ? 0 : wanted.indexOf(current as FmStatus) + 1;
@@ -491,7 +505,9 @@ function ChangeOrderForm({ data }: { data: AddData }) {
           role={notice.error ? "alert" : "status"}
         >
           <AlertDescription className="flex flex-col gap-2">
-            <span>{t(notice.key, { number: notice.number ?? "" })}</span>
+            <span>
+              {t(notice.key, { number: notice.number ?? "", existing: notice.existing ?? "" })}
+            </span>
             <Link
               to="/projects/$projectId/change-orders"
               params={{ projectId }}

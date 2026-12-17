@@ -5,6 +5,7 @@ import { type Locale, translate } from "../../src/i18n";
 import { projectWithAirVelocity } from "../db/checks-setup";
 import { type Db, newUser } from "../db/helpers";
 import { CHANGE_ORDER_DOCX } from "../fixtures/baseline";
+import { METHOD_STATEMENT_DOCX } from "../fixtures/phases";
 import { passSecondFactor } from "./second-factor";
 
 // The simple interface's "Add documents" and "Documents" (docs/UI-SIMPLE.md, part 4): the origin
@@ -141,6 +142,44 @@ test("documents added under their origin, a change order with its status (fr)", 
   await expect(page.getByRole("form", { name: t("phaseSources.execution") })).toBeVisible();
   await expect(page.getByRole("form", { name: t("phaseSources.minutes") })).toHaveCount(0);
   await accessibleEverywhere(page);
+  // An execution document imported here is listed under it.
+  const entry = await owner.db
+    .from("register_entry")
+    .insert({
+      project_id: projectId,
+      code: "EXE-MO-001",
+      title: "Mode opératoire réseaux",
+      kind: "method_statement",
+    })
+    .select()
+    .single();
+  if (entry.error) throw entry.error;
+  const drafted = await owner.db.rpc("record_index_event", {
+    p_entry_id: entry.data.id,
+    p_kind: "drafted",
+    p_index: "A",
+  });
+  if (drafted.error) throw drafted.error;
+  await page.reload();
+  const execution = page.getByRole("form", { name: t("phaseSources.execution") });
+  // A choice made before the page is hydrated is lost: choose again until its indices show.
+  await expect(async () => {
+    await execution.getByLabel(t("phaseSources.entry")).selectOption("");
+    await execution
+      .getByLabel(t("phaseSources.entry"))
+      .selectOption({ label: "Mode opératoire réseaux · EXE-MO-001" });
+    await expect(execution.getByRole("option", { name: "A", exact: true })).toHaveCount(1, {
+      timeout: 2_000,
+    });
+  }).toPass();
+  await execution.getByLabel(t("phaseSources.index")).selectOption("A");
+  await execution
+    .getByLabel(t("phaseSources.file"))
+    .setInputFiles(fixture(METHOD_STATEMENT_DOCX.file));
+  await execution.getByRole("button", { name: t("phaseSources.import") }).click();
+  await expect(
+    page.getByText(`Mode opératoire réseaux · ${t("search.index", { index: "A" })}`),
+  ).toBeVisible();
 
   // Not sure: examples of each origin, nothing guessed by the tool.
   await page.getByRole("link", { name: t("simple.add.change") }).click();
@@ -156,6 +195,13 @@ test("documents added under their origin, a change order with its status (fr)", 
   await again.getByLabel(t("simple.add.changeOrder.reason")).fill("Envoyée le 2 décembre");
   await again.getByRole("button", { name: t("simple.add.changeOrder.submit") }).click();
   await expect(again.getByRole("alert")).toBeVisible();
+  // The same file under another number: nothing is recorded on the order it was imported as.
+  await page.reload();
+  await again.getByLabel(t("changeOrders.file")).setInputFiles(fixture(CHANGE_ORDER_DOCX.file));
+  await again.getByLabel(t("changeOrders.number")).fill("FM-999");
+  await again.getByLabel(t("simple.add.changeOrder.reason")).fill("Envoyée le 3 décembre");
+  await again.getByRole("button", { name: t("simple.add.changeOrder.submit") }).click();
+  await expect(again.getByRole("alert")).toContainText(CHANGE_ORDER_DOCX.number);
   const { count } = await owner.db
     .from("change_order_status_entry")
     .select("id", { count: "exact", head: true })
@@ -168,9 +214,7 @@ test("documents added under their origin, a change order with its status (fr)", 
   await expect(page.getByRole("heading", { name: t("specification.title") })).toBeVisible();
 });
 
-test("documents: one box, the search, the assistant on its button (en)", async ({
-  page,
-}) => {
+test("documents: one box, the search, the assistant on its button (en)", async ({ page }) => {
   test.setTimeout(180_000);
   const locale = "en";
   const t = (key: Parameters<typeof translate>[1]) => translate(locale, key);

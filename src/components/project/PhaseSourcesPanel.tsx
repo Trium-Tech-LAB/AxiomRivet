@@ -36,7 +36,10 @@ export function PhaseSourcesPanel({
   const [entryId, setEntryId] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ error: boolean; text: string } | null>(null);
-  const shown = only ? sources.documents.filter((d) => d.type === only) : sources.documents;
+  // The import is named for the phase; the stored document type of an execution document is
+  // `execution_document`.
+  const onlyType = only === "execution" ? "execution_document" : only;
+  const shown = onlyType ? sources.documents.filter((d) => d.type === onlyType) : sources.documents;
   const indices = sources.entries.find((e) => e.id === entryId)?.indices ?? [];
   const date = (iso: string) =>
     new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(iso));

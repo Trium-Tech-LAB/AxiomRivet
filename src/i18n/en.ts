@@ -5407,6 +5407,8 @@ export const en = {
         },
         otherStatus:
           "Change order {number} was already imported with another status: change it on the change orders screen.",
+        otherNumber:
+          "This file was already imported as change order {existing}, not {number}: nothing was recorded. Check the number, or follow change order {existing} on the change orders screen.",
         failed: {
           forbidden:
             "Change order {number} was added, but your account may not record its status: an administrator or a change manager records it on the change orders screen.",
