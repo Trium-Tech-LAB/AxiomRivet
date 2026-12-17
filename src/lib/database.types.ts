@@ -3941,14 +3941,14 @@ isOneToOne: false
                   ]
                 },"person_preference": {
                   Row: {
-                    "accent": string,"digest": boolean,"guide_hidden": boolean,"locale": string | null,"mail_opt_out": (Database["public"]['Enums']["mail_event_kind"])[],"theme": string,"ui_mode": string | null,"ui_offer_hidden": boolean,"updated_at": string,"user_id": string
+                    "accent": string,"digest": boolean,"guide_hidden": boolean,"locale": string | null,"mail_opt_out": (Database["public"]['Enums']["mail_event_kind"])[],"theme": string,"tours_off": boolean | null,"tours_seen": (string)[],"tours_skipped": number,"ui_mode": string | null,"ui_offer_hidden": boolean,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "accent"?: string,"digest"?: boolean,"guide_hidden"?: boolean,"locale"?: string | null,"mail_opt_out"?: (Database["public"]['Enums']["mail_event_kind"])[],"theme"?: string,"ui_mode"?: string | null,"ui_offer_hidden"?: boolean,"updated_at"?: string,"user_id"?: string
+                    "accent"?: string,"digest"?: boolean,"guide_hidden"?: boolean,"locale"?: string | null,"mail_opt_out"?: (Database["public"]['Enums']["mail_event_kind"])[],"theme"?: string,"tours_off"?: boolean | null,"tours_seen"?: (string)[],"tours_skipped"?: number,"ui_mode"?: string | null,"ui_offer_hidden"?: boolean,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "accent"?: string,"digest"?: boolean,"guide_hidden"?: boolean,"locale"?: string | null,"mail_opt_out"?: (Database["public"]['Enums']["mail_event_kind"])[],"theme"?: string,"ui_mode"?: string | null,"ui_offer_hidden"?: boolean,"updated_at"?: string,"user_id"?: string
+                    "accent"?: string,"digest"?: boolean,"guide_hidden"?: boolean,"locale"?: string | null,"mail_opt_out"?: (Database["public"]['Enums']["mail_event_kind"])[],"theme"?: string,"tours_off"?: boolean | null,"tours_seen"?: (string)[],"tours_skipped"?: number,"ui_mode"?: string | null,"ui_offer_hidden"?: boolean,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     

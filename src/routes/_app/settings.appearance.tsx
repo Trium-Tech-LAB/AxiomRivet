@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useT } from "@/i18n";
 import { ACCENT_TOKENS, ACCENTS, THEMES } from "@/lib/appearance";
 import { savePreferences } from "@/lib/preferences";
+import { saveTourState } from "@/lib/tour/state";
 import { UI_MODES } from "@/lib/ui-mode";
 
 export const Route = createFileRoute("/_app/settings/appearance")({ component: AppearancePage });
@@ -19,6 +20,7 @@ function AppearancePage() {
   const router = useRouter();
   const hydrated = useHydrated();
   const save = useServerFn(savePreferences);
+  const saveTours = useServerFn(saveTourState);
   const stored = Route.useRouteContext().preferences;
   // The choice shows at once; the screens follow once it is saved. Controls stay enabled while
   // saving, so that keyboard focus is never lost in the middle of a radio group.
@@ -134,6 +136,29 @@ function AppearancePage() {
           onChange={(event) => void change({ guideHidden: !event.target.checked })}
         />
         {t("guide.showSetting")}
+      </label>
+
+      <label className="flex items-center gap-3 text-[0.9375rem]">
+        <input
+          type="checkbox"
+          className="size-4 accent-(--link)"
+          checked={!preferences.tours.off}
+          disabled={disabled}
+          data-testid="tour-setting"
+          onChange={async (event) => {
+            const off = !event.target.checked;
+            setChosen((previous) => ({ ...previous, tours: { ...stored.tours, off } }));
+            setFailed(false);
+            try {
+              await saveTours({ data: { off } });
+              await router.invalidate();
+            } catch {
+              setFailed(true);
+            }
+            setChosen({});
+          }}
+        />
+        {t("tour.setting")}
       </label>
 
       {failed && (

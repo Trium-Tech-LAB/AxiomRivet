@@ -18,6 +18,7 @@ import { Logo, Wordmark } from "@/components/brand/Logo";
 import { BugButton } from "@/components/feedback/BugButton";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { SourceProvider } from "@/components/source/SourceViewer";
+import { HelpButton, TourProvider, type TourState } from "@/components/tour/Tour";
 import { useT } from "@/i18n";
 import { signOut } from "@/lib/auth";
 import { savePreferences } from "@/lib/preferences";
@@ -56,7 +57,7 @@ function AccountMenu({
   // biome-ignore lint/correctness/useExhaustiveDependencies: closes on each navigation.
   useEffect(() => details.current?.removeAttribute("open"), [pathname]);
   return (
-    <details ref={details} className="relative">
+    <details ref={details} className="relative" data-tour="account">
       <summary
         className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full border bg-card hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden"
         aria-label={t("simple.account")}
@@ -126,95 +127,128 @@ export function SimpleShell({
   projectId,
   switcher,
   deploymentAdmin,
+  tours,
   children,
 }: {
   projectId?: string;
   switcher: ReactNode;
   deploymentAdmin: boolean;
+  /** What the person did with the guided tours (docs/UI-SIMPLE.md, "Guided tours"). */
+  tours: TourState;
   children: ReactNode;
 }) {
   const t = useT();
   const params = projectId ? { projectId } : undefined;
   return (
-    <div className="flex min-h-screen flex-col bg-background" data-interface="simple">
-      <a
-        href="#content"
-        className="sr-only z-50 rounded-lg bg-card px-3 py-2 font-semibold text-link focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:outline-2 focus:outline-ring"
-      >
-        {t("nav.skipToContent")}
-      </a>
-      <header className="sticky top-(--preview-h) z-30 flex items-center gap-3 border-b bg-card px-4 py-2.5 lg:gap-4 lg:px-6">
-        <Link
-          to="/projects"
-          activeOptions={{ exact: true }}
-          className="flex items-center gap-2 rounded-lg py-1 text-[1.0625rem] focus-visible:outline-2 focus-visible:outline-ring"
+    <TourProvider projectId={projectId} deploymentAdmin={deploymentAdmin} initial={tours}>
+      <div className="flex min-h-screen flex-col bg-background" data-interface="simple">
+        <a
+          href="#content"
+          className="sr-only z-50 rounded-lg bg-card px-3 py-2 font-semibold text-link focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:outline-2 focus:outline-ring"
         >
-          <Logo />
-          <span className="max-xl:sr-only">
-            <Wordmark />
+          {t("nav.skipToContent")}
+        </a>
+        <header className="sticky top-(--preview-h) z-30 flex items-center gap-3 border-b bg-card px-4 py-2.5 lg:gap-4 lg:px-6">
+          <Link
+            to="/projects"
+            activeOptions={{ exact: true }}
+            className="flex items-center gap-2 rounded-lg py-1 text-[1.0625rem] focus-visible:outline-2 focus-visible:outline-ring"
+            data-tour="logo"
+          >
+            <Logo />
+            <span className="max-xl:sr-only">
+              <Wordmark />
+            </span>
+          </Link>
+          <div className="min-w-0 flex-1 lg:max-w-48 lg:flex-none xl:max-w-xs" data-tour="project">
+            {switcher}
+          </div>
+          {params ? (
+            <nav aria-label={t("simple.nav.label")} className="hidden flex-1 gap-1 lg:flex">
+              <Link
+                to="/projects/$projectId/today"
+                params={params}
+                className={entry}
+                data-tour="navToday"
+              >
+                {t("simple.nav.today")}
+              </Link>
+              <Link
+                to="/projects/$projectId/register"
+                params={params}
+                className={entry}
+                data-tour="navDocuments"
+              >
+                {t("simple.nav.documents")}
+              </Link>
+            </nav>
+          ) : (
+            <span className="hidden flex-1 lg:block" />
+          )}
+          {params && (
+            <Link
+              to="/projects/$projectId"
+              params={params}
+              activeOptions={{ exact: true }}
+              className="hidden min-h-11 items-center gap-2 whitespace-nowrap rounded-lg bg-primary px-4 text-[0.9375rem] font-semibold text-primary-foreground hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:flex"
+              data-tour="add"
+            >
+              <Plus aria-hidden className="size-[18px]" />
+              <span className="xl:hidden">{t("simple.nav.addShort")}</span>
+              <span className="max-xl:hidden">{t("simple.nav.add")}</span>
+            </Link>
+          )}
+          <HelpButton />
+          <span className="flex" data-tour="bug">
+            <BugButton iconOnly />
           </span>
-        </Link>
-        <div className="min-w-0 flex-1 lg:max-w-48 lg:flex-none xl:max-w-xs">{switcher}</div>
-        {params ? (
-          <nav aria-label={t("simple.nav.label")} className="hidden flex-1 gap-1 lg:flex">
-            <Link to="/projects/$projectId/today" params={params} className={entry}>
+          <AccountMenu deploymentAdmin={deploymentAdmin} projectId={params?.projectId} />
+        </header>
+        <SourceProvider>
+          <main
+            id="content"
+            tabIndex={-1}
+            className={cn("flex-1 focus:outline-none", params && "pb-24 lg:pb-0")}
+          >
+            <div className="mx-auto w-full max-w-6xl">{children}</div>
+          </main>
+        </SourceProvider>
+        {params && (
+          <nav
+            aria-label={t("simple.nav.phone")}
+            className="fixed inset-x-0 bottom-0 z-30 flex gap-1 border-t bg-card px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] lg:hidden"
+          >
+            <Link
+              to="/projects/$projectId/today"
+              params={params}
+              className={phoneEntry}
+              data-tour="navToday"
+            >
+              <ListTodo aria-hidden />
               {t("simple.nav.today")}
             </Link>
-            <Link to="/projects/$projectId/register" params={params} className={entry}>
+            <Link
+              to="/projects/$projectId/register"
+              params={params}
+              className={phoneEntry}
+              data-tour="navDocuments"
+            >
+              <FolderOpen aria-hidden />
               {t("simple.nav.documents")}
             </Link>
+            <Link
+              to="/projects/$projectId"
+              params={params}
+              activeOptions={{ exact: true }}
+              className={phoneEntry}
+              data-tour="add"
+            >
+              <Plus aria-hidden />
+              {t("simple.nav.addShort")}
+            </Link>
           </nav>
-        ) : (
-          <span className="hidden flex-1 lg:block" />
         )}
-        {params && (
-          <Link
-            to="/projects/$projectId"
-            params={params}
-            activeOptions={{ exact: true }}
-            className="hidden min-h-11 items-center gap-2 whitespace-nowrap rounded-lg bg-primary px-4 text-[0.9375rem] font-semibold text-primary-foreground hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring lg:flex"
-          >
-            <Plus aria-hidden className="size-[18px]" />
-            <span className="xl:hidden">{t("simple.nav.addShort")}</span>
-            <span className="max-xl:hidden">{t("simple.nav.add")}</span>
-          </Link>
-        )}
-        <BugButton iconOnly />
-        <AccountMenu deploymentAdmin={deploymentAdmin} projectId={params?.projectId} />
-      </header>
-      <SourceProvider>
-        <main
-          id="content"
-          tabIndex={-1}
-          className={cn("flex-1 focus:outline-none", params && "pb-24 lg:pb-0")}
-        >
-          <div className="mx-auto w-full max-w-6xl">{children}</div>
-        </main>
-      </SourceProvider>
-      {params && (
-        <nav
-          aria-label={t("simple.nav.phone")}
-          className="fixed inset-x-0 bottom-0 z-30 flex gap-1 border-t bg-card px-2 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] lg:hidden"
-        >
-          <Link to="/projects/$projectId/today" params={params} className={phoneEntry}>
-            <ListTodo aria-hidden />
-            {t("simple.nav.today")}
-          </Link>
-          <Link to="/projects/$projectId/register" params={params} className={phoneEntry}>
-            <FolderOpen aria-hidden />
-            {t("simple.nav.documents")}
-          </Link>
-          <Link
-            to="/projects/$projectId"
-            params={params}
-            activeOptions={{ exact: true }}
-            className={phoneEntry}
-          >
-            <Plus aria-hidden />
-            {t("simple.nav.addShort")}
-          </Link>
-        </nav>
-      )}
-    </div>
+      </div>
+    </TourProvider>
   );
 }

@@ -157,6 +157,7 @@ function AppLayout() {
       <SimpleShell
         projectId={projectId}
         deploymentAdmin={deploymentAdmin}
+        tours={preferences.tours}
         switcher={projectId && <ProjectSwitcher projectId={projectId} simple />}
       >
         <Outlet />
