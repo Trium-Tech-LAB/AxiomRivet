@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RegisterRow } from "@/lib/register/rank";
+import { type ServerAdminHome, serverActions } from "@/lib/simple/server-admin";
 import { mayAct, todayCards, todayCount } from "@/lib/simple/today";
 import { defaultUiMode, resolveUiMode } from "@/lib/ui-mode";
 
@@ -204,5 +205,42 @@ describe("To do cards", () => {
     expect(
       todayCards({ rows, today: TODAY, roles: [], toSort: 2, toRevalidate: 0, external: {} }),
     ).toEqual([{ kind: "sort", count: 2 }]);
+  });
+});
+
+describe("the server's administrator", () => {
+  const quiet: ServerAdminHome = {
+    current: "1.14.0",
+    update: null,
+    partsDown: [],
+    patterns: 0,
+    model: { configured: true, calls: 3, cap: null },
+    mail: { state: "screen" },
+    accounts: { count: 4, disabled: 0 },
+    api: { enabled: false },
+    search: { arms: 1 },
+  };
+
+  it("has nothing to do on a server that answers and is set up", () => {
+    expect(serverActions(quiet)).toEqual([]);
+  });
+
+  it("lists a part down first and an update last", () => {
+    expect(
+      serverActions({
+        ...quiet,
+        update: { latest: "1.15.0" },
+        partsDown: ["qdrant"],
+        patterns: 2,
+        model: { configured: false, calls: 0, cap: null },
+        mail: { state: "problem" },
+      }),
+    ).toEqual(["partsDown", "model", "mail", "patterns", "update"]);
+  });
+
+  it("asks for nothing it could not read", () => {
+    expect(
+      serverActions({ ...quiet, partsDown: null, patterns: null, model: null, mail: null }),
+    ).toEqual([]);
   });
 });

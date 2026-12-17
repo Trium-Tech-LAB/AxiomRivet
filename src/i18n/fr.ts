@@ -5400,6 +5400,81 @@ export const fr: Messages = {
     serverSettings: "Réglages du serveur",
     deadlines: "Échéances de tous les projets",
     toFull: "Passer à l'interface complète",
+    admin: {
+      heading: "Le serveur",
+      version: "Version {version}",
+      count: { one: "Le serveur : {count} action", other: "Le serveur : {count} actions" },
+      none: "Rien n'attend sur le serveur.",
+      partsDown: {
+        title: {
+          one: "{count} partie ne répond pas",
+          other: "{count} parties ne répondent pas",
+        },
+        detail: "{parts}. L'écran d'état dit quoi vérifier sur le serveur.",
+        action: "Voir l'état",
+      },
+      model: {
+        title: "Régler le modèle d'IA",
+        detail:
+          "Pas de fournisseur ou pas de clé : aucun modèle ne lit rien, ni propositions, ni notes de calcul, ni réponses de l'assistant.",
+        action: "Régler le modèle",
+      },
+      mail: {
+        title: "Régler les e-mails",
+        detail:
+          "Aucun e-mail ne part du serveur : les codes de connexion et les e-mails d'événements l'attendent.",
+        problem:
+          "Le mot de passe enregistré ne s'ouvre plus avec la clé de ce serveur : saisissez-le de nouveau pour que les e-mails partent.",
+        action: "Régler les e-mails",
+      },
+      patterns: {
+        title: {
+          one: "{count} règle de nommage à valider",
+          other: "{count} règles de nommage à valider",
+        },
+        detail:
+          "Proposées à partir des corrections des personnes ; aucune ne classe un fichier avant que vous la validiez.",
+        action: "Relire",
+      },
+      update: {
+        title: "Installer la version {latest}",
+        detail:
+          "Une sauvegarde est faite avant. Lisez ce que la version change avant de l'installer.",
+        action: "Voir et installer",
+      },
+      settings: "Réglages du serveur",
+      tiles: {
+        modelOn: "Fournisseur réglé · {calls} appels ce mois",
+        modelCap: "Fournisseur réglé · {calls} appels sur {cap} ce mois",
+        modelOff: "Non réglé",
+        mailScreen: "Réglé sur cet écran",
+        mailEnvironment: "Réglé sur le serveur",
+        mailNone: "Non réglé",
+        mailProblem: "Mot de passe à saisir de nouveau",
+        accounts: { one: "{count} compte", other: "{count} comptes" },
+        accountsDisabled: { one: "{count} désactivé", other: "{count} désactivés" },
+        references: "Textes importés pour ce serveur, jamais publiés",
+        search: {
+          one: "{count} méthode de recherche active",
+          other: "{count} méthodes de recherche actives",
+        },
+        classification: {
+          one: "{count} règle à valider",
+          other: "{count} règles à valider",
+        },
+        classificationNone: "Aucune règle n'attend",
+        apiOn: "Activé",
+        apiOff: "Désactivé",
+        statusOk: "Toutes les parties répondent",
+        statusDown: {
+          one: "{count} partie ne répond pas",
+          other: "{count} parties ne répondent pas",
+        },
+        validations: "Règles et fonctions qu'un praticien valide",
+        unknown: "Lecture impossible",
+      },
+      projects: "Vos projets, avec les actions de vos rôles dans chacun.",
+    },
     office: {
       nothing: "Rien à faire pour l'instant",
       count: { one: "{count} chose à faire", other: "{count} choses à faire" },

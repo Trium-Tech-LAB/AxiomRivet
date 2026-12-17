@@ -81,6 +81,14 @@ the simple interface covers what it does.
   and snags themselves stay on the complete screens the cards open. Whoever drafted an index is
   not offered to verify it, nor to give it back at verification; they still decide a note's values
   and their calculations.
+- **The server's administrator** (part 7) opens on the projects list with what the server waits
+  for from them first: a part that does not answer, the AI model or the e-mails not set up (or a
+  saved password the server's key no longer opens), naming patterns to validate, a newer version
+  to install. Each card opens the settings screen where the act is done; nothing is done from the
+  home. Then a tile per server setting with one line of its state, read through that screen's own
+  server function (a reading that fails says so, never a zero). Their projects follow. Bug reports
+  are reviewed per project by its administrator and stay on the project's feedback screen. Roles
+  are still given in a project's settings, in the complete interface.
 - **The assistant's answer arrives sentence by sentence** (maintainer, 2026-12-16), in both
   interfaces. The model's answer is streamed to the server; each sentence is shown as soon as it is
   whole and passes the checks the final answer gets (its citations exact passages of the fragments
