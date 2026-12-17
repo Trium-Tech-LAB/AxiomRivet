@@ -166,7 +166,11 @@ test("guided tours of the simple interface (fr)", async ({ page }) => {
   await page.getByTestId("tour-help-button").click();
   await page.getByTestId("tour-explain").click();
   expect(await unexplained(page)).toEqual([]);
+  // The bar's own button is explained above the bar, which stays reachable.
+  await page.locator("nav [data-tour=add]").last().click();
+  await expect(bubble).toContainText(t("tour.help.add"));
   await page.getByTestId("tour-help-quit").click();
+  await expect(bubble).toHaveCount(0);
 
   // My guides: the welcome, seen, replayable; the offers switched off from there.
   await page.setViewportSize({ width: 1280, height: 800 });

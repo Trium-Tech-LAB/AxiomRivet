@@ -349,8 +349,13 @@ function usePlacement(
           setPlace({ rect, style: { left: 12, right: 12, bottom: 92 } });
           return;
         }
-        const below = rect.bottom + GAP + h <= window.innerHeight;
-        const top = below ? rect.bottom + GAP : Math.max(12, rect.top - GAP - h);
+        // The help mode's bar at the bottom stays visible: the bubble never covers its Quit.
+        const bar = document.querySelector("[data-tour-bar]")?.getBoundingClientRect().top;
+        const floor = (bar ?? window.innerHeight) - 8;
+        const below = rect.bottom + GAP + h <= floor;
+        const top = below
+          ? rect.bottom + GAP
+          : Math.max(12, Math.min(rect.top - GAP - h, floor - h));
         if (phone) {
           setPlace({ rect, style: { top, left: 12, right: 12 } });
           return;
@@ -566,6 +571,7 @@ function HelpMode({
       <div
         role="status"
         data-tour-ui
+        data-tour-bar
         data-testid="tour-help-banner"
         className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-[60] flex items-center gap-3 bg-sky-900 px-4 py-2.5 text-[0.9375rem] text-white shadow-lg lg:bottom-0 lg:px-6"
       >
