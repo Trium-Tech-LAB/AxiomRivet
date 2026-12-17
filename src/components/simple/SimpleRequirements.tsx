@@ -127,7 +127,7 @@ export function SimpleRequirements({
           </p>
         )}
         {value && item.unit && (
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-1" data-tour="reqTolerance">
             <Label htmlFor={toleranceId}>
               {t("requirements.fields.tolerance")} ({item.unit})
             </Label>
@@ -168,6 +168,7 @@ export function SimpleRequirements({
                 size="lg"
                 disabled={busy}
                 onClick={() => void act("validated")}
+                data-tour="queueValidate"
               >
                 {t("requirements.validate")}
               </Button>
@@ -177,6 +178,7 @@ export function SimpleRequirements({
                 variant="outline"
                 disabled={busy}
                 onClick={() => void act("rejected")}
+                data-tour="queueReject"
               >
                 {t("requirements.reject")}
               </Button>
@@ -184,11 +186,13 @@ export function SimpleRequirements({
           </>
         )}
         {errorAlert}
-        <FeedbackButton
-          key={item.versionId}
-          kind="requirement_version"
-          subjectId={item.versionId}
-        />
+        <div data-tour="feedback">
+          <FeedbackButton
+            key={item.versionId}
+            kind="requirement_version"
+            subjectId={item.versionId}
+          />
+        </div>
       </div>
     </SimpleQueue>
   );

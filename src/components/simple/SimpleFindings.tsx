@@ -71,6 +71,7 @@ function Triage({
       {dismissing ? (
         <form
           className="flex flex-col gap-3"
+          data-tour="findingDismiss"
           onSubmit={(e) => {
             e.preventDefault();
             void record("dismissed");
@@ -110,6 +111,7 @@ function Triage({
               size="lg"
               variant="outline"
               onClick={() => setDismissing(false)}
+              data-tour="queueCancel"
             >
               {t("simple.queue.cancel")}
             </Button>
@@ -122,6 +124,7 @@ function Triage({
             size="lg"
             disabled={busy}
             onClick={() => void record("question")}
+            data-tour="findingQuestion"
           >
             {t("simple.queue.findings.question")}
           </Button>
@@ -131,6 +134,7 @@ function Triage({
             variant="outline"
             disabled={busy}
             onClick={() => setDismissing(true)}
+            data-tour="findingDismiss"
           >
             {t("simple.queue.findings.dismissOpen")}
           </Button>
@@ -227,7 +231,9 @@ export function SimpleFindings({ projectId, run }: { projectId: string; run: Run
               : setRecorded(true)
           }
         />
-        <FeedbackButton key={`fb-${item.id}`} kind="baseline_finding" subjectId={item.id} />
+        <div data-tour="feedback">
+          <FeedbackButton key={`fb-${item.id}`} kind="baseline_finding" subjectId={item.id} />
+        </div>
       </div>
     </SimpleQueue>
   );

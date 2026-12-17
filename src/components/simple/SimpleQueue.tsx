@@ -7,6 +7,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { SourceViewer } from "@/components/source/SourceViewer";
+import { ScreenTour } from "@/components/tour/Tour";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -30,6 +31,7 @@ function Documents({ sources: cited }: { sources: QueueSource[] }) {
     <section
       className="flex h-[45vh] min-h-72 flex-col overflow-hidden rounded-2xl border bg-card lg:sticky lg:top-[calc(var(--preview-h)+4.5rem)] lg:h-[calc(100vh-var(--preview-h)-6rem)]"
       aria-label={t("simple.decision.document")}
+      data-tour="queueDocument"
     >
       {sources.length > 1 && (
         <div
@@ -109,10 +111,12 @@ export function SimpleQueue({
   const t = useT();
   return (
     <section className="flex flex-col gap-6 px-4 pt-6 pb-12 sm:px-6" data-testid={testId}>
+      <ScreenTour screen="queue" />
       <div className="flex flex-col gap-2">
         <Link
           to="/projects/$projectId/today"
           params={{ projectId }}
+          data-tour="decisionBack"
           className="inline-flex items-center gap-1 self-start text-[0.9375rem] text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-4" aria-hidden />
@@ -122,7 +126,7 @@ export function SimpleQueue({
         <h1 className="line-clamp-3 text-[1.75rem] leading-tight font-bold tracking-tight">
           {title}
         </h1>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2" data-tour="queueMove">
           <p className="text-[0.9375rem] text-muted-foreground" data-testid="simple-queue-position">
             {t("simple.queue.position", { index: index + 1, total })}
           </p>
@@ -156,7 +160,7 @@ export function SimpleQueue({
         <Documents key={title + index} sources={sources} />
         <div className="flex min-w-0 flex-col gap-5">
           {children}
-          {full}
+          <div data-tour="decisionFull">{full}</div>
         </div>
       </div>
     </section>
@@ -180,11 +184,12 @@ export function QueueDone({
       data-testid="simple-queue-done"
     >
       <h1 className="text-3xl font-bold tracking-tight">{message}</h1>
-      {full}
+      <div data-tour="decisionFull">{full}</div>
       <Link
         to="/projects/$projectId/today"
         params={{ projectId }}
         className="self-start text-[0.9375rem] font-semibold text-link underline underline-offset-4"
+        data-tour="decisionBack"
       >
         {t("simple.decision.backToToday")}
       </Link>

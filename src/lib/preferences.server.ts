@@ -4,6 +4,7 @@ import { LOCALE_COOKIE, negotiateLocale } from "@/i18n";
 import { APPEARANCE_COOKIE, parseAppearance } from "./appearance";
 import type { Database } from "./database.types";
 import type { MailEventKind } from "./mail-events/build";
+import { toursOffByDefault } from "./tour/tours";
 import { defaultUiMode, resolveUiMode } from "./ui-mode";
 
 const YEAR = 60 * 60 * 24 * 365;
@@ -24,7 +25,9 @@ export function rememberOnDevice(appearance: { theme: string; accent: string }) 
 export async function readPreferences(supabase: SupabaseClient<Database>) {
   const { data, error } = await supabase
     .from("person_preference")
-    .select("theme, accent, guide_hidden, digest, locale, mail_opt_out, ui_mode, ui_offer_hidden")
+    .select(
+      "theme, accent, guide_hidden, digest, locale, mail_opt_out, ui_mode, ui_offer_hidden, tours_seen, tours_off, tours_skipped",
+    )
     .maybeSingle();
   // A signed-in person without a row has the defaults, never the device's last person's choice.
   if (!error) {
@@ -48,6 +51,11 @@ export async function readPreferences(supabase: SupabaseClient<Database>) {
       uiMode: resolveUiMode(data?.ui_mode, process.env),
       // An account that existed before the simple interface is offered it once.
       uiOffer: data?.ui_mode === "full" && !data.ui_offer_hidden,
+      tours: {
+        seen: data?.tours_seen ?? [],
+        off: data?.tours_off ?? toursOffByDefault(process.env),
+        skipped: data?.tours_skipped ?? 0,
+      },
     };
   }
   const [theme, accent] = (getCookie(APPEARANCE_COOKIE) ?? "").split(".");
@@ -58,5 +66,6 @@ export async function readPreferences(supabase: SupabaseClient<Database>) {
     mailOptOut: [] as MailEventKind[],
     uiMode: defaultUiMode(process.env),
     uiOffer: false,
+    tours: { seen: [] as string[], off: toursOffByDefault(process.env), skipped: 0 },
   };
 }

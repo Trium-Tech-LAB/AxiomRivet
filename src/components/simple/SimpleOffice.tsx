@@ -10,6 +10,7 @@ import { AddDocumentForm, RefusedAdditions } from "@/components/office/Additions
 import { OfficeEntry, OfficeOrder, type OfficeWork } from "@/components/office/OfficeParts";
 import { PartyChip } from "@/components/Party";
 import { QuestionCounts } from "@/components/questions/QuestionCounts";
+import { ScreenTour } from "@/components/tour/Tour";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { useLocale, useT } from "@/i18n";
@@ -139,6 +140,7 @@ export function SimpleOffice({
         className="flex flex-col gap-8 px-4 pt-8 pb-12 sm:px-6 md:pt-10"
         data-testid="simple-office-add"
       >
+        <ScreenTour screen="officeAdd" />
         <div className="flex flex-col gap-1.5">
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
             {t("simple.office.add.title")}
@@ -146,7 +148,11 @@ export function SimpleOffice({
           <p className="text-[0.9375rem] text-muted-foreground">{t("simple.office.add.intro")}</p>
         </div>
         {entriesDue.length > 0 && (
-          <section aria-labelledby="simple-office-expected" className="flex flex-col gap-4">
+          <section
+            aria-labelledby="simple-office-expected"
+            className="flex flex-col gap-4"
+            data-tour="officeExpected"
+          >
             <h2 id="simple-office-expected" className="text-xl font-semibold">
               {t("simple.office.add.expected")}
             </h2>
@@ -161,7 +167,11 @@ export function SimpleOffice({
             ))}
           </section>
         )}
-        <section aria-labelledby="simple-office-new" className="flex flex-col gap-4">
+        <section
+          aria-labelledby="simple-office-new"
+          className="flex flex-col gap-4"
+          data-tour="officeNew"
+        >
           <h2 id="simple-office-new" className="text-xl font-semibold">
             {t("simple.office.add.new")}
           </h2>
@@ -170,7 +180,12 @@ export function SimpleOffice({
           </div>
           <RefusedAdditions refused={work.refused} level={3} />
         </section>
-        <Link to="/projects/$projectId/office" params={{ projectId }} className={link}>
+        <Link
+          to="/projects/$projectId/office"
+          params={{ projectId }}
+          className={link}
+          data-tour="officeBack"
+        >
           {t("simple.office.add.back")}
         </Link>
       </section>
@@ -203,6 +218,7 @@ export function SimpleOffice({
             params={{ projectId }}
             search={{ add: true }}
             className={cn(buttonVariants({ size: "lg" }), "self-start")}
+            data-tour="officeEmptyAdd"
           >
             {t("simple.office.add.open")}
           </Link>
@@ -210,7 +226,11 @@ export function SimpleOffice({
       )}
 
       {ordersDue.length > 0 && (
-        <section aria-labelledby="simple-office-orders" className="flex flex-col gap-4">
+        <section
+          aria-labelledby="simple-office-orders"
+          className="flex flex-col gap-4"
+          data-tour="officeOrders"
+        >
           <h2 id="simple-office-orders" className="text-xl font-semibold">
             {t("simple.office.orders")}
           </h2>
@@ -221,7 +241,11 @@ export function SimpleOffice({
       )}
 
       {awaiting > 0 && (
-        <div className={card} data-testid="simple-office-questions-due">
+        <div
+          className={card}
+          data-testid="simple-office-questions-due"
+          data-tour="officeQuestionsDue"
+        >
           <p className="text-[0.9375rem] font-semibold">
             {t.plural("simple.office.questionsDue", awaiting)}
           </p>
@@ -237,7 +261,11 @@ export function SimpleOffice({
       )}
 
       {entriesDue.length > 0 && (
-        <section aria-labelledby="simple-office-due" className="flex flex-col gap-4">
+        <section
+          aria-labelledby="simple-office-due"
+          className="flex flex-col gap-4"
+          data-tour="officeDue"
+        >
           <h2 id="simple-office-due" className="text-xl font-semibold">
             {t("simple.office.due")}
           </h2>
@@ -254,7 +282,11 @@ export function SimpleOffice({
       )}
 
       {toLook.length > 0 && (
-        <section aria-labelledby="simple-office-look" className="flex flex-col gap-4">
+        <section
+          aria-labelledby="simple-office-look"
+          className="flex flex-col gap-4"
+          data-tour="officeLook"
+        >
           <div className="flex flex-col gap-1">
             <h2 id="simple-office-look" className="text-xl font-semibold">
               {t("simple.office.look.title")}
@@ -269,7 +301,11 @@ export function SimpleOffice({
         </section>
       )}
 
-      <nav aria-label={t("simple.office.more")} className={cn(card, "gap-2")}>
+      <nav
+        aria-label={t("simple.office.more")}
+        className={cn(card, "gap-2")}
+        data-tour="officeMore"
+      >
         {questions && <QuestionCounts projectId={projectId} counts={questions} />}
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           <Link
@@ -292,7 +328,11 @@ export function SimpleOffice({
       </nav>
 
       {(others.length > 0 || work.refused.length > 0) && (
-        <section aria-labelledby="simple-office-mine" className="flex flex-col gap-3">
+        <section
+          aria-labelledby="simple-office-mine"
+          className="flex flex-col gap-3"
+          data-tour="officeMine"
+        >
           <h2 id="simple-office-mine" className="text-xl font-semibold">
             {t("simple.office.mine")}
           </h2>
@@ -332,7 +372,7 @@ export function SimpleOffice({
       )}
 
       {orders.length > ordersDue.length && (
-        <details className="rounded-2xl border bg-card px-5 py-3">
+        <details className="rounded-2xl border bg-card px-5 py-3" data-tour="officeAllOrders">
           <summary className="min-h-11 cursor-pointer content-center">
             <h2 className="inline text-base font-semibold">{t("simple.office.allOrders")}</h2>
           </summary>
@@ -351,6 +391,7 @@ export function SimpleOffice({
         params={{ projectId }}
         search={{ full: true }}
         className={link}
+        data-tour="officeFull"
       >
         {t("simple.office.openFull")}
       </Link>

@@ -84,6 +84,46 @@ describe("person preferences", () => {
     expect(wrong.error?.code).toBe("23514");
   });
 
+  it("hold the guided tours a person saw, and only their own", async () => {
+    // docs/UI-SIMPLE.md, "Guided tours": nothing seen, no choice about offers (the deployment's
+    // default applies), no skip, for a new account.
+    const fresh = await a.db
+      .from("person_preference")
+      .select("tours_seen, tours_off, tours_skipped")
+      .single();
+    expect(fresh.data).toEqual({ tours_seen: [], tours_off: null, tours_skipped: 0 });
+    const saved = await a.db
+      .from("person_preference")
+      .update({ tours_seen: ["welcome:contributor"], tours_off: true, tours_skipped: 2 })
+      .eq("user_id", a.userId)
+      .select("tours_seen, tours_off, tours_skipped");
+    expect(saved.data).toEqual([
+      { tours_seen: ["welcome:contributor"], tours_off: true, tours_skipped: 2 },
+    ]);
+    const wrong = await a.db
+      .from("person_preference")
+      .update({ tours_skipped: -1 })
+      .eq("user_id", a.userId);
+    expect(wrong.error?.code).toBe("23514");
+    const tooMany = await a.db
+      .from("person_preference")
+      .update({ tours_seen: Array.from({ length: 201 }, (_, i) => `screen:s${i}`) })
+      .eq("user_id", a.userId);
+    expect(tooMany.error?.code).toBe("23514");
+    // Tour ids are short: the column stores nothing else.
+    const tooLong = await a.db
+      .from("person_preference")
+      .update({ tours_seen: Array.from({ length: 3 }, () => "x".repeat(4000)) })
+      .eq("user_id", a.userId);
+    expect(tooLong.error?.code).toBe("23514");
+    const other = await b.db
+      .from("person_preference")
+      .update({ tours_off: false })
+      .eq("user_id", a.userId)
+      .select();
+    expect(other.data ?? []).toEqual([]);
+  });
+
   it("are refused without the second factor, and to anonymous requests", async () => {
     const db = createClient<Database>(supabaseUrl, supabasePublishableKey, {
       auth: { persistSession: false, autoRefreshToken: false },

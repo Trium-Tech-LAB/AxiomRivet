@@ -356,3 +356,10 @@ body {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
+
+/* The help mode of the simple interface's guided tours: every explained control is outlined. */
+[data-tour-help] [data-interface="simple"] [data-tour] {
+  outline: 2px dashed var(--color-primary);
+  outline-offset: 3px;
+  cursor: help;
+}
