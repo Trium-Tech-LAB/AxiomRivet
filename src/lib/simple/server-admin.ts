@@ -83,8 +83,9 @@ export const getServerAdminHome = createServerFn({ method: "GET" }).handler(
       patterns: classification?.ok ? classification.proposals.length : null,
       model: settings
         ? {
-            // As the model is chosen at each call: the saved provider, else the environment's.
-            configured: settings.saved || environmentModelReady(),
+            // As the model is chosen at each call: the saved provider, else the environment's. A
+            // saved row may name no provider ("use the environment"), as the settings screen reads it.
+            configured: (settings.saved && settings.baseUrl !== null) || environmentModelReady(),
             calls: Object.values(settings.calls).reduce((a, b) => a + b, 0),
             cap: settings.monthlyCallCap,
           }
