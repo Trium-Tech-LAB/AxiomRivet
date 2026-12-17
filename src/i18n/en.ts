@@ -2734,6 +2734,8 @@ export const en = {
       passageNotInFragment: "The passage is not an exact text of the chosen passage.",
       superseded: "The requirement changed meanwhile: reload the page.",
       duplicateNumber: "This number is already used in the project.",
+      otherNumber:
+        "This file was already imported as change order {existing}: nothing was changed. Check the number, or follow change order {existing} below.",
       notChangeOrder: "This file is already imported as another piece.",
     },
   },
@@ -5308,11 +5310,151 @@ export const en = {
       projects: "Projects",
     },
     account: "Your account",
-    searchOrAsk: "Search the documents or ask the assistant",
     settings: "My settings",
     serverSettings: "Server settings",
     deadlines: "Deadlines of every project",
     toFull: "Switch to the complete interface",
+    find: {
+      label: "Search a document or a passage, or ask a question",
+      search: "Search",
+      ask: "Ask the assistant",
+      ai: "AI",
+      hint: '"Search" finds the documents and passages. The assistant writes an answer, citing its sources, only from its own button.',
+      refine: "Refine",
+    },
+    add: {
+      title: "Add documents",
+      question: "Where do these documents come from?",
+      origins: {
+        office: {
+          tag: "Design office",
+          title: "From the design office",
+          detail:
+            "Calculation notes, execution drawings, datasheets. In-house or external: the same follow-up, each index checked then approved.",
+        },
+        manager: {
+          tag: "Project manager",
+          title: "From the project manager",
+          detail: "Review sheets, annotated drawings, BCF topics, site meeting minutes.",
+        },
+        contract: {
+          tag: "Contract and standards",
+          title: "Contract pieces, standards",
+          detail:
+            "Every piece of the signed contract (written clauses, price breakdown, drawings), its change orders, and the standards and regulations of reference.",
+        },
+        unknown: { tag: "Origin to find" },
+      },
+      mixed: "A mixed folder, or you are not sure?",
+      unknownLink: "I don't know",
+      change: "Change the origin",
+      openFull: "Open the complete import screen",
+      noRight: {
+        contract:
+          "Contract pieces, change orders and standards are added by the project's owner, an administrator or a change manager: ask one of them, or open Documents to read what is already there.",
+        returns:
+          "Review sheets and annotated drawings are added by the project's owner, an administrator, a change manager or a producer.",
+        execution:
+          "Execution documents are added by the project's owner, a change manager or a producer, on the entries of their work packages.",
+      },
+      snags: {
+        title: "The snag list of the handover?",
+        text: "The project manager's snag sheet is imported on the snags screen, then each snag is followed there.",
+        open: "Open the snags",
+      },
+      answers: {
+        title: "An answer to one of our questions?",
+        text: "The project manager's answers are recorded on the screen of our questions, beside the question they answer.",
+        open: "Open our questions",
+      },
+      standards: {
+        title: "Standards and regulations",
+        text: "The texts of standards and regulations are imported on their own screen, with their edition.",
+        open: "Open standards and regulations",
+      },
+      visa: {
+        title: "A visa return on a document of the register?",
+        text: "Open the document in Documents: its return is recorded on its index, with its review code.",
+        open: "Open Documents",
+      },
+      index: {
+        title: "A new index of a document of the register?",
+        text: "Open the document in Documents: our design office records the index with its file there, and an external design office deposits it from its own screen.",
+        open: "Open Documents",
+      },
+      order: {
+        title: "Order a document from a design office",
+        text: "An order lists the deliverables, their due dates and the pieces sent with them.",
+        open: "Open the orders",
+      },
+      unknown: {
+        title: "Choose the origin of each group of files",
+        text: "The tool does not yet guess where a file comes from. Add each group of files under its origin: these examples help to choose.",
+        examples: {
+          office:
+            "A calculation note, an execution drawing, an equipment datasheet sent for approval.",
+          manager:
+            "A review sheet with remarks, an annotated drawing, BCF topics, the minutes of a site meeting.",
+          contract:
+            "A piece of the signed contract, a change order, a standard or regulation the contract refers to.",
+        },
+        choose: "Choose this origin",
+      },
+      changeOrder: {
+        title: "A change order?",
+        text: "Add it here with where it stands today. Its text is read like any contract piece; the requirements it amends are then reviewed on the change orders screen.",
+        where: "Where does it stand?",
+        status: { submitted: "Submitted", accepted: "Accepted", refused: "Refused" },
+        statusHint: {
+          submitted: "Submitted to the project manager, no answer yet.",
+          accepted:
+            "Accepted: it enters the contract baseline on its effective date. It is recorded as submitted, then accepted, each with your reason.",
+          refused: "Refused: it is recorded as submitted, then refused, each with your reason.",
+        },
+        effectiveOn: "In force from",
+        reason:
+          "When and how was it submitted? (for example, sent to the project manager on 2 December)",
+        decisionReason: {
+          accepted:
+            "On what grounds is it accepted? (for example, the project manager's letter of 12 December)",
+          refused:
+            "On what grounds is it refused? (for example, the project manager's letter of 12 December)",
+        },
+        otherStatus:
+          "Change order {number} was already imported with another status: change it on the change orders screen.",
+        otherDate:
+          "Change order {number} was already accepted with another effective date: nothing was recorded. Correct the date on the change orders screen.",
+        otherNumber:
+          "This file was already imported as change order {existing}, not {number}: nothing was recorded. Check the number, or follow change order {existing} on the change orders screen.",
+        failed: {
+          forbidden:
+            "Change order {number} was added, but your account may not record its status: an administrator or a change manager records it on the change orders screen.",
+          refused:
+            "Change order {number} was added, but the database refused this status in its current state: record it on the change orders screen.",
+          invalid:
+            "Change order {number} was added, but its status could not be recorded: record it on the change orders screen.",
+          passageNotInFragment:
+            "Change order {number} was added, but its status could not be recorded: record it on the change orders screen.",
+        },
+        failedAfter: {
+          forbidden:
+            "Change order {number} was added and recorded as submitted, but your account may not record what followed: an administrator or a change manager records it on the change orders screen.",
+          refused:
+            "Change order {number} was added and recorded as submitted, but the database refused what followed: record it on the change orders screen.",
+          invalid:
+            "Change order {number} was added and recorded as submitted, but what followed could not be recorded: record it on the change orders screen.",
+          passageNotInFragment:
+            "Change order {number} was added and recorded as submitted, but what followed could not be recorded: record it on the change orders screen.",
+        },
+        submit: "Add the change order",
+        done: {
+          submitted: "Change order {number} added, submitted.",
+          accepted: "Change order {number} added, accepted.",
+          refused: "Change order {number} added, refused.",
+        },
+        open: "Open the change orders",
+      },
+    },
     offer: {
       label: "A simpler interface",
       text: "A simpler interface is available: what you have to do, one thing at a time. You can come back to this one from your settings at any time.",

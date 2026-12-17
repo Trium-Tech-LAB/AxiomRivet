@@ -2772,6 +2772,8 @@ export const fr: Messages = {
       passageNotInFragment: "Le passage n'est pas un texte exact du passage choisi.",
       superseded: "L'exigence a changé entre-temps : rechargez la page.",
       duplicateNumber: "Ce numéro est déjà utilisé dans le projet.",
+      otherNumber:
+        "Ce fichier était déjà importé comme fiche modificative {existing} : rien n'a été changé. Vérifiez le numéro, ou suivez la fiche {existing} ci-dessous.",
       notChangeOrder: "Ce fichier est déjà importé comme une autre pièce.",
     },
   },
@@ -5393,11 +5395,152 @@ export const fr: Messages = {
       projects: "Projets",
     },
     account: "Votre compte",
-    searchOrAsk: "Chercher dans les documents ou demander à l'assistant",
     settings: "Mes réglages",
     serverSettings: "Réglages du serveur",
     deadlines: "Échéances de tous les projets",
     toFull: "Passer à l'interface complète",
+    find: {
+      label: "Chercher un document, un passage, ou poser une question",
+      search: "Chercher",
+      ask: "Demander à l'assistant",
+      ai: "IA",
+      hint: "« Chercher » trouve les documents et les passages. L'assistant ne rédige une réponse, en citant ses sources, que depuis son propre bouton.",
+      refine: "Affiner",
+    },
+    add: {
+      title: "Ajouter des documents",
+      question: "D'où viennent ces documents ?",
+      origins: {
+        office: {
+          tag: "Bureau d'études",
+          title: "Du bureau d'études",
+          detail:
+            "Notes de calcul, plans d'exécution, fiches techniques. Interne ou externe : même suivi, chaque indice vérifié puis approuvé.",
+        },
+        manager: {
+          tag: "Maîtrise d'œuvre",
+          title: "De la maîtrise d'œuvre",
+          detail: "Fiches de visa, plans annotés, sujets BCF, comptes rendus de chantier.",
+        },
+        contract: {
+          tag: "Marché et normes",
+          title: "Pièces du marché, normes",
+          detail:
+            "Toutes les pièces du marché signé (clauses écrites, décomposition du prix, plans), ses fiches modificatives, et les normes et règlements de référence.",
+        },
+        unknown: { tag: "Origine à trouver" },
+      },
+      mixed: "Un dossier mélangé, ou vous n'êtes pas sûr ?",
+      unknownLink: "Je ne sais pas",
+      change: "Changer d'origine",
+      openFull: "Ouvrir l'écran d'import complet",
+      noRight: {
+        contract:
+          "Les pièces du marché, les fiches modificatives et les normes sont ajoutées par le propriétaire du projet, un administrateur ou un gestionnaire des modifications : demandez-le à l'un d'eux, ou ouvrez Documents pour lire ce qui y est déjà.",
+        returns:
+          "Les fiches de visa et les plans annotés sont ajoutés par le propriétaire du projet, un administrateur, un gestionnaire des modifications ou un producteur.",
+        execution:
+          "Les documents d'exécution sont ajoutés par le propriétaire du projet, un gestionnaire des modifications ou un producteur, sur les entrées de leurs lots.",
+      },
+      snags: {
+        title: "La liste des réserves de la réception ?",
+        text: "Le tableau des réserves de la maîtrise d'œuvre s'importe sur l'écran des réserves, où chaque réserve est ensuite suivie.",
+        open: "Ouvrir les réserves",
+      },
+      answers: {
+        title: "Une réponse à l'une de nos questions ?",
+        text: "Les réponses de la maîtrise d'œuvre s'enregistrent sur l'écran de nos questions, à côté de la question à laquelle elles répondent.",
+        open: "Ouvrir nos questions",
+      },
+      standards: {
+        title: "Normes et règlements",
+        text: "Les textes des normes et règlements s'importent sur leur propre écran, avec leur édition.",
+        open: "Ouvrir normes et règlements",
+      },
+      visa: {
+        title: "Un retour de visa sur un document du registre ?",
+        text: "Ouvrez le document dans Documents : son retour s'enregistre sur son indice, avec son code de visa.",
+        open: "Ouvrir Documents",
+      },
+      index: {
+        title: "Un nouvel indice d'un document du registre ?",
+        text: "Ouvrez le document dans Documents : notre bureau d'études y enregistre l'indice avec son fichier, et un bureau d'études externe le dépose depuis son propre écran.",
+        open: "Ouvrir Documents",
+      },
+      order: {
+        title: "Commander un document à un bureau d'études",
+        text: "Une commande liste les livrables, leurs échéances et les pièces envoyées avec.",
+        open: "Ouvrir les commandes",
+      },
+      unknown: {
+        title: "Choisissez l'origine de chaque groupe de fichiers",
+        text: "L'outil ne devine pas encore d'où vient un fichier. Ajoutez chaque groupe de fichiers sous son origine : ces exemples aident à choisir.",
+        examples: {
+          office:
+            "Une note de calcul, un plan d'exécution, une fiche technique d'équipement envoyée pour approbation.",
+          manager:
+            "Une fiche de visa avec ses remarques, un plan annoté, des sujets BCF, le compte rendu d'une réunion de chantier.",
+          contract:
+            "Une pièce du marché signé, une fiche modificative, une norme ou un règlement auquel le marché renvoie.",
+        },
+        choose: "Choisir cette origine",
+      },
+      changeOrder: {
+        title: "Une fiche modificative ?",
+        text: "Ajoutez-la ici avec l'endroit où elle en est aujourd'hui. Son texte est lu comme toute pièce du marché ; les exigences qu'elle modifie se revoient ensuite sur l'écran des fiches modificatives.",
+        where: "Où en est-elle ?",
+        status: { submitted: "Soumise", accepted: "Acceptée", refused: "Refusée" },
+        statusHint: {
+          submitted: "Soumise à la maîtrise d'œuvre, pas encore de réponse.",
+          accepted:
+            "Acceptée : elle entre dans la base marché à sa date d'effet. Elle est enregistrée soumise, puis acceptée, chaque fois avec votre motif.",
+          refused:
+            "Refusée : elle est enregistrée soumise, puis refusée, chaque fois avec votre motif.",
+        },
+        effectiveOn: "En vigueur à partir du",
+        reason:
+          "Quand et comment a-t-elle été soumise ? (par exemple, envoyée à la maîtrise d'œuvre le 2 décembre)",
+        decisionReason: {
+          accepted:
+            "Sur quelle base est-elle acceptée ? (par exemple, le courrier de la maîtrise d'œuvre du 12 décembre)",
+          refused:
+            "Sur quelle base est-elle refusée ? (par exemple, le courrier de la maîtrise d'œuvre du 12 décembre)",
+        },
+        otherStatus:
+          "La fiche modificative {number} était déjà importée avec un autre statut : changez-le sur l'écran des fiches modificatives.",
+        otherDate:
+          "La fiche modificative {number} était déjà acceptée avec une autre date d'effet : rien n'a été enregistré. Corrigez la date sur l'écran des fiches modificatives.",
+        otherNumber:
+          "Ce fichier était déjà importé comme fiche modificative {existing}, pas {number} : rien n'a été enregistré. Vérifiez le numéro, ou suivez la fiche {existing} sur l'écran des fiches modificatives.",
+        failed: {
+          forbidden:
+            "La fiche modificative {number} est ajoutée, mais votre compte ne peut pas enregistrer son statut : un administrateur ou un gestionnaire des modifications l'enregistre sur l'écran des fiches modificatives.",
+          refused:
+            "La fiche modificative {number} est ajoutée, mais la base a refusé ce statut dans son état actuel : enregistrez-le sur l'écran des fiches modificatives.",
+          invalid:
+            "La fiche modificative {number} est ajoutée, mais son statut n'a pas pu être enregistré : enregistrez-le sur l'écran des fiches modificatives.",
+          passageNotInFragment:
+            "La fiche modificative {number} est ajoutée, mais son statut n'a pas pu être enregistré : enregistrez-le sur l'écran des fiches modificatives.",
+        },
+        failedAfter: {
+          forbidden:
+            "La fiche modificative {number} est ajoutée et enregistrée soumise, mais votre compte ne peut pas enregistrer la suite : un administrateur ou un gestionnaire des modifications l'enregistre sur l'écran des fiches modificatives.",
+          refused:
+            "La fiche modificative {number} est ajoutée et enregistrée soumise, mais la base a refusé la suite : enregistrez-la sur l'écran des fiches modificatives.",
+          invalid:
+            "La fiche modificative {number} est ajoutée et enregistrée soumise, mais la suite n'a pas pu être enregistrée : enregistrez-la sur l'écran des fiches modificatives.",
+          passageNotInFragment:
+            "La fiche modificative {number} est ajoutée et enregistrée soumise, mais la suite n'a pas pu être enregistrée : enregistrez-la sur l'écran des fiches modificatives.",
+        },
+        submit: "Ajouter la fiche modificative",
+        done: {
+          submitted: "Fiche modificative {number} ajoutée, soumise.",
+          accepted: "Fiche modificative {number} ajoutée, acceptée.",
+          refused: "Fiche modificative {number} ajoutée, refusée.",
+        },
+        open: "Ouvrir les fiches modificatives",
+      },
+    },
     offer: {
       label: "Une interface plus simple",
       text: "Une interface plus simple est disponible : ce que vous avez à faire, une chose à la fois. Vous pourrez revenir à celle-ci depuis vos réglages à tout moment.",

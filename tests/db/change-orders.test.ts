@@ -480,12 +480,35 @@ describe("change order import (R35)", () => {
       phase: "change_order",
     });
     expect(document.fragment.map((f) => f.text).join("\n")).toContain(CHANGE_ORDER_DOCX.passage);
-    // The same bytes again: the same change order.
+    // The same bytes again under the same number: the same change order.
+    expect(
+      await importChangeOrderFile(owner.db, s.projectId, docx(CHANGE_ORDER_DOCX.file), {
+        number: CHANGE_ORDER_DOCX.number,
+      }),
+    ).toMatchObject({ ok: true, documentId: first.documentId, duplicate: true });
+    // Under another number: refused, naming the number the file holds, and nothing linked.
+    const lot = await owner.db.rpc("create_work_package", {
+      p_project_id: s.projectId,
+      p_code: "Z",
+      p_name: "Lot Z",
+      p_trade: "hvac",
+    });
+    if (lot.error) throw new Error(lot.error.message);
+    const packages = await owner.db
+      .from("document_work_package")
+      .select("work_package_id", { count: "exact", head: true })
+      .eq("document_id", first.documentId);
     expect(
       await importChangeOrderFile(owner.db, s.projectId, docx(CHANGE_ORDER_DOCX.file), {
         number: "FM-999",
+        workPackageIds: [lot.data as string],
       }),
-    ).toMatchObject({ ok: true, documentId: first.documentId, duplicate: true });
+    ).toEqual({ ok: false, error: "otherNumber", existing: CHANGE_ORDER_DOCX.number });
+    const after = await owner.db
+      .from("document_work_package")
+      .select("work_package_id", { count: "exact", head: true })
+      .eq("document_id", first.documentId);
+    expect(after.count).toBe(packages.count);
     // Another file under a number already used.
     expect(
       await importChangeOrderFile(owner.db, s.projectId, docx(CCAP_DOCX.file), {
