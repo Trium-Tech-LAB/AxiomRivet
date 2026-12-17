@@ -865,7 +865,7 @@ export const fr: Messages = {
       addUnknown: "Pas sûr ? Ceci vous aide à choisir.",
       addChange: "Choisir une autre provenance.",
       addFull: "L'écran d'import complet, avec toutes les options.",
-      addSpecification: "Les pièces du marché : CCTP, plans, bordereaux.",
+      addSpecification: "Les pièces du marché : toutes les pièces signées, plans et bordereaux aussi.",
       addChangeOrder: "Une fiche modificative, avec son état du jour.",
       addStandards: "Les normes et règlements ont leur propre écran.",
       addComments: "La fiche de visa ou les plans annotés de la MOE.",

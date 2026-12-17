@@ -859,7 +859,7 @@ export const en = {
       addUnknown: "Not sure? This helps you choose.",
       addChange: "Choose another origin.",
       addFull: "The complete import screen, with every option.",
-      addSpecification: "Contract documents: specification, drawings, schedules.",
+      addSpecification: "Contract documents: every signed piece, drawings and schedules too.",
       addChangeOrder: "A change order, with its status today.",
       addStandards: "Standards and regulations have their own screen.",
       addComments: "The project manager's review sheet or annotated drawings.",

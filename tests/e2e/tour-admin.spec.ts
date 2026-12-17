@@ -76,6 +76,10 @@ test("the server administrator's home explains itself (fr)", async ({ page }) =>
     await expect(page.getByTestId("tour-next")).toHaveText(t("tour.done"));
     await page.getByTestId("tour-next").click();
     await expect(bubble).toHaveCount(0);
+    // Seen once saved: never offered again, not even after a reload.
+    await expect
+      .poll(async () => (await admin.db.from("person_preference").select("tours_seen")).data)
+      .toEqual([{ tours_seen: ["welcome:serverAdmin"] }]);
     await page.reload();
     await expect(page.getByTestId("simple-admin")).toHaveAttribute("aria-busy", "false");
     await expect(offer).toHaveCount(0);
