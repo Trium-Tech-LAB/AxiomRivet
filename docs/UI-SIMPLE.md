@@ -66,6 +66,21 @@ the simple interface covers what it does.
   assistant through the complete interface, for an entry it was ordered (the database decides).
   The deposit, the answers and the addition are the office screen's own parts and server
   functions. Its refusals, parties and contract lists stay in the complete interface.
+- **The decisions outside the register** (part 6) reach To do as cards, in the order the work
+  goes: the baseline review's findings to sort, the model's requirement proposals, the interface
+  items and the site decisions it proposed, a design office's additions, the project manager's
+  questions to send or follow up, long-lead supplies, snags to clear. Each count is the list a
+  complete screen shows, read through that screen's server function, and a card appears only to
+  the roles that screen lets decide. Findings, requirements, interface items, site decisions and
+  additions open one at a time on their own screen's address (`?full=true` shows the complete
+  one), the cited document beside the decision with a tab per source, the item labelled not
+  validated when a model proposed it: validate as proposed or reject (a requirement's tolerance is
+  the person's own entry, zero by default), dismiss a finding with a reason or ask the project
+  manager about it (the question is written next, on the questions screen), confirm an addition or
+  refuse it with a reason. Editing an item, a requirement of a class, and the questions, supplies
+  and snags themselves stay on the complete screens the cards open. Whoever drafted an index is
+  not offered to verify it, nor to give it back at verification; they still decide a note's values
+  and their calculations.
 - **The assistant's answer arrives sentence by sentence** (maintainer, 2026-12-16), in both
   interfaces. The model's answer is streamed to the server; each sentence is shown as soon as it is
   whole and passes the checks the final answer gets (its citations exact passages of the fragments

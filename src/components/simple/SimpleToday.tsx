@@ -4,6 +4,7 @@ import { useState } from "react";
 import { PARTY_ICON, partyColor } from "@/components/Party";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useLocale, useT } from "@/i18n";
+import type { PmFilter } from "@/lib/pm-questions/state";
 import { HOLDERS, isLate, type RegisterRow } from "@/lib/register/rank";
 import type { QueueCount, QueueKind } from "@/lib/simple/queues";
 import { SIMPLE_DECISION_STEPS, type TodayCard, todayCards, todayCount } from "@/lib/simple/today";
@@ -57,10 +58,12 @@ function QueueAction({
   projectId,
   queue,
   primary,
+  pmFilter,
 }: {
   projectId: string;
   queue: QueueKind;
   primary: boolean;
+  pmFilter?: PmFilter;
 }) {
   const t = useT();
   const className = cn(
@@ -116,7 +119,7 @@ function QueueAction({
         <Link
           to="/projects/$projectId/pm-questions"
           params={params}
-          search={{ state: "waiting" }}
+          search={{ state: pmFilter }}
           className={className}
         >
           {body}
@@ -238,7 +241,12 @@ export function SimpleToday({
               )}
             </p>
           </div>
-          <QueueAction projectId={project.id} queue={c.queue} primary={primary} />
+          <QueueAction
+            projectId={project.id}
+            queue={c.queue}
+            primary={primary}
+            pmFilter={c.pmFilter}
+          />
         </li>
       );
     const [firstRow] = c.rows;

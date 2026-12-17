@@ -234,7 +234,7 @@ function Split({ source, children }: { source: Source | null; children: ReactNod
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       <section
-        className="h-[45vh] min-h-72 overflow-hidden rounded-2xl border bg-card lg:sticky lg:top-4 lg:h-[calc(100vh-8rem)]"
+        className="h-[45vh] min-h-72 overflow-hidden rounded-2xl border bg-card lg:sticky lg:top-[calc(var(--preview-h)+4.5rem)] lg:h-[calc(100vh-var(--preview-h)-6rem)]"
         aria-label={t("simple.decision.document")}
       >
         {source ? (

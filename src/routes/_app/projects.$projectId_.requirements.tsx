@@ -34,6 +34,7 @@ import {
   type QuantityKind,
 } from "@/lib/requirements/values";
 import { cn, selectClass } from "@/lib/utils";
+import { getMyRoles, type ProjectRole } from "@/lib/workflow/workflow";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/requirements")({
   // `full` opens the complete screen from the simple interface (docs/UI-SIMPLE.md).
@@ -46,21 +47,26 @@ export const Route = createFileRoute("/_app/projects/$projectId_/requirements")(
   loaderDeps: ({ search }) => ({ asOf: search.asOf }),
   loader: async ({ params, deps }) => {
     const data = { projectId: params.projectId };
-    const [project, register] = await Promise.all([
+    const [project, register, roles] = await Promise.all([
       getProject({ data }),
       listRequirements({ data: { ...data, asOf: deps.asOf } }),
+      getMyRoles({ data }),
     ]);
-    return { project, register, reading: deps.asOf ?? null };
+    return { project, register, roles, reading: deps.asOf ?? null };
   },
   component: RequirementsScreen,
 });
 
 /** The simple interface decides the proposals one at a time; `full` and a past date open this one. */
+const DECIDERS: readonly ProjectRole[] = ["change_manager", "approver", "compliance_officer"];
+
 function RequirementsScreen() {
-  const { project, register, reading } = Route.useLoaderData();
+  const { project, register, roles, reading } = Route.useLoaderData();
   const search = Route.useSearch();
   const { uiMode } = Route.useRouteContext().preferences;
-  if (uiMode === "simple" && !search.full && !reading)
+  // Only those who may decide a requirement (decide_requirement) get the one-at-a-time screen.
+  const decides = roles.some((r) => DECIDERS.includes(r));
+  if (uiMode === "simple" && !search.full && !reading && decides)
     return <SimpleRequirements projectId={project.id} requirements={register.requirements} />;
   return <RequirementsPage />;
 }

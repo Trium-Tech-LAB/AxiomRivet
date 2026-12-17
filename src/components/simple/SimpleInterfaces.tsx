@@ -132,10 +132,21 @@ export function SimpleInterfaces({
         </ul>
         <p className="text-sm text-muted-foreground">{t("simple.queue.interfaces.hint")}</p>
         <div className="flex flex-wrap gap-2">
-          <Button size="lg" disabled={busy} onClick={() => void act("validated")}>
+          <Button
+            className="min-h-11"
+            size="lg"
+            disabled={busy}
+            onClick={() => void act("validated")}
+          >
             {t("interfaces.decide.validate")}
           </Button>
-          <Button size="lg" variant="outline" disabled={busy} onClick={() => void act("rejected")}>
+          <Button
+            className="min-h-11"
+            size="lg"
+            variant="outline"
+            disabled={busy}
+            onClick={() => void act("rejected")}
+          >
             {t("interfaces.decide.reject")}
           </Button>
         </div>

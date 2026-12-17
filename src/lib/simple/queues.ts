@@ -9,7 +9,7 @@ import { getInterfaces } from "../interfaces/interfaces";
 import type { InterfaceItem } from "../interfaces/interfaces.server";
 import { getAddedEntries } from "../office/additions";
 import { getPmQuestions } from "../pm-questions/pm-questions";
-import { changesContractWithoutOrder } from "../pm-questions/state";
+import { changesContractWithoutOrder, isWaiting, type PmFilter } from "../pm-questions/state";
 import type { RequirementRow } from "../requirements/requirements";
 import { listRequirements } from "../requirements/requirements";
 import { getSiteDecisions } from "../site-decisions/decisions";
@@ -31,7 +31,12 @@ export const QUEUES = [
   "snags",
 ] as const;
 export type QueueKind = (typeof QUEUES)[number];
-export type QueueCount = { count: number; late: number };
+export type QueueCount = {
+  count: number;
+  late: number;
+  /** The project manager's questions: the complete screen's filter showing exactly these. */
+  pmFilter?: PmFilter;
+};
 
 /** The model's requirement proposals a person decides. */
 export const requirementsToDecide = (rows: readonly RequirementRow[]) =>
@@ -82,8 +87,8 @@ export async function readQueues(
       quietly(getSnags({ data })),
     ]);
   const out: Partial<Record<QueueKind, QueueCount>> = {};
-  const put = (kind: QueueKind, count: number, late = 0) => {
-    if (count > 0) out[kind] = { count, late };
+  const put = (kind: QueueKind, count: number, late = 0, pmFilter?: PmFilter) => {
+    if (count > 0) out[kind] = { count, late, ...(pmFilter ? { pmFilter } : {}) };
   };
   if (review?.readable) put("findings", findingsToTriage(review.run).length);
   if (requirements) put("requirements", requirementsToDecide(requirements.requirements).length);
@@ -98,7 +103,14 @@ export async function readQueues(
     const ours = pm.questions.filter(
       (q) => q.status === "open" || q.overdue || changesContractWithoutOrder(q),
     );
-    put("pmQuestions", ours.length, pm.questions.filter((q) => q.overdue).length);
+    // The card opens the filter that shows exactly these when there is one, every question else.
+    const contract = ours.filter((q) => changesContractWithoutOrder(q));
+    const pmFilter = ours.every((q) => isWaiting(q.status))
+      ? "waiting"
+      : contract.length === ours.length
+        ? "contract"
+        : undefined;
+    put("pmQuestions", ours.length, pm.questions.filter((q) => q.overdue).length, pmFilter);
   }
   if (supplies)
     put(

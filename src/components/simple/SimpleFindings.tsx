@@ -2,7 +2,7 @@
 // pieces they cite (docs/UI-SIMPLE.md, part 6): dismissed with a reason, or turned into a
 // question to the project manager. A finding reaches the studies only through a requirement a
 // person validated: that choice, and the review itself, stay on the complete screen.
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useId, useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
@@ -101,20 +101,37 @@ function Triage({
             />
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button size="lg" disabled={busy}>
+            <Button className="min-h-11" size="lg" disabled={busy}>
               {t("simple.queue.findings.dismiss")}
             </Button>
-            <Button type="button" size="lg" variant="outline" onClick={() => setDismissing(false)}>
+            <Button
+              type="button"
+              className="min-h-11"
+              size="lg"
+              variant="outline"
+              onClick={() => setDismissing(false)}
+            >
               {t("simple.queue.cancel")}
             </Button>
           </div>
         </form>
       ) : (
         <div className="flex flex-wrap gap-2">
-          <Button size="lg" disabled={busy} onClick={() => void record("question")}>
+          <Button
+            className="min-h-11"
+            size="lg"
+            disabled={busy}
+            onClick={() => void record("question")}
+          >
             {t("simple.queue.findings.question")}
           </Button>
-          <Button size="lg" variant="outline" disabled={busy} onClick={() => setDismissing(true)}>
+          <Button
+            className="min-h-11"
+            size="lg"
+            variant="outline"
+            disabled={busy}
+            onClick={() => setDismissing(true)}
+          >
             {t("simple.queue.findings.dismissOpen")}
           </Button>
         </div>
@@ -132,8 +149,9 @@ export function SimpleFindings({ projectId, run }: { projectId: string; run: Run
   const t = useT();
   const waiting = findingsToTriage(run);
   const { index, item, move } = useQueue(waiting);
-  // The finding just sorted, and whether it became a question: its question is written next.
-  const [recorded, setRecorded] = useState<{ id: string; question: boolean } | null>(null);
+  const navigate = useNavigate();
+  // The finding just dismissed: said so until the person moves on.
+  const [recorded, setRecorded] = useState(false);
   if (!item)
     return (
       <QueueDone
@@ -151,7 +169,7 @@ export function SimpleFindings({ projectId, run }: { projectId: string; run: Run
       index={index}
       total={waiting.length}
       onMove={(to) => {
-        setRecorded(null);
+        setRecorded(false);
         move(to);
       }}
       sources={item.sources.map((s) => ({
@@ -163,17 +181,7 @@ export function SimpleFindings({ projectId, run }: { projectId: string; run: Run
       full={<FullLink projectId={projectId} />}
       testId="simple-findings"
     >
-      <Recorded shown={recorded !== null} />
-      {recorded?.question && (
-        <Link
-          to="/projects/$projectId/pm-questions"
-          params={{ projectId }}
-          search={{ finding: recorded.id }}
-          className="self-start text-[0.9375rem] font-semibold text-link underline underline-offset-4"
-        >
-          {t("pmQuestions.fromFinding")}
-        </Link>
-      )}
+      <Recorded shown={recorded} />
       {item.fireSafety && <FireSafetyStatement />}
       <div className={card}>
         <div className="flex flex-wrap items-center gap-2">
@@ -207,7 +215,17 @@ export function SimpleFindings({ projectId, run }: { projectId: string; run: Run
         <Triage
           key={item.id}
           finding={item}
-          onDone={(status) => setRecorded({ id: item.id, question: status === "question" })}
+          onDone={(status) =>
+            // A question is written at once, on the questions screen, from this finding: a
+            // finding sorted as a question never waits without its question.
+            status === "question"
+              ? void navigate({
+                  to: "/projects/$projectId/pm-questions",
+                  params: { projectId },
+                  search: { finding: item.id },
+                })
+              : setRecorded(true)
+          }
         />
         <FeedbackButton key={`fb-${item.id}`} kind="baseline_finding" subjectId={item.id} />
       </div>

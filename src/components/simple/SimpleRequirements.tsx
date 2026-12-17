@@ -4,10 +4,12 @@
 // screen. Each requirement is decided on its own: there is no "validate all".
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { QueueDone, Recorded, SimpleQueue, useQueue } from "@/components/simple/SimpleQueue";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { useAction } from "@/components/use-action";
 import { type MessageKey, useT } from "@/i18n";
 import { decideRequirement, type RequirementRow } from "@/lib/requirements/requirements";
@@ -44,6 +46,9 @@ export function SimpleRequirements({
     (e: string) => `requirements.errors.${e}` as MessageKey,
   );
   const [recorded, setRecorded] = useState(false);
+  // The tolerance is the validating person's own entry, zero by default, never the model's.
+  const [tolerance, setTolerance] = useState<{ versionId: string; value: string } | null>(null);
+  const toleranceId = useId();
   if (!item)
     return (
       <QueueDone
@@ -67,7 +72,10 @@ export function SimpleRequirements({
                     kind: item.quantityKind,
                     comparator: item.comparator,
                     threshold: item.threshold,
-                    tolerance: item.tolerance ?? "0",
+                    tolerance:
+                      tolerance?.versionId === item.versionId
+                        ? tolerance.value.trim() || "0"
+                        : (item.tolerance ?? "0"),
                     unit: item.unit,
                   }
                 : null,
@@ -118,6 +126,26 @@ export function SimpleRequirements({
             {value}
           </p>
         )}
+        {value && item.unit && (
+          <div className="flex flex-col gap-1">
+            <Label htmlFor={toleranceId}>
+              {t("requirements.fields.tolerance")} ({item.unit})
+            </Label>
+            <Input
+              id={toleranceId}
+              inputMode="decimal"
+              className="max-w-40"
+              value={
+                tolerance?.versionId === item.versionId ? tolerance.value : (item.tolerance ?? "0")
+              }
+              aria-describedby={`${toleranceId}-hint`}
+              onChange={(e) => setTolerance({ versionId: item.versionId, value: e.target.value })}
+            />
+            <p id={`${toleranceId}-hint`} className="text-xs text-muted-foreground">
+              {t("requirements.fields.toleranceHint")}
+            </p>
+          </div>
+        )}
         {item.passage ? (
           <blockquote className="border-l-2 pl-3 text-[0.9375rem] text-muted-foreground">
             {item.passage}
@@ -135,10 +163,16 @@ export function SimpleRequirements({
           <>
             <p className="text-sm text-muted-foreground">{t("simple.queue.requirements.hint")}</p>
             <div className="flex flex-wrap gap-2">
-              <Button size="lg" disabled={busy} onClick={() => void act("validated")}>
+              <Button
+                className="min-h-11"
+                size="lg"
+                disabled={busy}
+                onClick={() => void act("validated")}
+              >
                 {t("requirements.validate")}
               </Button>
               <Button
+                className="min-h-11"
                 size="lg"
                 variant="outline"
                 disabled={busy}

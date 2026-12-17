@@ -3,7 +3,7 @@
 // part 6). A refusal says why; only a confirmed entry goes on a submission to the project manager.
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { ArrivalAnalysesPanel } from "@/components/office/Analyses";
 import { QueueDone, Recorded, SimpleQueue, useQueue } from "@/components/simple/SimpleQueue";
 import { Button } from "@/components/ui/button";
@@ -13,11 +13,11 @@ import { useAction } from "@/components/use-action";
 import { type MessageKey, useLocale, useT } from "@/i18n";
 import { decideAddedEntryFn, type getAddedEntries } from "@/lib/office/additions";
 import type { getArrivalAnalyses } from "@/lib/office/analyses-ours";
+import { getAdditionFile } from "@/lib/simple/people";
 
 type Added = Awaited<ReturnType<typeof getAddedEntries>>;
 type Analyses = Awaited<ReturnType<typeof getArrivalAnalyses>>;
-/** The documents read for each entry, oldest first (getEntryDocuments). */
-type Documents = Record<string, { id: string; index_label: string | null }[]>;
+type File = Awaited<ReturnType<typeof getAdditionFile>>;
 
 const card = "flex flex-col gap-4 rounded-2xl border bg-card p-5 shadow-xs sm:p-6";
 
@@ -43,12 +43,10 @@ export function SimpleAdditions({
   projectId,
   added,
   analyses,
-  documents,
 }: {
   projectId: string;
   added: Added;
   analyses: Analyses;
-  documents: Documents;
 }) {
   const t = useT();
   const id = useId();
@@ -58,6 +56,20 @@ export function SimpleAdditions({
   const decide = useServerFn(decideAddedEntryFn);
   const { run, busy, errorAlert } = useAction((e: string) => `register.errors.${e}` as MessageKey);
   const [recorded, setRecorded] = useState(false);
+  // The file of the addition shown, read when it comes up: the deposited file at once, read or not.
+  const readFile = useServerFn(getAdditionFile);
+  const [file, setFile] = useState<{ entryId: string; file: File } | null>(null);
+  const shownId = item?.entryId;
+  useEffect(() => {
+    if (!shownId) return;
+    let live = true;
+    readFile({ data: { entryId: shownId } })
+      .then((f) => live && setFile({ entryId: shownId, file: f }))
+      .catch(() => live && setFile({ entryId: shownId, file: null }));
+    return () => {
+      live = false;
+    };
+  }, [shownId, readFile]);
   const [refusing, setRefusing] = useState(false);
   const [reason, setReason] = useState("");
   if (!item)
@@ -73,7 +85,7 @@ export function SimpleAdditions({
     setRefusing(false);
     setReason("");
   };
-  const latest = documents[item.entryId]?.at(-1);
+  const shown = file?.entryId === item.entryId ? file.file : null;
   return (
     <SimpleQueue
       projectId={projectId}
@@ -87,8 +99,14 @@ export function SimpleAdditions({
         move(to);
       }}
       sources={
-        latest
-          ? [{ label: latest.index_label ?? item.code, source: { documentId: latest.id } }]
+        shown
+          ? [
+              {
+                label: shown.label ?? item.code,
+                source:
+                  shown.kind === "file" ? { indexFileId: shown.id } : { documentId: shown.id },
+              },
+            ]
           : []
       }
       full={<FullLink projectId={projectId} />}
@@ -132,10 +150,21 @@ export function SimpleAdditions({
               />
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button size="lg" variant="destructive" disabled={busy || !reason.trim()}>
+              <Button
+                className="min-h-11"
+                size="lg"
+                variant="destructive"
+                disabled={busy || !reason.trim()}
+              >
                 {t("register.additions.refuse")}
               </Button>
-              <Button type="button" size="lg" variant="outline" onClick={() => setRefusing(false)}>
+              <Button
+                type="button"
+                className="min-h-11"
+                size="lg"
+                variant="outline"
+                onClick={() => setRefusing(false)}
+              >
                 {t("simple.queue.cancel")}
               </Button>
             </div>
@@ -143,6 +172,7 @@ export function SimpleAdditions({
         ) : (
           <div className="flex flex-wrap gap-2">
             <Button
+              className="min-h-11"
               size="lg"
               disabled={busy}
               onClick={() =>
@@ -154,7 +184,13 @@ export function SimpleAdditions({
             >
               {t("register.additions.confirm")}
             </Button>
-            <Button size="lg" variant="outline" disabled={busy} onClick={() => setRefusing(true)}>
+            <Button
+              className="min-h-11"
+              size="lg"
+              variant="outline"
+              disabled={busy}
+              onClick={() => setRefusing(true)}
+            >
               {t("register.additions.refuse")}
             </Button>
           </div>

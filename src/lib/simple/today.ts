@@ -4,6 +4,7 @@
 // The roles only choose which cards appear: the database still refuses an act a role does not
 // allow, whatever the screen shows.
 
+import type { PmFilter } from "../pm-questions/state";
 import { isLate, type RegisterRow, type Step } from "../register/rank";
 import type { ProjectRole } from "../workflow/workflow";
 import { QUEUES, type QueueCount, type QueueKind } from "./queues";
@@ -29,7 +30,7 @@ export type TodayCard =
   /** Calculation notes at verification whose values a producer confirms and sets checks up for. */
   | { kind: "compute"; rows: RegisterRow[]; late: number }
   /** A decision outside the register: findings, proposals, additions, questions, supplies, snags. */
-  | { kind: "queue"; queue: QueueKind; count: number; late: number };
+  | { kind: "queue"; queue: QueueKind; count: number; late: number; pmFilter?: PmFilter };
 
 /** Whether one of the person's roles may act on a register step. */
 export function mayAct(step: OpenStep, roles: readonly ProjectRole[]): boolean {
@@ -94,10 +95,16 @@ export function todayCards(input: {
     // Late first, then the register's own order (its ranking, D7).
     cards.push({ kind: "step", step, ...ordered(mine) });
   }
-  // A producer who does not check: the notes whose values wait for their word or their check.
-  if (input.roles.includes("producer") && !input.roles.includes("checker")) {
+  // A producer the verification card does not reach (no checker role, or the index is theirs):
+  // the notes whose values wait for their word or their check.
+  if (input.roles.includes("producer")) {
+    const checker = input.roles.includes("checker");
     const toCompute = input.rows.filter(
-      (r) => r.step === "verification" && r.holder === "us" && input.notesOpen?.has(key(r)),
+      (r) =>
+        r.step === "verification" &&
+        r.holder === "us" &&
+        input.notesOpen?.has(key(r)) &&
+        (!checker || input.draftedByMe?.has(key(r))),
     );
     if (toCompute.length > 0) cards.push({ kind: "compute", ...ordered(toCompute) });
   }

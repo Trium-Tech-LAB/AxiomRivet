@@ -137,3 +137,36 @@ export const getImportRights = createServerFn({ method: "GET" })
     const [contract, returns] = await Promise.all([may("contract_piece"), may("client_return")]);
     return { contract, returns, executionEntries };
   });
+
+/**
+ * The file to show beside a design office's addition: the latest index file it deposited (shown
+ * as soon as it arrives, read or not), else the latest document read for the entry.
+ */
+export const getAdditionFile = createServerFn({ method: "GET" })
+  .validator(z.object({ entryId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const [file, document] = await Promise.all([
+      supabase
+        .from("index_file")
+        .select("id, index_label, file_name")
+        .eq("entry_id", data.entryId)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabase
+        .from("document")
+        .select("id, index_label")
+        .eq("register_entry_id", data.entryId)
+        .eq("type", "execution_document")
+        .order("imported_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+    if (file.error) throw new Error(file.error.message);
+    if (document.error) throw new Error(document.error.message);
+    if (file.data) return { kind: "file" as const, id: file.data.id, label: file.data.file_name };
+    if (document.data)
+      return { kind: "document" as const, id: document.data.id, label: document.data.index_label };
+    return null;
+  });

@@ -18,14 +18,17 @@ export type QueueSource = {
 };
 
 /** The document beside the decision: one source, or a tab per source. */
-function Documents({ sources }: { sources: QueueSource[] }) {
+function Documents({ sources: cited }: { sources: QueueSource[] }) {
   const t = useT();
+  // The same passage cited twice opens once.
+  const keys = cited.map((s) => JSON.stringify(s.source));
+  const sources = cited.filter((_, i) => keys.indexOf(keys[i] as string) === i);
   const id = useId();
   const [at, setAt] = useState(0);
   const shown = sources[Math.min(at, sources.length - 1)];
   return (
     <section
-      className="flex h-[45vh] min-h-72 flex-col overflow-hidden rounded-2xl border bg-card lg:sticky lg:top-4 lg:h-[calc(100vh-8rem)]"
+      className="flex h-[45vh] min-h-72 flex-col overflow-hidden rounded-2xl border bg-card lg:sticky lg:top-[calc(var(--preview-h)+4.5rem)] lg:h-[calc(100vh-var(--preview-h)-6rem)]"
       aria-label={t("simple.decision.document")}
     >
       {sources.length > 1 && (
@@ -44,7 +47,7 @@ function Documents({ sources }: { sources: QueueSource[] }) {
               aria-controls={`${id}-panel`}
               onClick={() => setAt(i)}
               className={cn(
-                "min-h-10 max-w-56 truncate rounded-t-lg px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring",
+                "min-h-11 max-w-56 truncate rounded-t-lg px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring",
                 i === at ? "bg-selected text-foreground" : "text-muted-foreground hover:bg-muted",
               )}
             >
@@ -116,7 +119,9 @@ export function SimpleQueue({
           {t("simple.nav.today")}
         </Link>
         <p className="text-[0.9375rem] text-muted-foreground">{kind}</p>
-        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{title}</h1>
+        <h1 className="line-clamp-3 text-[1.75rem] leading-tight font-bold tracking-tight">
+          {title}
+        </h1>
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-[0.9375rem] text-muted-foreground" data-testid="simple-queue-position">
             {t("simple.queue.position", { index: index + 1, total })}
@@ -126,6 +131,7 @@ export function SimpleQueue({
               <Button
                 size="icon"
                 variant="outline"
+                className="size-11"
                 aria-label={t("simple.queue.previous")}
                 disabled={index === 0}
                 onClick={() => onMove(index - 1)}
@@ -135,6 +141,7 @@ export function SimpleQueue({
               <Button
                 size="icon"
                 variant="outline"
+                className="size-11"
                 aria-label={t("simple.queue.next")}
                 disabled={index >= total - 1}
                 onClick={() => onMove(index + 1)}

@@ -81,22 +81,9 @@ export const Route = createFileRoute("/_app/projects/$projectId_/register")({
         simple && deps.entry ? getEntryDocuments({ data: { entryId: deps.entry } }) : null,
         simple ? getMyWork({ data }) : null,
       ]);
-    // The additions decided one at a time: the latest documents read for each, beside it.
-    const addedDocuments =
-      context.preferences.uiMode === "simple" && deps.added && !deps.full && !deps.entry
-        ? Object.fromEntries(
-            await Promise.all(
-              added.entries
-                .filter((e) => e.decision === null)
-                // The first fifty; any beyond open from the complete register.
-                .slice(0, 50)
-                .map(
-                  async (e) =>
-                    [e.entryId, await getEntryDocuments({ data: { entryId: e.entryId } })] as const,
-                ),
-            ),
-          )
-        : null;
+    // The additions decided one at a time; each loads its own file when it is shown.
+    const additionsScreen =
+      context.preferences.uiMode === "simple" && Boolean(deps.added) && !deps.full && !deps.entry;
     return {
       project,
       register,
@@ -107,7 +94,7 @@ export const Route = createFileRoute("/_app/projects/$projectId_/register")({
       people,
       documents,
       work,
-      addedDocuments,
+      additionsScreen,
     };
   },
   component: RegisterScreen,
@@ -133,7 +120,7 @@ function RegisterScreen() {
     people,
     documents,
     work,
-    addedDocuments,
+    additionsScreen,
   } = Route.useLoaderData();
   const search = Route.useSearch();
   const { uiMode } = Route.useRouteContext().preferences;
@@ -143,15 +130,8 @@ function RegisterScreen() {
   // The step it was decided at is kept: a return moves the entry back to drafting.
   const [acted, setActed] = useState<{ entryId: string; kind: Acted; step: string } | null>(null);
   const actedHere = acted && decided && acted.entryId === decided.row.entryId ? acted : null;
-  if (addedDocuments && search.added)
-    return (
-      <SimpleAdditions
-        projectId={project.id}
-        added={added}
-        analyses={analyses}
-        documents={addedDocuments}
-      />
-    );
+  if (additionsScreen && search.added)
+    return <SimpleAdditions projectId={project.id} added={added} analyses={analyses} />;
   if (
     uiMode === "simple" &&
     !search.full &&
