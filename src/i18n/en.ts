@@ -5343,6 +5343,8 @@ export const en = {
           "Contract pieces, change orders and standards are added by the project's owner, an administrator or a change manager: ask one of them, or open Documents to read what is already there.",
         returns:
           "Review sheets and annotated drawings are added by the project's owner, an administrator, a change manager or a producer.",
+        execution:
+          "Execution documents are added by the project's owner, a change manager or a producer, on the entries of their work packages.",
       },
       snags: {
         title: "The snag list of the handover?",

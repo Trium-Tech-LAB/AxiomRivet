@@ -37,7 +37,7 @@ export type AddData = {
   phaseSources: PanelProps<typeof PhaseSourcesPanel>["sources"];
   replySheet: Omit<PanelProps<typeof ReplySheetPanel>, "projectId">;
   /** What the database's import guard answers for this person (a reading, never a right). */
-  rights: { contract: boolean; returns: boolean };
+  rights: { contract: boolean; returns: boolean; executionEntries: string[] };
 };
 
 const TONE: Record<Origin, string> = {
@@ -255,6 +255,7 @@ function Manager({ data }: { data: AddData }) {
 function Office({ data }: { data: AddData }) {
   const t = useT();
   const { projectId } = data;
+  const executionEntries = new Set(data.rights.executionEntries);
   return (
     <>
       <Pointer
@@ -266,9 +267,20 @@ function Office({ data }: { data: AddData }) {
           {t("simple.add.index.open")}
         </Link>
       </Pointer>
-      <div className={card}>
-        <PhaseSourcesPanel projectId={projectId} sources={data.phaseSources} only="execution" />
-      </div>
+      {executionEntries.size > 0 ? (
+        <div className={card}>
+          <PhaseSourcesPanel
+            projectId={projectId}
+            sources={{
+              ...data.phaseSources,
+              entries: data.phaseSources.entries.filter((e) => executionEntries.has(e.id)),
+            }}
+            only="execution"
+          />
+        </div>
+      ) : (
+        <NoRight text={t("simple.add.noRight.execution")} />
+      )}
       <Pointer title={t("simple.add.order.title")} text={t("simple.add.order.text")}>
         <Link to="/projects/$projectId/orders" params={{ projectId }} className={pointerLink}>
           {t("simple.add.order.open")}

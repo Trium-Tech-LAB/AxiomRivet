@@ -102,6 +102,30 @@ export const getImportRights = createServerFn({ method: "GET" })
       if (error) throw new Error(error.message);
       return allowed === true;
     };
+    // An execution document is imported on an entry, each in the work packages the person may
+    // write: the entries for which the import guard answers yes, asked a batch at a time.
+    const entries = await supabase
+      .from("register_entry")
+      .select("id")
+      .eq("project_id", data.projectId)
+      .order("id");
+    if (entries.error) throw new Error(entries.error.message);
+    const executionEntries: string[] = [];
+    const ids = (entries.data ?? []).map((e) => e.id);
+    for (let i = 0; i < ids.length; i += 25) {
+      const answers = await Promise.all(
+        ids.slice(i, i + 25).map(async (id) => {
+          const { data: allowed, error } = await supabase.rpc("may_import", {
+            p_project_id: data.projectId,
+            p_source: "execution_document",
+            p_entry_id: id,
+          });
+          if (error) throw new Error(error.message);
+          return allowed === true ? id : null;
+        }),
+      );
+      for (const id of answers) if (id) executionEntries.push(id);
+    }
     const [contract, returns] = await Promise.all([may("contract_piece"), may("client_return")]);
-    return { contract, returns };
+    return { contract, returns, executionEntries };
   });

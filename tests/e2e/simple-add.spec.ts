@@ -70,6 +70,24 @@ test("documents added under their origin, a change order with its status (fr)", 
   const owner = await newUser();
   const { projectId } = await projectWithAirVelocity(owner.db);
   await simple(owner);
+  // An entry of the register, for the execution document added under the design office.
+  const entry = await owner.db
+    .from("register_entry")
+    .insert({
+      project_id: projectId,
+      code: "EXE-MO-001",
+      title: "Mode opératoire réseaux",
+      kind: "method_statement",
+    })
+    .select()
+    .single();
+  if (entry.error) throw entry.error;
+  const drafted = await owner.db.rpc("record_index_event", {
+    p_entry_id: entry.data.id,
+    p_kind: "drafted",
+    p_index: "A",
+  });
+  if (drafted.error) throw drafted.error;
   await signIn(page, locale, owner);
 
   // The "Add" entry of the bar opens the origin question.
@@ -135,7 +153,8 @@ test("documents added under their origin, a change order with its status (fr)", 
   await expect(page.getByRole("form", { name: t("phaseSources.execution") })).toHaveCount(0);
   await accessibleEverywhere(page);
 
-  // The design office: its indices go through Documents, its execution documents here.
+  // The design office: its indices go through Documents, its execution documents here, on
+  // the entries the person may write.
   await page.getByRole("link", { name: t("simple.add.change") }).click();
   await page.getByTestId("simple-origin-office").click();
   await expect(page.getByTestId("simple-add-index")).toBeVisible();
@@ -143,24 +162,6 @@ test("documents added under their origin, a change order with its status (fr)", 
   await expect(page.getByRole("form", { name: t("phaseSources.minutes") })).toHaveCount(0);
   await accessibleEverywhere(page);
   // An execution document imported here is listed under it.
-  const entry = await owner.db
-    .from("register_entry")
-    .insert({
-      project_id: projectId,
-      code: "EXE-MO-001",
-      title: "Mode opératoire réseaux",
-      kind: "method_statement",
-    })
-    .select()
-    .single();
-  if (entry.error) throw entry.error;
-  const drafted = await owner.db.rpc("record_index_event", {
-    p_entry_id: entry.data.id,
-    p_kind: "drafted",
-    p_index: "A",
-  });
-  if (drafted.error) throw drafted.error;
-  await page.reload();
   const execution = page.getByRole("form", { name: t("phaseSources.execution") });
   // A choice made before the page is hydrated is lost: choose again until its indices show.
   await expect(async () => {
@@ -273,4 +274,17 @@ test("a person without import rights is told who adds the files, before choosing
   await expect(page.getByRole("heading", { name: t("comments.title") })).toHaveCount(0);
   await expect(page.getByRole("form", { name: t("phaseSources.minutes") })).toHaveCount(0);
   await accessibleEverywhere(page);
+  // Nor an execution document, even on an entry of the project: no upload form, the reason.
+  const entry = await owner.db.from("register_entry").insert({
+    project_id: projectId,
+    code: "EXE-MO-002",
+    title: "Mode opératoire",
+    kind: "method_statement",
+  });
+  if (entry.error) throw entry.error;
+  await page.goto(`/projects/${projectId}?origin=office`);
+  await expect(page.getByTestId("simple-add-no-right")).toHaveText(
+    t("simple.add.noRight.execution"),
+  );
+  await expect(page.getByRole("form", { name: t("phaseSources.execution") })).toHaveCount(0);
 });

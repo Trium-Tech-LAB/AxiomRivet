@@ -5432,6 +5432,8 @@ export const fr: Messages = {
           "Les pièces du marché, les fiches modificatives et les normes sont ajoutées par le propriétaire du projet, un administrateur ou un gestionnaire des modifications : demandez-le à l'un d'eux, ou ouvrez Documents pour lire ce qui y est déjà.",
         returns:
           "Les fiches de visa et les plans annotés sont ajoutés par le propriétaire du projet, un administrateur, un gestionnaire des modifications ou un producteur.",
+        execution:
+          "Les documents d'exécution sont ajoutés par le propriétaire du projet, un gestionnaire des modifications ou un producteur, sur les entrées de leurs lots.",
       },
       snags: {
         title: "La liste des réserves de la réception ?",
