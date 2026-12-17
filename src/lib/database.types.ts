@@ -11706,6 +11706,9 @@ isOneToOne: false
 "revoke_role":
 { Args: { "p_project_id": string,"p_role": Database["public"]['Enums']["project_role"],"p_user_id": string }; Returns: undefined
                            },
+"role_bundle":
+{ Args: { "p_role": Database["public"]['Enums']["project_role"] }; Returns: (Database["public"]['Enums']["project_role"])[]
+                           },
 "rule_applies":
 { Args: { "p_rule": Database["public"]['Enums']["check_rule"],"p_version": string }; Returns: boolean
                            },

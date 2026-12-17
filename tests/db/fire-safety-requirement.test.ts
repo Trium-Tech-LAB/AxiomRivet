@@ -137,6 +137,14 @@ const listed = async (requirementId: string, db: Db = t.owner.db) =>
 
 beforeAll(async () => {
   t = await accessProject();
+  // The project's checker also approves: lifting a mark is for a project lead or an approver.
+  await must(
+    t.owner.db.rpc("grant_role", {
+      p_project_id: t.projectId,
+      p_email: t.checker.email,
+      p_role: "approver",
+    }),
+  );
   producer = await newUser();
   await must(
     t.owner.db.rpc("add_party_member", {
@@ -497,13 +505,30 @@ describe("who marks a requirement", () => {
     ofPackageB = await requirement("Débit de la centrale CTA 5", FLOW, t.wp.B);
   });
 
-  it("lets a producer say a requirement is a fire safety one, not lift it", async () => {
+  it("lets a contributor say a requirement is a fire safety one, not lift it", async () => {
+    // A contributor marks; lifting a mark stays with a project lead or an approver (a contributor
+    // sets up and runs the check of a lifted requirement). An account with no role does neither.
+    const reader = await newUser();
+    await must(
+      t.owner.db.rpc("add_party_member", { p_party_id: t.parties.internal, p_email: reader.email }),
+    );
+    const approver = await newUser();
+    await must(
+      t.owner.db.rpc("grant_role", {
+        p_project_id: t.projectId,
+        p_email: approver.email,
+        p_role: "approver",
+      }),
+    );
+    expect((await mark(reader.db, requirementId, true)).error?.code).toBe(FORBIDDEN);
+    expect((await mark(reader.db, requirementId, false, REASON)).error?.code).toBe(FORBIDDEN);
+    expect((await mark(reader.db, requirementId, null, REASON)).error?.code).toBe(FORBIDDEN);
     expect((await mark(producer.db, requirementId, true)).error).toBeNull();
     expect((await mark(producer.db, requirementId, false, REASON)).error?.code).toBe(FORBIDDEN);
     expect((await mark(producer.db, requirementId, null, REASON)).error?.code).toBe(FORBIDDEN);
-    // Taking back a person's "yes" is a lift too: a reason, and not the producer.
-    expect((await mark(t.checker.db, requirementId, null)).error?.code).toBe("23514");
-    expect((await mark(t.checker.db, requirementId, null, REASON)).error).toBeNull();
+    // Taking back a person's "yes" is a lift too: a reason, and not a contributor.
+    expect((await mark(approver.db, requirementId, null)).error?.code).toBe("23514");
+    expect((await mark(approver.db, requirementId, null, REASON)).error).toBeNull();
     // Every mark stays, in order, with its author.
     const rows = ok(
       await t.owner.db
@@ -514,7 +539,7 @@ describe("who marks a requirement", () => {
     );
     expect(rows).toEqual([
       { fire_safety: true, author_id: producer.userId, reason: null },
-      { fire_safety: null, author_id: t.checker.userId, reason: REASON },
+      { fire_safety: null, author_id: approver.userId, reason: REASON },
     ]);
   });
 

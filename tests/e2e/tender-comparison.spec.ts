@@ -101,7 +101,7 @@ for (const locale of ["en", "fr"] as const) {
     const granted = await owner.db.rpc("grant_role", {
       p_project_id: projectId,
       p_email: checker.email,
-      p_role: "checker",
+      p_role: "approver",
     });
     if (granted.error) throw new Error(granted.error.message);
 

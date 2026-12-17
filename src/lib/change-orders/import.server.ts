@@ -25,7 +25,9 @@ export type ChangeOrderOptions = z.input<typeof changeOrderSchema>;
 
 export type ChangeOrderImportResult =
   | SpecificationImportResult
-  | { ok: false; error: "duplicateNumber" | "notChangeOrder" };
+  | { ok: false; error: "duplicateNumber" | "notChangeOrder" }
+  /** The same file imported before under another number: nothing is changed on that order. */
+  | { ok: false; error: "otherNumber"; existing: string };
 
 type Client = SupabaseClient<Database>;
 
@@ -57,6 +59,16 @@ export async function importChangeOrderFile(
   if (existing.data) {
     // The same bytes already imported as another kind of piece are not made a change order.
     if (existing.data.phase !== "change_order") return { ok: false, error: "notChangeOrder" };
+    // Under another number, the file is that other order: neither its work packages nor its
+    // statuses are touched on behalf of a number the person did not mean.
+    const known = await supabase
+      .from("change_order")
+      .select("number")
+      .eq("document_id", existing.data.id)
+      .maybeSingle();
+    if (known.error) throw new Error(known.error.message);
+    if (known.data && known.data.number.trim() !== order.number)
+      return { ok: false, error: "otherNumber", existing: known.data.number };
     const fragmentCount = existing.data.fragment[0]?.count ?? 0;
     return {
       ok: true,

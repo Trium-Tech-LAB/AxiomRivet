@@ -85,7 +85,7 @@ describe("audit trail", () => {
 });
 
 describe("dashboard", () => {
-  it("shows figures that each equal the count of the list they open, to management only among readers", async () => {
+  it("shows figures that each equal the count of the list they open, to every account that reads the whole project", async () => {
     const [owner, checker, approver, manager, admin] = await Promise.all([
       account(),
       account(),
@@ -97,7 +97,6 @@ describe("dashboard", () => {
     for (const [who, role] of [
       [checker, "checker"],
       [approver, "approver"],
-      [manager, "management"],
       [admin, "administrator"],
     ] as const)
       ok(
@@ -107,6 +106,16 @@ describe("dashboard", () => {
           p_role: role,
         }),
       );
+    // A reader: a member of the contractor's party who reads every work package, with no role.
+    const internal = ok(
+      await owner.db
+        .from("party")
+        .select("id")
+        .eq("project_id", s.projectId)
+        .eq("kind", "internal")
+        .single(),
+    );
+    ok(await owner.db.rpc("add_party_member", { p_party_id: internal.id, p_email: manager.email }));
     const a = await ductCheck(owner.db, s.projectId, s.requirementId, "0,20");
     const b = await ductCheck(owner.db, s.projectId, s.requirementId, "0,18");
     const c = await ductCheck(owner.db, s.projectId, s.requirementId, "0,25");
@@ -152,9 +161,10 @@ describe("dashboard", () => {
     expect(figure("revisions_by_stage", "checking")).toBe(1);
     expect(figure("remarks_by_signal", "not_assessed")).toBe(1);
     console.info(`dashboard figures: ${JSON.stringify(counts)}`);
-    // An administrator manages accounts and reads no figure.
-    expect(
-      (await admin.db.rpc("dashboard_counts", { p_project_id: s.projectId })).error?.code,
-    ).toBe("42501");
+    // Every account that reads the whole project reads the same figures, whatever its roles.
+    for (const who of [admin, checker, approver, owner])
+      expect(ok(await who.db.rpc("dashboard_counts", { p_project_id: s.projectId }))).toEqual(
+        counts,
+      );
   });
 });

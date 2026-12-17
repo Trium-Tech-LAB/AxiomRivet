@@ -45,6 +45,9 @@ specification and a flag on requests that fall outside the contract. A human val
   (maintainer, 2026-12-17, for 1.15): a welcome per role, a first-visit tour per screen, a "?"
   button that explains every control without running it and lists the person's guides, in the
   simple interface only, never required and never clicking a decision for the person.
+- Fewer roles are approved too (maintainer, 2026-12-16; section "Fewer roles" of ROADMAP.md):
+  three roles (project lead, contributor, approver) and a reader, and a four-eyes rule of two
+  persons on revisions and register indexes, amending step 24 of PLAN-v2.
 - Earlier plans: [docs/PLAN.md](docs/PLAN.md) (v0) and [docs/PLAN-v1.md](docs/PLAN-v1.md) (v1) are delivered and
   measured in [docs/MEASUREMENT-v0.md](docs/MEASUREMENT-v0.md) and
   [docs/MEASUREMENT-v1.md](docs/MEASUREMENT-v1.md); steps 20 to 27 of v2 are delivered on fabricated

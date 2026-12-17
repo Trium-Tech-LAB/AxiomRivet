@@ -46,7 +46,7 @@ describe("sampled audit", () => {
     const setup = await projectWithAirVelocity(owner.db);
     projectId = setup.projectId;
     for (const [email, role] of [
-      [officer.email, "compliance_officer"],
+      [officer.email, "administrator"],
       [checker.email, "checker"],
     ] as const)
       ok(
@@ -415,7 +415,7 @@ describe("sampled audit", () => {
     expect(mine(await auditReport(owner.db, created.id))).toEqual(before);
   });
 
-  it("is run by administrators and regulatory officers only; the operator draws but never judges", async () => {
+  it("is run by administrators only; the operator draws but never judges", async () => {
     const id = await draw(owner.db, { finding: 1 });
     const [item] = await items(owner.db, id);
     for (const other of [checker, outsider]) {

@@ -18,8 +18,10 @@ let manager: Account;
 let producer: Account;
 /** Limited to package A, producer: an in-house design office. */
 let inHouse: Account;
-/** Full access, management: reads, writes nothing. */
+/** Full access, no role (a reader): reads, writes nothing. */
 let management: Account;
+/** Full access, approver only: approves, writes nothing. */
+let approver: Account;
 /** In-house entries: of package A, of package B, of no package. */
 let entries: { a: string; b: string; common: string };
 
@@ -122,7 +124,8 @@ const documentRows = () =>
 
 beforeAll(async () => {
   t = await accessProject();
-  [manager, producer, inHouse, management] = await Promise.all([
+  [manager, producer, inHouse, management, approver] = await Promise.all([
+    newUser(),
     newUser(),
     newUser(),
     newUser(),
@@ -136,6 +139,8 @@ beforeAll(async () => {
         ...(packages && { p_work_package_ids: packages }),
       }),
     );
+    // A reader holds no role: a member of the contractor's party who reads every work package.
+    if (role === "reader") return;
     await must(
       t.owner.db.rpc("grant_role", {
         p_project_id: t.projectId,
@@ -147,7 +152,8 @@ beforeAll(async () => {
   await member(manager, "change_manager");
   await member(producer, "producer");
   await member(inHouse, "producer", [t.wp.A]);
-  await member(management, "management");
+  await member(management, "reader");
+  await member(approver, "approver");
   entries = {
     a: await newEntry(t.owner.db, t.projectId, "NDC-IH-A", { work_package_id: t.wp.A }),
     b: await newEntry(t.owner.db, t.projectId, "NDC-IH-B", { work_package_id: t.wp.B }),
@@ -185,9 +191,9 @@ describe("imports by role (audit of 1.7, P1-1)", () => {
     expect([baselineRows(), documentRows()]).toEqual([baseline, documents]);
   });
 
-  it("refuses every import to management, a checker, a design office and a revoked account", async () => {
+  it("refuses every import to a reader, an approver, a design office and a revoked account", async () => {
     const documents = documentRows();
-    for (const who of [management, t.checker, t.do1, t.revoked]) {
+    for (const who of [management, approver, t.do1, t.revoked]) {
       expect(code(await specification(who.db))).toBe("42501");
       expect(code(await clientReturn(who.db, "NDC-X"))).toBe("42501");
       expect(code(await minutes(who.db))).toBe("42501");
@@ -223,7 +229,7 @@ describe("imports by role (audit of 1.7, P1-1)", () => {
     expect(refusals.map(code)).toEqual(["42501", "42501", "42501"]);
     expect(new Set(refusals.map((r) => r.error?.message)).size).toBe(1);
     // Never a client's return (it is common to every package) nor a contract piece, whatever
-    // its roles: the fixture's limited account is a change manager.
+    // its roles: the fixture's limited account is a contributor.
     expect(code(await clientReturn(inHouse.db, "NDC-L"))).toBe("42501");
     expect(code(await specification(t.limited.db))).toBe("42501");
     expect(code(await clientReturn(t.limited.db, "NDC-L"))).toBe("42501");

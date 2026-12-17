@@ -24,7 +24,7 @@ import {
 import { getProject } from "@/lib/projects";
 import { getQuestionCounts } from "@/lib/questions/questions";
 import { selectClass } from "@/lib/utils";
-import { PROJECT_ROLES, type ProjectRole } from "@/lib/workflow/workflow";
+import { GRANTED_ROLES, type GrantedRole } from "@/lib/workflow/workflow";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/parties")({
   loader: async ({ params }) => {
@@ -552,14 +552,14 @@ function AccessForm({
     email: string,
     workPackageIds: string[] | null,
     confirmedIds: string[] | null,
-    invitation: { role: ProjectRole | null; locale: Locale },
+    invitation: { role: GrantedRole | null; locale: Locale },
   ) => Promise<Outcome>;
 }) {
   const t = useT();
   const router = useRouter();
   const hydrated = useHydrated();
   const current = useLocale();
-  const [role, setRole] = useState<ProjectRole | null>(null);
+  const [role, setRole] = useState<GrantedRole | null>(null);
   const [mailLocale, setMailLocale] = useState<Locale>(current);
   const readList = useServerFn(readListFn);
   const id = useId();
@@ -621,10 +621,10 @@ function AccessForm({
               id={`${id}-role`}
               className={selectClass}
               value={role ?? ""}
-              onChange={(event) => setRole((event.target.value || null) as ProjectRole | null)}
+              onChange={(event) => setRole((event.target.value || null) as GrantedRole | null)}
             >
-              <option value="">{t("parties.noRole")}</option>
-              {PROJECT_ROLES.map((r) => (
+              <option value="">{t("workflow.readerOption")}</option>
+              {GRANTED_ROLES.map((r) => (
                 <option key={r} value={r}>
                   {t(`workflow.roles.${r}`)}
                 </option>

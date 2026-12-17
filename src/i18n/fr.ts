@@ -518,7 +518,7 @@ export const fr: Messages = {
   ownership: {
     title: "Propriétaire du projet",
     intro:
-      "Le propriétaire gère les membres du projet et peut le transmettre à un autre compte de l'organisation qui a un accès complet et ne tient aucun rôle de vérification ou d'approbation sur ce projet. Le nouveau propriétaire devient administrateur du projet ; vous restez membre avec vos rôles. Le transfert et son motif sont inscrits au journal d'audit.",
+      "Le propriétaire gère les membres du projet et peut le transmettre à un autre compte de l'organisation qui a un accès complet. Le nouveau propriétaire devient responsable du projet ; vous restez membre avec vos rôles. Le transfert et son motif sont inscrits au journal d'audit.",
     formLabel: "Transmettre le projet {name} à un autre compte",
     owner: "Propriétaire actuel : {email}",
     newOwner: "Nouveau propriétaire",
@@ -527,7 +527,7 @@ export const fr: Messages = {
     transfer: "Transférer la propriété",
     confirm:
       "Transmettre le projet {name} à {email} ? Seul le nouveau propriétaire ou un administrateur du déploiement pourra revenir en arrière.",
-    none: "Aucun autre compte ne peut recevoir ce projet : le nouveau propriétaire doit avoir un compte actif avec un accès complet, sans rôle de vérification ou d'approbation sur le projet.",
+    none: "Aucun autre compte ne peut recevoir ce projet : le nouveau propriétaire doit avoir un compte actif avec un accès complet au projet.",
     history: "Changements de propriétaire",
     change: "{date} : de {from} à {to}, par {author}. Motif : {reason}",
     changeByAdmin:
@@ -543,7 +543,7 @@ export const fr: Messages = {
       forbidden:
         "Seul le propriétaire du projet ou un administrateur du déploiement le transfère, et jamais au compte qui le possède déjà.",
       notEligible:
-        "Ce compte ne peut pas recevoir le projet : il lui faut un compte actif avec un accès complet, sans rôle de vérification ou d'approbation sur le projet.",
+        "Ce compte ne peut pas recevoir le projet : il lui faut un compte actif avec un accès complet au projet.",
       invalid: "Le transfert a été refusé. Donnez un motif et choisissez un compte de la liste.",
     },
   },
@@ -879,8 +879,7 @@ export const fr: Messages = {
       unlinked:
         "Une pièce laissée non rattachée est commune à tous les comptes internes du projet ; aucun bureau d'études ne la lit.",
       leave: "Laisser non rattaché",
-      byManager:
-        "Un administrateur ou le responsable des modifications le confirme ou le laisse non rattaché.",
+      byManager: "Un responsable du projet le confirme ou le laisse non rattaché.",
       failed: "Le rattachement a été refusé. Rattachez la pièce depuis l'écran Contrat.",
     },
     failed:
@@ -958,7 +957,7 @@ export const fr: Messages = {
       dropTooLarge: "Refusé : 300 fichiers et 250 Mo au plus par dépôt.",
       missingFile: "Choisissez un fichier à importer.",
       forbidden:
-        "Votre compte ne peut pas importer ceci ici. Un administrateur ou un responsable des modifications importe les pièces du marché, les fiches modificatives et les comptes rendus de chantier ; un producteur importe aussi les retours du client ; un responsable des modifications ou un producteur importe les documents d'exécution, dans ses lots.",
+        "Votre compte ne peut pas importer ceci ici. Un responsable du projet importe les pièces du marché, les fiches modificatives et les comptes rendus de chantier ; un contributeur importe aussi les retours du client ; un responsable du projet ou un contributeur importe les documents d'exécution, dans ses lots.",
     },
   },
   comments: {
@@ -1347,7 +1346,7 @@ export const fr: Messages = {
     fromSearch: "Noter une interface à partir de ce passage",
     errors: {
       forbidden:
-        "Refusé : il faut un rôle de gestionnaire des modifications ou d'approbateur et les deux lots dans votre périmètre.",
+        "Refusé : il faut un rôle de responsable du projet ou d'approbateur et les deux lots dans votre périmètre.",
       refused: "Refusé : un passage cité n'est pas une citation exacte de sa pièce.",
       invalid: "Refusé : vérifiez les champs.",
       rule: "Refusé : un passage ne peut mettre à la charge que l'un des deux lots, et seulement un lot que sa pièce engage ; un élément validé cite au moins un passage d'une pièce en vigueur ; un motif est obligatoire pour une contestation.",
@@ -1474,7 +1473,7 @@ export const fr: Messages = {
     checklist: {
       heading: "Liste de contrôle avant envoi",
       explain:
-        "Le vérificateur coche chaque point à la vérification, avant que l'indice soit approuvé et déposé. Le texte d'un point est visible de tous les comptes internes de l'organisation, quels que soient les projets qu'ils lisent : écrivez-le sans les mots propres d'une remarque s'ils appartiennent à un projet.",
+        "La personne qui vérifie coche chaque point à la vérification, avant que l'indice soit approuvé et déposé. Le texte d'un point est visible de tous les comptes internes de l'organisation, quels que soient les projets qu'ils lisent : écrivez-le sans les mots propres d'une remarque s'ils appartiennent à un projet.",
       none: "Aucun point dans la liste de contrôle.",
       text: "Texte du point",
       trade: "Corps d'état",
@@ -1487,7 +1486,7 @@ export const fr: Messages = {
     managers: {
       heading: "Maîtres d'œuvre",
       explain:
-        "Le maître d'œuvre de chaque projet, tel que le propriétaire ou l'administrateur du projet le nomme, pour compter les thèmes par maître d'œuvre.",
+        "Le maître d'œuvre de chaque projet, tel que le propriétaire ou un responsable du projet le nomme, pour compter les thèmes par maître d'œuvre.",
       label: "Maître d'œuvre de {project}",
       notSet: "Non renseigné",
       save: "Enregistrer",
@@ -1502,7 +1501,7 @@ export const fr: Messages = {
   entryChecklist: {
     heading: "Liste de contrôle avant envoi",
     explain:
-      "Les points que les maîtres d'œuvre relèvent encore et encore, à traiter avant que l'indice soit approuvé et déposé. Cochés par le vérificateur pour cet indice ; une nouvelle rédaction repart sans coche.",
+      "Les points que les maîtres d'œuvre relèvent encore et encore, à traiter avant que l'indice soit approuvé et déposé. Cochés par la personne qui vérifie cet indice ; une nouvelle rédaction repart sans coche.",
     unmarked: "{count} points de la liste de contrôle non cochés pour cet indice.",
     marks: {
       handled: "Traité",
@@ -1858,22 +1857,36 @@ export const fr: Messages = {
     confirmRevoke:
       "Retirer le rôle {role} à {email} ? La piste d'audit garde l'attribution et son retrait.",
     noSelfGrant:
-      "Personne ne s'attribue un rôle : un autre administrateur vous attribue le vôtre, pour qu'un rôle soit toujours donné par une seconde personne.",
+      "Personne ne s'attribue un rôle : un autre responsable du projet vous attribue le vôtre, pour qu'un rôle soit toujours donné par une seconde personne.",
     grant: "Attribuer",
     roles: {
-      change_manager: "Responsable des modifications",
-      producer: "Producteur",
-      checker: "Vérificateur",
+      change_manager: "Responsable du projet",
+      producer: "Contributeur",
+      checker: "Contributeur",
       approver: "Approbateur",
-      compliance_officer: "Responsable réglementaire",
-      management: "Direction",
-      administrator: "Administrateur",
+      compliance_officer: "Responsable réglementaire (ancien rôle)",
+      management: "Direction (ancien rôle)",
+      administrator: "Responsable du projet",
     },
+    roleHelp: {
+      lead: "Le responsable du projet organise le projet : membres, bureaux d'études, lots, référence du marché, fiches modificatives et dépôts. S'il tient aussi le rôle de contributeur ou d'approbateur, il vérifie ou approuve le travail des autres.",
+      contributor:
+        "Le contributeur produit et vérifie le travail des autres, jamais le sien : il ne vérifie rien de ce qu'il a produit.",
+      approver:
+        "L'approbateur signe : approbations, dérogations, accusé de sécurité incendie et exigences. Il n'approuve pas ce qu'il a vérifié lui-même.",
+      reader:
+        "Le lecteur lit ses lots, et le tableau de bord s'il lit tous les lots, sans rien modifier.",
+    },
+    readerOption: "Lecteur (aucun rôle)",
+    ownerHasAll:
+      "Le propriétaire d'un projet commence avec les trois rôles ; personne ne vérifie son propre travail ni n'approuve ce qu'il a vérifié.",
+    revokeExpels:
+      "Retirer le dernier rôle d'une personne la sort du projet ; pour la garder en lecture, invitez-la sans rôle.",
     errors: {
       forbidden: "Vos rôles dans ce projet ne permettent pas cette action.",
       notValidated: "Une exigence ou une valeur n'est pas validée.",
       separation:
-        "Producteur, vérificateur et approbateur d'une révision doivent être trois comptes différents.",
+        "Celui qui vérifie n'a rien produit de ce qu'il vérifie, et celui qui approuve n'est pas celui qui a vérifié. Une dérogation vient d'une personne qui n'a ni produit ni vérifié.",
       stale:
         "Le contenu a changé depuis la soumission de cette révision : elle ne peut pas être décidée.",
       blocking:
@@ -2342,7 +2355,7 @@ export const fr: Messages = {
       emergencyLighting:
         "Cette exigence porte sur l'éclairement de sécurité : vérifiez-la avec la règle d'éclairage de sécurité, qui ne montre que des écarts possibles. Une exigence vérifiée avec cette règle n'en prend pas d'autre.",
       markSeparation:
-        "Un compte qui a créé ou lancé une vérification de cette exigence ne dit pas qu'elle n'est pas de sécurité incendie : un autre compte ayant le rôle de responsable des modifications, de vérificateur ou d'approbateur le fait.",
+        "Un compte qui a créé ou lancé une vérification de cette exigence ne dit pas qu'elle n'est pas de sécurité incendie : un autre compte ayant le rôle de responsable du projet ou d'approbateur le fait.",
     },
   },
   requirements: {
@@ -2448,8 +2461,7 @@ export const fr: Messages = {
       hint: "L'assistant cite cette exigence quand on lui demande quelles exigences s'appliquent à une entrée du registre de l'un de ces types dans son lot.",
       none: "Aucun type enregistré : l'exigence n'est citée pour aucun document.",
       save: "Enregistrer les types",
-      forbidden:
-        "Seul un responsable des modifications, un approbateur ou un responsable réglementaire l'enregistre.",
+      forbidden: "Seul un responsable du projet ou un approbateur l'enregistre.",
     },
     errors: {
       passageNotInFragment: "Le passage cité n'est pas un extrait exact du passage.",
@@ -2474,7 +2486,7 @@ export const fr: Messages = {
     categories: { wrong: "Faux", missed: "Manqué", unclear: "Pas clair" },
     comment: "Commentaire (facultatif)",
     commentHint:
-      "Reste dans ce déploiement. Un commentaire n'en sort qu'après la relecture d'un administrateur.",
+      "Reste dans ce déploiement. Un commentaire n'en sort qu'après la relecture d'un responsable du projet.",
     send: "Envoyer",
     cancel: "Annuler",
     sent: "Merci : votre signalement est enregistré.",
@@ -2506,7 +2518,7 @@ export const fr: Messages = {
       },
       errors: {
         off: "L'envoi est coupé sur ce serveur.",
-        forbidden: "Seuls les administrateurs du projet envoient ses signalements de bogues.",
+        forbidden: "Seuls les responsables du projet envoient ses signalements de bogues.",
         already_sent: "Ce signalement a déjà été reçu par le projet, ou il est en cours d'envoi.",
         invalid: {
           action:
@@ -2525,7 +2537,7 @@ export const fr: Messages = {
     title: "Retours et signalements de bogues",
     intro:
       "Les signalements restent dans la base de ce déploiement. Ils n'en sortent que sous forme de comptages et de catégories, et un commentaire seulement une fois marqué relu.",
-    forbidden: "Seuls les administrateurs du projet lisent ses retours.",
+    forbidden: "Seuls les responsables du projet lisent ses retours.",
     counts: "Comptages",
     countLine: "{kind} \u00b7 {subject} \u00b7 {category} \u00b7 {triage} : {count}",
     reports: "Signalements sur des résultats",
@@ -2599,8 +2611,7 @@ export const fr: Messages = {
     title: "Audit des résultats par échantillon",
     intro:
       "Un échantillon aléatoire des résultats de chaque règle et fonction activée sur une période, y compris ceux qui n'ont trouvé aucun écart, pour qu'une personne compétente compte ce que l'outil a manqué. Seuls des comptes sortent de ce déploiement.",
-    forbidden:
-      "Seuls les administrateurs et les responsables réglementaires du projet mènent ses audits.",
+    forbidden: "Seuls les responsables du projet mènent ses audits.",
     tagsRead: "Repères lus : {count} ; pages : {pages}",
     onPage: "p. {page}",
     notApplicable: "Non applicable",
@@ -2743,12 +2754,11 @@ export const fr: Messages = {
         "Des comptes limités au domaine du métier {trade} ne lisent pas ce lot aujourd'hui et le liront, avec ses pièces, après la correction.",
       confirmReadersSubmit: "Corriger le métier et leur donner la lecture",
       errors: {
-        forbidden:
-          "Seul un administrateur ou un responsable des modifications qui lit tous les lots peut corriger cela.",
+        forbidden: "Seul un responsable du projet qui lit tous les lots peut corriger cela.",
         reason: "Une correction demande un motif.",
         ranked: "L'ordre de préséance classe cette pièce en propre : son type est conservé.",
         separation:
-          "Sortir un lot d'un métier de sécurité incendie revient à un responsable des modifications, un vérificateur ou un approbateur qui n'a ni créé ni lancé une vérification de ce lot.",
+          "Sortir un lot d'un métier de sécurité incendie revient à un responsable du projet qui n'a ni créé ni lancé une vérification de ce lot.",
         notReplaceable:
           "Refusé : la pièce est déjà hors de la base marché, ou l'autre n'est pas son dernier indice dans la base marché.",
         confirmCommon: "Confirmez que la pièce devient commune au projet.",
@@ -2764,7 +2774,7 @@ export const fr: Messages = {
       },
     },
     errors: {
-      forbidden: "Seul un administrateur ou un responsable des modifications peut changer ceci.",
+      forbidden: "Seul un responsable du projet peut changer ceci.",
       duplicate: "Ce code est déjà utilisé.",
       invalid: "Refusé.",
     },
@@ -2845,13 +2855,14 @@ export const fr: Messages = {
     linkTo: "Relier à",
     unlink: "Délier de {number}",
     errors: {
-      forbidden:
-        "Seul un administrateur ou un responsable des modifications qui lit tous les lots peut changer ceci.",
+      forbidden: "Seul un responsable du projet qui lit tous les lots peut changer ceci.",
       refused: "Refusé : cette étape n'est pas permise pour cette fiche dans son statut actuel.",
       invalid: "Refusé.",
       passageNotInFragment: "Le passage n'est pas un texte exact du passage choisi.",
       superseded: "L'exigence a changé entre-temps : rechargez la page.",
       duplicateNumber: "Ce numéro est déjà utilisé dans le projet.",
+      otherNumber:
+        "Ce fichier était déjà importé comme fiche modificative {existing} : rien n'a été changé. Vérifiez le numéro, ou suivez la fiche {existing} ci-dessous.",
       notChangeOrder: "Ce fichier est déjà importé comme une autre pièce.",
     },
   },
@@ -3123,7 +3134,7 @@ export const fr: Messages = {
       recordOther: "Enregistrer cette édition",
       errors: {
         forbidden:
-          "Seul un responsable des modifications, un approbateur ou un responsable réglementaire qui lit tous les lots enregistre l'édition.",
+          "Seul un responsable du projet ou un approbateur qui lit tous les lots enregistre l'édition.",
         reasonNeeded: "Refusé : une autre édition que la proposition demande un motif.",
       },
     },
@@ -3172,10 +3183,8 @@ export const fr: Messages = {
     errors: {
       referenceOnly:
         "Le déploiement ne conserve des normes que leurs références : importez de nouveau le fichier pour en garder les clauses.",
-      forbidden:
-        "Seul un administrateur ou un gestionnaire des modifications qui lit tous les lots importe ici.",
-      typeForbidden:
-        "Seul un responsable des modifications, un approbateur ou un responsable réglementaire propose une exigence.",
+      forbidden: "Seul un responsable du projet qui lit tous les lots importe ici.",
+      typeForbidden: "Seul un responsable du projet ou un approbateur propose une exigence.",
       passageNotInFragment: "Ce passage n'est pas copié à l'identique du texte de cette clause.",
     },
   },
@@ -3251,7 +3260,7 @@ export const fr: Messages = {
     recorded: "Enregistré.",
     errors: {
       forbidden:
-        "Seuls un responsable des modifications, un approbateur ou un responsable réglementaire qui lit tous les lots enregistrent une primauté.",
+        "Seuls un responsable du projet ou un approbateur qui lit tous les lots enregistrent une primauté.",
       invalidGroup:
         "Refusé : regroupez au moins deux exigences validées de pièces signées, de la réglementation ou de normes. Une exigence introduite par une fiche modificative n'est pas regroupée avec une autre du marché.",
       refused:
@@ -4165,7 +4174,8 @@ export const fr: Messages = {
     errors: {
       forbidden: "Votre rôle ne le permet pas.",
       notValidated: "Refusé.",
-      separation: "Le vérificateur d'un indice ne l'approuve pas.",
+      separation:
+        "L'auteur d'un indice ne le vérifie pas, et celui qui l'a vérifié ne l'approuve pas.",
       stale: "Refusé.",
       blocking: "Refusé.",
       wrongStage: "Ce document n'est pas à cette étape.",
@@ -4397,8 +4407,7 @@ export const fr: Messages = {
     newRevision: "Nouvelle révision de {piece}",
     record: "Enregistrer",
     errors: {
-      forbidden:
-        "Seul un administrateur ou un responsable des modifications avec tous les lots peut le faire.",
+      forbidden: "Seul un responsable du projet avec tous les lots peut le faire.",
       partyRule: "Refusé : le BE ne produit pas ce livrable, ou aucun de ses comptes ne le lit.",
       notRead: "Refusé : le BE ne lit pas cette pièce.",
       orderRule: "Refusé : une révision plus récente existe, ou la réponse est déjà donnée.",
@@ -4750,7 +4759,7 @@ export const fr: Messages = {
       filled: "{added} ajoutée(s), {updated} retrouvée(s).",
       notWritten: "Cellules laissées telles quelles : {cells}",
       errors: {
-        forbidden: "Seul un administrateur ou un gestionnaire des modifications associe la fiche.",
+        forbidden: "Seul un responsable du projet associe la fiche.",
         sameHeader:
           "Deux colonnes ont le même en-tête : la mise en page ne pourrait pas être vérifiée.",
         noTemplate: "Associez d'abord les colonnes de la fiche.",
@@ -5323,7 +5332,7 @@ export const fr: Messages = {
     intro:
       "Le formulaire du maître d'œuvre pour une fiche technique, rempli depuis la comparaison avec le marché. Chaque ligne proposée est à valider avec votre propre texte, ou à écarter : seules les lignes validées sont écrites, et rien d'autre du formulaire ne change. L'outil ne remplit aucune case d'avis.",
     noTemplate:
-      "Le formulaire du projet n'est pas encore cartographié : un administrateur ou un gestionnaire des modifications le fait une fois.",
+      "Le formulaire du projet n'est pas encore cartographié : un responsable du projet le fait une fois.",
     toComparison: "Voir la comparaison de cette fiche",
     lines: "Lignes du formulaire",
     noLines:
@@ -5475,11 +5484,152 @@ export const fr: Messages = {
       projects: "Projets",
     },
     account: "Votre compte",
-    searchOrAsk: "Chercher dans les documents ou demander à l'assistant",
     settings: "Mes réglages",
     serverSettings: "Réglages du serveur",
     deadlines: "Échéances de tous les projets",
     toFull: "Passer à l'interface complète",
+    find: {
+      label: "Chercher un document, un passage, ou poser une question",
+      search: "Chercher",
+      ask: "Demander à l'assistant",
+      ai: "IA",
+      hint: "« Chercher » trouve les documents et les passages. L'assistant ne rédige une réponse, en citant ses sources, que depuis son propre bouton.",
+      refine: "Affiner",
+    },
+    add: {
+      title: "Ajouter des documents",
+      question: "D'où viennent ces documents ?",
+      origins: {
+        office: {
+          tag: "Bureau d'études",
+          title: "Du bureau d'études",
+          detail:
+            "Notes de calcul, plans d'exécution, fiches techniques. Interne ou externe : même suivi, chaque indice vérifié puis approuvé.",
+        },
+        manager: {
+          tag: "Maîtrise d'œuvre",
+          title: "De la maîtrise d'œuvre",
+          detail: "Fiches de visa, plans annotés, sujets BCF, comptes rendus de chantier.",
+        },
+        contract: {
+          tag: "Marché et normes",
+          title: "Pièces du marché, normes",
+          detail:
+            "Toutes les pièces du marché signé (clauses écrites, décomposition du prix, plans), ses fiches modificatives, et les normes et règlements de référence.",
+        },
+        unknown: { tag: "Origine à trouver" },
+      },
+      mixed: "Un dossier mélangé, ou vous n'êtes pas sûr ?",
+      unknownLink: "Je ne sais pas",
+      change: "Changer d'origine",
+      openFull: "Ouvrir l'écran d'import complet",
+      noRight: {
+        contract:
+          "Les pièces du marché, les fiches modificatives et les normes sont ajoutées par le propriétaire du projet, un administrateur ou un gestionnaire des modifications : demandez-le à l'un d'eux, ou ouvrez Documents pour lire ce qui y est déjà.",
+        returns:
+          "Les fiches de visa et les plans annotés sont ajoutés par le propriétaire du projet, un administrateur, un gestionnaire des modifications ou un producteur.",
+        execution:
+          "Les documents d'exécution sont ajoutés par le propriétaire du projet, un gestionnaire des modifications ou un producteur, sur les entrées de leurs lots.",
+      },
+      snags: {
+        title: "La liste des réserves de la réception ?",
+        text: "Le tableau des réserves de la maîtrise d'œuvre s'importe sur l'écran des réserves, où chaque réserve est ensuite suivie.",
+        open: "Ouvrir les réserves",
+      },
+      answers: {
+        title: "Une réponse à l'une de nos questions ?",
+        text: "Les réponses de la maîtrise d'œuvre s'enregistrent sur l'écran de nos questions, à côté de la question à laquelle elles répondent.",
+        open: "Ouvrir nos questions",
+      },
+      standards: {
+        title: "Normes et règlements",
+        text: "Les textes des normes et règlements s'importent sur leur propre écran, avec leur édition.",
+        open: "Ouvrir normes et règlements",
+      },
+      visa: {
+        title: "Un retour de visa sur un document du registre ?",
+        text: "Ouvrez le document dans Documents : son retour s'enregistre sur son indice, avec son code de visa.",
+        open: "Ouvrir Documents",
+      },
+      index: {
+        title: "Un nouvel indice d'un document du registre ?",
+        text: "Ouvrez le document dans Documents : notre bureau d'études y enregistre l'indice avec son fichier, et un bureau d'études externe le dépose depuis son propre écran.",
+        open: "Ouvrir Documents",
+      },
+      order: {
+        title: "Commander un document à un bureau d'études",
+        text: "Une commande liste les livrables, leurs échéances et les pièces envoyées avec.",
+        open: "Ouvrir les commandes",
+      },
+      unknown: {
+        title: "Choisissez l'origine de chaque groupe de fichiers",
+        text: "L'outil ne devine pas encore d'où vient un fichier. Ajoutez chaque groupe de fichiers sous son origine : ces exemples aident à choisir.",
+        examples: {
+          office:
+            "Une note de calcul, un plan d'exécution, une fiche technique d'équipement envoyée pour approbation.",
+          manager:
+            "Une fiche de visa avec ses remarques, un plan annoté, des sujets BCF, le compte rendu d'une réunion de chantier.",
+          contract:
+            "Une pièce du marché signé, une fiche modificative, une norme ou un règlement auquel le marché renvoie.",
+        },
+        choose: "Choisir cette origine",
+      },
+      changeOrder: {
+        title: "Une fiche modificative ?",
+        text: "Ajoutez-la ici avec l'endroit où elle en est aujourd'hui. Son texte est lu comme toute pièce du marché ; les exigences qu'elle modifie se revoient ensuite sur l'écran des fiches modificatives.",
+        where: "Où en est-elle ?",
+        status: { submitted: "Soumise", accepted: "Acceptée", refused: "Refusée" },
+        statusHint: {
+          submitted: "Soumise à la maîtrise d'œuvre, pas encore de réponse.",
+          accepted:
+            "Acceptée : elle entre dans la base marché à sa date d'effet. Elle est enregistrée soumise, puis acceptée, chaque fois avec votre motif.",
+          refused:
+            "Refusée : elle est enregistrée soumise, puis refusée, chaque fois avec votre motif.",
+        },
+        effectiveOn: "En vigueur à partir du",
+        reason:
+          "Quand et comment a-t-elle été soumise ? (par exemple, envoyée à la maîtrise d'œuvre le 2 décembre)",
+        decisionReason: {
+          accepted:
+            "Sur quelle base est-elle acceptée ? (par exemple, le courrier de la maîtrise d'œuvre du 12 décembre)",
+          refused:
+            "Sur quelle base est-elle refusée ? (par exemple, le courrier de la maîtrise d'œuvre du 12 décembre)",
+        },
+        otherStatus:
+          "La fiche modificative {number} était déjà importée avec un autre statut : changez-le sur l'écran des fiches modificatives.",
+        otherDate:
+          "La fiche modificative {number} était déjà acceptée avec une autre date d'effet : rien n'a été enregistré. Corrigez la date sur l'écran des fiches modificatives.",
+        otherNumber:
+          "Ce fichier était déjà importé comme fiche modificative {existing}, pas {number} : rien n'a été enregistré. Vérifiez le numéro, ou suivez la fiche {existing} sur l'écran des fiches modificatives.",
+        failed: {
+          forbidden:
+            "La fiche modificative {number} est ajoutée, mais votre compte ne peut pas enregistrer son statut : un administrateur ou un gestionnaire des modifications l'enregistre sur l'écran des fiches modificatives.",
+          refused:
+            "La fiche modificative {number} est ajoutée, mais la base a refusé ce statut dans son état actuel : enregistrez-le sur l'écran des fiches modificatives.",
+          invalid:
+            "La fiche modificative {number} est ajoutée, mais son statut n'a pas pu être enregistré : enregistrez-le sur l'écran des fiches modificatives.",
+          passageNotInFragment:
+            "La fiche modificative {number} est ajoutée, mais son statut n'a pas pu être enregistré : enregistrez-le sur l'écran des fiches modificatives.",
+        },
+        failedAfter: {
+          forbidden:
+            "La fiche modificative {number} est ajoutée et enregistrée soumise, mais votre compte ne peut pas enregistrer la suite : un administrateur ou un gestionnaire des modifications l'enregistre sur l'écran des fiches modificatives.",
+          refused:
+            "La fiche modificative {number} est ajoutée et enregistrée soumise, mais la base a refusé la suite : enregistrez-la sur l'écran des fiches modificatives.",
+          invalid:
+            "La fiche modificative {number} est ajoutée et enregistrée soumise, mais la suite n'a pas pu être enregistrée : enregistrez-la sur l'écran des fiches modificatives.",
+          passageNotInFragment:
+            "La fiche modificative {number} est ajoutée et enregistrée soumise, mais la suite n'a pas pu être enregistrée : enregistrez-la sur l'écran des fiches modificatives.",
+        },
+        submit: "Ajouter la fiche modificative",
+        done: {
+          submitted: "Fiche modificative {number} ajoutée, soumise.",
+          accepted: "Fiche modificative {number} ajoutée, acceptée.",
+          refused: "Fiche modificative {number} ajoutée, refusée.",
+        },
+        open: "Ouvrir les fiches modificatives",
+      },
+    },
     offer: {
       label: "Une interface plus simple",
       text: "Une interface plus simple est disponible : ce que vous avez à faire, une chose à la fois. Vous pourrez revenir à celle-ci depuis vos réglages à tout moment.",
@@ -5594,7 +5744,7 @@ export const fr: Messages = {
       count: { one: "{count} chose à faire", other: "{count} choses à faire" },
       nothing: "Rien ne vous attend aujourd'hui.",
       noRole:
-        "Vous n'avez pas encore de rôle sur ce projet, donc aucune action n'est à vous : demandez-en un à son administrateur. En attendant, vous pouvez lire tout ce que vos droits permettent.",
+        "Vous n'avez pas encore de rôle sur ce projet, donc aucune action n'est à vous : demandez-en un à un responsable du projet. En attendant, vous pouvez lire tout ce que vos droits permettent.",
       empty: {
         title: "Commencez par vos documents",
         detail:
@@ -5850,8 +6000,7 @@ export const fr: Messages = {
       outOfScopeDays: "Alerte hors marché après (jours)",
       save: "Enregistrer",
       errors: {
-        forbidden:
-          "Seul un administrateur ou un gestionnaire des modifications avec accès complet les règle.",
+        forbidden: "Seul un responsable du projet avec accès complet les règle.",
         invalid: "Saisir des jours entiers dans les bornes permises.",
       },
     },
@@ -6123,7 +6272,7 @@ export const fr: Messages = {
       needsDecision:
         "Pour créer sa vérification, tranchez d'abord ce constat par une exigence que vous avez validée.",
       errors: {
-        forbidden: "Seul un producteur qui lit tous les lots crée une vérification.",
+        forbidden: "Seul un contributeur qui lit tous les lots crée une vérification.",
         ruleDoesNotApply:
           "Le calcul de ce constat ne s'applique pas à l'exigence par laquelle il a été tranché : il prend un écart maximal.",
         notValidated: "L'exigence par laquelle ce constat a été tranché n'est plus validée.",
@@ -6292,7 +6441,7 @@ export const fr: Messages = {
     externalReads:
       "Jamais lus par un BE : le CCAP, la DPGF, nos analyses et nos réponses, et les autres lots.",
     inHouse:
-      "Un bureau d'études interne est l'un de ces comptes, avec le rôle de producteur et ses lots : il enregistre chaque indice avec son fichier dans le registre et importe les documents d'exécution de ses lots. Commandes, heures déclarées, accusés de dépôt et lots de reprise n'existent que pour un BE externe.",
+      "Un bureau d'études interne est l'un de ces comptes, avec le rôle de contributeur et ses lots : il enregistre chaque indice avec son fichier dans le registre et importe les documents d'exécution de ses lots. Commandes, heures déclarées, accusés de dépôt et lots de reprise n'existent que pour un BE externe.",
     kinds: { internal: "Notre entreprise", external_design_office: "BE externe" },
     remarks: "Remarques du MOE sur ses livrables",
     returnKinds: {
@@ -6361,9 +6510,9 @@ export const fr: Messages = {
     errors: {
       notShareable:
         "Cette pièce n'est jamais partagée : le CCAP, la DPGF et les retours du client restent chez nous.",
-      forbidden: "Seul un administrateur du projet qui accède à tous les lots peut le faire.",
+      forbidden: "Seul un responsable du projet qui accède à tous les lots peut le faire.",
       partyRule:
-        "Refusé : un compte appartient à un seul intervenant du projet, et un compte externe à une liste de lots.",
+        "Refusé : un compte appartient à un seul intervenant du projet, un compte externe à une liste de lots, et un responsable du projet lit tous les lots.",
       staleList: "Ce que ce compte lirait a changé : revoyez la liste.",
       tooMany: "Trop d'invitations dans la dernière heure : réessayez plus tard.",
       notPending: "Ce compte est déjà ouvert : il se connecte comme d'habitude.",
@@ -6385,7 +6534,7 @@ export const fr: Messages = {
     external: "Les repères d'équipement sont lus par les comptes de l'entreprise uniquement.",
     pattern: {
       title: "Motif des repères",
-      none: "Aucun motif n'est fixé : un administrateur ou un gestionnaire des modifications en fixe un avant toute lecture de plan.",
+      none: "Aucun motif n'est fixé : un responsable du projet en fixe un avant toute lecture de plan.",
       current:
         "Préfixes {prefixes} ; séparateurs {separators} ; {min} à {max} chiffres ; jusqu'à {suffix} lettres finales. Exemple : {example}.",
       prefixes: "Préfixes, séparés par des virgules",
@@ -6474,7 +6623,7 @@ export const fr: Messages = {
     noNote:
       "Aucune note de désenfumage : importez-en une comme document d'exécution d'une entrée du registre de type note de calcul, dans un lot de désenfumage.",
     noPattern:
-      "Pas encore de motif de repère : un administrateur ou un gestionnaire des modifications le définit sur l'écran des repères d'équipement. D'ici là, aucun élément n'est recherché.",
+      "Pas encore de motif de repère : un responsable du projet le définit sur l'écran des repères d'équipement. D'ici là, aucun élément n'est recherché.",
     drawingsOff:
       "Plans des zones : désactivés. La lecture des repères sur les plans n'est pas mesurée sur de vrais plans ; ce rapprochement s'appuie donc sur les bordereaux et DPGF seulement : aucun élément n'est dit manquant sur les plans ou en trop. Vous pouvez activer les plans pour cette vue.",
     drawingsNone:
@@ -6530,7 +6679,7 @@ export const fr: Messages = {
       citation:
         "Le texte cité ne figure pas mot pour mot dans ce passage de la note, ou le document n'est pas une note de désenfumage.",
       forbidden:
-        "Seul un producteur ou un vérificateur de l'entreprise, dans les lots de la note, saisit des zones.",
+        "Seul un contributeur de l'entreprise, dans les lots de la note, saisit des zones.",
       invalid:
         "Refusé : chaque repère s'écrit avec un préfixe et un numéro (par exemple VED-11), une seule fois, une zone nomme au moins un élément, et aucun repère n'est à la fois ventilateur et dispositif.",
     },
@@ -6547,7 +6696,7 @@ export const fr: Messages = {
     noTable:
       "Aucun document dans un lot courants faibles : importez le tableau de correspondance comme document d'exécution d'une entrée du registre d'un lot courants faibles.",
     noPattern:
-      "Pas encore de motif de repère : un administrateur ou un gestionnaire des modifications le définit sur l'écran des repères d'équipement. D'ici là, aucun dispositif n'est comparé, seulement les noms de zones.",
+      "Pas encore de motif de repère : un responsable du projet le définit sur l'écran des repères d'équipement. D'ici là, aucun dispositif n'est comparé, seulement les noms de zones.",
     noSmokeZone:
       "Aucune zone de désenfumage que vous pouvez lire : saisissez les zones sur l'écran du désenfumage, ou demandez l'accès au lot désenfumage. D'ici là, chaque zone de sécurité apparaît sans zone de désenfumage.",
     drawingsOff:
@@ -6619,7 +6768,7 @@ export const fr: Messages = {
       citation:
         "Le texte cité ne figure pas mot pour mot dans ce passage du tableau, ou le document n'est pas un document courants faibles du registre.",
       forbidden:
-        "Seul un producteur ou un vérificateur de l'entreprise, dans les lots du tableau, saisit des zones de sécurité.",
+        "Seul un contributeur de l'entreprise, dans les lots du tableau, saisit des zones de sécurité.",
       invalid:
         "Refusé : chaque repère s'écrit avec un préfixe et un numéro (par exemple VDF-11), une seule fois ; une zone de sécurité nomme au moins un dispositif ; une zone de détection a au plus 40 caractères.",
     },
@@ -6639,7 +6788,7 @@ export const fr: Messages = {
     noDocument:
       "Aucun document dans un lot sprinkler : importez la note de calcul hydraulique, ou le bordereau des postes de contrôle, comme document d'exécution d'une entrée du registre d'un lot sprinkler (une note de calcul, ou une entrée de type autre pour le bordereau).",
     noPattern:
-      "Pas encore de motif de repère : un administrateur ou un gestionnaire des modifications le définit sur l'écran des repères d'équipement. D'ici là, aucun poste de contrôle n'est comparé aux bordereaux ni aux plans.",
+      "Pas encore de motif de repère : un responsable du projet le définit sur l'écran des repères d'équipement. D'ici là, aucun poste de contrôle n'est comparé aux bordereaux ni aux plans.",
     notCompared: {
       no_row: "Note et bordereau des postes de contrôle non comparés : aucune installation saisie.",
       no_note:
@@ -6717,7 +6866,7 @@ export const fr: Messages = {
       citation:
         "Le texte cité ne figure pas mot pour mot dans ce passage du document, ou le document n'est ni une note de calcul ni un bordereau des postes de contrôle (une entrée de type autre) d'un lot sprinkler du registre.",
       forbidden:
-        "Seul un producteur ou un vérificateur de l'entreprise, dans les lots du document, saisit des installations.",
+        "Seul un contributeur de l'entreprise, dans les lots du document, saisit des installations.",
       invalid:
         "Refusé : chaque poste de contrôle s'écrit avec un préfixe et un numéro (par exemple PA-01), 40 caractères au plus, une seule fois pour un document ; le nombre de têtes est un nombre entier.",
     },
@@ -6734,7 +6883,7 @@ export const fr: Messages = {
     noNote:
       "Aucune note de courants forts : importez-en une comme document d'exécution d'une entrée du registre de type note de calcul, dans un lot courants forts.",
     noPattern:
-      "Pas encore de motif de repère : un administrateur ou un gestionnaire des modifications le définit sur l'écran des repères d'équipement. D'ici là, aucun bloc n'est recherché.",
+      "Pas encore de motif de repère : un responsable du projet le définit sur l'écran des repères d'équipement. D'ici là, aucun bloc n'est recherché.",
     drawingsOff:
       "Plans : désactivés. La lecture des repères sur les plans n'est pas mesurée sur de vrais plans ; ce rapprochement s'appuie donc sur les bordereaux et DPGF seulement : aucun bloc n'est dit manquant sur les plans ou en trop. Vous pouvez activer les plans pour cette vue.",
     drawingsNone:
@@ -6788,7 +6937,7 @@ export const fr: Messages = {
       citation:
         "Le texte cité ne figure pas mot pour mot dans ce passage de la note, ou le document n'est pas une note de courants forts.",
       forbidden:
-        "Seul un producteur ou un vérificateur de l'entreprise, dans les lots de la note, saisit des locaux et cheminements.",
+        "Seul un contributeur de l'entreprise, dans les lots de la note, saisit des locaux et cheminements.",
       invalid:
         "Refusé : chaque repère s'écrit avec un préfixe et un numéro (par exemple BAES-11), une seule fois, et un local ou cheminement nomme au moins un bloc.",
     },
@@ -6949,7 +7098,7 @@ export const fr: Messages = {
       "{checked} vérifiés par le moteur \u00b7 {reviewed} revus par une personne \u00b7 {notApplicable} sans objet \u00b7 {pending} en attente \u00b7 {rejected} rejetés",
     noVerdict: "Des décomptes seulement, jamais un verdict unique sur la note.",
     coverageLeft:
-      "{examined} passages chiffrés examinés sur {total}. La vérification de l'indice attend le reste, ou le motif du vérificateur pour le laisser de côté.",
+      "{examined} passages chiffrés examinés sur {total}. La vérification de l'indice attend le reste, ou le motif de la personne qui vérifie pour le laisser de côté.",
     coverageDone: "{total} passages chiffrés, tous examinés.",
     coverageWithoutItem: {
       one: "{count} passage examiné n'a donné aucun élément : le passage n'a rien proposé à vérifier, ou sa proposition a été refusée. Relisez-le en cas de doute sur la note, et ajoutez à la main ce qui manque.",
@@ -7005,7 +7154,7 @@ export const fr: Messages = {
     correct: "Valider corrigé",
     reject: "Rejeter",
     checkNeedsProducer:
-      "Vérifier cette valeur par une règle demande le rôle producteur ; avec le vôtre, revoyez-la ou marquez-la non vérifiée.",
+      "Vérifier cette valeur par une règle demande le rôle contributeur ; avec le vôtre, revoyez-la ou marquez-la non vérifiée.",
     checkNeedsRequirement:
       "Aucune exigence validée portant sur une grandeur pour la vérifier : validez-en une sur l'écran Exigences.",
     requirement: "Exigence validée",
@@ -7033,8 +7182,7 @@ export const fr: Messages = {
       state: "Refusé : l'état de cet élément ne le permet pas.",
       stale: "Cet élément a changé entre-temps : regardez-le de nouveau.",
       notValidated: "L'exigence ou une valeur n'est pas validée.",
-      forbidden:
-        "Seule une personne de notre partie avec un rôle de producteur ou de vérificateur fait cela.",
+      forbidden: "Seule une personne de notre partie avec le rôle de contributeur fait cela.",
       invalid: "Refusé.",
       noProvider: "Aucun fournisseur de modèle n'est configuré.",
       callCap:
@@ -7110,8 +7258,7 @@ export const fr: Messages = {
         notEligible: "Refusé : cette vérification ne peut plus être remise en place.",
         decided: "Refusé : une ligne de cet indice sur ce passage est déjà décidée.",
         citation: "Refusé : le passage n'est pas une citation exacte de cette note.",
-        forbidden:
-          "Seule une personne de notre côté, avec un rôle de producteur ou de vérificateur, fait cela.",
+        forbidden: "Seule une personne de notre côté, avec le rôle de contributeur, fait cela.",
         invalid: "Refusé.",
         unread:
           "Les deux indices n'ont pas pu être lus : rien n'a été repris. Réessayez, ou prévenez un administrateur.",
@@ -7352,12 +7499,12 @@ export const fr: Messages = {
     readers: {
       title: "Qui lit le dossier d'offre",
       intro:
-        "Le propriétaire et les administrateurs le lisent. Tout autre membre de notre entreprise qui lit l'ensemble du projet est nommé ici, un par un. Un membre limité à certains lots ou corps d'état ne peut pas être nommé, et un bureau d'études externe ne le lit jamais. Un membre nommé dont l'accès devient limité est retiré et doit être nommé de nouveau. Chaque attribution et chaque retrait figurent au journal d'audit.",
+        "Le propriétaire et les responsables du projet le lisent. Tout autre membre de notre entreprise qui lit l'ensemble du projet est nommé ici, un par un. Un membre limité à certains lots ou corps d'état ne peut pas être nommé, et un bureau d'études externe ne le lit jamais. Un membre nommé dont l'accès devient limité est retiré et doit être nommé de nouveau. Chaque attribution et chaque retrait figurent au journal d'audit.",
       table: "Comptes de notre entreprise",
       columns: { account: "Compte", access: "Dossier d'offre" },
       basis: {
         owner: "Le lit : propriétaire du projet",
-        administrator: "Le lit : administrateur",
+        administrator: "Le lit : responsable du projet",
         named: "Le lit : nommé le {date}",
         limited: "Ne le lit pas : accès limité, ne peut pas être nommé",
         none: "Ne le lit pas",
@@ -7368,7 +7515,7 @@ export const fr: Messages = {
       withdrawOf: "Retirer {email} des lecteurs du dossier d'offre",
       errors: {
         forbidden:
-          "Seuls le propriétaire ou un administrateur nomment les lecteurs du dossier d'offre.",
+          "Seuls le propriétaire ou un responsable du projet nomment les lecteurs du dossier d'offre.",
         notFullMember:
           "Seul un membre de notre entreprise qui lit l'ensemble du projet peut être nommé.",
         alreadyNamed: "Ce compte est déjà nommé.",
@@ -7395,7 +7542,7 @@ export const fr: Messages = {
       intro:
         "Déposez des fichiers, un dossier ou un .zip. Chaque fichier est examiné et listé avec une proposition faite par des règles, jamais par un modèle. Rien n'est conservé avant votre confirmation : les fichiers que vous gardez sont alors envoyés une seconde fois et enregistrés.",
       forbidden:
-        "Les pièces sont ajoutées par le propriétaire, un administrateur, ou un lecteur nommé qui a le rôle de responsable des modifications ou de producteur.",
+        "Les pièces sont ajoutées par le propriétaire, un responsable du projet, ou un lecteur nommé qui a le rôle de contributeur.",
       table: "Fichiers examinés",
       counts:
         "{files} fichiers · {inTender} déjà dans le dossier d'offre · {duplicates} doublons · {blocked} non importables · {unclassified} non classés",
@@ -7771,7 +7918,7 @@ export const fr: Messages = {
         noteWatchPoint: "Ce qu'il faut surveiller pendant les travaux",
         save: "Enregistrer",
         forbidden:
-          "Les constats sont triés par le propriétaire, un administrateur, ou un lecteur nommé qui a le rôle de responsable des modifications ou de producteur.",
+          "Les constats sont triés par le propriétaire, un responsable du projet, ou un lecteur nommé qui a le rôle de contributeur.",
       },
       errors: {
         forbidden: "Votre rôle ne vous permet pas de trier les constats du dossier d'offre.",
@@ -8085,7 +8232,7 @@ export const fr: Messages = {
         validate: "Valider",
         reject: "Écarter",
         forbidden:
-          "Seuls le propriétaire, un administrateur, un responsable des modifications ou un producteur qui lisent le dossier d'offre écrivent dans ce registre.",
+          "Seuls le propriétaire, un responsable du projet ou un contributeur qui lisent le dossier d'offre écrivent dans ce registre.",
       },
       add: {
         title: "Ajouter un élément à la main",
@@ -8194,7 +8341,7 @@ export const fr: Messages = {
       noMisses:
         "Cet audit ne mesure pas ce qu'une lecture a manqué : une lecture ne garde que des comptes de ce sur quoi elle n'a rien trouvé, et un compte ne se tire pas. Sur un écart, le taux est la part de fausses alertes ; un verdict « Oubli » y est compté et n'entre dans aucun taux. Sur une ligne listée pour information, le taux est la part qui aurait dû être signalée comme écart.",
       apart:
-        "Ces campagnes sont tenues à part de l'audit par échantillon du projet : seuls les administrateurs et les responsables réglementaires qui lisent le dossier d'offre les tirent, les voient et rendent un verdict.",
+        "Ces campagnes sont tenues à part de l'audit par échantillon du projet : seuls les responsables du projet qui lisent le dossier d'offre les tirent, les voient et rendent un verdict.",
       drawHint:
         "Une campagne prend les constats apparus depuis la campagne précédente, et ce qu'un modèle a proposé ou reçu depuis, jusqu'à maintenant. Sa période et sa graine sont celles de la base : personne ne les choisit, et rien n'entre deux fois dans un tirage.",
       shouldBeGaps: "auraient dû être des écarts",
@@ -8246,8 +8393,7 @@ export const fr: Messages = {
       sentCut: "Le passage est plus long : seul ce début a été envoyé.",
       refusedItems:
         "Éléments de la réponse du modèle refusés par le serveur (passage introuvable mot pour mot, ou champ non gardé) : {count}",
-      forbidden:
-        "Seuls les administrateurs et les responsables réglementaires du projet qui lisent le dossier d'offre mènent cet audit.",
+      forbidden: "Seuls les responsables du projet qui lisent le dossier d'offre mènent cet audit.",
       empty: "Rien du dossier d'offre n'est apparu sur cette période.",
       items: "Résultats tirés",
       item: "Constat {order}",
@@ -8262,7 +8408,7 @@ export const fr: Messages = {
     },
     errors: {
       forbidden:
-        "Votre compte ne peut pas ajouter de pièces au dossier d'offre : le propriétaire, un administrateur, ou un lecteur nommé qui a le rôle de responsable des modifications ou de producteur le fait.",
+        "Votre compte ne peut pas ajouter de pièces au dossier d'offre : le propriétaire, un responsable du projet, ou un lecteur nommé qui a le rôle de contributeur le fait.",
       mappingRequired: "Choisissez la colonne désignation de ce classeur.",
       alreadyInTender: "Déjà dans le dossier d'offre.",
       notStored:

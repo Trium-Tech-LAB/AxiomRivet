@@ -42,7 +42,7 @@ export const Route = createFileRoute("/_app/projects/$projectId_/change-orders")
 
 type Data = Awaited<ReturnType<typeof getChangeOrders>>;
 type ChangeOrder = Data["changeOrders"][number];
-type Notice = { kind: "error" | "done"; key: MessageKey } | null;
+type Notice = { kind: "error" | "done"; key: MessageKey; values?: Record<string, string> } | null;
 
 const utc = (iso: string) => iso.slice(0, 16).replace("T", " ");
 
@@ -70,7 +70,7 @@ function ChangeOrdersPage() {
       </div>
       {notice && (
         <Alert variant={notice.kind === "error" ? "destructive" : "default"} role="status">
-          <AlertDescription>{t(notice.key)}</AlertDescription>
+          <AlertDescription>{t(notice.key, notice.values)}</AlertDescription>
         </Alert>
       )}
       {data.canEdit && (
@@ -137,12 +137,21 @@ function ImportForm({
               form.reset();
               await router.invalidate();
             } else
-              onNotice({
-                kind: "error",
-                key: (outcome.error === "duplicateNumber" || outcome.error === "notChangeOrder"
-                  ? `changeOrders.errors.${outcome.error}`
-                  : `import.errors.${outcome.error}`) as MessageKey,
-              });
+              onNotice(
+                outcome.error === "otherNumber"
+                  ? {
+                      kind: "error",
+                      key: "changeOrders.errors.otherNumber",
+                      values: { existing: outcome.existing },
+                    }
+                  : {
+                      kind: "error",
+                      key: (outcome.error === "duplicateNumber" ||
+                      outcome.error === "notChangeOrder"
+                        ? `changeOrders.errors.${outcome.error}`
+                        : `import.errors.${outcome.error}`) as MessageKey,
+                    },
+              );
           } finally {
             setPending(false);
           }

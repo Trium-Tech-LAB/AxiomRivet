@@ -318,7 +318,7 @@ describe("pending links as recorded", () => {
 });
 
 describe("pending links within the access model", () => {
-  it("shows a limited change manager the pending links of its packages, the office none", async () => {
+  it("shows a limited contributor the pending links of its packages, the office none, and lets it decide none", async () => {
     const t = await accessProject();
     // Package A is held by the external party X: the piece waits for a confirmation.
     const cctp = await importSpecificationFile(t.owner.db, t.projectId, file(CCTP_NUMBERED.file), {
@@ -346,9 +346,17 @@ describe("pending links within the access model", () => {
       t.owner.db.from("link_request").select("id").eq("document_id", cctp.documentId),
     );
     expect(rows.map((r) => r.id)).toEqual([again]);
-    // The limited change manager leaves it unlinked, within its scope.
+    // A limited contributor sees the pending links of its packages and decides none: leaving a
+    // piece unlinked is a lead's decision, and a lead reads every work package.
+    const refused = await t.limited.db.rpc("record_link_request", {
+      p_document_id: cctp.documentId,
+      p_work_package_id: t.wp.A,
+      p_action: "left_unlinked",
+    });
+    expect(refused.error?.code).toBe("42501");
+    expect(await pending(t.limited.db)).toEqual([cctp.documentId]);
     await ok(
-      t.limited.db.rpc("record_link_request", {
+      t.owner.db.rpc("record_link_request", {
         p_document_id: cctp.documentId,
         p_work_package_id: t.wp.A,
         p_action: "left_unlinked",

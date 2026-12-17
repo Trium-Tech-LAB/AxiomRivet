@@ -97,11 +97,11 @@ test("guided tours of the simple interface (fr)", async ({ page }) => {
   await nav.getByRole("link", { name: t("simple.nav.today") }).click();
   await expect(page).toHaveURL(/\/today$/);
 
-  // To do offers the welcome once: the owner is project lead and contributor.
+  // To do offers the welcome once: the owner holds all three roles.
   const offer = page.getByTestId("tour-offer");
   await expect(offer).toBeVisible();
   await expect(offer).toContainText(
-    t("tour.offer.title", { roles: "responsable du projet et contributeur" }),
+    t("tour.offer.title", { roles: "responsable du projet, contributeur et approbateur" }),
   );
   await expectAccessible(page);
   await page.getByTestId("tour-start").click();

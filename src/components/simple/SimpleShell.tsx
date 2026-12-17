@@ -1,4 +1,4 @@
-import { Link, useHydrated, useLocation, useRouter } from "@tanstack/react-router";
+import { Link, useHydrated, useLocation, useRouter, useRouterState } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
   CalendarClock,
@@ -7,7 +7,6 @@ import {
   LayoutGrid,
   ListTodo,
   LogOut,
-  MessageCircleQuestion,
   Plus,
   Server,
   SlidersHorizontal,
@@ -40,13 +39,7 @@ const close = (event: React.MouseEvent<HTMLElement>) =>
   event.currentTarget.closest("details")?.removeAttribute("open");
 
 /** The account menu: settings, language, the way back to the complete interface, sign out. */
-function AccountMenu({
-  deploymentAdmin,
-  projectId,
-}: {
-  deploymentAdmin: boolean;
-  projectId?: string;
-}) {
+function AccountMenu({ deploymentAdmin }: { deploymentAdmin: boolean }) {
   const t = useT();
   const router = useRouter();
   const hydrated = useHydrated();
@@ -70,19 +63,6 @@ function AccountMenu({
           <LayoutGrid aria-hidden />
           {t("simple.nav.projects")}
         </Link>
-        {projectId && (
-          // Until Documents holds the search box (docs/UI-SIMPLE.md), search and the assistant
-          // are one click away here.
-          <Link
-            to="/projects/$projectId/search"
-            params={{ projectId }}
-            onClick={close}
-            className={menuItem}
-          >
-            <MessageCircleQuestion aria-hidden />
-            {t("simple.searchOrAsk")}
-          </Link>
-        )}
         <Link to="/deadlines" onClick={close} className={menuItem}>
           <CalendarClock aria-hidden />
           {t("simple.deadlines")}
@@ -139,6 +119,10 @@ export function SimpleShell({
 }) {
   const t = useT();
   const params = projectId ? { projectId } : undefined;
+  // Search lives in Documents: its screen keeps the entry marked.
+  const onSearch = useRouterState({
+    select: (s) => s.location.pathname.endsWith("/search"),
+  });
   return (
     <TourProvider projectId={projectId} deploymentAdmin={deploymentAdmin} initial={tours}>
       <div className="flex min-h-screen flex-col bg-background" data-interface="simple">
@@ -176,7 +160,7 @@ export function SimpleShell({
               <Link
                 to="/projects/$projectId/register"
                 params={params}
-                className={entry}
+                className={cn(entry, onSearch && "bg-selected text-foreground")}
                 data-tour="navDocuments"
               >
                 {t("simple.nav.documents")}
@@ -202,7 +186,7 @@ export function SimpleShell({
           <span className="flex" data-tour="bug">
             <BugButton iconOnly />
           </span>
-          <AccountMenu deploymentAdmin={deploymentAdmin} projectId={params?.projectId} />
+          <AccountMenu deploymentAdmin={deploymentAdmin} />
         </header>
         <SourceProvider>
           <main
@@ -230,7 +214,7 @@ export function SimpleShell({
             <Link
               to="/projects/$projectId/register"
               params={params}
-              className={phoneEntry}
+              className={cn(phoneEntry, onSearch && "text-link")}
               data-tour="navDocuments"
             >
               <FolderOpen aria-hidden />

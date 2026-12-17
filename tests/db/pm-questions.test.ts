@@ -125,13 +125,15 @@ beforeAll(async () => {
       p_work_package_ids: [A],
     }),
   );
-  for (const [who, role] of [
-    [limitedA, "producer"],
-    [manager, "management"],
-  ] as const)
-    await must(
-      owner.db.rpc("grant_role", { p_project_id: projectId, p_email: who.email, p_role: role }),
-    );
+  await must(
+    owner.db.rpc("grant_role", {
+      p_project_id: projectId,
+      p_email: limitedA.email,
+      p_role: "producer",
+    }),
+  );
+  // A reader: a member of the contractor's party who reads every work package and holds no role.
+  await must(owner.db.rpc("add_party_member", { p_party_id: internal, p_email: manager.email }));
   const X = await must(owner.db.rpc("create_party", { p_project_id: projectId, p_name: "BE X" }));
   const entryA = await newEntry(owner.db, projectId, "NDC-PM-A", { work_package_id: A });
   await must(owner.db.rpc("assign_register_entry", { p_entry_id: entryA, p_party_id: X }));

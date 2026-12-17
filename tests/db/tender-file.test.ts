@@ -26,7 +26,13 @@ import {
   TENDER_FILES,
   UNSUPPORTED_FILE,
 } from "../fixtures/tender";
-import { type AccessProject, type Account, accessProject, ok } from "./access-setup";
+import {
+  type AccessProject,
+  type Account,
+  accessProject,
+  leaveApproverOnly,
+  ok,
+} from "./access-setup";
 import { DB_URL, type Db, newUser, ownerSql, serviceClient } from "./helpers";
 import { must } from "./register-setup";
 
@@ -136,6 +142,7 @@ const pieceOf = (path: string) =>
 
 beforeAll(async () => {
   t = await accessProject();
+  await leaveApproverOnly(t);
   [producer, administrator] = await Promise.all([newUser(), newUser()]);
   for (const [who, role] of [
     [producer, "producer"],

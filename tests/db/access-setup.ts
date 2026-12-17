@@ -196,10 +196,14 @@ export async function accessProject() {
       p_work_package_ids: [A],
     }),
   );
-  for (const role of ["checker", "change_manager"] as const)
-    await must(
-      owner.db.rpc("grant_role", { p_project_id: projectId, p_email: limited.email, p_role: role }),
-    );
+  // A contributor limited to package A (producer and checker): a limited account is never a lead.
+  await must(
+    owner.db.rpc("grant_role", {
+      p_project_id: projectId,
+      p_email: limited.email,
+      p_role: "producer",
+    }),
+  );
   await addExternal(owner.db, X, do1.email, [A]);
   await addExternal(owner.db, Y, do2.email, [B]);
   await must(owner.db.rpc("add_party_member", { p_party_id: internal, p_email: revoked.email }));
@@ -227,3 +231,25 @@ export async function accessProject() {
 }
 
 export type AccessProject = Awaited<ReturnType<typeof accessProject>>;
+
+/**
+ * Leaves the project's `checker` an approver and nothing else: a checker is a contributor and
+ * writes what a producer writes (the tender file, imports), so a test that needs a full member
+ * who reads and writes nothing takes the contributor bundle from it.
+ */
+export async function leaveApproverOnly(t: Pick<AccessProject, "owner" | "checker" | "projectId">) {
+  await must(
+    t.owner.db.rpc("grant_role", {
+      p_project_id: t.projectId,
+      p_email: t.checker.email,
+      p_role: "approver",
+    }),
+  );
+  await ok(
+    t.owner.db.rpc("revoke_role", {
+      p_project_id: t.projectId,
+      p_user_id: t.checker.userId,
+      p_role: "checker",
+    }),
+  );
+}

@@ -260,10 +260,23 @@ describe("checks: validated values, results, assurance", () => {
 
   it("records not applicable only with a reason, decided by a checker", async () => {
     const { checkId } = await ductCheck(db, projectId, requirementId);
-    // Since step 24 the producer may not set a check aside: a checker decides it.
-    expect(
-      (await db.rpc("decide_not_applicable", { p_check_id: checkId, p_reason: "x" })).error?.code,
-    ).toBe(PERMISSION_DENIED);
+    // Since step 24 setting a check aside is a checker's decision (a contributor holds the role
+    // with the producer's): a reader, a member with no role, does not, nor does a stranger.
+    const reader = await newUser();
+    const internal = ok(
+      await db
+        .from("party")
+        .select("id")
+        .eq("project_id", projectId)
+        .eq("kind", "internal")
+        .single(),
+    );
+    ok(await db.rpc("add_party_member", { p_party_id: internal.id, p_email: reader.email }));
+    for (const who of [reader, await newUser()])
+      expect(
+        (await who.db.rpc("decide_not_applicable", { p_check_id: checkId, p_reason: "x" })).error
+          ?.code,
+      ).toBe(PERMISSION_DENIED);
     const checker = await newUser();
     const email = (await checker.db.auth.getUser()).data.user?.email as string;
     ok(await db.rpc("grant_role", { p_project_id: projectId, p_email: email, p_role: "checker" }));

@@ -15,12 +15,15 @@ import { must } from "./register-setup";
 
 // R89b: the sampled audit of the tender file's findings. A campaign draws each finding once,
 // where it first appeared, in the order its recorded seed gives; a verdict is a person's inserted
-// row; and none of it is read or run outside the administrators and regulatory officers who read
-// the tender file: not by a regulatory officer who does not, not by the server's own key, and
+// row; and none of it is read or run outside the administrators, who read the tender file and run
+// the audits: not by a member who holds no administrator role, not by the server's own key, and
 // the project's own sampled audit (R5b) never holds a finding of the tender file.
 
 let t: AccessProject;
+/** An administrator who did not create the project: reads the tender file, runs the audits. */
 let officer: Account;
+/** An approver and nothing else: reads the project, not the tender file, runs no audit. */
+let approver: Account;
 let signedDpgf: string;
 
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -74,14 +77,18 @@ const told = (r: {
 
 beforeAll(async () => {
   t = await accessProject();
-  officer = await newUser();
-  await must(
-    t.owner.db.rpc("grant_role", {
-      p_project_id: t.projectId,
-      p_email: officer.email,
-      p_role: "compliance_officer",
-    }),
-  );
+  [officer, approver] = await Promise.all([newUser(), newUser()]);
+  for (const [who, role] of [
+    [officer, "administrator"],
+    [approver, "approver"],
+  ] as const)
+    await must(
+      t.owner.db.rpc("grant_role", {
+        p_project_id: t.projectId,
+        p_email: who.email,
+        p_role: role,
+      }),
+    );
   const fixture = await buildTenderFile();
   const paths = [AS_PRICED.cctp, AS_PRICED.dpgf, AS_PRICED.drawing];
   const kinds = ["cctp", "dpgf", "drawing"] as const;
@@ -435,17 +442,17 @@ describe("a campaign of the tender file", () => {
       expect(existing).toEqual(await refusals(unknown, unknown, unknown));
     };
 
-    it("is kept from a regulatory officer who does not read the tender file, whose own audit holds no finding of it", async () => {
+    it("is kept from an approver who reads no tender file, and the project's own audit run by an administrator holds no finding of it", async () => {
       const before = TABLES.map((table) =>
         count(`public.${table} where project_id = '${t.projectId}'`),
       );
       expect(before.every((n) => n > 0)).toBe(true);
-      await nothingFor(officer);
+      await nothingFor(approver);
       expect(
         TABLES.map((table) => count(`public.${table} where project_id = '${t.projectId}'`)),
       ).toEqual(before);
-      // The officer runs the project's sampled audit (R5b): it draws no finding of the tender
-      // file, and names none of its subjects.
+      // An administrator runs the project's sampled audit (R5b): it draws no finding of the
+      // tender file, and names none of its subjects.
       const ordinary = await createAudit(officer.db, { projectId: t.projectId });
       if (!ordinary.ok) throw new Error(ordinary.error);
       expect(
@@ -460,7 +467,7 @@ describe("a campaign of the tender file", () => {
            and subject_key like 'tender\\_%'`,
         ),
       ).toBe(0);
-      // Nor does the audit trail tell the officer, who reads the rest of it, that a campaign of
+      // Nor does the audit trail tell the approver, who reads the rest of it, that a campaign of
       // the tender file exists. For who reads the tender file it holds one row per campaign,
       // with the digest that covers its sample, and one per verdict: no row per drawn finding.
       const trail = async (db: Db) =>
@@ -472,9 +479,9 @@ describe("a campaign of the tender file", () => {
         );
       const mine = (rows: Awaited<ReturnType<typeof trail>>) =>
         rows.filter((r) => r.table_name.startsWith("tender_"));
-      const officers = await trail(officer.db);
-      expect(officers.length).toBeGreaterThan(0);
-      expect(mine(officers)).toEqual([]);
+      const approvers = await trail(approver.db);
+      expect(approvers.length).toBeGreaterThan(0);
+      expect(mine(approvers)).toEqual([]);
       const owners = mine(await trail(t.owner.db)).filter((r) =>
         r.table_name.startsWith("tender_sampled_audit"),
       );
@@ -557,13 +564,8 @@ describe("a campaign of the tender file", () => {
       ).toBe("42501");
     });
 
-    it("is run by a regulatory officer once named as a reader, until the name is withdrawn", async () => {
-      await ok(
-        t.owner.db.rpc("grant_tender_reader", {
-          p_project_id: t.projectId,
-          p_user_id: officer.userId,
-        }),
-      );
+    it("is run by an administrator without being named as a reader, until the role is withdrawn", async () => {
+      expect((await officer.db.rpc("reads_tender", { p_project_id: t.projectId })).data).toBe(true);
       const audit = await campaign(officer.db, first);
       const item = audit.items[0];
       if (!item) throw new Error("a drawn finding was expected");
@@ -576,9 +578,10 @@ describe("a campaign of the tender file", () => {
       ).toBe(officer.userId);
       expect((await createTenderAudit(officer.db, t.projectId)).ok).toBe(true);
       await ok(
-        t.owner.db.rpc("withdraw_tender_reader", {
+        t.owner.db.rpc("revoke_role", {
           p_project_id: t.projectId,
           p_user_id: officer.userId,
+          p_role: "administrator",
         }),
       );
       await nothingFor(officer);

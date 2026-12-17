@@ -84,3 +84,50 @@ export const getEntryDocuments = createServerFn({ method: "GET" })
     if (documents.error) throw new Error(documents.error.message);
     return documents.data ?? [];
   });
+
+/**
+ * Whether this person may import each source of "Add documents", as the database's own guard
+ * answers it (`may_import`): the simple interface shows a panel only to a person who can use it.
+ * The import functions check it again; this is a reading, never a right.
+ */
+export const getImportRights = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const may = async (source: "contract_piece" | "client_return") => {
+      const { data: allowed, error } = await supabase.rpc("may_import", {
+        p_project_id: data.projectId,
+        p_source: source,
+      });
+      if (error) throw new Error(error.message);
+      return allowed === true;
+    };
+    // An execution document is imported on an entry, each in the work packages the person may
+    // write: the entries for which the import guard answers yes, asked a batch at a time.
+    const entries = await all((from, to) =>
+      supabase
+        .from("register_entry")
+        .select("id")
+        .eq("project_id", data.projectId)
+        .order("id")
+        .range(from, to),
+    );
+    const executionEntries: string[] = [];
+    const ids = entries.map((e) => e.id);
+    for (let i = 0; i < ids.length; i += 25) {
+      const answers = await Promise.all(
+        ids.slice(i, i + 25).map(async (id) => {
+          const { data: allowed, error } = await supabase.rpc("may_import", {
+            p_project_id: data.projectId,
+            p_source: "execution_document",
+            p_entry_id: id,
+          });
+          if (error) throw new Error(error.message);
+          return allowed === true ? id : null;
+        }),
+      );
+      for (const id of answers) if (id) executionEntries.push(id);
+    }
+    const [contract, returns] = await Promise.all([may("contract_piece"), may("client_return")]);
+    return { contract, returns, executionEntries };
+  });

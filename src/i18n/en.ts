@@ -513,7 +513,7 @@ export const en = {
   ownership: {
     title: "Project owner",
     intro:
-      "The owner manages the members of the project and may pass it to another account of the organisation that has full access and holds no checking or approval role on it. The new owner becomes an administrator of the project; you stay a member with your roles. The transfer and its reason are recorded in the audit trail.",
+      "The owner manages the members of the project and may pass it to another account of the organisation that has full access. The new owner becomes a project lead; you stay a member with your roles. The transfer and its reason are recorded in the audit trail.",
     formLabel: "Pass the project {name} to another account",
     owner: "Current owner: {email}",
     newOwner: "New owner",
@@ -522,7 +522,7 @@ export const en = {
     transfer: "Transfer ownership",
     confirm:
       "Pass the project {name} to {email}? Only the new owner or a deployment administrator can undo it.",
-    none: "No other account can receive this project: the new owner needs an active account with full access, and no checking or approval role on the project.",
+    none: "No other account can receive this project: the new owner needs an active account with full access to the project.",
     history: "Changes of owner",
     change: "{date}: from {from} to {to}, by {author}. Reason: {reason}",
     changeByAdmin:
@@ -538,7 +538,7 @@ export const en = {
       forbidden:
         "Only the owner of the project or a deployment administrator transfers it, and never to the account that already owns it.",
       notEligible:
-        "This account cannot receive the project: it needs an active account with full access, and no checking or approval role on the project.",
+        "This account cannot receive the project: it needs an active account with full access to the project.",
       invalid: "The transfer was refused. Give a reason and choose an account from the list.",
     },
   },
@@ -873,7 +873,7 @@ export const en = {
       unlinked:
         "A piece left unlinked is common to every internal account of the project; no design office reads it.",
       leave: "Leave unlinked",
-      byManager: "An administrator or change manager confirms it or leaves it unlinked.",
+      byManager: "A project lead confirms it or leaves it unlinked.",
       failed: "The link was refused. Link it from the contract screen.",
     },
     failed:
@@ -951,7 +951,7 @@ export const en = {
       dropTooLarge: "Refused: at most 300 files and 250 MB in one drop.",
       missingFile: "Choose a file to import.",
       forbidden:
-        "Your account may not import this here. An administrator or a change manager imports contract pieces, change orders and site minutes; a producer also imports the client's returns; a change manager or a producer imports execution documents, within their work packages.",
+        "Your account may not import this here. A project lead imports contract pieces, change orders and site minutes; a contributor also imports the client's returns; a project lead or a contributor imports execution documents, within their work packages.",
     },
   },
   comments: {
@@ -1331,7 +1331,7 @@ export const en = {
     fromSearch: "Record an interface from this passage",
     errors: {
       forbidden:
-        "Refused: you need a change manager or approver role and both packages in your scope.",
+        "Refused: you need a project lead or approver role and both packages in your scope.",
       refused: "Refused: a cited passage is not an exact quotation of its piece.",
       invalid: "Refused: check the fields.",
       rule: "Refused: a passage may put only one of the two packages in charge, and only a package its piece binds; a validated item cites at least one passage of a piece in force; a reason is required for a dispute.",
@@ -1458,7 +1458,7 @@ export const en = {
     checklist: {
       heading: "Checklist before sending",
       explain:
-        "The checker marks each item at verification, before the index is approved and deposited. An item's text is shown to every internal account of the organisation, whatever projects they read: write it without a remark's own words if they belong to one project.",
+        "Whoever checks marks each item at verification, before the index is approved and deposited. An item's text is shown to every internal account of the organisation, whatever projects they read: write it without a remark's own words if they belong to one project.",
       none: "No checklist item.",
       text: "Text of the item",
       trade: "Trade",
@@ -1471,7 +1471,7 @@ export const en = {
     managers: {
       heading: "Project managers",
       explain:
-        "The project manager of each project, as the project's owner or administrator names it, so that themes can be counted per project manager.",
+        "The project manager of each project, as the project's owner or a project lead names it, so that themes can be counted per project manager.",
       label: "Project manager of {project}",
       notSet: "Not set",
       save: "Save",
@@ -1486,7 +1486,7 @@ export const en = {
   entryChecklist: {
     heading: "Checklist before sending",
     explain:
-      "Points the project managers raised again and again, to handle before the index is approved and deposited. Marked by the checker for this index; a new draft starts with no mark.",
+      "Points the project managers raised again and again, to handle before the index is approved and deposited. Marked by whoever checks this index; a new draft starts with no mark.",
     unmarked: "{count} checklist items not marked for this index.",
     marks: {
       handled: "Handled",
@@ -1838,21 +1838,36 @@ export const en = {
     confirmRevoke:
       "Remove the role {role} from {email}? The audit trail keeps the grant and its removal.",
     noSelfGrant:
-      "Nobody grants a role to themself: another administrator grants yours, so that each role is given by a second person.",
+      "Nobody grants a role to themself: another project lead grants yours, so that each role is given by a second person.",
     grant: "Grant",
     roles: {
-      change_manager: "Change manager",
-      producer: "Producer",
-      checker: "Checker",
+      change_manager: "Project lead",
+      producer: "Contributor",
+      checker: "Contributor",
       approver: "Approver",
-      compliance_officer: "Regulatory officer",
-      management: "Management",
-      administrator: "Administrator",
+      compliance_officer: "Regulatory officer (former role)",
+      management: "Management (former role)",
+      administrator: "Project lead",
     },
+    roleHelp: {
+      lead: "The project lead organises the project: members, design offices, work packages, the contract baseline, change orders and deposits. Holding the contributor or approver role too, they check or approve other people's work.",
+      contributor:
+        "The contributor produces and checks other people's work, never their own: nobody checks anything they produced.",
+      approver:
+        "The approver signs: approvals, derogations, the fire safety acknowledgement and requirements. Nobody approves what they checked themselves.",
+      reader:
+        "The reader reads their work packages, and the dashboard when they read every work package, and changes nothing.",
+    },
+    readerOption: "Reader (no role)",
+    ownerHasAll:
+      "The owner of a project starts with all three roles; nobody checks their own work nor approves what they checked.",
+    revokeExpels:
+      "Removing a person's last role takes them out of the project; to keep them as a reader, invite them with no role.",
     errors: {
       forbidden: "Your roles in this project do not allow this action.",
       notValidated: "A requirement or a value is not validated.",
-      separation: "Producer, checker and approver of a revision must be three different accounts.",
+      separation:
+        "Whoever checks produced nothing of what they check, and whoever approves is not the one who checked. A derogation comes from someone who neither produced nor checked.",
       stale: "The content changed since this revision was submitted: it cannot be decided.",
       blocking:
         "A result blocks the approval: grant a reasoned derogation, sign the acknowledgement of the fire safety checks, or return the revision.",
@@ -2307,7 +2322,7 @@ export const en = {
       emergencyLighting:
         "This requirement is an emergency lighting illuminance: check it with the emergency lighting rule, which shows possible gaps only. A requirement checked with that rule takes no other rule.",
       markSeparation:
-        "An account that set up or ran a check of this requirement does not say it is not a fire safety one: another account with the change manager, checker or approver role does.",
+        "An account that set up or ran a check of this requirement does not say it is not a fire safety one: another account with the project lead or approver role does.",
     },
   },
   requirements: {
@@ -2413,7 +2428,7 @@ export const en = {
       hint: "The assistant lists this requirement when asked which requirements apply to a register entry of one of these kinds in its work package.",
       none: "No kind recorded yet: the requirement is listed for no document.",
       save: "Save the kinds",
-      forbidden: "Only a change manager, an approver or a regulatory officer records this.",
+      forbidden: "Only a project lead or an approver records this.",
     },
     errors: {
       passageNotInFragment: "The cited passage is not an exact extract of the passage.",
@@ -2438,7 +2453,7 @@ export const en = {
     categories: { wrong: "Wrong", missed: "Missed", unclear: "Unclear" },
     comment: "Comment (optional)",
     commentHint:
-      "Stays in this deployment. A comment leaves it only after an administrator has reviewed it.",
+      "Stays in this deployment. A comment leaves it only after a project lead has reviewed it.",
     send: "Send",
     cancel: "Cancel",
     sent: "Thank you: your report is recorded.",
@@ -2470,7 +2485,7 @@ export const en = {
       },
       errors: {
         off: "Sending is off on this server.",
-        forbidden: "Only the project's administrators send its bug reports.",
+        forbidden: "Only the project's leads send its bug reports.",
         already_sent: "The project already received this report, or it is being sent.",
         invalid: {
           action:
@@ -2489,7 +2504,7 @@ export const en = {
     title: "Feedback and bug reports",
     intro:
       "Reports stay in this deployment's database. They leave it only as counts and categories, and a comment only once you have marked it reviewed.",
-    forbidden: "Only the project's administrators read its feedback.",
+    forbidden: "Only the project's leads read its feedback.",
     counts: "Counts",
     countLine: "{kind} \u00b7 {subject} \u00b7 {category} \u00b7 {triage}: {count}",
     reports: "Reports on results",
@@ -2561,7 +2576,7 @@ export const en = {
     title: "Sampled audit of results",
     intro:
       "A random sample of the results of each enabled rule and feature over a period, results that found no gap included, so that a competent person can count what the tool missed. Only counts leave this deployment.",
-    forbidden: "Only the project's administrators and regulatory officers run its audits.",
+    forbidden: "Only the project's leads run its audits.",
     draw: "Draw a sample",
     tagsRead: "Tags read: {count}; pages: {pages}",
     onPage: "p. {page}",
@@ -2702,12 +2717,11 @@ export const en = {
         "Accounts limited to the domain of the trade {trade} do not read this work package today and will read it, with its pieces, after the correction.",
       confirmReadersSubmit: "Correct the trade and give them the reading",
       errors: {
-        forbidden:
-          "Only an administrator or a change manager who reads every work package may correct this.",
+        forbidden: "Only a project lead who reads every work package may correct this.",
         reason: "A correction takes a reason.",
         ranked: "The order of precedence ranks this piece by itself: its kind is kept.",
         separation:
-          "Moving a work package out of a fire safety trade is for a change manager, a checker or an approver who neither set up nor ran a check of it.",
+          "Moving a work package out of a fire safety trade is for a project lead who neither set up nor ran a check of it.",
         exposureChanged:
           "What the parties read changed while you were confirming: start the correction again.",
         smokeDeliverable:
@@ -2723,7 +2737,7 @@ export const en = {
       },
     },
     errors: {
-      forbidden: "Only an administrator or a change manager may change this.",
+      forbidden: "Only a project lead may change this.",
       duplicate: "This code is already used.",
       invalid: "Refused.",
     },
@@ -2803,13 +2817,14 @@ export const en = {
     linkTo: "Link to",
     unlink: "Unlink from {number}",
     errors: {
-      forbidden:
-        "Only an administrator or a change manager who reads every work package may change this.",
+      forbidden: "Only a project lead who reads every work package may change this.",
       refused: "Refused: this step is not allowed for this change order in its current status.",
       invalid: "Refused.",
       passageNotInFragment: "The passage is not an exact text of the chosen passage.",
       superseded: "The requirement changed meanwhile: reload the page.",
       duplicateNumber: "This number is already used in the project.",
+      otherNumber:
+        "This file was already imported as change order {existing}: nothing was changed. Check the number, or follow change order {existing} below.",
       notChangeOrder: "This file is already imported as another piece.",
     },
   },
@@ -3077,7 +3092,7 @@ export const en = {
       recordOther: "Record this edition",
       errors: {
         forbidden:
-          "Only a change manager, an approver or a regulatory officer who reads every work package records the edition.",
+          "Only a project lead or an approver who reads every work package records the edition.",
         reasonNeeded: "Refused: another edition than the proposal needs a reason.",
       },
     },
@@ -3125,10 +3140,8 @@ export const en = {
     errors: {
       referenceOnly:
         "The deployment holds standards as references only: import the file again to keep its clauses.",
-      forbidden:
-        "Only an administrator or a change manager who reads every work package imports here.",
-      typeForbidden:
-        "Only a change manager, an approver or a regulatory officer proposes a requirement.",
+      forbidden: "Only a project lead who reads every work package imports here.",
+      typeForbidden: "Only a project lead or an approver proposes a requirement.",
       passageNotInFragment: "This passage is not copied exactly from the text of that clause.",
     },
   },
@@ -3203,7 +3216,7 @@ export const en = {
     recorded: "Recorded.",
     errors: {
       forbidden:
-        "Only a change manager, an approver or a regulatory officer who reads every work package records a precedence.",
+        "Only a project lead or an approver who reads every work package records a precedence.",
       invalidGroup:
         "Refused: group at least two validated requirements of signed pieces, regulations or standards. A requirement a change order introduced is not grouped with another one of the contract.",
       refused:
@@ -4103,7 +4116,8 @@ export const en = {
     errors: {
       forbidden: "Your role does not allow this.",
       notValidated: "Refused.",
-      separation: "The checker of an index does not approve it.",
+      separation:
+        "The author of an index does not check it, and whoever checked it does not approve it.",
       stale: "Refused.",
       blocking: "Refused.",
       wrongStage: "This document is not at that step.",
@@ -4334,7 +4348,7 @@ export const en = {
     newRevision: "New revision of {piece}",
     record: "Record",
     errors: {
-      forbidden: "Only an administrator or a change manager with every work package does this.",
+      forbidden: "Only a project lead with every work package does this.",
       partyRule:
         "Refused: the design office does not produce this deliverable, or none of its accounts reads it.",
       notRead: "Refused: the design office does not read this piece.",
@@ -4681,7 +4695,7 @@ export const en = {
       filled: "{added} added, {updated} found again.",
       notWritten: "Cells left as they were: {cells}",
       errors: {
-        forbidden: "Only an administrator or a change manager maps the sheet.",
+        forbidden: "Only a project lead maps the sheet.",
         sameHeader: "Two columns have the same header: the layout could not be checked.",
         noTemplate: "Map the sheet's columns first.",
         layoutChanged: "No sheet of this file has the mapped headers: the layout changed.",
@@ -5239,8 +5253,7 @@ export const en = {
     title: "Approval request form",
     intro:
       "The project manager's form for a datasheet, filled from the comparison with the contract. Each proposed line is yours to validate with your own text, or to drop: only validated lines are written, and nothing else of the form changes. The tool fills no opinion cell.",
-    noTemplate:
-      "The project's form is not mapped yet: an administrator or a change manager maps it once.",
+    noTemplate: "The project's form is not mapped yet: a project lead maps it once.",
     toComparison: "See the comparison of this datasheet",
     lines: "Lines of the form",
     noLines: "No line to propose: compare the datasheet first, or no requirement applies.",
@@ -5386,11 +5399,151 @@ export const en = {
       projects: "Projects",
     },
     account: "Your account",
-    searchOrAsk: "Search the documents or ask the assistant",
     settings: "My settings",
     serverSettings: "Server settings",
     deadlines: "Deadlines of every project",
     toFull: "Switch to the complete interface",
+    find: {
+      label: "Search a document or a passage, or ask a question",
+      search: "Search",
+      ask: "Ask the assistant",
+      ai: "AI",
+      hint: '"Search" finds the documents and passages. The assistant writes an answer, citing its sources, only from its own button.',
+      refine: "Refine",
+    },
+    add: {
+      title: "Add documents",
+      question: "Where do these documents come from?",
+      origins: {
+        office: {
+          tag: "Design office",
+          title: "From the design office",
+          detail:
+            "Calculation notes, execution drawings, datasheets. In-house or external: the same follow-up, each index checked then approved.",
+        },
+        manager: {
+          tag: "Project manager",
+          title: "From the project manager",
+          detail: "Review sheets, annotated drawings, BCF topics, site meeting minutes.",
+        },
+        contract: {
+          tag: "Contract and standards",
+          title: "Contract pieces, standards",
+          detail:
+            "Every piece of the signed contract (written clauses, price breakdown, drawings), its change orders, and the standards and regulations of reference.",
+        },
+        unknown: { tag: "Origin to find" },
+      },
+      mixed: "A mixed folder, or you are not sure?",
+      unknownLink: "I don't know",
+      change: "Change the origin",
+      openFull: "Open the complete import screen",
+      noRight: {
+        contract:
+          "Contract pieces, change orders and standards are added by the project's owner, an administrator or a change manager: ask one of them, or open Documents to read what is already there.",
+        returns:
+          "Review sheets and annotated drawings are added by the project's owner, an administrator, a change manager or a producer.",
+        execution:
+          "Execution documents are added by the project's owner, a change manager or a producer, on the entries of their work packages.",
+      },
+      snags: {
+        title: "The snag list of the handover?",
+        text: "The project manager's snag sheet is imported on the snags screen, then each snag is followed there.",
+        open: "Open the snags",
+      },
+      answers: {
+        title: "An answer to one of our questions?",
+        text: "The project manager's answers are recorded on the screen of our questions, beside the question they answer.",
+        open: "Open our questions",
+      },
+      standards: {
+        title: "Standards and regulations",
+        text: "The texts of standards and regulations are imported on their own screen, with their edition.",
+        open: "Open standards and regulations",
+      },
+      visa: {
+        title: "A visa return on a document of the register?",
+        text: "Open the document in Documents: its return is recorded on its index, with its review code.",
+        open: "Open Documents",
+      },
+      index: {
+        title: "A new index of a document of the register?",
+        text: "Open the document in Documents: our design office records the index with its file there, and an external design office deposits it from its own screen.",
+        open: "Open Documents",
+      },
+      order: {
+        title: "Order a document from a design office",
+        text: "An order lists the deliverables, their due dates and the pieces sent with them.",
+        open: "Open the orders",
+      },
+      unknown: {
+        title: "Choose the origin of each group of files",
+        text: "The tool does not yet guess where a file comes from. Add each group of files under its origin: these examples help to choose.",
+        examples: {
+          office:
+            "A calculation note, an execution drawing, an equipment datasheet sent for approval.",
+          manager:
+            "A review sheet with remarks, an annotated drawing, BCF topics, the minutes of a site meeting.",
+          contract:
+            "A piece of the signed contract, a change order, a standard or regulation the contract refers to.",
+        },
+        choose: "Choose this origin",
+      },
+      changeOrder: {
+        title: "A change order?",
+        text: "Add it here with where it stands today. Its text is read like any contract piece; the requirements it amends are then reviewed on the change orders screen.",
+        where: "Where does it stand?",
+        status: { submitted: "Submitted", accepted: "Accepted", refused: "Refused" },
+        statusHint: {
+          submitted: "Submitted to the project manager, no answer yet.",
+          accepted:
+            "Accepted: it enters the contract baseline on its effective date. It is recorded as submitted, then accepted, each with your reason.",
+          refused: "Refused: it is recorded as submitted, then refused, each with your reason.",
+        },
+        effectiveOn: "In force from",
+        reason:
+          "When and how was it submitted? (for example, sent to the project manager on 2 December)",
+        decisionReason: {
+          accepted:
+            "On what grounds is it accepted? (for example, the project manager's letter of 12 December)",
+          refused:
+            "On what grounds is it refused? (for example, the project manager's letter of 12 December)",
+        },
+        otherStatus:
+          "Change order {number} was already imported with another status: change it on the change orders screen.",
+        otherDate:
+          "Change order {number} was already accepted with another effective date: nothing was recorded. Correct the date on the change orders screen.",
+        otherNumber:
+          "This file was already imported as change order {existing}, not {number}: nothing was recorded. Check the number, or follow change order {existing} on the change orders screen.",
+        failed: {
+          forbidden:
+            "Change order {number} was added, but your account may not record its status: an administrator or a change manager records it on the change orders screen.",
+          refused:
+            "Change order {number} was added, but the database refused this status in its current state: record it on the change orders screen.",
+          invalid:
+            "Change order {number} was added, but its status could not be recorded: record it on the change orders screen.",
+          passageNotInFragment:
+            "Change order {number} was added, but its status could not be recorded: record it on the change orders screen.",
+        },
+        failedAfter: {
+          forbidden:
+            "Change order {number} was added and recorded as submitted, but your account may not record what followed: an administrator or a change manager records it on the change orders screen.",
+          refused:
+            "Change order {number} was added and recorded as submitted, but the database refused what followed: record it on the change orders screen.",
+          invalid:
+            "Change order {number} was added and recorded as submitted, but what followed could not be recorded: record it on the change orders screen.",
+          passageNotInFragment:
+            "Change order {number} was added and recorded as submitted, but what followed could not be recorded: record it on the change orders screen.",
+        },
+        submit: "Add the change order",
+        done: {
+          submitted: "Change order {number} added, submitted.",
+          accepted: "Change order {number} added, accepted.",
+          refused: "Change order {number} added, refused.",
+        },
+        open: "Open the change orders",
+      },
+    },
     offer: {
       label: "A simpler interface",
       text: "A simpler interface is available: what you have to do, one thing at a time. You can come back to this one from your settings at any time.",
@@ -5502,7 +5655,7 @@ export const en = {
       count: { one: "{count} thing to do", other: "{count} things to do" },
       nothing: "Nothing waits on you today.",
       noRole:
-        "You hold no role on this project yet, so no action is yours: ask its administrator for one. Until then you can read everything you are allowed to.",
+        "You hold no role on this project yet, so no action is yours: ask a project lead for one. Until then you can read everything you are allowed to.",
       empty: {
         title: "Start with your documents",
         detail:
@@ -5749,7 +5902,7 @@ export const en = {
       outOfScopeDays: "Out-of-scope alert after (days)",
       save: "Save",
       errors: {
-        forbidden: "Only an administrator or a change manager with full access sets them.",
+        forbidden: "Only a project lead with full access sets them.",
         invalid: "Enter whole days within the allowed range.",
       },
     },
@@ -6019,7 +6172,7 @@ export const en = {
       needsDecision:
         "To create its check, first decide this finding through a requirement you validated.",
       errors: {
-        forbidden: "Only a producer who reads every work package creates a check.",
+        forbidden: "Only a contributor who reads every work package creates a check.",
         ruleDoesNotApply:
           "The computation of this finding does not apply to the requirement it was decided on: it takes a maximum deviation.",
         notValidated: "The requirement this finding was decided on is no longer validated.",
@@ -6185,7 +6338,7 @@ export const en = {
     externalReads:
       "Never read by a design office: the CCAP, the DPGF, our assessments and replies, and the other work packages.",
     inHouse:
-      "An in-house design office is one of these accounts, with the producer role and its work packages: it records each index with its file in the register and imports the execution documents of its work packages. Orders, declared hours, deposit receipts and rework packages exist only for an external design office.",
+      "An in-house design office is one of these accounts, with the contributor role and its work packages: it records each index with its file in the register and imports the execution documents of its work packages. Orders, declared hours, deposit receipts and rework packages exist only for an external design office.",
     kinds: { internal: "Our company", external_design_office: "External design office" },
     remarks: "Client's remarks on its deliverables",
     returnKinds: {
@@ -6254,10 +6407,9 @@ export const en = {
     errors: {
       notShareable:
         "This piece is never shared: the CCAP, the DPGF and the client's returns stay ours.",
-      forbidden:
-        "Only an administrator of the project with access to every work package can do this.",
+      forbidden: "Only a project lead with access to every work package can do this.",
       partyRule:
-        "Refused: an account belongs to one party of a project, and an external account to a list of work packages.",
+        "Refused: an account belongs to one party of a project, an external account to a list of work packages, and a project lead reads every work package.",
       staleList: "What this account would read has changed: look at the list again.",
       tooMany: "Too many invitations in the last hour: try again later.",
       notPending: "This account has finished opening: it signs in as usual.",
@@ -6279,7 +6431,7 @@ export const en = {
     external: "Equipment tags are read by the contractor's own accounts only.",
     pattern: {
       title: "Tag pattern",
-      none: "No pattern is set yet: an administrator or change manager sets one before any drawing is read.",
+      none: "No pattern is set yet: a project lead sets one before any drawing is read.",
       current:
         "Prefixes {prefixes}; separators {separators}; {min} to {max} digits; up to {suffix} trailing letters. For example: {example}.",
       prefixes: "Prefixes, separated by commas",
@@ -6372,7 +6524,7 @@ export const en = {
     noNote:
       "No smoke control note: import one as an execution document of a register entry of kind calculation note in a smoke control work package.",
     noPattern:
-      "No tag pattern yet: an administrator or change manager sets it on the equipment tags screen. Until then no item is looked for.",
+      "No tag pattern yet: a project lead sets it on the equipment tags screen. Until then no item is looked for.",
     drawingsOff:
       "Zone drawings: off. The tag reading of drawings is not measured on real drawings, so this reconciliation relies on the schedules and the bills only: no item is said missing from the drawings or extra on them. You can switch the drawings on for this view.",
     drawingsNone:
@@ -6428,7 +6580,7 @@ export const en = {
       citation:
         "The cited text is not found word for word in that passage of the note, or the document is not a smoke control note.",
       forbidden:
-        "Only a producer or checker of the contractor, within the note's work packages, enters zones.",
+        "Only a contributor of the contractor, within the note's work packages, enters zones.",
       invalid:
         "Refused: each tag is written as a prefix and a number (such as VED-11), once, a zone names at least one item, and no tag is both a fan and a device.",
     },
@@ -6445,7 +6597,7 @@ export const en = {
     noTable:
       "No document in a low-current work package: import the correspondence table as an execution document of a register entry in a low-current work package.",
     noPattern:
-      "No tag pattern yet: an administrator or change manager sets it on the equipment tags screen. Until then no device is compared, only the zone names.",
+      "No tag pattern yet: a project lead sets it on the equipment tags screen. Until then no device is compared, only the zone names.",
     noSmokeZone:
       "No smoke zone you can read: enter the smoke zones on the smoke control screen, or ask for access to the smoke control package. Until then every safety zone shows as no smoke zone.",
     drawingsOff:
@@ -6517,7 +6669,7 @@ export const en = {
       citation:
         "The cited text is not found word for word in that passage of the table, or the document is not a low-current document of the register.",
       forbidden:
-        "Only a producer or checker of the contractor, within the table's work packages, enters safety zones.",
+        "Only a contributor of the contractor, within the table's work packages, enters safety zones.",
       invalid:
         "Refused: each tag is written as a prefix and a number (such as VDF-11), once; a safety zone names at least one device; a detection zone has at most 40 characters.",
     },
@@ -6537,7 +6689,7 @@ export const en = {
     noDocument:
       "No document in a sprinkler work package: import the hydraulic calculation note, or the valve set schedule, as an execution document of a register entry in a sprinkler work package (a calculation note, or an entry of kind other for the schedule).",
     noPattern:
-      "No tag pattern yet: an administrator or change manager sets it on the equipment tags screen. Until then no valve set is compared with the schedules or the drawings.",
+      "No tag pattern yet: a project lead sets it on the equipment tags screen. Until then no valve set is compared with the schedules or the drawings.",
     notCompared: {
       no_row: "Note and valve set schedule not compared: no installation entered yet.",
       no_note:
@@ -6614,7 +6766,7 @@ export const en = {
       citation:
         "The cited text is not found word for word in that passage of the document, or the document is neither a calculation note nor a valve set schedule (an entry of kind other) of a sprinkler work package of the register.",
       forbidden:
-        "Only a producer or checker of the contractor, within the document's work packages, enters installations.",
+        "Only a contributor of the contractor, within the document's work packages, enters installations.",
       invalid:
         "Refused: each valve set is written as a prefix and a number (such as PA-01), at most 40 characters, once for a document; the head count is a whole number.",
     },
@@ -6631,7 +6783,7 @@ export const en = {
     noNote:
       "No electrical power note: import one as an execution document of a register entry of kind calculation note in an electrical power work package.",
     noPattern:
-      "No tag pattern yet: an administrator or change manager sets it on the equipment tags screen. Until then no unit is looked for.",
+      "No tag pattern yet: a project lead sets it on the equipment tags screen. Until then no unit is looked for.",
     drawingsOff:
       "Drawings: off. The tag reading of drawings is not measured on real drawings, so this reconciliation relies on the schedules and the bills only: no unit is said missing from the drawings or extra on them. You can switch the drawings on for this view.",
     drawingsNone:
@@ -6685,7 +6837,7 @@ export const en = {
       citation:
         "The cited text is not found word for word in that passage of the note, or the document is not an electrical power note.",
       forbidden:
-        "Only a producer or checker of the contractor, within the note's work packages, enters rooms and routes.",
+        "Only a contributor of the contractor, within the note's work packages, enters rooms and routes.",
       invalid:
         "Refused: each tag is written as a prefix and a number (such as BAES-11), once, and a room or route names at least one unit.",
     },
@@ -6817,7 +6969,7 @@ export const en = {
       notDeliverable: "This passage is not a passage of a deliverable of the register.",
       notFound: "This proposal is no longer readable.",
       forbidden:
-        "Only a person of our party with a working role on the project (producer, change manager, checker or approver) searches and confirms pairings.",
+        "Only a person of our party with a working role on the project (project lead, contributor or approver) searches and confirms pairings.",
       failed: "The action could not be completed.",
     },
     audit: {
@@ -6844,7 +6996,7 @@ export const en = {
       "{checked} checked by the engine \u00b7 {reviewed} reviewed by a person \u00b7 {notApplicable} not applicable \u00b7 {pending} pending \u00b7 {rejected} rejected",
     noVerdict: "Counts only, never a single verdict on the note.",
     coverageLeft:
-      "{examined} of {total} passages with a number examined. The verification of the index waits for the rest, or for the checker's reason for leaving it out.",
+      "{examined} of {total} passages with a number examined. The verification of the index waits for the rest, or for the reason given by whoever checks it for leaving it out.",
     coverageDone: "{total} passages with a number, all examined.",
     coverageWithoutItem: {
       one: "{count} passage examined gave no item: the run found nothing to check there, or what it proposed was refused. Read it if the note is in doubt, and add what is missing by hand.",
@@ -6898,7 +7050,7 @@ export const en = {
     correct: "Validate as corrected",
     reject: "Reject",
     checkNeedsProducer:
-      "Checking this value by a rule needs the producer role; with yours, review it or mark it not checked.",
+      "Checking this value by a rule needs the contributor role; with yours, review it or mark it not checked.",
     checkNeedsRequirement:
       "No validated requirement with a quantity to check it against: validate one on the Requirements screen.",
     requirement: "Validated requirement",
@@ -6926,7 +7078,7 @@ export const en = {
       state: "Refused: this item is not in a state that allows it.",
       stale: "This item changed in the meantime: look at it again.",
       notValidated: "The requirement or a value is not validated.",
-      forbidden: "Only a person of our party with a producer or checker role does this.",
+      forbidden: "Only a person of our party with the contributor role does this.",
       invalid: "Refused.",
       noProvider: "No model provider is configured.",
       callCap:
@@ -7001,7 +7153,7 @@ export const en = {
         notEligible: "Refused: this check cannot be set up again any more.",
         decided: "Refused: a line of this index on that passage is already decided.",
         citation: "Refused: the passage is not an exact quotation of this note.",
-        forbidden: "Only a person of our party with a producer or checker role does this.",
+        forbidden: "Only a person of our party with the contributor role does this.",
         invalid: "Refused.",
         unread:
           "The two indices could not be read: nothing was carried over. Try again, or ask an administrator.",
@@ -7240,12 +7392,12 @@ export const en = {
     readers: {
       title: "Who reads the tender file",
       intro:
-        "The owner and the administrators read it. Any other member of our company who reads the whole project is named here, one by one. A member limited to some work packages or trades cannot be named, and an external design office never reads it. A named member whose access becomes limited is withdrawn and must be named again. Each grant and each withdrawal is in the audit trail.",
+        "The owner and the project leads read it. Any other member of our company who reads the whole project is named here, one by one. A member limited to some work packages or trades cannot be named, and an external design office never reads it. A named member whose access becomes limited is withdrawn and must be named again. Each grant and each withdrawal is in the audit trail.",
       table: "Accounts of our company",
       columns: { account: "Account", access: "Tender file" },
       basis: {
         owner: "Reads it: owner of the project",
-        administrator: "Reads it: administrator",
+        administrator: "Reads it: project lead",
         named: "Reads it: named on {date}",
         limited: "Does not read it: limited access, cannot be named",
         none: "Does not read it",
@@ -7255,7 +7407,7 @@ export const en = {
       nameOf: "Name {email} as reader of the tender file",
       withdrawOf: "Withdraw {email} from the readers of the tender file",
       errors: {
-        forbidden: "Only the owner or an administrator names the readers of the tender file.",
+        forbidden: "Only the owner or a project lead names the readers of the tender file.",
         notFullMember: "Only a member of our company who reads the whole project can be named.",
         alreadyNamed: "This account is already named.",
       },
@@ -7278,7 +7430,7 @@ export const en = {
       intro:
         "Drop files, a folder or a .zip. Each file is examined and listed with a proposal made by rules, never by a model. Nothing is kept until you confirm: the files you keep are then sent a second time and stored.",
       forbidden:
-        "Pieces are added by the owner, an administrator, or a named reader with the change manager or producer role.",
+        "Pieces are added by the owner, a project lead, or a named reader with the contributor role.",
       table: "Files examined",
       counts:
         "{files} files · {inTender} already in the tender file · {duplicates} duplicates · {blocked} not importable · {unclassified} unclassified",
@@ -7651,7 +7803,7 @@ export const en = {
         noteWatchPoint: "What to watch during the works",
         save: "Record",
         forbidden:
-          "Findings are sorted by the owner, an administrator, or a named reader with the change manager or producer role.",
+          "Findings are sorted by the owner, a project lead, or a named reader with the contributor role.",
       },
       errors: {
         forbidden: "Your role does not let you sort the findings of the tender file.",
@@ -7962,7 +8114,7 @@ export const en = {
         validate: "Validate",
         reject: "Reject",
         forbidden:
-          "Only the owner, an administrator, a change manager or a producer who reads the tender file writes in this register.",
+          "Only the owner, a project lead or a contributor who reads the tender file writes in this register.",
       },
       add: {
         title: "Add an item by hand",
@@ -8069,7 +8221,7 @@ export const en = {
       noMisses:
         "This audit does not measure what a reading missed: a reading keeps only counts of what it found nothing on, and a count cannot be drawn. On a gap, the rate is the share of false alarms; a “missed” verdict there is counted and enters no rate. On a line listed for information, the rate is the share that should have been reported as gaps.",
       apart:
-        "These campaigns are kept apart from the project's sampled audit: only the administrators and regulatory officers who read the tender file draw them, see them and record a verdict.",
+        "These campaigns are kept apart from the project's sampled audit: only the project leads who read the tender file draw them, see them and record a verdict.",
       drawHint:
         "A campaign takes the findings that first appeared since the previous campaign, and what a model proposed or was sent since then, up to now. Its period and its seed are the database's: nobody chooses them, so nothing is drawn from twice.",
       shouldBeGaps: "should have been gaps",
@@ -8119,8 +8271,7 @@ export const en = {
       sentCut: "The passage is longer: only this beginning was sent.",
       refusedItems:
         "Items of the model's answer that the server refused (passage not found word for word, or a field not kept): {count}",
-      forbidden:
-        "Only the project's administrators and regulatory officers who read the tender file run this audit.",
+      forbidden: "Only the project leads who read the tender file run this audit.",
       empty: "Nothing of the tender file was first recorded in this period.",
       items: "Drawn results",
       item: "Finding {order}",
@@ -8135,7 +8286,7 @@ export const en = {
     },
     errors: {
       forbidden:
-        "Your account may not add pieces to the tender file: the owner, an administrator, or a named reader with the change manager or producer role does.",
+        "Your account may not add pieces to the tender file: the owner, a project lead, or a named reader with the contributor role does.",
       mappingRequired: "Choose the designation column of this workbook.",
       alreadyInTender: "Already in the tender file.",
       notStored: "The file could not be stored: nothing of it was recorded. Send it again.",

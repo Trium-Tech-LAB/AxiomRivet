@@ -508,7 +508,7 @@ describe("a decision on a requirement", () => {
       await admin.db.rpc("grant_role", {
         p_project_id: projectId,
         p_email: limited.email,
-        p_role: "change_manager",
+        p_role: "producer",
       }),
     );
   });

@@ -21,6 +21,7 @@ import {
 import { SteeringPanel } from "@/components/register/Steering";
 import { ReviewerFilter } from "@/components/reviewers/ReviewerFilter";
 import { type Acted, SimpleDecision } from "@/components/simple/SimpleDecision";
+import { SimpleFind } from "@/components/simple/SimpleFind";
 import { buttonVariants } from "@/components/ui/button";
 import { useLocale, useT } from "@/i18n";
 import { getNotes } from "@/lib/calc-note/notes";
@@ -162,6 +163,7 @@ function RegisterScreen() {
             </div>
           </div>
 
+          {uiMode === "simple" && !search.full && <SimpleFind projectId={project.id} />}
           {search.panel === "add" && (
             <AddEntryForm projectId={project.id} workPackages={workPackages} />
           )}

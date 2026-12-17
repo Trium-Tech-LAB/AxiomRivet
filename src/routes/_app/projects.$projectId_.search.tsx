@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { PieceKind } from "@/components/project/piece";
 import { VariantsNote } from "@/components/search/VariantsNote";
+import { SimpleFind } from "@/components/simple/SimpleFind";
 import { useOpenSource } from "@/components/source/SourceViewer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,6 +39,8 @@ export const Route = createFileRoute("/_app/projects/$projectId_/search")({
       hits: found.hits,
       how: found.search,
       external: context.external,
+      // A design office keeps the complete interface (its own screens) for now.
+      simple: context.preferences.uiMode === "simple" && !context.external,
     };
   },
   component: SearchScreen,
@@ -47,7 +50,8 @@ type Hit = Awaited<ReturnType<typeof searchFragmentsFn>>["hits"][number];
 
 function SearchScreen() {
   const t = useT();
-  const { workPackages, hits, how, external } = Route.useLoaderData();
+  const { workPackages, hits, how, external, simple } = Route.useLoaderData();
+  const params = Route.useParams();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const set = (patch: Partial<typeof search>) =>
@@ -58,13 +62,27 @@ function SearchScreen() {
 
   return (
     <section className="flex max-w-4xl flex-col gap-6 px-5 pt-2 pb-10">
-      <div>
-        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
-          {t("search.title")}
-        </h1>
-      </div>
+      {simple ? (
+        <div className="flex flex-col gap-6 pt-6">
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+            {t("simple.nav.documents")}
+          </h1>
+          <SimpleFind
+            key={search.q}
+            projectId={params.projectId}
+            q={search.q}
+            filters={{ phase: search.phase, wp: search.wp, kind: search.kind, on: search.on }}
+          />
+        </div>
+      ) : (
+        <div>
+          <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
+            {t("search.title")}
+          </h1>
+        </div>
+      )}
 
-      <search>
+      <search aria-label={simple ? t("simple.find.refine") : undefined}>
         <form
           className="flex flex-col gap-3"
           onSubmit={(event) => {
@@ -73,7 +91,7 @@ function SearchScreen() {
             set({ q: q || undefined });
           }}
         >
-          <div className="flex gap-2">
+          <div className={simple ? "hidden" : "flex gap-2"}>
             <Input
               key={search.q}
               name="q"
@@ -88,76 +106,80 @@ function SearchScreen() {
               {t("search.submit")}
             </Button>
           </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-            <label className="flex items-center gap-2">
-              {t("search.phase")}
-              <select
-                className={selectClass}
-                disabled={!hydrated}
-                value={search.phase ?? ""}
-                onChange={(e) =>
-                  set({ phase: (e.target.value || undefined) as typeof search.phase })
-                }
-              >
-                <option value="">{t("search.all")}</option>
-                {PHASES.map((p) => (
-                  <option key={p} value={p}>
-                    {t(`search.phases.${p}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex items-center gap-2">
-              {t("search.workPackage")}
-              <select
-                className={selectClass}
-                disabled={!hydrated}
-                value={search.wp ?? ""}
-                onChange={(e) => set({ wp: e.target.value || undefined })}
-              >
-                <option value="">{t("search.all")}</option>
-                {workPackages.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.code}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex items-center gap-2">
-              {t("search.kind")}
-              <select
-                className={selectClass}
-                disabled={!hydrated}
-                value={search.kind ?? ""}
-                onChange={(e) => set({ kind: (e.target.value || undefined) as typeof search.kind })}
-              >
-                <option value="">{t("search.all")}</option>
-                {PIECE_KINDS.filter((k) => k !== "drawing").map((k) => (
-                  <option key={k} value={k}>
-                    {t(`pieceKinds.${k}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {external ? (
-              // D5: a design office reads the baseline as it stands, with no effective date.
-              <span className="text-muted-foreground" data-testid="dates-withheld">
-                {t("search.datesWithheld")}
-              </span>
-            ) : (
-              <span className="flex items-center gap-2">
-                <label htmlFor="search-on">{t("search.date")}</label>
-                <Input
-                  id="search-on"
-                  type="date"
-                  className="h-9 w-auto"
+          <Refine simple={simple}>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+              <label className="flex items-center gap-2">
+                {t("search.phase")}
+                <select
+                  className={selectClass}
                   disabled={!hydrated}
-                  value={search.on ?? ""}
-                  onChange={(e) => set({ on: e.target.value || undefined })}
-                />
-              </span>
-            )}
-          </div>
+                  value={search.phase ?? ""}
+                  onChange={(e) =>
+                    set({ phase: (e.target.value || undefined) as typeof search.phase })
+                  }
+                >
+                  <option value="">{t("search.all")}</option>
+                  {PHASES.map((p) => (
+                    <option key={p} value={p}>
+                      {t(`search.phases.${p}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex items-center gap-2">
+                {t("search.workPackage")}
+                <select
+                  className={selectClass}
+                  disabled={!hydrated}
+                  value={search.wp ?? ""}
+                  onChange={(e) => set({ wp: e.target.value || undefined })}
+                >
+                  <option value="">{t("search.all")}</option>
+                  {workPackages.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.code}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex items-center gap-2">
+                {t("search.kind")}
+                <select
+                  className={selectClass}
+                  disabled={!hydrated}
+                  value={search.kind ?? ""}
+                  onChange={(e) =>
+                    set({ kind: (e.target.value || undefined) as typeof search.kind })
+                  }
+                >
+                  <option value="">{t("search.all")}</option>
+                  {PIECE_KINDS.filter((k) => k !== "drawing").map((k) => (
+                    <option key={k} value={k}>
+                      {t(`pieceKinds.${k}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {external ? (
+                // D5: a design office reads the baseline as it stands, with no effective date.
+                <span className="text-muted-foreground" data-testid="dates-withheld">
+                  {t("search.datesWithheld")}
+                </span>
+              ) : (
+                <span className="flex items-center gap-2">
+                  <label htmlFor="search-on">{t("search.date")}</label>
+                  <Input
+                    id="search-on"
+                    type="date"
+                    className="h-9 w-auto"
+                    disabled={!hydrated}
+                    value={search.on ?? ""}
+                    onChange={(e) => set({ on: e.target.value || undefined })}
+                  />
+                </span>
+              )}
+            </div>
+          </Refine>
         </form>
       </search>
 
@@ -181,6 +203,20 @@ function SearchScreen() {
         </div>
       )}
     </section>
+  );
+}
+
+/** The simple interface folds the filters away under "Refine"; the complete one shows them. */
+function Refine({ simple, children }: { simple: boolean; children: React.ReactNode }) {
+  const t = useT();
+  if (!simple) return children;
+  return (
+    <details className="rounded-2xl border bg-card px-5 py-3">
+      <summary className="min-h-11 cursor-pointer content-center font-semibold">
+        {t("simple.find.refine")}
+      </summary>
+      <div className="pt-2 pb-2">{children}</div>
+    </details>
   );
 }
 
