@@ -205,8 +205,10 @@ gate, if it has one, has run.
 | 1.13 | Tender pieces and design office deposits through the API | R137, R138 | — (no rule, no model call) |
 | 1.13 | Reference texts in the vector index | R139 | — (no rule, no model call) |
 | 1.14 | Validated memory of the job | R140, R141 | — (no rule; R141's proposal ships `not_validated`) |
-| 1.14 | Documents added by the design office, read on arrival | R143 | `expert` review of the external writes; analyses ship `not_validated` |
 | 1.15 | Passages proposed for a design office deliverable | R142 | M-pairing (R142), waived before activation by the maintainer, pending |
+| 1.15 | Documents added by the design office, read on arrival | R143 | `expert` review of the external writes; analyses ship `not_validated` |
+| 1.15 | Fewer roles | — | `expert` review of the change |
+| 1.15 | Simple interface ([UI-SIMPLE.md](UI-SIMPLE.md)) | — | user test not run |
 
 ### 0.5 — Shared server (R1 to R5b)
 
