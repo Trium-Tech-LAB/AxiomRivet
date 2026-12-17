@@ -2763,6 +2763,8 @@ export const fr: Messages = {
       passageNotInFragment: "Le passage n'est pas un texte exact du passage choisi.",
       superseded: "L'exigence a changé entre-temps : rechargez la page.",
       duplicateNumber: "Ce numéro est déjà utilisé dans le projet.",
+      otherNumber:
+        "Ce fichier était déjà importé comme fiche modificative {existing} : rien n'a été changé. Vérifiez le numéro, ou suivez la fiche {existing} ci-dessous.",
       notChangeOrder: "Ce fichier est déjà importé comme une autre pièce.",
     },
   },

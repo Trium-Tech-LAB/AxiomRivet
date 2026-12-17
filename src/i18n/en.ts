@@ -2721,6 +2721,8 @@ export const en = {
       passageNotInFragment: "The passage is not an exact text of the chosen passage.",
       superseded: "The requirement changed meanwhile: reload the page.",
       duplicateNumber: "This number is already used in the project.",
+      otherNumber:
+        "This file was already imported as change order {existing}: nothing was changed. Check the number, or follow change order {existing} below.",
       notChangeOrder: "This file is already imported as another piece.",
     },
   },

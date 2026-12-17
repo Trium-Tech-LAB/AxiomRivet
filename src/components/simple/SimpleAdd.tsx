@@ -360,6 +360,16 @@ function ChangeOrderForm({ data }: { data: AddData }) {
         try {
           const imported = await upload({ data: body });
           if (!imported.ok) {
+            // The same file imported before under another number: the server changed nothing.
+            if (imported.error === "otherNumber") {
+              setNotice({
+                error: true,
+                key: "simple.add.changeOrder.otherNumber",
+                number,
+                existing: imported.existing,
+              });
+              return;
+            }
             setNotice({
               error: true,
               key: (imported.error === "duplicateNumber" || imported.error === "notChangeOrder"
@@ -368,24 +378,15 @@ function ChangeOrderForm({ data }: { data: AddData }) {
             });
             return;
           }
-          // The same file imported before: only the statuses it does not hold yet are recorded,
-          // and only when it was imported under the number given now. A decision is never applied
-          // to an order the person did not name.
+          // The same file imported before under this number: only the statuses it does not hold
+          // yet are recorded. A draft goes on to its submission like a new order.
           let current: string | null = null;
           if (imported.duplicate) {
             const known = await readOrders({ data: { projectId } });
-            const order = known.changeOrders.find((o) => o.documentId === imported.documentId);
-            if (order && order.number.trim() !== number) {
-              setNotice({
-                error: true,
-                key: "simple.add.changeOrder.otherNumber",
-                number,
-                existing: order.number,
-              });
-              return;
-            }
-            current = order?.status ?? null;
+            current =
+              known.changeOrders.find((o) => o.documentId === imported.documentId)?.status ?? null;
           }
+          if (current === "draft") current = null;
           const wanted: FmStatus[] = status === "submitted" ? ["submitted"] : ["submitted", status];
           const already = current === null ? 0 : wanted.indexOf(current as FmStatus) + 1;
           if (current !== null && already === 0) {
