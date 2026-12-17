@@ -104,14 +104,16 @@ export const getImportRights = createServerFn({ method: "GET" })
     };
     // An execution document is imported on an entry, each in the work packages the person may
     // write: the entries for which the import guard answers yes, asked a batch at a time.
-    const entries = await supabase
-      .from("register_entry")
-      .select("id")
-      .eq("project_id", data.projectId)
-      .order("id");
-    if (entries.error) throw new Error(entries.error.message);
+    const entries = await all((from, to) =>
+      supabase
+        .from("register_entry")
+        .select("id")
+        .eq("project_id", data.projectId)
+        .order("id")
+        .range(from, to),
+    );
     const executionEntries: string[] = [];
-    const ids = (entries.data ?? []).map((e) => e.id);
+    const ids = entries.map((e) => e.id);
     for (let i = 0; i < ids.length; i += 25) {
       const answers = await Promise.all(
         ids.slice(i, i + 25).map(async (id) => {
