@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { z } from "zod";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
+import { SimpleFindings } from "@/components/simple/SimpleFindings";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -43,6 +44,7 @@ import {
 import { findingSummary } from "@/lib/baseline-review/summary";
 import type { FindingView, RunView } from "@/lib/baseline-review/view.server";
 import { selectClass } from "@/lib/utils";
+import { getMyRoles } from "@/lib/workflow/workflow";
 
 // R79 to R85: the contract baseline review, on its own page, apart from the studies.
 
@@ -50,13 +52,24 @@ const search = z.object({
   review: z.uuid().optional(),
   doc: z.uuid().optional(),
   status: z.enum(TRIAGE_STATUSES).optional(),
+  // The complete screen, from the simple interface (docs/UI-SIMPLE.md).
+  full: z.boolean().optional(),
 });
 
 export const Route = createFileRoute("/_app/projects/$projectId_/baseline-review")({
   validateSearch: search,
   loaderDeps: ({ search }) => ({ review: search.review }),
-  loader: ({ params, deps }) =>
-    getBaselineReview({ data: { projectId: params.projectId, reviewId: deps.review } }),
+  loader: async ({ params, deps }) => {
+    const [review, roles] = await Promise.all([
+      getBaselineReview({ data: { projectId: params.projectId, reviewId: deps.review } }),
+      getMyRoles({ data: { projectId: params.projectId } }),
+    ]);
+    // R83: an administrator or a change manager sorts the findings.
+    return {
+      ...review,
+      sorts: roles.includes("administrator") || roles.includes("change_manager"),
+    };
+  },
   component: BaselineReviewScreen,
 });
 
@@ -68,6 +81,12 @@ type Loaded = Extract<Awaited<ReturnType<typeof getBaselineReview>>, { readable:
 function BaselineReviewScreen() {
   const t = useT();
   const data = Route.useLoaderData();
+  const { full, review } = Route.useSearch();
+  const { projectId } = Route.useParams();
+  const { uiMode } = Route.useRouteContext().preferences;
+  // The simple interface sorts the findings one at a time; the review itself runs here.
+  if (uiMode === "simple" && !full && !review && data.readable && data.sorts)
+    return <SimpleFindings projectId={projectId} run={data.run} />;
   return (
     <section className="flex max-w-6xl flex-col gap-6 px-5 pt-2 pb-10">
       <header className="flex flex-col gap-1">

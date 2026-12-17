@@ -156,6 +156,46 @@ describe("To do cards", () => {
     ).toBe(false);
   });
 
+  it("leaves the verification of an index to someone other than the person who drafted it", () => {
+    const rows = [row("a", { index: "A" }), row("b", { index: "B" })];
+    const input = { rows, today: TODAY, toSort: 0, toRevalidate: 0, external: {} };
+    const cards = todayCards({
+      ...input,
+      roles: ["producer", "checker"],
+      draftedByMe: new Set(["a/A"]),
+      notesOpen: new Set(["a/A"]),
+    });
+    const verify = cards.find((c) => c.kind === "step" && c.step === "verification");
+    expect(verify?.kind === "step" && verify.rows.map((r) => r.entryId)).toEqual(["b"]);
+    // Its open values still reach the person who drafted it, as a card of their own.
+    const compute = cards.find((c) => c.kind === "compute");
+    expect(compute?.kind === "compute" && compute.rows.map((r) => r.entryId)).toEqual(["a"]);
+  });
+
+  it("adds a card per decision outside the register, in the order the work goes", () => {
+    const cards = todayCards({
+      rows: [],
+      today: TODAY,
+      roles: ["change_manager"],
+      toSort: 0,
+      toRevalidate: 0,
+      external: {},
+      queues: {
+        snags: { count: 2, late: 1 },
+        requirements: { count: 3, late: 0 },
+        findings: { count: 1, late: 0 },
+        pmQuestions: { count: 1, late: 0, pmFilter: "contract" },
+      },
+    });
+    expect(cards.map((c) => (c.kind === "queue" ? c.queue : c.kind))).toEqual([
+      "snags",
+      "findings",
+      "requirements",
+      "pmQuestions",
+    ]);
+    expect(todayCount(cards)).toBe(7);
+  });
+
   it("has no card for an account without a role, except what the server counted for it", () => {
     const rows = [row("a", {})];
     expect(

@@ -27,6 +27,8 @@ const outcome = (error: { code?: string; message?: string } | null) =>
 export const interfacesSearch = z.object({
   // A passage chosen on the search screen, to start an item by hand from it.
   fragment: z.uuid().optional(),
+  // The complete screen, from the simple interface (docs/UI-SIMPLE.md).
+  full: z.boolean().optional(),
 });
 
 /** R38: the interface register of a project. An external account reads none of it. */

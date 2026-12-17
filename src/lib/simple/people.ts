@@ -26,23 +26,28 @@ export const getProjectPeople = createServerFn({ method: "GET" })
 
 /**
  * What the simple interface's To do needs beyond the register: the indices this person verified
- * (whoever verified an index does not approve it, register_approver_not_checker), and the
+ * (whoever verified an index does not approve it, register_approver_not_checker), the indices this
+ * person drafted (whoever drafted an index does not verify it nor give it back at verification), and the
  * calculation notes with values still open (a producer confirms them and sets their checks up).
  * Keys are `entryId/index`.
  */
+const keys = (rows: { entry_id: string; index_label: string }[]) => [
+  ...new Set(rows.map((r) => `${r.entry_id}/${r.index_label}`)),
+];
+
 export const getMyWork = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid() }))
   .handler(async ({ data }) => {
     const { supabase, user } = await requireUser();
     // Paged in a stable order: a page past the server's row limit would hide an index this
     // person verified, and offer it to them for approval.
-    const [verified, notes] = await Promise.all([
+    const [acts, notes] = await Promise.all([
       all((from, to) =>
         supabase
           .from("register_index_event")
-          .select("entry_id, index_label")
+          .select("entry_id, index_label, kind")
           .eq("project_id", data.projectId)
-          .eq("kind", "verified")
+          .in("kind", ["verified", "drafted"])
           .eq("author_id", user.id)
           .order("id")
           .range(from, to),
@@ -55,7 +60,8 @@ export const getMyWork = createServerFn({ method: "GET" })
       ),
     ]);
     return {
-      verified: [...new Set(verified.map((v) => `${v.entry_id}/${v.index_label}`))],
+      verified: keys(acts.filter((a) => a.kind === "verified")),
+      drafted: keys(acts.filter((a) => a.kind === "drafted")),
       notesOpen: [
         ...new Set(
           notes
@@ -130,4 +136,37 @@ export const getImportRights = createServerFn({ method: "GET" })
     }
     const [contract, returns] = await Promise.all([may("contract_piece"), may("client_return")]);
     return { contract, returns, executionEntries };
+  });
+
+/**
+ * The file to show beside a design office's addition: the latest index file it deposited (shown
+ * as soon as it arrives, read or not), else the latest document read for the entry.
+ */
+export const getAdditionFile = createServerFn({ method: "GET" })
+  .validator(z.object({ entryId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const [file, document] = await Promise.all([
+      supabase
+        .from("index_file")
+        .select("id, index_label, file_name")
+        .eq("entry_id", data.entryId)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabase
+        .from("document")
+        .select("id, index_label")
+        .eq("register_entry_id", data.entryId)
+        .eq("type", "execution_document")
+        .order("imported_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
+    if (file.error) throw new Error(file.error.message);
+    if (document.error) throw new Error(document.error.message);
+    if (file.data) return { kind: "file" as const, id: file.data.id, label: file.data.file_name };
+    if (document.data)
+      return { kind: "document" as const, id: document.data.id, label: document.data.index_label };
+    return null;
   });
