@@ -7,6 +7,7 @@ import { useT } from "@/i18n";
 import { ACCENT_TOKENS, ACCENTS, THEMES } from "@/lib/appearance";
 import { savePreferences } from "@/lib/preferences";
 import { saveTourState } from "@/lib/tour/state";
+import { mayOffer } from "@/lib/tour/tours";
 import { UI_MODES } from "@/lib/ui-mode";
 
 export const Route = createFileRoute("/_app/settings/appearance")({ component: AppearancePage });
@@ -142,12 +143,16 @@ function AppearancePage() {
         <input
           type="checkbox"
           className="size-4 accent-(--link)"
-          checked={!preferences.tours.off}
+          checked={mayOffer(preferences.tours)}
           disabled={disabled}
           data-testid="tour-setting"
           onChange={async (event) => {
             const off = !event.target.checked;
-            setChosen((previous) => ({ ...previous, tours: { ...stored.tours, off } }));
+            setChosen((previous) => ({
+              ...previous,
+              // Turning the offers back on starts the count of skips again, as the server does.
+              tours: { ...stored.tours, off, skipped: off ? stored.tours.skipped : 0 },
+            }));
             setFailed(false);
             try {
               await saveTours({ data: { off } });

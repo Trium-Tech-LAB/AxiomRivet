@@ -125,8 +125,15 @@ test("guided tours of the simple interface (fr)", async ({ page }) => {
   await expect(bubble).toContainText(t("tour.help.add"));
   await expectAccessible(page);
   await page.getByTestId("tour-help-close").click();
-  await page.locator("[data-tour=todoCard]").first().getByRole("link").click();
+  // The keyboard too: Enter on a control explains it and runs nothing; Close gives the focus back.
+  const card = page.locator("[data-tour=todoCard]").first().getByRole("link");
+  await card.focus();
+  await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/today$/);
+  await expect(bubble).toContainText(t("tour.help.todoCard"));
+  await page.getByTestId("tour-help-close").click();
+  await expect(card).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(bubble).toContainText(t("tour.help.todoCard"));
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("tour-help-banner")).toHaveCount(0);
@@ -168,4 +175,68 @@ test("guided tours of the simple interface (fr)", async ({ page }) => {
   await page.getByLabel(t("simple.account"), { exact: true }).click();
   await page.getByRole("link", { name: t("simple.settings") }).click();
   await expect(page.getByTestId("tour-setting")).not.toBeChecked();
+});
+
+test("two skipped offers stop the offers, the switch brings them back (fr)", async ({ page }) => {
+  test.setTimeout(240_000);
+  const locale = "fr";
+  const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) =>
+    translate(locale, key, vars);
+  const email = `e2e-${randomUUID()}@example.test`;
+  await signIn(page, locale, email, loadDemo(email));
+  await expandMenu(page, { name: t("nav.appearance") });
+  await page.getByRole("link", { name: t("nav.appearance") }).click();
+  await page.getByRole("radio", { name: t("appearance.uis.simple") }).check();
+  await expect(page.locator("[data-interface=simple]")).toBeVisible();
+  await page.getByTestId("tour-setting").check();
+  await expect(page.getByTestId("tour-setting")).toBeChecked();
+  await page.getByLabel(t("simple.account"), { exact: true }).click();
+  await page.getByRole("link", { name: t("simple.nav.projects"), exact: true }).click();
+  await page.getByRole("main").getByRole("link").first().click();
+  const nav = page.getByRole("navigation", { name: t("simple.nav.label") });
+  await nav.getByRole("link", { name: t("simple.nav.today") }).click();
+  await expect(page).toHaveURL(/\/today$/);
+
+  // One skip of an offered tour counts once, whatever the page does with its state.
+  const offer = page.getByTestId("tour-offer");
+  await page.getByTestId("tour-start").click();
+  await page.getByTestId("tour-skip").click();
+  await expect(page.getByTestId("tour-bubble")).toHaveCount(0);
+  await expect(page.getByTestId("tour-help-button")).toBeFocused();
+  await page.reload();
+  await expect(page.getByTestId("simple-count")).toBeVisible();
+  await expect(offer).toHaveCount(0);
+
+  // So the next screen still offers its tour; "Later" is the second skip in a row.
+  await page.locator("header [data-tour=add]").click();
+  await expect(offer).toContainText(t("tour.offer.screenTitle"));
+  await page.getByTestId("tour-later").click();
+  await expect(offer).toHaveCount(0);
+
+  // No screen offers anything now, and the switch says so.
+  await nav.getByRole("link", { name: t("simple.nav.documents") }).click();
+  await expect(page.locator("[data-tour=find]")).toBeVisible();
+  await page.reload();
+  await expect(page.locator("[data-tour=find]")).toBeVisible();
+  await page.waitForTimeout(1000);
+  await expect(offer).toHaveCount(0);
+
+  // The help mode lets no key through to the screen: typing in the search box types nothing.
+  await page.getByTestId("tour-help-button").click();
+  await page.getByTestId("tour-explain").click();
+  const box = page.locator("[data-tour=find] input").first();
+  await box.focus();
+  await page.keyboard.type("gaine");
+  await expect(box).toHaveValue("");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("tour-help-banner")).toHaveCount(0);
+
+  await page.getByTestId("tour-help-button").click();
+  await page.getByTestId("tour-mine-open").click();
+  const setting = page.getByTestId("tour-offer-setting");
+  await expect(setting).not.toBeChecked();
+  await setting.check();
+  await expect(setting).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(offer).toContainText(t("tour.offer.screenTitle"));
 });

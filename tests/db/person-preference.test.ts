@@ -110,6 +110,12 @@ describe("person preferences", () => {
       .update({ tours_seen: Array.from({ length: 201 }, (_, i) => `screen:s${i}`) })
       .eq("user_id", a.userId);
     expect(tooMany.error?.code).toBe("23514");
+    // Tour ids are short: the column stores nothing else.
+    const tooLong = await a.db
+      .from("person_preference")
+      .update({ tours_seen: Array.from({ length: 3 }, () => "x".repeat(4000)) })
+      .eq("user_id", a.userId);
+    expect(tooLong.error?.code).toBe("23514");
     const other = await b.db
       .from("person_preference")
       .update({ tours_off: false })

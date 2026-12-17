@@ -95,6 +95,23 @@ function shownElement(anchor: string): HTMLElement | null {
   return null;
 }
 
+const FOCUSABLE =
+  "a[href], button:not([disabled]), summary, input:not([disabled]), select, textarea";
+
+/** Gives the keyboard's focus back to an element, or to the first control inside it, if shown. */
+function giveFocusBack(el: HTMLElement | null) {
+  const target = el?.isConnected
+    ? el.matches(FOCUSABLE)
+      ? el
+      : el.querySelector<HTMLElement>(FOCUSABLE)
+    : null;
+  // After the bubble is gone: the focus would otherwise fall back to the page.
+  requestAnimationFrame(() => {
+    const fallback = document.querySelector<HTMLElement>('[data-testid="tour-help-button"]');
+    (target?.getClientRects().length ? target : fallback)?.focus({ preventScroll: true });
+  });
+}
+
 const TODAY = /^\/projects\/[^/]+\/today\/?$/;
 /** A design office's To do: its own screen, the same address with `add` being its Add. */
 const OFFICE = /^\/projects\/[^/]+\/office\/?$/;
@@ -112,6 +129,7 @@ export function TourProvider({
   initial: TourState;
   children: ReactNode;
 }) {
+  const t = useT();
   const save = useServerFn(saveTourState);
   const readRoles = useServerFn(getMyRoles);
   const navigate = useNavigate();
@@ -136,6 +154,12 @@ export function TourProvider({
   const [pending, setPending] = useState(false);
   // "Later" hides that offer until the next page load; it never marks the tour seen.
   const declined = useRef(new Set<string>());
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+  // What had the keyboard's focus before a tour or the help mode: it gets it back after.
+  const returnFocus = useRef<HTMLElement | null>(null);
+  // The tour shown, read by the handlers: a state updater stays free of side effects.
+  const activeRef = useRef(active);
+  activeRef.current = active;
   // The settings screen saves the switch of offers too: the stored state wins once reloaded.
   const stored = `${initial.off}|${initial.skipped}|${initial.seen.join(",")}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: follows the stored state's value.
@@ -175,30 +199,46 @@ export function TourProvider({
                 ? 0
                 : s.skipped,
       }));
+      // The saves of one tab go in order, so a close Later and Skip never overwrite each other.
       // A preference that fails to save costs at most one more offer: never an error on screen.
-      await save({ data: input }).catch(() => undefined);
+      const next = saving.current.then(() => save({ data: input })).catch(() => undefined);
+      saving.current = next;
+      await next;
     },
     [save],
   );
 
-  const begin = useCallback((steps: TourStep[], ids: string[], offered: boolean) => {
-    const shown = presentSteps(steps, (a) => shownElement(a) !== null);
-    setOffer(null);
-    setMine(false);
-    setHelp({ on: false, el: null, anchor: null });
-    if (shown.length > 0) setActive({ steps: shown, index: 0, ids, offered });
+  const keepFocus = useCallback(() => {
+    const el = document.activeElement;
+    returnFocus.current =
+      el instanceof HTMLElement && el !== document.body && !el.closest("[data-tour-ui]")
+        ? el
+        : null;
   }, []);
+
+  const begin = useCallback(
+    (steps: TourStep[], ids: string[], offered: boolean) => {
+      const shown = presentSteps(steps, (a) => shownElement(a) !== null);
+      keepFocus();
+      setOffer(null);
+      setMine(false);
+      setHelp({ on: false, el: null, anchor: null });
+      if (shown.length > 0) setActive({ steps: shown, index: 0, ids, offered });
+    },
+    [keepFocus],
+  );
 
   const end = useCallback(
     (outcome: "skipped" | "finished" | null) => {
-      setActive((a) => {
-        if (a)
-          void record({
-            seen: a.ids,
-            ...(outcome === "finished" || (outcome === "skipped" && a.offered) ? { outcome } : {}),
-          });
-        return null;
-      });
+      const a = activeRef.current;
+      activeRef.current = null;
+      setActive(null);
+      if (a)
+        void record({
+          seen: a.ids,
+          ...(outcome === "finished" || (outcome === "skipped" && a.offered) ? { outcome } : {}),
+        });
+      giveFocusBack(returnFocus.current);
     },
     [record],
   );
@@ -223,7 +263,13 @@ export function TourProvider({
     setOffer(null);
   }, [audiences, state, onHome, active, help.on, mine, screen]);
 
-  // A replay asked for from another screen starts once To do is shown.
+  // A replay asked for from another screen starts once To do is shown; a navigation that never
+  // gets there (refused, or left for another screen) forgets it.
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setTimeout(() => setPending(false), 8000);
+    return () => clearTimeout(timer);
+  }, [pending]);
   useEffect(() => {
     if (!pending || !onHome) return;
     const timer = setTimeout(() => {
@@ -240,10 +286,10 @@ export function TourProvider({
     if (shownOn.current !== `${pathname}|${screen}`) {
       shownOn.current = `${pathname}|${screen}`;
       setHelp({ on: false, el: null, anchor: null });
-      setActive((a) => {
-        if (a) void record({ seen: a.ids });
-        return null;
-      });
+      const a = activeRef.current;
+      activeRef.current = null;
+      setActive(null);
+      if (a) void record({ seen: a.ids });
     }
   }, [pathname, screen, record]);
 
@@ -266,6 +312,7 @@ export function TourProvider({
     startWelcome,
     replay: () => (screen ? startScreen(screen) : startWelcome()),
     startHelp: () => {
+      keepFocus();
       setActive(null);
       setOffer(null);
       setMine(false);
@@ -278,6 +325,12 @@ export function TourProvider({
   return (
     <TourContext.Provider value={ctx}>
       {children}
+      {/* Read out by a screen reader when the tool offers a tour: the offer itself takes no focus. */}
+      <div aria-live="polite" className="sr-only" data-testid="tour-announce">
+        {offer && !active
+          ? t(offer.kind === "screen" ? "tour.offer.screenTitle" : "tour.offer.label")
+          : ""}
+      </div>
       {offer && !active && (
         <Offer
           offer={offer}
@@ -311,8 +364,14 @@ export function TourProvider({
           el={help.el}
           anchor={help.anchor}
           onPick={(el, anchor) => setHelp({ on: true, el, anchor })}
-          onClose={() => setHelp({ on: true, el: null, anchor: null })}
-          onQuit={() => setHelp({ on: false, el: null, anchor: null })}
+          onClose={() => {
+            giveFocusBack(help.el);
+            setHelp({ on: true, el: null, anchor: null });
+          }}
+          onQuit={() => {
+            setHelp({ on: false, el: null, anchor: null });
+            giveFocusBack(returnFocus.current);
+          }}
         />
       )}
       {mine && (
@@ -531,7 +590,22 @@ function StepBubble({
 }) {
   const t = useT();
   const step = active.steps[active.index];
-  const el = useMemo(() => (step ? shownElement(step.anchor) : null), [step]);
+  // The element is looked up again when the screen redraws it (data refreshed): a bubble never
+  // points at a node that left the page.
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!step) return;
+    const find = () =>
+      setEl((current) =>
+        current?.isConnected && current.getAttribute("data-tour") === step.anchor
+          ? current
+          : shownElement(step.anchor),
+      );
+    find();
+    const watch = new MutationObserver(find);
+    watch.observe(document.body, { childList: true, subtree: true });
+    return () => watch.disconnect();
+  }, [step]);
   const last = active.index === active.steps.length - 1;
 
   // A step on an element the person opens waits for their click: the click goes on as usual
@@ -543,12 +617,16 @@ function StepBubble({
     return () => el.removeEventListener("click", acted);
   }, [step, el, onActed]);
 
+  // Escape ends the tour only: caught before the screen's own Escape (the document viewer's).
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onSkip();
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      onSkip();
     };
-    document.addEventListener("keydown", key);
-    return () => document.removeEventListener("keydown", key);
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
   }, [onSkip]);
 
   if (!step) return null;
@@ -612,23 +690,62 @@ function HelpMode({
   useEffect(() => {
     const root = document.documentElement;
     root.setAttribute("data-tour-help", "");
-    const click = (e: MouseEvent) => {
+    const outside = (e: Event) => {
       const target = e.target instanceof Element ? e.target : null;
-      if (!target || target.closest("[data-tour-ui]")) return;
-      e.preventDefault();
-      e.stopPropagation();
+      return target && !target.closest("[data-tour-ui]") ? target : null;
+    };
+    const pick = (target: Element) => {
       const owner = target.closest<HTMLElement>("[data-tour]");
       onPick(owner ?? (target as HTMLElement), owner?.getAttribute("data-tour") ?? null);
     };
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onQuit();
+    // Caught on the window before anything else: a click explains, and nothing else reaches the
+    // screen (a list opening, a file dropped, a value typed, a form sent).
+    const click = (e: Event) => {
+      const target = outside(e);
+      if (!target) return;
+      e.preventDefault();
+      e.stopPropagation();
+      pick(target);
     };
-    document.addEventListener("click", click, true);
-    document.addEventListener("keydown", key);
+    const block = (e: Event) => {
+      if (!outside(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    // The keyboard moves between controls (Tab) and leaves (Escape); Enter or Space explains the
+    // control it is on. No other key reaches the screen, so no shortcut decides anything.
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        onQuit();
+        return;
+      }
+      const target = outside(e);
+      if (!target || e.key === "Tab") return;
+      e.preventDefault();
+      e.stopPropagation();
+      if ((e.key === "Enter" || e.key === " ") && !e.repeat) pick(target);
+    };
+    const blocked = [
+      "pointerdown",
+      "mousedown",
+      "auxclick",
+      "dblclick",
+      "change",
+      "input",
+      "submit",
+      "dragover",
+      "drop",
+    ] as const;
+    window.addEventListener("click", click, true);
+    window.addEventListener("keydown", key, true);
+    for (const type of blocked) window.addEventListener(type, block, true);
     return () => {
       root.removeAttribute("data-tour-help");
-      document.removeEventListener("click", click, true);
-      document.removeEventListener("keydown", key);
+      window.removeEventListener("click", click, true);
+      window.removeEventListener("keydown", key, true);
+      for (const type of blocked) window.removeEventListener(type, block, true);
     };
   }, [onPick, onQuit]);
   const text = anchor && isAnchor(anchor) ? t(`tour.help.${anchor}`) : t("tour.helpMode.none");
@@ -769,7 +886,7 @@ function MyGuides({
           <input
             type="checkbox"
             className="size-5"
-            checked={!state.off}
+            checked={mayOffer(state)}
             onChange={(e) => onOff(!e.target.checked)}
             data-testid="tour-offer-setting"
           />
@@ -803,8 +920,8 @@ function Guide({
         <span className="font-semibold">{title}</span>
         <span className="text-sm text-muted-foreground">
           {t.plural("tour.mine.steps", steps)}
-          {seen && ` · ${t("tour.mine.seen")}`}
-          {!onStart && ` · ${t("tour.mine.onScreen")}`}
+          {seen && t("tour.mine.also", { what: t("tour.mine.seen") })}
+          {!onStart && t("tour.mine.also", { what: t("tour.mine.onScreen") })}
         </span>
       </span>
       {onStart && (
@@ -841,7 +958,7 @@ export function HelpButton() {
         title={t("tour.button")}
         data-testid="tour-help-button"
       >
-        ?
+        {t("tour.glyph")}
       </summary>
       <div className="absolute top-13 right-0 z-40 flex w-80 flex-col gap-0.5 rounded-xl border bg-popover p-1.5 shadow-lg">
         <button

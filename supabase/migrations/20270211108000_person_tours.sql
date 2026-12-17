@@ -7,7 +7,12 @@
 
 alter table public.person_preference
   add column tours_seen text[] not null default '{}'
-    check (cardinality(tours_seen) <= 200),
+    -- Tour ids are short (welcome:lead, screen:add): no null, and no room to store anything else.
+    check (
+      cardinality(tours_seen) <= 200
+      and array_position(tours_seen, null) is null
+      and octet_length(array_to_string(tours_seen, '')) <= 200 * 40
+    ),
   add column tours_off boolean,
   add column tours_skipped smallint not null default 0 check (tours_skipped between 0 and 10);
 
