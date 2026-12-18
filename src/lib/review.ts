@@ -14,15 +14,52 @@ export type StatusFilter = (typeof STATUS_FILTERS)[number];
  * "to review", "undetermined" and not yet proposed ones): every remark whose current assessment is
  * neither validated nor rejected by a person. A model proposal alone leaves a remark to sort.
  */
+/** The roles that follow and decide the remarks (require_remark_follower), beside the owner. */
+const REMARK_ROLES = [
+  "administrator",
+  "change_manager",
+  "checker",
+  "approver",
+  "producer",
+] as const;
+
+/**
+ * What the caller may do with the project's remarks, by the database's own rules: decide one
+ * (record_assessment: full or limited access, owner or a remark role) and have the model propose
+ * (assessProject: full access as well). An external party, a reader and a revoked account do
+ * neither. A reading of rights for the screen; the database refuses an act whatever it shows.
+ */
+async function remarkRights(
+  supabase: Awaited<ReturnType<typeof requireUser>>["supabase"],
+  projectId: string,
+) {
+  const [level, owner, role] = await Promise.all([
+    supabase.rpc("access_level", { p_project_id: projectId }),
+    supabase.rpc("owns_project", { p_project_id: projectId }),
+    supabase.rpc("has_role", { p_project_id: projectId, p_roles: [...REMARK_ROLES] }),
+  ]);
+  for (const r of [level, owner, role]) if (r.error) throw new Error(r.error.message);
+  const follows = owner.data === true || role.data === true;
+  return {
+    decide: follows && (level.data === "full" || level.data === "limited"),
+    assess: follows && level.data === "full",
+  };
+}
+
+export const getRemarkRights = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    return remarkRights(supabase, data.projectId);
+  });
+
 export const countRemarksToDecide = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid() }))
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    // An external party reads the remarks of the returns shared with it but no assessment: it
-    // sorts nothing here, as on the register (sortReader).
-    const level = await supabase.rpc("access_level", { p_project_id: data.projectId });
-    if (level.error) throw new Error(level.error.message);
-    if (level.data !== "full" && level.data !== "limited") return 0;
+    // An external party reads the remarks of the returns shared with it but no assessment, and a
+    // reader decides none: neither has remarks to sort (sortReader).
+    if (!(await remarkRights(supabase, data.projectId)).decide) return 0;
     const [remarks, decided] = await Promise.all([
       supabase
         .from("comment")

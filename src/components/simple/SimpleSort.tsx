@@ -6,11 +6,13 @@
 // list once every remark is sorted.
 import { Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useId, useState } from "react";
+import { type KeyboardEvent, useId, useState } from "react";
 import { ExportButton } from "@/components/ExportButton";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { AnchorLabel } from "@/components/project/CommentsPanel";
+import { FragmentLocation, PieceKind } from "@/components/project/piece";
 import { Library } from "@/components/review/Library";
+import { type AssessFailure, useAssessRuns } from "@/components/review/useAssessRuns";
 import {
   QueueDone,
   type QueueSource,
@@ -22,14 +24,14 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { modelName, useT } from "@/i18n";
-import { runAssessment } from "@/lib/assessment/assess";
 import { CONTRACT_STATUS, reasonLabel, TECHNICAL_MERIT } from "@/lib/assessment/values";
 import { citesSeveralPieces } from "@/lib/contract/precedence";
 import { decide, type getReview, type ReviewComment, reviewStatus } from "@/lib/review";
 
 type Review = Awaited<ReturnType<typeof getReview>>;
 type Assessment = NonNullable<ReviewComment["assessment"]>;
-type Failure = "noProvider" | "callCap" | "actionFailed";
+/** What the caller may do with the remarks (getRemarkRights). */
+type Rights = { decide: boolean; assess: boolean };
 
 const card = "flex flex-col gap-4 rounded-2xl border bg-card p-5 shadow-xs sm:p-6";
 
@@ -86,65 +88,54 @@ function Export({ projectId }: { projectId: string }) {
  */
 function Assess({ projectId, count }: { projectId: string; count: number }) {
   const t = useT();
-  const router = useRouter();
-  const assess = useServerFn(runAssessment);
-  const [pending, setPending] = useState(false);
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  const [error, setError] = useState<Failure | null>(null);
-  async function run() {
-    setPending(true);
-    setError(null);
-    setProgress(null);
-    try {
-      let done = 0;
-      let total = 0;
-      let runs = 0;
-      let maxRuns = 1;
-      for (;;) {
-        const result = await assess({ data: { projectId } });
-        if (!result.ok) {
-          setError(result.error);
-          break;
-        }
-        done += result.assessed + result.undetermined + result.skippedHuman;
-        if (runs === 0) {
-          total = done + result.remaining;
-          // A remark that fails again is retried by the next run: bound the number of runs.
-          maxRuns = Math.ceil(total / Math.max(done, 1));
-        }
-        runs++;
-        setProgress({ done, total });
-        await router.invalidate();
-        if (result.remaining === 0 || runs >= maxRuns) break;
-      }
-    } catch {
-      setError("actionFailed");
-    } finally {
-      setPending(false);
-      setProgress(null);
-    }
-  }
+  const runs = useAssessRuns(projectId);
   return (
-    <div className="flex flex-col items-start gap-2" data-tour="sortAssess">
+    <div className={card} data-tour="sortAssess">
       <p className="text-[0.9375rem]">{t.plural("simple.sort.toAssess", count)}</p>
       <Button
-        className="min-h-11"
+        className="min-h-11 self-start"
         variant="outline"
-        disabled={pending}
-        onClick={() => void run()}
+        disabled={runs.pending}
+        onClick={() => void runs.run()}
         data-testid="simple-sort-assess"
       >
         {t("simple.sort.assess")}
       </Button>
       <p className="text-sm text-muted-foreground" role="status">
-        {progress ? t("review.progress", progress) : ""}
+        {runs.progress ? t("review.progress", runs.progress) : ""}
       </p>
-      {error && (
+      {runs.searchFallback > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {t.plural("review.searchFallback", runs.searchFallback)}
+        </p>
+      )}
+      {runs.error && (
         <Alert variant="destructive">
-          <AlertDescription>{t(`review.errors.${error}`)}</AlertDescription>
+          <AlertDescription>{t(`review.errors.${runs.error}`)}</AlertDescription>
         </Alert>
       )}
     </div>
+  );
+}
+
+/** Where a cited passage comes from: the piece's kind, its file, its section or sheet and page. */
+function PassageOrigin({ review, fragmentId }: { review: Review; fragmentId: string }) {
+  const t = useT();
+  const fragment = review.fragments.find((f) => f.id === fragmentId);
+  if (!fragment) return null;
+  const piece = review.pieces[fragment.document_id];
+  return (
+    <p className="text-sm text-muted-foreground">
+      <PieceKind kind={piece?.kind ?? null} label={piece?.kindLabel} /> · {piece?.fileName} ·{" "}
+      {fragment.sheet ? (
+        <FragmentLocation fragment={fragment} />
+      ) : (
+        <>
+          {fragment.section_path.join(" › ") || t("specification.noSection")}
+          {fragment.page ? ` · ${t("review.page", { page: fragment.page })}` : ""}
+        </>
+      )}
+    </p>
   );
 }
 
@@ -183,6 +174,8 @@ function Remark({ comment }: { comment: ReviewComment }) {
             <dd>{comment.bcf.status ?? "–"}</dd>
             <dt className="text-muted-foreground">{t("review.bcfType")}</dt>
             <dd>{comment.bcf.type ?? "–"}</dd>
+            <dt className="text-muted-foreground">{t("review.bcfModel")}</dt>
+            <dd>{comment.bcf.modelFile ?? "–"}</dd>
           </dl>
         </div>
       )}
@@ -254,7 +247,7 @@ function Decide({
   assessment: Assessment;
   projectId: string;
   review: Review;
-  onRecorded: () => void;
+  onRecorded: (recorded: boolean) => void;
 }) {
   const t = useT();
   const router = useRouter();
@@ -268,7 +261,7 @@ function Decide({
     dropped: number;
   } | null>(null);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<Failure | null>(null);
+  const [error, setError] = useState<AssessFailure | null>(null);
   const [verdictWords, setVerdictWords] = useState<string[]>([]);
   const replyId = useId();
   const edited =
@@ -283,6 +276,7 @@ function Decide({
     setPending(true);
     setError(null);
     setVerdictWords([]);
+    onRecorded(false);
     try {
       const recorded = await record({
         data: {
@@ -297,7 +291,7 @@ function Decide({
       });
       // Nothing was recorded: the person rewords the reply, which stays as typed.
       if (!recorded.ok) return setVerdictWords(recorded.words);
-      onRecorded();
+      onRecorded(true);
       await router.invalidate();
     } catch {
       setError("actionFailed");
@@ -313,6 +307,16 @@ function Decide({
         onSubmit={(event) => {
           event.preventDefault();
           void act("validate");
+        }}
+        // Enter on a choice of an axis picks it, never validates the remark.
+        onKeyDown={(event: KeyboardEvent<HTMLFormElement>) => {
+          const target = event.target as HTMLElement;
+          if (
+            event.key === "Enter" &&
+            target instanceof HTMLInputElement &&
+            target.type === "radio"
+          )
+            event.preventDefault();
         }}
       >
         <p className="text-sm text-muted-foreground">
@@ -384,12 +388,12 @@ function Decide({
           <div className="flex flex-col gap-2" data-tour="sortCitations">
             <p className="text-[0.9375rem] font-semibold">{t("review.citations")}</p>
             {assessment.citation.map((c) => (
-              <blockquote
-                key={c.ordinal}
-                className="border-l-2 pl-3 text-[0.9375rem] text-muted-foreground"
-              >
-                {c.passage}
-              </blockquote>
+              <div key={c.ordinal} className="flex flex-col gap-1">
+                <PassageOrigin review={review} fragmentId={c.fragment_id} />
+                <blockquote className="border-l-2 pl-3 text-[0.9375rem] text-muted-foreground">
+                  {c.passage}
+                </blockquote>
+              </div>
             ))}
             {citesSeveralPieces(assessment.citation, documentOf) && (
               <p className="text-sm text-muted-foreground">
@@ -447,10 +451,11 @@ function Decide({
             <AlertDescription>{t(`review.errors.${error}`)}</AlertDescription>
           </Alert>
         )}
-        <div data-tour="feedback">
-          <FeedbackButton kind="assessment" subjectId={assessment.id} />
-        </div>
       </form>
+      {/* Outside the form: sending a report must never submit the decision. */}
+      <div data-tour="feedback">
+        <FeedbackButton kind="assessment" subjectId={assessment.id} />
+      </div>
       <div data-tour="sortLibrary">
         <Library
           commentId={comment.id}
@@ -465,50 +470,66 @@ function Decide({
   );
 }
 
-export function SimpleSort({ projectId, review }: { projectId: string; review: Review }) {
+export function SimpleSort({
+  projectId,
+  review,
+  rights,
+}: {
+  projectId: string;
+  review: Review;
+  rights: Rights;
+}) {
   const t = useT();
   const waiting = remarksToSort(review.comments);
-  const toAssess = remarksToAssess(review.comments);
+  const toAssess = rights.assess ? remarksToAssess(review.comments) : 0;
   const { index, item, move } = useQueue(waiting);
   const [recorded, setRecorded] = useState(false);
-  if (!item)
-    return (
-      <QueueDone
-        projectId={projectId}
-        message={t("simple.sort.none")}
-        full={
-          <div className="flex flex-col gap-4">
-            <Export projectId={projectId} />
-            <FullLink projectId={projectId} />
-          </div>
-        }
-      />
-    );
-  const assessment = item.assessment;
-  const piece = (documentId: string) => review.pieces[documentId]?.fileName;
+  // Those who may not decide (a reader, a design office) read the remarks, and nothing else here.
+  const end = (
+    <div className="flex flex-col gap-4">
+      {rights.decide ? (
+        <Export projectId={projectId} />
+      ) : (
+        <p className="text-[0.9375rem] text-muted-foreground" data-testid="simple-sort-read-only">
+          {t("simple.sort.readOnly")}
+        </p>
+      )}
+      <FullLink projectId={projectId} />
+    </div>
+  );
+  if (!item) return <QueueDone projectId={projectId} message={t("simple.sort.none")} full={end} />;
+  const assessment = rights.decide ? item.assessment : null;
   const sources: QueueSource[] = [];
   for (const c of assessment?.citation ?? []) {
     const fragment = review.fragments.find((f) => f.id === c.fragment_id);
+    const file = fragment && review.pieces[fragment.document_id]?.fileName;
     sources.push({
-      label: (fragment && piece(fragment.document_id)) || t("simple.queue.passage"),
+      label: file
+        ? fragment.page
+          ? `${file} · ${t("review.page", { page: fragment.page })}`
+          : file
+        : t("simple.queue.passage"),
       source: { fragmentId: c.fragment_id, passage: c.passage },
     });
   }
   // The remark on its own drawing, framed where it points.
-  if (item.source && item.anchor.kind === "pdf")
+  if (item.source && item.anchor.kind === "pdf") {
+    const rect = item.drawing?.zone?.length === 4 ? item.drawing.zone : item.anchor.rect;
     sources.push({
       label: t("simple.sort.onDocument"),
       source: {
         documentId: item.source.id,
         page: item.anchor.page,
-        ...(item.drawing?.zone?.length === 4 ? { rect: item.drawing.zone } : {}),
+        ...(rect?.length === 4 ? { rect } : {}),
       },
     });
+  }
   return (
     <SimpleQueue
       projectId={projectId}
       kind={t("simple.sort.kind")}
       title={item.text}
+      itemKey={item.id}
       index={index}
       total={waiting.length}
       onMove={(to) => {
@@ -516,19 +537,16 @@ export function SimpleSort({ projectId, review }: { projectId: string; review: R
         move(to);
       }}
       sources={sources}
-      full={
-        <div className="flex flex-col gap-4">
-          <Export projectId={projectId} />
-          <FullLink projectId={projectId} />
-        </div>
-      }
+      full={end}
       testId="simple-sort"
     >
       <Recorded shown={recorded} />
+      {toAssess > 0 && <Assess projectId={projectId} count={toAssess} />}
       <div className={card}>
         <Remark comment={item} />
-        {!assessment && <p className="text-[0.9375rem]">{t("simple.sort.noProposal")}</p>}
-        {toAssess > 0 && <Assess projectId={projectId} count={toAssess} />}
+        {rights.decide && !assessment && (
+          <p className="text-[0.9375rem]">{t("simple.sort.noProposal")}</p>
+        )}
       </div>
       {assessment && (
         <Decide
@@ -537,7 +555,7 @@ export function SimpleSort({ projectId, review }: { projectId: string; review: R
           assessment={assessment}
           projectId={projectId}
           review={review}
-          onRecorded={() => setRecorded(true)}
+          onRecorded={setRecorded}
         />
       )}
     </SimpleQueue>

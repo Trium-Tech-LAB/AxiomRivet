@@ -7,6 +7,7 @@ import { type Locale, translate, translatePlural } from "../../src/i18n";
 import { piece } from "../db/access-setup";
 import { newUser } from "../db/helpers";
 import { importReturn, must } from "../db/register-setup";
+import { issuedLink, join } from "./join";
 import { passSecondFactor } from "./second-factor";
 import { unexplained } from "./tour-help";
 
@@ -117,6 +118,17 @@ test("a person sorts the client's remarks one at a time and exports the sheet (f
   expect(await unexplained(page)).toEqual([]);
   await expectAccessible(page);
 
+  // Reporting a problem on the proposal decides nothing: the remark stays where it was.
+  await sort.getByRole("button", { name: t("feedback.button") }).click();
+  const report = sort.getByRole("form", { name: t("feedback.title") });
+  await report.getByRole("radio").first().check();
+  await report.getByRole("button", { name: t("feedback.send") }).click();
+  await expect(report).toHaveCount(0);
+  await expect(sort.getByTestId("simple-queue-position")).toHaveText(
+    t("simple.queue.position", { index: 1, total: 3 }),
+  );
+  await expect(sort.getByTestId("simple-recorded")).toHaveText("");
+
   // A reply that states a verdict is refused: nothing recorded, the text stays as typed.
   const reply = sort.getByTestId("simple-sort-reply");
   await reply.fill("Le debit est conforme au CCTP.");
@@ -186,4 +198,58 @@ test("a person sorts the client's remarks one at a time and exports the sheet (f
   // The complete screen stays one link away.
   await page.getByRole("link", { name: t("simple.sort.full") }).click();
   await expect(page.getByRole("heading", { level: 1, name: t("review.title") })).toBeVisible();
+});
+
+test("a reader reads the remarks and decides nothing (fr)", async ({ page }) => {
+  test.setTimeout(300_000);
+  const locale = "fr" as const;
+  const t = (key: Key, values?: Record<string, string | number>) => translate(locale, key, values);
+  const owner = await newUser();
+  const { id: projectId } = await must(
+    owner.db
+      .from("project")
+      .insert({ name: `E2E ${randomUUID().slice(0, 8)}` })
+      .select("id")
+      .single(),
+  );
+  await piece(owner.db, projectId, "cctp", [], CCTP);
+  await importReturn(owner.db, projectId, "NDC-SORT-02", "A", null, REMARKS.slice(0, 1));
+  const pref = await owner.db
+    .from("person_preference")
+    .upsert({ ui_mode: "simple" }, { onConflict: "user_id" });
+  if (pref.error) throw new Error(pref.error.message);
+  await signIn(page, locale, owner);
+
+  // The lead invites a reader from the team screen.
+  await page.goto(`/projects/${projectId}/parties`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("simple.team.title"));
+  // Typed once the page is hydrated: before that, the form would be sent natively.
+  await page.waitForLoadState("networkidle");
+  const invite = page.getByTestId("simple-team-invite");
+  const reader = `e2e-${randomUUID()}@example.test`;
+  await invite.getByLabel(t("parties.email")).fill(reader);
+  await invite.getByRole("radio", { name: t("workflow.readerOption") }).check();
+  await invite.getByRole("button", { name: t("simple.team.send") }).click();
+  const { link } = await issuedLink(invite, locale, reader);
+
+  // The reader joins and switches to the simple interface.
+  await join(page, locale, link);
+  await page.goto("/settings/appearance");
+  await page.getByRole("radio", { name: t("appearance.uis.simple") }).check();
+  await expect(page.locator("[data-interface=simple]")).toBeVisible();
+
+  // No remark to sort in To do, and on the remarks' address: the remark, read-only.
+  await page.goto(`/projects/${projectId}/today`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByTestId("simple-card-sort")).toHaveCount(0);
+  await page.goto(`/projects/${projectId}/review`);
+  const sort = page.getByTestId("simple-sort");
+  await expect(sort.getByTestId("simple-sort-remark")).toHaveText(REMARKS[0] as string);
+  await expect(sort.getByTestId("simple-sort-read-only")).toHaveText(t("simple.sort.readOnly"));
+  await expect(sort.getByTestId("simple-sort-validate")).toHaveCount(0);
+  await expect(sort.getByTestId("simple-sort-assess")).toHaveCount(0);
+  await expect(sort.getByTestId("simple-sort-export")).toHaveCount(0);
+  await expect(sort).not.toContainText(t("simple.sort.noProposal"));
+  await page.waitForLoadState("networkidle");
+  expect(await unexplained(page)).toEqual([]);
 });

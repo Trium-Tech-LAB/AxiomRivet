@@ -118,7 +118,7 @@ the simple interface covers what it does.
 - **Sorting the client's remarks** (maintainer, 2026-12-18, card "yes, and the checks too"): the
   To do card of the remarks to sort, and a fourth link "The client's remarks and the response
   sheet", open the simple version of `/review` (`?full=true` shows the complete one). It shows one
-  remark not yet validated or rejected at a time, in the order of its file: the cited passages
+  remark not yet validated or rejected at a time, file by file and in each file's order: the cited passages
   and the remark on its own drawing (framed where it points) on the left, a tab each; on the right
   the remark as written, then the model's proposal with its origin and the "not validated,
   indicative result" label when it applies, the two axes as two separate groups of choices
@@ -128,7 +128,11 @@ the simple interface covers what it does.
   stays as typed. Remarks with no proposal yet are proposed by the model on request, in the same
   bounded runs as the complete screen; nothing is decided in bulk. The response sheet is exported
   beside each remark and at the end of the list. The filters by status and reviewer, the keyboard
-  shortcuts and the tender offer beside a remark (R92) stay on the complete screen.
+  shortcuts and the tender offer beside a remark (R92) stay on the complete screen. Only those the
+  database lets decide a remark (the owner, or a project lead, contributor or approver with access
+  to the remark) see the decision; only those with access to every remark see "Propose replies";
+  a reader and a design office read the remarks and nothing else here, and To do counts no remark
+  to sort for them.
 - **The assistant's answer arrives sentence by sentence** (maintainer, 2026-12-16), in both
   interfaces. The model's answer is streamed to the server; each sentence is shown as soon as it is
   whole and passes the checks the final answer gets (its citations exact passages of the fragments
