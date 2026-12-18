@@ -841,8 +841,31 @@ export const en = {
       approve: "Tour of approving",
       queue: "Tour of the decisions one at a time",
       officeAdd: "Tour of the Add a document screen",
+      team: "Tour of the project's team",
+      orders: "Tour of the orders to the design office",
+      pmQuestions: "Tour of the questions to the project manager",
     },
     help: {
+      teamCompany: "Your colleagues on this project, and their roles.",
+      teamInvite: "Invite a colleague: e-mail, then what they will do.",
+      teamOffices: "The design offices working on this project.",
+      teamPackages: "Work packages: a design office reads only its own.",
+      teamOfficeInvite: "Invite a design office's person on its work packages.",
+      teamNewOffice: "Add a design office to the project.",
+      teamFull: "The complete screen, for the rarer changes.",
+      ordersTeam: "Add a design office before ordering from it.",
+      ordersNew: "A new order: office, documents and dates, pieces, instructions.",
+      ordersEntrust: "Hand a register document to the office, so an order names it.",
+      ordersSent: "Your orders, with the design office's answers.",
+      ordersFull: "The complete orders screen.",
+      pmRaise: "Write the question; it stays linked to its source.",
+      pmHowToRaise: "Where a question to the project manager starts.",
+      pmToSend: "Questions to export and send yourself.",
+      pmContract: "Answers that change the contract: link a change order.",
+      pmWaiting: "Questions waiting for the answer, late ones first.",
+      pmDone: "Answered or closed questions. One can be reopened.",
+      pmFull: "The complete questions screen.",
+      projectLinks: "The team, the orders and the questions of this project.",
       logo: "Back to the list of projects.",
       project: "Change project.",
       navToday: "What you have to do now, on this project.",
@@ -937,6 +960,18 @@ export const en = {
       projectsTaken: "What was taken from the earlier project. Open the new one.",
     },
     screens: {
+      team: {
+        invite: "Invite a colleague: you choose what they will do.",
+        offices: "Design offices read only their work packages.",
+      },
+      orders: {
+        new: "Four steps: office, documents, pieces, instructions.",
+        sent: "Each order, with the office's answers.",
+      },
+      pmQuestions: {
+        toSend: "The tool sends nothing: export, send, then record.",
+        full: "Filters and the question sheet are one click away.",
+      },
       add: {
         origin: "First: where does the document come from?",
         unknown: "Not sure? We help you choose.",
@@ -4453,6 +4488,8 @@ export const en = {
     pieces: "Input package",
     clause: "Ask for the hours spent on each index (declared by the office, no amount)",
     send: "Send the order",
+    noPiece:
+      "This design office reads no piece yet: import a piece of its work package, or share one with it from the complete parties screen.",
     nothing:
       "Nothing to order from this office yet: assign it a deliverable in the register, and give its account the work package.",
     number: "Order {number}",
@@ -5511,6 +5548,91 @@ export const en = {
     },
   },
   simple: {
+    team: {
+      title: "The project's team",
+      intro:
+        "Who works on this project, and with which role. Invite a colleague or a design office here.",
+      openFull: "Change a member's work packages, remove an access, share a piece: complete screen",
+      company: "Your company",
+      you: "(you)",
+      and: ", ",
+      invite: "Invite a colleague",
+      roleQuestion: "What will this person do on the project?",
+      everyPackage: "A colleague reads every work package of the project.",
+      send: "Send the invitation",
+      offices: "Design offices",
+      noOffice: "No design office on this project yet.",
+      inviteOffice: "Invite someone from this design office",
+      officeReads:
+        "Choose the work packages it works on: you then see everything it will read before you confirm.",
+      packages: "The project's work packages",
+      noPackage: "No work package yet. A design office reads by work package: add one first.",
+      noPackageYet: "No work package yet. The project lead adds them.",
+      newOffice: "Name of a new design office",
+      addOffice: "Add the design office",
+    },
+    orders: {
+      title: "Orders to the design office",
+      intro:
+        "What you ask a design office to produce, by when, and the pieces it works from. The office answers on its own screen.",
+      noRight: "Your roles on this project do not let you send an order. A project lead does.",
+      noOffice:
+        "No design office can receive an order yet: add a design office and its people to the project's team first.",
+      toTeam: "Open the project's team",
+      new: "A new order",
+      steps: {
+        office: "Choose the design office.",
+        documents: "Tick the documents it must produce, each with its date.",
+        pieces: "Tick the pieces you give it to work from.",
+        instructions: "Write your instructions, then send.",
+      },
+      sent: "The order is sent. It is listed below, with the office's answers to come.",
+      notJoined:
+        "{office} has not joined the project yet: the order opens as soon as its person accepts the invitation. You can already hand it a document.",
+      noEntry:
+        "The register holds no document yet: add documents first, then hand one to the design office.",
+      entrust: {
+        title: "Hand a document of the register to a design office",
+        intro:
+          "An order names the documents the office produces. Hand it one here: it then reads that document.",
+        entry: "Document of the register",
+        heldBy: "now with {party}",
+        action: "Hand it over",
+      },
+      list: "Orders sent",
+      openFull: "Record a piece's new revision: complete screen",
+    },
+    pmQuestions: {
+      intro:
+        "The tool sends nothing: export the questions, send them yourself, then record here when they left and what was answered.",
+      howToRaise:
+        "A question is raised from what it is about: a document of the register, a passage found in Documents, or a finding of the contract review to sort.",
+      openFull: "Filter, fill the project's own question sheet: complete screen",
+      groups: {
+        toSend: {
+          title: { one: "{count} question to send", other: "{count} questions to send" },
+          detail: "Export them, send them, then record the day they left.",
+        },
+        contract: {
+          title: {
+            one: "{count} answer changes the contract",
+            other: "{count} answers change the contract",
+          },
+          detail: "Link the change order that records it, or reopen the question.",
+        },
+        waiting: {
+          title: {
+            one: "{count} question waits for its answer",
+            other: "{count} questions wait for their answer",
+          },
+          detail: "The late ones first. Record the answer when it comes.",
+        },
+        done: {
+          title: { one: "{count} question done", other: "{count} questions done" },
+          detail: "Answered or closed. A question can be reopened.",
+        },
+      },
+    },
     nav: {
       label: "Main navigation",
       phone: "Shortcuts",
@@ -5937,7 +6059,19 @@ export const en = {
       others: "With the others",
       othersHint: "What waits on the design office, on the project manager, and what is late.",
       site: "See the whole job",
+      project: {
+        title: "The project",
+        team: "The project's team",
+        orders: "Orders to the design office",
+        pmQuestions: "Questions to the project manager",
+      },
       queues: {
+        team: {
+          title: { one: "Invite your team", other: "Invite your team" },
+          detail:
+            "Nobody else has access to this project yet: invite your colleagues and the design offices, each with its role.",
+          action: "Invite",
+        },
         findings: {
           title: {
             one: "Sort {count} finding of the contract review",

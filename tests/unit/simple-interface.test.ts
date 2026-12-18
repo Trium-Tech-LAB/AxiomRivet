@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { pmGroupOf } from "@/lib/pm-questions/state";
 import type { RegisterRow } from "@/lib/register/rank";
+import { teamAlone } from "@/lib/simple/queues";
 import { pendingUpdate, type ServerAdminHome, serverActions } from "@/lib/simple/server-admin";
 import { mayAct, todayCards, todayCount } from "@/lib/simple/today";
 import { defaultUiMode, resolveUiMode } from "@/lib/ui-mode";
@@ -273,5 +275,39 @@ describe("the server's administrator", () => {
     expect(pendingUpdate(check, request("v1.15.0", "failed", true))).toBeNull();
     expect(pendingUpdate({ ...check, available: false }, null)).toBeNull();
     expect(pendingUpdate({ channel: "off" }, null)).toBeNull();
+  });
+});
+
+describe("the project's team, orders and questions", () => {
+  const member = (revoked = false) => ({ revoked });
+  it("asks a lead to invite the team only while nobody else is on the project", () => {
+    const internal = { kind: "internal", members: [member()], invitations: [] };
+    expect(teamAlone([internal])).toBe(true);
+    // A former colleague whose access was removed does not count.
+    expect(teamAlone([{ ...internal, members: [member(), member(true)] }])).toBe(true);
+    expect(teamAlone([{ ...internal, members: [member(), member()] }])).toBe(false);
+    expect(teamAlone([{ ...internal, invitations: [{}] }])).toBe(false);
+    const office = { kind: "external_design_office", members: [], invitations: [] };
+    expect(teamAlone([internal, office])).toBe(true);
+    expect(teamAlone([internal, { ...office, members: [member()] }])).toBe(false);
+    expect(teamAlone([internal, { ...office, invitations: [{}] }])).toBe(false);
+    expect(teamAlone([internal, { ...office, members: [member(true)] }])).toBe(true);
+    expect(teamAlone([office])).toBe(false);
+  });
+
+  it("puts each question to the project manager in the first group that holds it", () => {
+    const q = (status: "open" | "sent" | "answered" | "closed", contract = false) => ({
+      status,
+      overdue: false,
+      changesContract: contract,
+      hasChangeOrder: false,
+    });
+    expect(pmGroupOf(q("open"))).toBe("toSend");
+    expect(pmGroupOf(q("open", true))).toBe("toSend");
+    expect(pmGroupOf(q("sent"))).toBe("waiting");
+    expect(pmGroupOf(q("answered", true))).toBe("contract");
+    expect(pmGroupOf({ ...q("answered", true), hasChangeOrder: true })).toBe("done");
+    expect(pmGroupOf(q("answered"))).toBe("done");
+    expect(pmGroupOf(q("closed"))).toBe("done");
   });
 });

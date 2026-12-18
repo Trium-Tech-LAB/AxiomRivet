@@ -71,3 +71,15 @@ export function countPmQuestions(questions: Counted[]): Record<PmFilter, number>
   for (const q of questions) for (const f of PM_FILTERS) if (inPmFilter(q, f)) counts[f] += 1;
   return counts;
 }
+
+/** The simple interface's groups, in the order the work goes. */
+export const PM_GROUPS = ["toSend", "contract", "waiting", "done"] as const;
+export type PmGroup = (typeof PM_GROUPS)[number];
+
+/** Each question in one group only, the first that holds it. */
+export function pmGroupOf(q: Counted): PmGroup {
+  if (q.status === "open") return "toSend";
+  if (changesContractWithoutOrder(q)) return "contract";
+  if (isWaiting(q.status)) return "waiting";
+  return "done";
+}

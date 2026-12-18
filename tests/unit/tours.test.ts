@@ -123,8 +123,22 @@ describe("screen tours", () => {
       }
   });
   it("are listed in the guides of the roles each screen is for", () => {
-    expect(screensFor(["approver"])).toEqual(["documents", "queue", "approve"]);
-    expect(screensFor(["contributor"])).toEqual(["add", "documents", "verify", "queue"]);
+    expect(screensFor(["approver"])).toEqual(["documents", "queue", "pmQuestions", "approve"]);
+    expect(screensFor(["contributor"])).toEqual([
+      "add",
+      "documents",
+      "verify",
+      "queue",
+      "pmQuestions",
+    ]);
+    expect(screensFor(["lead"])).toEqual([
+      "add",
+      "documents",
+      "queue",
+      "team",
+      "orders",
+      "pmQuestions",
+    ]);
     expect(screensFor(["serverAdmin"])).toEqual([]);
   });
 });

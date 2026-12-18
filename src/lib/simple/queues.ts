@@ -8,6 +8,7 @@ import type { RunView } from "../baseline-review/view.server";
 import { getInterfaces } from "../interfaces/interfaces";
 import type { InterfaceItem } from "../interfaces/interfaces.server";
 import { getAddedEntries } from "../office/additions";
+import { getParties } from "../parties/parties";
 import { getPmQuestions } from "../pm-questions/pm-questions";
 import { changesContractWithoutOrder, isWaiting, type PmFilter } from "../pm-questions/state";
 import type { RequirementRow } from "../requirements/requirements";
@@ -21,6 +22,8 @@ import type { ProjectRole } from "../workflow/workflow";
 
 /** In the order the work goes: the baseline first, the handover last. */
 export const QUEUES = [
+  // A project whose lead is still alone: inviting the team comes first.
+  "team",
   "findings",
   "requirements",
   "interfaces",
@@ -56,6 +59,23 @@ export const findingsToTriage = (run: RunView | null) =>
     ? run.findings.filter((f) => (f.triage?.status ?? "to_triage") === "to_triage")
     : [];
 
+type PartyLike = {
+  kind: string;
+  members: readonly { revoked: boolean }[];
+  invitations: readonly unknown[];
+};
+
+/** A project with nobody but its lead: no other account, no invitation, no design office's. */
+export const teamAlone = (parties: readonly PartyLike[]) => {
+  const internal = parties.find((p) => p.kind === "internal");
+  return (
+    internal !== undefined &&
+    internal.members.filter((m) => !m.revoked).length <= 1 &&
+    parties.every((p) => p.invitations.length === 0) &&
+    parties.every((p) => p.kind === "internal" || p.members.every((m) => m.revoked))
+  );
+};
+
 const has = (roles: readonly ProjectRole[], ...wanted: ProjectRole[]) =>
   wanted.some((r) => roles.includes(r));
 
@@ -68,8 +88,10 @@ export async function readQueues(
   roles: readonly ProjectRole[],
 ): Promise<Partial<Record<QueueKind, QueueCount>>> {
   const data = { projectId };
-  const [review, requirements, interfaces, decisions, added, pm, supplies, snags] =
+  const [parties, review, requirements, interfaces, decisions, added, pm, supplies, snags] =
     await Promise.all([
+      // A project lead invites the team (grant and invitations: administrators).
+      has(roles, "administrator") ? quietly(getParties({ data })) : null,
       // R83: the project owner, an administrator or a change manager sorts the findings.
       has(roles, "administrator", "change_manager") ? quietly(getBaselineReview({ data })) : null,
       // decide_requirement: a change manager, an approver or a compliance officer.
@@ -90,6 +112,7 @@ export async function readQueues(
   const put = (kind: QueueKind, count: number, late = 0, pmFilter?: PmFilter) => {
     if (count > 0) out[kind] = { count, late, ...(pmFilter ? { pmFilter } : {}) };
   };
+  if (parties?.canManage) put("team", teamAlone(parties.parties) ? 1 : 0);
   if (review?.readable) put("findings", findingsToTriage(review.run).length);
   if (requirements) put("requirements", requirementsToDecide(requirements.requirements).length);
   if (interfaces?.readable && interfaces.canWrite)

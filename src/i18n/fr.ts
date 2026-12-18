@@ -847,8 +847,31 @@ export const fr: Messages = {
       approve: "Visite de l'approbation",
       queue: "Visite des décisions une à une",
       officeAdd: "Visite de l'écran Ajouter un document",
+      team: "Visite de l'équipe du projet",
+      orders: "Visite des commandes au bureau d'études",
+      pmQuestions: "Visite des questions au maître d'œuvre",
     },
     help: {
+      teamCompany: "Vos collègues sur ce projet, et leurs rôles.",
+      teamInvite: "Invitez un collègue : son e-mail, puis ce qu'il fera.",
+      teamOffices: "Les bureaux d'études qui travaillent sur ce projet.",
+      teamPackages: "Les lots : un bureau d'études ne lit que les siens.",
+      teamOfficeInvite: "Invitez une personne d'un bureau d'études sur ses lots.",
+      teamNewOffice: "Ajoutez un bureau d'études au projet.",
+      teamFull: "L'écran complet, pour les changements plus rares.",
+      ordersTeam: "Ajoutez un bureau d'études avant de lui commander.",
+      ordersNew: "Nouvelle commande : bureau, documents et dates, pièces, consignes.",
+      ordersEntrust: "Confiez un document du registre au bureau, pour le commander.",
+      ordersSent: "Vos commandes, avec les réponses du bureau d'études.",
+      ordersFull: "L'écran complet des commandes.",
+      pmRaise: "Écrivez la question ; elle reste reliée à sa source.",
+      pmHowToRaise: "D'où part une question au maître d'œuvre.",
+      pmToSend: "Les questions à exporter et à envoyer vous-même.",
+      pmContract: "Réponses qui changent le marché : reliez une fiche modificative.",
+      pmWaiting: "Questions qui attendent leur réponse, les retards d'abord.",
+      pmDone: "Questions répondues ou closes. On peut en rouvrir une.",
+      pmFull: "L'écran complet des questions.",
+      projectLinks: "L'équipe, les commandes et les questions de ce projet.",
       logo: "Revenir à la liste des projets.",
       project: "Changer de projet.",
       navToday: "Ce que vous devez faire maintenant, sur ce projet.",
@@ -944,6 +967,18 @@ export const fr: Messages = {
       projectsTaken: "Ce qui a été repris du projet précédent. Ouvrez le nouveau.",
     },
     screens: {
+      team: {
+        invite: "Invitez un collègue : vous choisissez ce qu'il fera.",
+        offices: "Un bureau d'études ne lit que ses lots.",
+      },
+      orders: {
+        new: "Quatre étapes : bureau, documents, pièces, consignes.",
+        sent: "Chaque commande, avec les réponses du bureau.",
+      },
+      pmQuestions: {
+        toSend: "L'outil n'envoie rien : exportez, envoyez, puis notez.",
+        full: "Les filtres et la fiche de questions sont à un clic.",
+      },
       add: {
         origin: "D'abord : d'où vient le document ?",
         unknown: "Pas sûr ? On vous aide à choisir.",
@@ -4513,6 +4548,8 @@ export const fr: Messages = {
     pieces: "Paquet d'entrée",
     clause: "Demander les heures passées sur chaque indice (déclarées par le BE, sans montant)",
     send: "Envoyer la commande",
+    noPiece:
+      "Ce bureau d'études ne lit encore aucune pièce : importez une pièce de son lot, ou partagez-lui-en une depuis l'écran complet des intervenants.",
     nothing:
       "Rien à commander à ce BE pour l'instant : attribuez-lui un livrable dans le registre et donnez le lot à son compte.",
     number: "Commande {number}",
@@ -5597,6 +5634,94 @@ export const fr: Messages = {
     },
   },
   simple: {
+    team: {
+      title: "L'équipe du projet",
+      intro:
+        "Qui travaille sur ce projet, et avec quel rôle. Invitez ici un collègue ou un bureau d'études.",
+      openFull:
+        "Changer les lots d'un membre, retirer un accès, partager une pièce : écran complet",
+      company: "Votre entreprise",
+      you: "(vous)",
+      and: ", ",
+      invite: "Inviter un collègue",
+      roleQuestion: "Que fera cette personne sur le projet ?",
+      everyPackage: "Un collègue lit tous les lots du projet.",
+      send: "Envoyer l'invitation",
+      offices: "Bureaux d'études",
+      noOffice: "Aucun bureau d'études sur ce projet pour l'instant.",
+      inviteOffice: "Inviter une personne de ce bureau d'études",
+      officeReads:
+        "Choisissez les lots sur lesquels il travaille : vous voyez ensuite tout ce qu'il lira avant de confirmer.",
+      packages: "Les lots du projet",
+      noPackage:
+        "Aucun lot pour l'instant. Un bureau d'études lit par lot : ajoutez-en un d'abord.",
+      noPackageYet: "Aucun lot pour l'instant. Le responsable du projet les ajoute.",
+      newOffice: "Nom d'un nouveau bureau d'études",
+      addOffice: "Ajouter le bureau d'études",
+    },
+    orders: {
+      title: "Commandes au bureau d'études",
+      intro:
+        "Ce que vous demandez à un bureau d'études de produire, pour quand, et les pièces dont il part. Le bureau répond sur son propre écran.",
+      noRight:
+        "Vos rôles sur ce projet ne permettent pas d'envoyer une commande. Le responsable du projet le peut.",
+      noOffice:
+        "Aucun bureau d'études ne peut encore recevoir de commande : ajoutez d'abord un bureau d'études et ses personnes à l'équipe du projet.",
+      toTeam: "Ouvrir l'équipe du projet",
+      new: "Une nouvelle commande",
+      steps: {
+        office: "Choisissez le bureau d'études.",
+        documents: "Cochez les documents à produire, chacun avec sa date.",
+        pieces: "Cochez les pièces que vous lui donnez pour travailler.",
+        instructions: "Écrivez vos consignes, puis envoyez.",
+      },
+      sent: "La commande est envoyée. Elle figure ci-dessous, avec les réponses du bureau à venir.",
+      notJoined:
+        "{office} n'a pas encore rejoint le projet : la commande s'ouvre dès que sa personne accepte l'invitation. Vous pouvez déjà lui confier un document.",
+      noEntry:
+        "Le registre ne contient encore aucun document : ajoutez d'abord des documents, puis confiez-en un au bureau d'études.",
+      entrust: {
+        title: "Confier un document du registre à un bureau d'études",
+        intro:
+          "Une commande nomme les documents que le bureau produit. Confiez-lui ici un document : il le lit alors.",
+        entry: "Document du registre",
+        heldBy: "chez {party} actuellement",
+        action: "Le confier",
+      },
+      list: "Commandes envoyées",
+      openFull: "Noter la nouvelle révision d'une pièce : écran complet",
+    },
+    pmQuestions: {
+      intro:
+        "L'outil n'envoie rien : exportez les questions, envoyez-les vous-même, puis notez ici le jour de l'envoi et la réponse reçue.",
+      howToRaise:
+        "Une question part de ce dont elle parle : un document du registre, un passage trouvé dans Documents, ou un constat de la revue du marché à trier.",
+      openFull: "Filtrer, remplir la fiche de questions du projet : écran complet",
+      groups: {
+        toSend: {
+          title: { one: "{count} question à envoyer", other: "{count} questions à envoyer" },
+          detail: "Exportez-les, envoyez-les, puis notez le jour de l'envoi.",
+        },
+        contract: {
+          title: {
+            one: "{count} réponse change le marché",
+            other: "{count} réponses changent le marché",
+          },
+          detail: "Reliez la fiche modificative qui l'enregistre, ou rouvrez la question.",
+        },
+        waiting: {
+          title: {
+            one: "{count} question attend sa réponse",
+            other: "{count} questions attendent leur réponse",
+          },
+          detail: "Les questions en retard d'abord. Notez la réponse quand elle arrive.",
+        },
+        done: {
+          title: { one: "{count} question terminée", other: "{count} questions terminées" },
+          detail: "Répondues ou closes. Une question peut être rouverte.",
+        },
+      },
+    },
     nav: {
       label: "Navigation principale",
       phone: "Raccourcis",
@@ -6033,7 +6158,19 @@ export const fr: Messages = {
       others: "Chez les autres",
       othersHint: "Ce qui attend le bureau d'études, la maîtrise d'œuvre, et ce qui est en retard.",
       site: "Voir tout le chantier",
+      project: {
+        title: "Le projet",
+        team: "L'équipe du projet",
+        orders: "Commandes au bureau d'études",
+        pmQuestions: "Questions au maître d'œuvre",
+      },
       queues: {
+        team: {
+          title: { one: "Invitez votre équipe", other: "Invitez votre équipe" },
+          detail:
+            "Personne d'autre n'a encore accès à ce projet : invitez vos collègues et les bureaux d'études, chacun avec son rôle.",
+          action: "Inviter",
+        },
         findings: {
           title: {
             one: "Trier {count} constat de la revue du marché",
