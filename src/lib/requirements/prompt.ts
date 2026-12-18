@@ -1,4 +1,5 @@
 import type { Prompt } from "../llm";
+import { dataTags } from "../prompt-data";
 import { mayReachModel, PassageWithheld } from "../reference/passages";
 
 export const REQUIREMENT_PROMPT_VERSION = "requirement-4";
@@ -35,8 +36,9 @@ export function buildRequirementPrompt(
 ): Prompt {
   if (!mayReachModel(fragment.pieceKind, settings)) throw new PassageWithheld();
   const where = fragment.article ?? fragment.sectionPath.at(-1) ?? "";
+  const tags = dataTags();
   return {
     system: SYSTEM,
-    user: `Fragment (piece kind ${JSON.stringify(fragment.pieceKind ?? "-")}, section ${JSON.stringify(where)}):\n<fragment>\n${fragment.text.slice(0, MAX_FRAGMENT_CHARS)}\n</fragment>`,
+    user: `${tags.preface}\nFragment (piece kind ${JSON.stringify(fragment.pieceKind ?? "-")}, section ${JSON.stringify(where)}):\n${tags.block("fragment", fragment.text.slice(0, MAX_FRAGMENT_CHARS))}`,
   };
 }

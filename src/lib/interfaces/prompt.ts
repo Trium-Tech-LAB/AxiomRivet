@@ -1,4 +1,5 @@
 import type { InterfacePackage, Prompt } from "../llm";
+import { dataTags } from "../prompt-data";
 import { mayReachModel, PassageWithheld } from "../reference/passages";
 
 export const INTERFACE_PROMPT_VERSION = "interface-1";
@@ -46,8 +47,9 @@ export function buildInterfacePrompt(
   const list = JSON.stringify(
     packages.map((p) => ({ ...p, own: ownIndexes.includes(p.index) })),
   ).replace(/</g, "\\u003c");
+  const tags = dataTags();
   return {
     system: SYSTEM,
-    user: `Work packages (JSON):\n<packages>\n${list}\n</packages>\nFragment (piece kind ${JSON.stringify(fragment.pieceKind ?? "-")}, section ${JSON.stringify(where)}):\n<fragment>\n${fragment.text.slice(0, MAX_FRAGMENT_CHARS)}\n</fragment>`,
+    user: `${tags.preface}\nWork packages (JSON):\n${tags.block("packages", list)}\nFragment (piece kind ${JSON.stringify(fragment.pieceKind ?? "-")}, section ${JSON.stringify(where)}):\n${tags.block("fragment", fragment.text.slice(0, MAX_FRAGMENT_CHARS))}`,
   };
 }

@@ -3,6 +3,7 @@
 // otherwise. The text it is given already has its amounts replaced (maskForReading).
 import type { DatasheetInput } from "../datasheet/values";
 import type { Prompt } from "../llm";
+import { dataTags } from "../prompt-data";
 import { AMOUNT_MASK } from "./amounts";
 import { SENT_FRAGMENT_CHARS, TenderTextWithheld } from "./kinds";
 
@@ -43,20 +44,23 @@ export function buildQuotePrompt(
   settings: { tenderModel: boolean },
 ): Prompt {
   if (settings.tenderModel !== true) throw new TenderTextWithheld();
+  const tags = dataTags();
   const fragments = input.fragments
-    .map(
-      (f) =>
-        `<fragment id=${JSON.stringify(f.id)}>\n${f.text.slice(0, MAX_TEXT_CHARS)}\n</fragment>`,
+    .map((f) =>
+      tags.block("fragment", f.text.slice(0, MAX_TEXT_CHARS), `id=${JSON.stringify(f.id)}`),
     )
     .join("\n");
   const requirements = input.requirements
-    .map(
-      (r) =>
-        `<requirement id=${JSON.stringify(r.id)}>\n<text>${r.text.slice(0, MAX_TEXT_CHARS)}</text>\n<passage>${r.passage.slice(0, MAX_TEXT_CHARS)}</passage>\n</requirement>`,
+    .map((r) =>
+      tags.block(
+        "requirement",
+        `${tags.inline("text", r.text.slice(0, MAX_TEXT_CHARS))}\n${tags.inline("passage", r.passage.slice(0, MAX_TEXT_CHARS))}`,
+        `id=${JSON.stringify(r.id)}`,
+      ),
     )
     .join("\n");
   return {
     system: SYSTEM,
-    user: `Quote (language ${input.language}):\n${fragments}\n\nRequirements:\n${requirements || "(none)"}`,
+    user: `${tags.preface}\nQuote (language ${input.language}):\n${fragments}\n\nRequirements:\n${requirements || "(none)"}`,
   };
 }

@@ -1,5 +1,5 @@
-import { randomBytes } from "node:crypto";
 import type { CandidateFragment, Prompt } from "../llm";
+import { promptNonce } from "../prompt-data";
 import { mayReachModel } from "../reference/passages";
 
 /** Longest comment or fragment text sent to the model; citations are checked against the full text. */
@@ -71,7 +71,7 @@ export function buildPrompt(
   settings?: { modelPassages: boolean },
 ): Prompt {
   const candidates = allCandidates.filter((c) => mayReachModel(c.pieceKind, settings));
-  const nonce = randomBytes(8).toString("hex");
+  const nonce = promptNonce();
   const open = `<data-${nonce}>`;
   const close = `</data-${nonce}>`;
   const block = (lines: string[]) => [open, ...lines, close].join("\n");

@@ -1,4 +1,5 @@
 import type { NoteCandidate, Prompt } from "../llm";
+import { dataTags } from "../prompt-data";
 
 // 2: the trade's inventory hints (R23).
 export const INVENTORY_PROMPT_VERSION = "inventory-2";
@@ -33,8 +34,9 @@ export function buildInventoryPrompt(
 ): Prompt {
   const where = fragment.sheet ? `sheet ${JSON.stringify(fragment.sheet)}, ${fragment.cell}` : "-";
   const hinted = hints.length > 0 ? `\nHints: ${JSON.stringify(hints)}` : "";
+  const tags = dataTags();
   return {
     system: SYSTEM,
-    user: `Fragment (${where}):\n<fragment>\n${fragment.text.slice(0, MAX_FRAGMENT_CHARS)}\n</fragment>\nCandidates: ${JSON.stringify(candidates)}${hinted}`,
+    user: `${tags.preface}\nFragment (${where}):\n${tags.block("fragment", fragment.text.slice(0, MAX_FRAGMENT_CHARS))}\nCandidates: ${JSON.stringify(candidates)}${hinted}`,
   };
 }
