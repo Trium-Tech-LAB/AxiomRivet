@@ -119,6 +119,9 @@ Release 1.15.0 adds the simple interface, task first, beside the complete one, i
 per role, three roles and a reader with a four-eyes rule of two persons, the documents a design
 office adds and their reading on arrival (R143), and the passages proposed for a design office
 deliverable (R142) ([releases/1.15.0.md](releases/1.15.0.md)).
+Release 1.15.1 adds to the simple interface an Assistant entry in each project's top bar, and
+the project's team, the orders to a design office and the questions to the project manager
+([releases/1.15.1.md](releases/1.15.1.md)).
 
 | R | Step | State | Notes |
 | --- | --- | --- | --- |
