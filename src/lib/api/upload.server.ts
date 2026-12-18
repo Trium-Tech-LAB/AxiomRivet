@@ -88,10 +88,12 @@ const TRANSPORT: Allowlist = {
 };
 
 /**
- * A manifest of the largest batch a deployment may allow (100,000 files, `upload_limit`) with
- * ordinary paths fits within it; the deployment's own limit is enforced when the batch opens.
+ * The largest manifest the API reads, in bytes, cut off as it streams in (docs/API-GUIDE.md). A
+ * batch of the default limit (3,000 files, `upload_limit`) fits within it with long paths and full
+ * hints; a folder whose manifest is larger is sent as several batches. The deployment's own limit
+ * of a batch is enforced when the batch opens.
  */
-const MANIFEST_BYTES = 32 * 1024 * 1024;
+export const MANIFEST_BYTES = 4 * 1024 * 1024;
 
 /**
  * The bytes of a hint as the database measures it, `octet_length(hint::text)`: jsonb's text puts

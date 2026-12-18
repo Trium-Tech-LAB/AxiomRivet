@@ -36,7 +36,7 @@ const ERRORS: Record<string, { description: string; codes: string[]; retryAfter?
   },
   "413": {
     description:
-      "A body over the endpoint's size (16 KB for JSON, 4 MB for a manifest, 8 MiB for a part), or a manifest over the deployment's limits of a batch (`over_limits`).",
+      "A body over the endpoint's size (16 KB for JSON, 4 MiB for a manifest, 8 MiB for a part), or a manifest over the deployment's limits of a batch (`over_limits`).",
     codes: ["too_large", "over_limits"],
   },
   "415": {
@@ -46,7 +46,7 @@ const ERRORS: Record<string, { description: string; codes: string[]; retryAfter?
   },
   "429": {
     description:
-      "A limit is reached: the token's calls per minute, or for a part the token's parts at once (`rate_limited`), the person's analyses of the day (`daily_cap_reached`, an analysis endpoint), the person's files or bytes of the day (`daily_upload_cap_reached`, opening an upload), or the deployment's model cap (`model_cap_reached`, an analysis endpoint, or a search while the reformulation is on).",
+      "A limit is reached: the token's calls per minute (the calls of uploads in a budget of their own), or for a part the token's parts at once (`rate_limited`), the person's analyses of the day (`daily_cap_reached`, an analysis endpoint), the person's files or bytes of the day (`daily_upload_cap_reached`, opening an upload), or the deployment's model cap (`model_cap_reached`, an analysis endpoint, or a search while the reformulation is on).",
     codes: ["rate_limited", "daily_cap_reached", "daily_upload_cap_reached", "model_cap_reached"],
     retryAfter:
       "Seconds to wait before calling again, with `rate_limited` (at most 60) and `daily_cap_reached` or `daily_upload_cap_reached` (until midnight UTC).",
