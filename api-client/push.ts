@@ -22,13 +22,15 @@ import { open, readdir, readFile, realpath, stat } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { isJunk } from "../src/lib/intake/junk";
-import type {
-  BatchFile,
-  BatchReport,
-  DepositName,
-  ManifestFile,
-  UploadTarget,
+import {
+  type BatchFile,
+  type BatchReport,
+  type DepositName,
+  MANIFEST_BYTES,
+  type ManifestFile,
+  type UploadTarget,
 } from "../src/lib/upload/limits";
+import { cleanPath } from "../src/lib/upload/paths";
 import { type SourceFile, sendBatch, type Transport } from "../src/lib/upload/sender";
 import { ApiError, axiomrivet, type Client } from "./client";
 
@@ -63,6 +65,8 @@ export type PushOptions = {
   inFlight?: number;
   /** Attempts of one call before giving up, on a network error, 429, 503 or `busy`. */
   attempts?: number;
+  /** The largest manifest sent in one batch (MANIFEST_BYTES; tests pass a small one). */
+  manifestBytes?: number;
 };
 
 export type PushDeps = {
@@ -259,6 +263,77 @@ function operationsOf(client: Client, target: UploadTarget) {
   };
 }
 
+/** A file of the manifest sent, as the server reads it: a hint or a deposit only where it goes. */
+const manifestEntry = (f: ManifestFile, target: UploadTarget) => ({
+  path: f.path,
+  size: f.size,
+  sha256: f.sha256,
+  ...(target === "intake" && f.hint ? { hint: f.hint } : {}),
+  ...(target === "deposit" && f.deposit ? { deposit: f.deposit } : {}),
+});
+
+/**
+ * The files in consecutive groups, in their order, each group's manifest within `max` bytes as
+ * the client sends it: the server reads no larger one, so a folder over it goes as several
+ * batches. The same files always give the same groups, so a run again resumes each batch.
+ */
+export function manifestGroups<T extends ManifestFile>(
+  files: T[],
+  target: UploadTarget,
+  max: number = MANIFEST_BYTES,
+): T[][] {
+  // `{"files":[` and `]}`, then each entry and the comma before it.
+  const frame = Buffer.byteLength(JSON.stringify({ files: [] }));
+  const groups: T[][] = [];
+  let group: T[] = [];
+  let bytes = frame;
+  for (const file of files) {
+    const entry = Buffer.byteLength(
+      JSON.stringify(manifestEntry({ ...file, path: cleanPath(file.path) }, target)),
+    );
+    const added = entry + (group.length > 0 ? 1 : 0);
+    if (group.length > 0 && bytes + added > max) {
+      groups.push(group);
+      group = [];
+      bytes = frame;
+    }
+    bytes += entry + (group.length > 0 ? 1 : 0);
+    group.push(file);
+  }
+  if (group.length > 0) groups.push(group);
+  return groups;
+}
+
+type CountOf<T> = { [K in keyof T]: T[K] extends number ? K : never }[keyof T];
+
+/**
+ * The reports of the batches a push opened, added up as one, under the first batch's id (each
+ * batch's own report is returned beside it).
+ */
+function together(reports: BatchReport[]): BatchReport {
+  const [first, ...rest] = reports as [BatchReport, ...BatchReport[]];
+  if (rest.length === 0) return first;
+  const sum = (key: CountOf<BatchReport>) => reports.reduce((n, r) => n + r[key], 0);
+  return {
+    ...first,
+    declaredFiles: sum("declaredFiles"),
+    declaredBytes: sum("declaredBytes"),
+    known: sum("known"),
+    tooLarge: sum("tooLarge"),
+    received: sum("received"),
+    hashMismatch: sum("hashMismatch"),
+    partsMissing: sum("partsMissing"),
+    notReceived: sum("notReceived"),
+    repeated: sum("repeated"),
+    staged: sum("staged"),
+    intakeRows: sum("intakeRows"),
+    unreadable: sum("unreadable"),
+    purged: reports.some((r) => r.purged),
+    complete: reports.every((r) => r.complete),
+    gaps: reports.flatMap((r) => r.gaps),
+  };
+}
+
 /** The upload endpoints as the shared sender's transport, each call retried. */
 export function apiTransport(
   client: Client,
@@ -274,15 +349,7 @@ export function apiTransport(
     counts,
     open: (files: ManifestFile[]) =>
       again(async () => {
-        const body = {
-          files: files.map((f) => ({
-            path: f.path,
-            size: f.size,
-            sha256: f.sha256,
-            ...(target === "intake" && f.hint ? { hint: f.hint } : {}),
-            ...(target === "deposit" && f.deposit ? { deposit: f.deposit } : {}),
-          })),
-        };
+        const body = { files: files.map((f) => manifestEntry(f, target)) };
         // The three manifests differ only by the hint or the deposit set above.
         const opened = await (ops.open as Client["openUpload"])({ projectId, body });
         return { batchId: opened.batch_id, files: (opened.files as ApiFile[]).map(fileIn) };
@@ -351,21 +418,30 @@ export async function push(options: PushOptions, deps: PushDeps = {}) {
     ...(deps.fetch ? { fetch: deps.fetch } : {}),
   });
   const transport = apiTransport(client, options.projectId, options.attempts ?? 6, sleep, to);
-  let lastPercent = -1;
-  const report = await sendBatch(
-    sources,
-    transport,
-    (p) => {
-      if (p.stage === "sending") {
-        const percent = p.totalBytes ? Math.floor((100 * p.sentBytes) / p.totalBytes) : 100;
-        if (percent >= lastPercent + 10 || percent === 100) {
-          lastPercent = percent;
-          log(`sending: ${percent}% of ${(p.totalBytes / MB).toFixed(1)} MB`);
-        }
-      } else log(`classifying: ${p.staged} of ${p.files}`);
-    },
-    options.inFlight ?? 3,
-  );
+  // A manifest over what the server reads goes as several batches, one after the other.
+  const groups = manifestGroups(sources, to, options.manifestBytes ?? MANIFEST_BYTES);
+  const batches: BatchReport[] = [];
+  for (const [i, group] of groups.entries()) {
+    if (groups.length > 1) log(`batch ${i + 1} of ${groups.length}: ${group.length} files`);
+    let lastPercent = -1;
+    batches.push(
+      await sendBatch(
+        group,
+        transport,
+        (p) => {
+          if (p.stage === "sending") {
+            const percent = p.totalBytes ? Math.floor((100 * p.sentBytes) / p.totalBytes) : 100;
+            if (percent >= lastPercent + 10 || percent === 100) {
+              lastPercent = percent;
+              log(`sending: ${percent}% of ${(p.totalBytes / MB).toFixed(1)} MB`);
+            }
+          } else log(`classifying: ${p.staged} of ${p.files}`);
+        },
+        options.inFlight ?? 3,
+      ),
+    );
+  }
+  const report = together(batches);
   const screen = {
     intake: "the project's import screen",
     tender: "the project's tender screen",
@@ -382,7 +458,7 @@ export async function push(options: PushOptions, deps: PushDeps = {}) {
       ? "Deposit each file on the office screen: nothing is deposited before."
       : `Confirm the files on ${screen}: nothing enters the project before.`,
   );
-  return { report, parts: transport.counts.put };
+  return { report, batches, parts: transport.counts.put };
 }
 
 /** The token: the environment first, then the system keychain (macOS, or Secret Service on Linux). */

@@ -179,8 +179,9 @@ editors' leftovers only (`.DS_Store`, `~$` lock files, `Thumbs.db`, partial down
 computes each SHA-256 itself; it shows the count and the volume and sends nothing before the
 person agrees (`--yes` for a script); it sends only the parts the server lacks, retries on a
 network error, `429` and `503`, closes each file, advances the classification and prints the
-report, received against declared, with every file that will not reach the import screen. Run
-it again after an interruption: nothing already received is sent twice.
+report, received against declared, with every file that will not reach the import screen. A
+folder whose manifest is over the 4 MiB the server reads goes as several batches, one after the
+other. Run it again after an interruption: nothing already received is sent twice.
 
 **The split with a model.** A model may write the manifest, `{"files": [{"path", "hint"}]}`: the
 files to send and, if it wishes, hints. It never writes sizes, hashes or the token; the client
@@ -259,8 +260,12 @@ Uploads (scope `upload`, R129) have limits of their own, on the same screen whil
   call answers 429 `rate_limited` with the seconds until the minute has room again (the push
   client waits them and goes on). The calls of uploads do not count in the other calls per minute, nor those in theirs. There is no daily limit
   on the calls of uploads: the day's limits are the files and volume above.
-- **A manifest** is read up to 4 MiB, then refused with 413 `too_large`: a batch of the default
-  limit fits with long paths and full hints; a larger folder goes as several batches.
+- **A manifest** is read up to 4 MiB, then refused with 413 `too_large`. A file takes about 100
+  bytes of it besides its path and its hint: 3,000 files fit with paths of up to 1,000 one-byte
+  characters and no hint, or with hints of 1,000 bytes and paths of up to about 280; with paths of
+  60 characters and no hint, one manifest holds about 25,000 files, so a batch never reaches a
+  files limit set above that. A larger folder goes as several batches: the push client splits it
+  by itself, one batch after the other, and a run again resumes each of them.
 
 The calls of uploads stay in the log, which holds no file name or path. Their classification's
 model calls count in the person's analyses of the day. A push of files whose names and first pages say
