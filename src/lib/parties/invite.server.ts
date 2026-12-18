@@ -111,6 +111,7 @@ export async function inviteAs(
  * accepted (its link lasts an hour), or an invited account whose password may have been
  * refused before it set its second factor. Only for an account that came from an invitation and
  * holds nothing beyond it (can_reissue_link); any other account goes to the server's operator.
+ * The account is marked `opened_from_copied_link`: the inviter receives the link.
  */
 export function reissueAs(supabase: Db, service: Db, input: { projectId: string; userId: string }) {
   return serialised(async () => {
@@ -127,6 +128,12 @@ export function reissueAs(supabase: Db, service: Db, input: { projectId: string;
     if (factors.error) throw new Error(factors.error.message);
     if (factors.data.factors.some((f) => f.status === "verified"))
       return { ok: false as const, error: "notPending" as const };
+    // The link goes to the inviter, who could open the account with it: the account is marked as
+    // opened from a copied link before the link exists (review M2), its other app metadata kept.
+    const marked = await admin.updateUserById(input.userId, {
+      app_metadata: { ...account.data.user.app_metadata, opened_from_copied_link: true },
+    });
+    if (marked.error) throw new Error(marked.error.message);
     const type = account.data.user.email_confirmed_at ? "recovery" : "invite";
     const link = await admin.generateLink({ type, email: account.data.user.email ?? "" });
     if (link.error) throw new Error(link.error.message);

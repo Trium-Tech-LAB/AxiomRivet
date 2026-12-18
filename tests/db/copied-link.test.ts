@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { openInvitationWith } from "@/lib/account.server";
-import { inviteAs } from "@/lib/parties/invite.server";
+import { inviteAs, reissueAs } from "@/lib/parties/invite.server";
 import { mailEnv, waitForMessage } from "../mail";
 import { totp } from "../totp";
 import { anonClient, type Db, newUser, ownerSql, serviceClient } from "./helpers";
@@ -128,5 +128,32 @@ describe("an account opened from a copied link (review M2)", () => {
     // An account of this server proven by its mailbox is added as before.
     const { other, party } = await otherProject();
     await must(other.db.rpc("add_party_member", { p_party_id: party, p_email: address }));
+  });
+
+  it("marks the account as opened from a copied link when it hands a new link (review M2)", async () => {
+    const service = serviceClient();
+    const address = email();
+    // An account invited by R11's copied link (before R31): created at once, a member already.
+    const created = await service.auth.admin.generateLink({ type: "invite", email: address });
+    if (created.error) throw created.error;
+    const userId = created.data.user.id;
+    await must(owner.db.rpc("add_party_member", { p_party_id: internal, p_email: address }));
+    const before = (await service.auth.admin.getUserById(userId)).data.user?.app_metadata;
+    expect(before?.opened_from_copied_link).toBeUndefined();
+    const again = await reissueAs(owner.db, service, { projectId, userId });
+    expect(again).toMatchObject({ ok: true });
+    const after = (await service.auth.admin.getUserById(userId)).data.user?.app_metadata;
+    // Marked, and what Auth kept there before is kept.
+    expect(after).toEqual({ ...before, opened_from_copied_link: true });
+    expect(ownerSql(`select public.opened_from_copied_link('${userId}')`)).toBe("t");
+    // Opened from that link, another project reaches it only by an invitation it accepts.
+    await anonClient().auth.verifyOtp({
+      token_hash:
+        new URLSearchParams(again.ok ? again.link.split("?")[1] : "").get("token_hash") ?? "",
+      type: "invite",
+    });
+    const { other, party } = await otherProject();
+    const added = await other.db.rpc("add_party_member", { p_party_id: party, p_email: address });
+    expect(added.error?.code).toBe("AR290");
   });
 });

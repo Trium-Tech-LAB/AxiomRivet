@@ -395,7 +395,13 @@ factor: no administrator adds it to a party, or grants it a role that would brin
 project, by its address alone. Inside a project it joined, roles are granted to it as to any
 member. An account whose link went to its mailbox alone carries no mark. Accounts
 invited before R31 by a copied Supabase link, which have not finished opening, can still get a
-new link from the screen. **Adding an account to a design office cannot be undone in the
+new link from the screen; that link goes to the administrator too, so the account is marked when
+it is issued. Known limit: an account opened from a copied link before the mark existed (before
+migration `20270211109100`: from a pre-R31 Supabase link, a link issued again from the screen or
+an R31 link copied by its inviter) carries no mark, since nothing recorded how its link travelled,
+and is added and given roles by its address as before; nothing guesses it afterwards. The operator
+who wants such an account marked sets `opened_from_copied_link` to `true` in its Auth app
+metadata, through the Auth admin API with the service key. **Adding an account to a design office cannot be undone in the
 application**: the account stays external on the whole deployment (no project, no role, no
 deployment right), so check the e-mail before confirming. Sign-up stays disabled in this
 deployment; the local development configuration (`supabase/config.jsonc`) keeps it on because the
