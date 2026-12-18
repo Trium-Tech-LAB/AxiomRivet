@@ -150,8 +150,10 @@ hex_bytes() {
 	printf "$out"
 }
 # HMAC-SHA256 (RFC 2104) of $2 under the key $1, raw on standard output, with openssl's SHA-256
-# alone: the HMAC option of openssl would take the key as an argument.
+# alone: the HMAC option of openssl would take the key as an argument. In the C locale, so that
+# the key is read byte by byte whatever the caller's locale (UTF-8 would read a character).
 hmac_sha256() {
+	local LC_ALL=C
 	local key=$1 hex='' ipad='' opad='' inner i byte
 	for ((i = 0; i < ${#key}; i++)); do
 		printf -v byte '%02x' "'${key:i:1}"

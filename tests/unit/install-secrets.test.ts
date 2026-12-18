@@ -38,6 +38,16 @@ describe("install.sh's secrets (review F11)", () => {
     }
   });
 
+  it("signs with the key's UTF-8 bytes under a UTF-8 locale, a non-ASCII key included", () => {
+    for (const secret of ["clé-ü-€-秘密", "é".repeat(40)]) {
+      const token = bash('jwt "$SECRET" anon', undefined, { SECRET: secret, LC_ALL: "C.UTF-8" });
+      const [header, payload, signature] = token.split(".");
+      expect(signature).toBe(
+        b64url(createHmac("sha256", secret).update(`${header}.${payload}`).digest()),
+      );
+    }
+  });
+
   it("fills app.env's keys in, and nothing else of the template", () => {
     const template = readFileSync("deploy/app.env.example", "utf8");
     const filled = bash('fill_app_env "$A" "$S" "$Q"', template, {
