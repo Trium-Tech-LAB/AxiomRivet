@@ -119,7 +119,12 @@ export function proposedLine(row: ComparedRow, articleRef: string | null): LineT
 /** The text without each source that fills whole lines of it, as `proposedLine` writes them. */
 function withoutSourceLines(text: string, sources: string[]): string {
   let own = text.normalize("NFC");
-  for (const source of sources.map((s) => s.normalize("NFC").trim()).filter(Boolean)) {
+  // Longest first: a source that is one line of a longer source would otherwise break it up.
+  const ordered = sources
+    .map((s) => s.normalize("NFC").trim())
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length);
+  for (const source of ordered) {
     let at = own.indexOf(source);
     while (at !== -1) {
       const lineStart = own.lastIndexOf("\n", at - 1) + 1;

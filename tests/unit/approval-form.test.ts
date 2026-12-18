@@ -78,6 +78,19 @@ describe("R101 the verdict words of a line", () => {
     expect(lineVerdictWords({ required }, validated)).toEqual([]);
   });
 
+  it("exempts a validated requirement one of whose lines is also the cited passage", () => {
+    const passage = "Les matériels seront conformes à FAB-STD-1.";
+    const r = row({
+      requirement_passage: passage,
+      requirement_version: {
+        fragment_id: "f1",
+        text: `${passage}\nIls seront conformes aux plans.`,
+        passage,
+      },
+    });
+    expect(lineVerdictWords({ required: proposedLine(r, null).required }, r)).toEqual([]);
+  });
+
   it("exempts the passages the row cites, and only those", () => {
     const quoted = "Les matériels seront conformes à la norme FAB-STD-1.";
     const cited = row({ requirement_passage: quoted });
