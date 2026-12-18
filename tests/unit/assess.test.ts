@@ -685,8 +685,57 @@ describe("verdict words", () => {
   });
 
   it("does not let a quoted passage glue two halves of a word together", () => {
-    const decision = withPassage(`con${passage}forme`);
+    const decision = withPassage(`con"${passage}"forme`);
     expect(decision.undeterminedReason).toBeNull();
     expect(decision.proposedReply).not.toBe("");
+  });
+
+  it("rejects a verdict word of the cited passage written as the reply's own words", () => {
+    expect(withPassage("L'installation est conforme.")).toMatchObject({
+      proposedReply: "",
+      undeterminedReason: "verdictWord",
+    });
+    // The passage itself, without quotation marks, is the reply's own sentence.
+    expect(withPassage(`${passage} Rien a ajouter.`)).toMatchObject({
+      proposedReply: "",
+      undeterminedReason: "verdictWord",
+    });
+  });
+
+  it("rejects an English verdict word that the cited passage also holds", () => {
+    const en = "The fire dampers are compliant with the fabricated reference FAB-STD-001.";
+    const run = (reply: string) =>
+      decide(
+        output({ citations: [{ fragment_id: "f1", passage: en }], proposed_reply: reply }),
+        [],
+        {
+          comment: "",
+          articles: new Map([["f1", "3.2.1"]]),
+        },
+      );
+    expect(run("The installation is compliant.").undeterminedReason).toBe("verdictWord");
+    expect(run(`The specification states: \u201c${en}\u201d`).undeterminedReason).toBeNull();
+  });
+
+  it("checks the missing information the same way", () => {
+    const decision = decide(
+      output({
+        citations: [{ fragment_id: "f1", passage }],
+        proposed_reply: `Le CCTP indique : "${passage}"`,
+        missing_information: "Le reste est conforme.",
+      }),
+      [],
+      { comment: "", articles: new Map([["f1", "3.2.1"]]) },
+    );
+    expect(decision.undeterminedReason).toBe("verdictWord");
+  });
+
+  it("does not exempt a quotation of a citation that failed", () => {
+    const decision = decide(
+      output({ citations: [{ fragment_id: "f1", passage }], proposed_reply: `"${passage}"` }),
+      [{ fragmentId: "f1", problem: "passageNotVerbatim" }],
+      { comment: "", articles: new Map([["f1", "3.2.1"]]) },
+    );
+    expect(decision.undeterminedReason).toContain("verdictWord");
   });
 });

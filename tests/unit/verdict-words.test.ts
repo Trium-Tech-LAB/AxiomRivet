@@ -23,4 +23,39 @@ describe("verdict words of a reply", () => {
     expect(verdictWordsOf("Les gaines sont conformes.", [PASSAGE])).toEqual(["conforme"]);
     expect(verdictWordsOf("Le plan est conforme.", ["", " "])).toEqual(["conforme"]);
   });
+
+  // Fabricated passages. Only a quotation of a cited passage is quoted source: the passage's
+  // words written as the reply's own, outside quotation marks, are not.
+  const EN = "The fire dampers are compliant with the fabricated reference FAB-STD-001.";
+
+  it("refuses a cited passage's verdict word written outside quotation marks", () => {
+    expect(
+      verdictWordsOf("L'installation est conforme.", ["Le réseau est conforme au lot."]),
+    ).toEqual(["conforme"]);
+    expect(verdictWordsOf("The installation is compliant.", [EN])).toEqual(["compliant"]);
+    // The whole passage, written as the reply's own sentence without quotation marks.
+    expect(verdictWordsOf(`${PASSAGE} Rien à ajouter.`, [PASSAGE])).toEqual(["conforme"]);
+    expect(verdictWordsOf(`As stated, ${EN}`, [EN])).toEqual(["compliant"]);
+  });
+
+  it.each([
+    ["guillemets", `« ${PASSAGE} »`, PASSAGE],
+    ["straight quotes", `"${EN}"`, EN],
+    ["curly double quotes", `“${EN}”`, EN],
+    ["curly single quotes", `‘${EN}’`, EN],
+    ["low-high quotes", `„${PASSAGE}“`, PASSAGE],
+    ["single guillemets", `‹${PASSAGE}›`, PASSAGE],
+  ])("exempts a quotation in %s of a cited passage", (_name, quoted, passage) => {
+    expect(verdictWordsOf(`The specification states: ${quoted} See article 4.`, [passage])).toEqual(
+      [],
+    );
+  });
+
+  it("exempts a quoted part of a cited passage, never a quotation found in none", () => {
+    expect(verdictWordsOf("Le CCTP indique « sont conformes au classement ».", [PASSAGE])).toEqual(
+      [],
+    );
+    expect(verdictWordsOf("Vous écrivez « tout est conforme ».", [PASSAGE])).toEqual(["conforme"]);
+    expect(verdictWordsOf('The duct is "compliant".', [])).toEqual(["compliant"]);
+  });
 });

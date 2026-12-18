@@ -123,9 +123,29 @@ export type DecisionContext = {
 };
 
 /** Spans between « », “ ” or straight double quotes, trimmed, empty ones dropped. */
-export const QUOTED = /«([^»]*)»|“([^”]*)”|"([^"]*)"/gu;
-export const quotedSpans = (text: string) =>
-  [...text.matchAll(QUOTED)].map((m) => (m[1] ?? m[2] ?? m[3] ?? "").trim()).filter(Boolean);
+export const QUOTED = /«([^»]*)»|“([^”]*)”|"([^"]*)"|‘([^’]*)’|„([^“”]*)[“”]|‹([^›]*)›/gu;
+const spanOf = (m: RegExpMatchArray) => (m.slice(1).find((g) => g !== undefined) ?? "").trim();
+export const quotedSpans = (text: string) => [...text.matchAll(QUOTED)].map(spanOf).filter(Boolean);
+
+/**
+ * The text without its quotations of the given passages (invariant 1): only a span the text puts
+ * between quotation marks, and that one of the passages holds as is, is quoted source and taken
+ * out; every other word, a passage's words written without quotation marks included, stays.
+ * Each removed quotation leaves a space, so that it never joins the words on either side.
+ */
+export function withoutQuotedPassages(text: string, passages: string[]): string {
+  const sources = passages.map((p) => p.normalize("NFC")).filter((p) => p.trim());
+  const own = text.normalize("NFC");
+  let kept = "";
+  let from = 0;
+  for (const m of own.matchAll(QUOTED)) {
+    const span = spanOf(m);
+    if (!span || !sources.some((p) => p.includes(span))) continue;
+    kept += `${own.slice(from, m.index)} `;
+    from = m.index + m[0].length;
+  }
+  return kept + own.slice(from);
+}
 
 /** Explicit article references only ("art. 3.2", "article 4"), never a bare decimal number. */
 export const ARTICLE_REFERENCE = /(?<![\p{L}\p{N}])(?:articles?|art\.?)\s*(\d+(?:\.\d+)*)/giu;
@@ -162,7 +182,8 @@ function replyIsConsistent(
 
 /**
  * Turns a model output into what is stored. Any failed citation, any banned verdict word in the
- * text the tool would write (the verified cited passages are quoted source and exempt), a
+ * text the tool would write (only a quotation, between quotation marks, of a verified cited
+ * passage is quoted source and exempt), a
  * reference or a quotation in the reply that no cited fragment or comment supports, or a
  * determined answer without citation forces both axes to undetermined, drops the citations and
  * records the reasons: such a proposal is never displayed as valid.
@@ -175,13 +196,16 @@ export function decide(
   const reasons: UndeterminedReason[] = [];
   if (failures.length > 0) reasons.push("invalidCitation");
   const failed = new Set(failures.map((f) => f.fragmentId));
-  let authored = `${output.proposed_reply}\n${output.missing_information}`.normalize("NFC");
   const exempt = [
     ...output.citations.map((c) => ({ fragment_id: c.fragment_id, text: c.passage })),
     ...(context.copies ?? []).map((c) => ({ fragment_id: c.fragment_id, text: c.copy })),
-  ];
-  for (const c of exempt)
-    if (!failed.has(c.fragment_id)) authored = authored.replaceAll(c.text.normalize("NFC"), " ");
+  ]
+    .filter((c) => !failed.has(c.fragment_id))
+    .map((c) => c.text);
+  const authored = withoutQuotedPassages(
+    `${output.proposed_reply}\n${output.missing_information}`,
+    exempt,
+  );
   if (findBannedWords(authored).length > 0) reasons.push("verdictWord");
   const determined =
     output.technical_merit !== "undetermined" || output.contract_status !== "undetermined";
