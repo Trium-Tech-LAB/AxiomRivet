@@ -83,6 +83,11 @@ describe("R101 the verdict words of a line", () => {
     const cited = row({ requirement_passage: quoted });
     expect(lineVerdictWords({ article: `3.2\n${quoted}` }, cited)).toEqual([]);
     expect(lineVerdictWords({ difference: "Conforme." }, cited)).not.toEqual([]);
+    // A verdict word lifted out of a cited passage is the person's own.
+    expect(lineVerdictWords({ difference: "Matériel « conforme »." }, cited)).not.toEqual([]);
+    expect(lineVerdictWords({ article: `3.2\nMatériel « conformes ».` }, cited)).not.toEqual([]);
+    // A line that is a cited passage only part of: the person's own words.
+    expect(lineVerdictWords({ article: "seront conformes" }, cited)).not.toEqual([]);
   });
 
   it("finds a column whose header asks for a verdict", () => {

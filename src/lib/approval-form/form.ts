@@ -116,11 +116,34 @@ export function proposedLine(row: ComparedRow, articleRef: string | null): LineT
   };
 }
 
+/** The text without each source that fills whole lines of it, as `proposedLine` writes them. */
+function withoutSourceLines(text: string, sources: string[]): string {
+  let own = text.normalize("NFC");
+  for (const source of sources.map((s) => s.normalize("NFC").trim()).filter(Boolean)) {
+    let at = own.indexOf(source);
+    while (at !== -1) {
+      const lineStart = own.lastIndexOf("\n", at - 1) + 1;
+      const next = own.indexOf("\n", at + source.length);
+      const lineEnd = next === -1 ? own.length : next;
+      const whole =
+        own.slice(lineStart, at).trim() === "" &&
+        own.slice(at + source.length, lineEnd).trim() === "";
+      if (whole) {
+        own = `${own.slice(0, lineStart)} ${own.slice(lineEnd)}`;
+        at = own.indexOf(source, lineStart);
+      } else at = own.indexOf(source, at + 1);
+    }
+  }
+  return own;
+}
+
 /**
  * The verdict words of a person's line (invariant 1): the passages the row cites, stored and
  * checked by R22, the text of the requirement a person validated and the contract article the
  * proposal names (read from the stored fragment: a section title may hold such a word) are
- * exempt; nothing the caller sends is.
+ * exempt when they fill whole lines of a cell, as the proposed line writes them, or when a line
+ * quotes them as a reply does (`verdictWordsOf`); nothing the caller sends is, and a word lifted
+ * out of them is the person's own.
  */
 export function lineVerdictWords(
   texts: Partial<LineTexts>,
@@ -135,7 +158,11 @@ export function lineVerdictWords(
     articleRef,
   ].filter((p): p is string => !!p);
   return [
-    ...new Set(Object.values(texts).flatMap((text) => (text ? verdictWordsOf(text, cited) : []))),
+    ...new Set(
+      Object.values(texts).flatMap((text) =>
+        text ? verdictWordsOf(withoutSourceLines(text, cited), cited) : [],
+      ),
+    ),
   ];
 }
 

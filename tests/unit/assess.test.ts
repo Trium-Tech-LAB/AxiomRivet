@@ -730,6 +730,46 @@ describe("verdict words", () => {
     expect(decision.undeterminedReason).toBe("verdictWord");
   });
 
+  // A quotation is quoted source only when it is long enough to be a citation and stands on whole
+  // words of the passage: a verdict word lifted out of a cited passage is the reply's own.
+  const negated =
+    "Les mat\u00e9riels non conformes sont refus\u00e9s par le ma\u00eetre d\u2019\u0153uvre";
+  it.each([
+    ["guillemets", "Notre installation est \u00ab conforme \u00bb \u00e0 l'article 3.2."],
+    ["curly double quotes", "Notre installation est \u201cconforme\u201d \u00e0 l'article 3.2."],
+    ["curly single quotes", "Notre installation est \u2018conforme\u2019 \u00e0 l'article 3.2."],
+    ["single guillemets", "Notre installation est \u2039conforme\u203a \u00e0 l'article 3.2."],
+    ["low-high quotes", "Notre installation est \u201econforme\u201c \u00e0 l'article 3.2."],
+    ["non-breaking spaces", "Notre installation est \u00ab\u00a0conforme\u00a0\u00bb."],
+    ["narrow non-breaking spaces", "Notre installation est \u00ab\u202fconforme\u202f\u00bb."],
+    ["a plural", "Nos mat\u00e9riels sont \u00ab conformes \u00bb."],
+  ])("rejects a verdict word lifted out of a cited passage between %s", (_name, reply) => {
+    const run = (proposed: string, missing = "") =>
+      decide(
+        output({
+          citations: [{ fragment_id: "f1", passage: negated }],
+          proposed_reply: proposed,
+          missing_information: missing,
+        }),
+        [],
+        { comment: "", articles: new Map([["f1", "3.2"]]) },
+      );
+    expect(run(reply)).toMatchObject({ proposedReply: "", undeterminedReason: "verdictWord" });
+    expect(run("Voir l'article 3.2.", reply).undeterminedReason).toBe("verdictWord");
+  });
+
+  it("rejects an English verdict word lifted out of a cited passage", () => {
+    const en = "The contractor shall replace any non-compliant equipment.";
+    const run = (reply: string) =>
+      decide(
+        output({ citations: [{ fragment_id: "f1", passage: en }], proposed_reply: reply }),
+        [],
+        { comment: "", articles: new Map([["f1", "3.2"]]) },
+      );
+    expect(run('Our unit is "compliant".').undeterminedReason).toBe("verdictWord");
+    expect(run(`The specification states: "${en}"`).undeterminedReason).toBeNull();
+  });
+
   it("does not exempt a quotation of a citation that failed", () => {
     const decision = decide(
       output({ citations: [{ fragment_id: "f1", passage }], proposed_reply: `"${passage}"` }),

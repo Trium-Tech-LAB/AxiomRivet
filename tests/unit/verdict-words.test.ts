@@ -58,4 +58,76 @@ describe("verdict words of a reply", () => {
     expect(verdictWordsOf("Vous écrivez « tout est conforme ».", [PASSAGE])).toEqual(["conforme"]);
     expect(verdictWordsOf('The duct is "compliant".', [])).toEqual(["compliant"]);
   });
+
+  // Fabricated passages. A quotation is quoted source only when it is as long as a citation must
+  // be and stands on whole words of a cited passage.
+  const NEGATED = "Les matériels non conformes sont refusés par le maître d’œuvre";
+  const PRESENT =
+    "L’installation doit être conforme aux exigences du présent CCTP et l’entreprise fournit les essais";
+  const NON_COMPLIANT = "The contractor shall replace any non-compliant equipment.";
+
+  it.each([
+    ["guillemets", "Notre installation est « conforme » à l'article 3.2."],
+    ["curly double quotes", "Notre installation est “conforme” à l'article 3.2."],
+    ["curly single quotes", "Notre installation est ‘conforme’ à l'article 3.2."],
+    ["single guillemets", "Notre installation est ‹conforme› à l'article 3.2."],
+    ["low-high quotes", "Notre installation est „conforme“ à l'article 3.2."],
+    ["non-breaking spaces", "Notre installation est «\u00a0conforme\u00a0» à l'article 3.2."],
+    ["narrow non-breaking spaces", "Notre installation est «\u202fconforme\u202f»."],
+    ["a plural", "Nos matériels sont « conformes »."],
+  ])("refuses a verdict word lifted out of a cited passage between %s", (_name, reply) => {
+    expect(verdictWordsOf(reply, [NEGATED])).toEqual(["conforme"]);
+  });
+
+  it("refuses an English verdict word lifted out of a cited passage", () => {
+    expect(verdictWordsOf('Our unit is "compliant".', [NON_COMPLIANT])).toEqual(["compliant"]);
+  });
+
+  it("refuses a quotation that does not start and end on whole words of the passage", () => {
+    expect(
+      verdictWordsOf("Le CCTP prévoit « nstallation doit être conforme aux exigences ».", [
+        PRESENT,
+      ]),
+    ).toEqual(["conforme"]);
+    expect(
+      verdictWordsOf("Le CCTP prévoit « doit être conforme aux exigences du présen ».", [PRESENT]),
+    ).toEqual(["conforme"]);
+  });
+
+  it("reads a left single quotation mark after a letter as an apostrophe", () => {
+    expect(
+      verdictWordsOf(
+        "Nous confirmons que l‘installation doit être conforme aux exigences du présent CCTP et l’entreprise s'y tient.",
+        [PRESENT],
+      ),
+    ).toEqual(["conforme"]);
+  });
+
+  it("keeps a quotation that holds an apostrophe", () => {
+    expect(
+      verdictWordsOf(
+        "Le CCTP prévoit que « L’installation doit être conforme aux exigences du présent CCTP ».",
+        [PRESENT],
+      ),
+    ).toEqual([]);
+    expect(
+      verdictWordsOf(
+        "Le CCTP prévoit que ‘L’installation doit être conforme aux exigences du présent CCTP’.",
+        [PRESENT],
+      ),
+    ).toEqual([]);
+    expect(verdictWordsOf(`Pour l’entreprise, le CCTP indique « ${NEGATED} ».`, [NEGATED])).toEqual(
+      [],
+    );
+  });
+
+  // Known limit, allowed by invariant 1 for quoted source text: a quotation of 20 letters or more,
+  // on whole words of a cited passage, is exempt even when it holds a verdict word.
+  it("exempts a long quotation of a cited passage that holds a verdict word", () => {
+    expect(
+      verdictWordsOf("Notre installation est « conforme aux exigences du présent CCTP ».", [
+        PRESENT,
+      ]),
+    ).toEqual([]);
+  });
 });

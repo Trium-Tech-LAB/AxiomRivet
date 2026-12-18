@@ -122,16 +122,39 @@ export type DecisionContext = {
   copies?: { fragment_id: string; copy: string }[];
 };
 
-/** Spans between « », “ ” or straight double quotes, trimmed, empty ones dropped. */
-export const QUOTED = /«([^»]*)»|“([^”]*)”|"([^"]*)"|‘([^’]*)’|„([^“”]*)[“”]|‹([^›]*)›/gu;
+/**
+ * Spans between « », “ ”, straight double quotes, ‘ ’, „ “ or ‹ ›, trimmed, empty ones dropped.
+ * ‘ written after a letter or a digit, or ’ written before one, is an apostrophe ("l‘installation",
+ * "l’entreprise"), never a quotation mark: inside ‘ ’ an apostrophe is part of the quotation.
+ */
+export const QUOTED =
+  /«([^»]*)»|“([^”]*)”|"([^"]*)"|(?<![\p{L}\p{N}])‘((?:[^’]|’(?=[\p{L}\p{N}]))*)’(?![\p{L}\p{N}])|„([^“”]*)[“”]|‹([^›]*)›/gu;
 const spanOf = (m: RegExpMatchArray) => (m.slice(1).find((g) => g !== undefined) ?? "").trim();
 export const quotedSpans = (text: string) => [...text.matchAll(QUOTED)].map(spanOf).filter(Boolean);
 
+/** A letter, a digit, a hyphen, an apostrophe or a soft hyphen: what binds to a word. */
+const BINDS = /[\p{L}\p{N}\p{M}\p{Pd}'’\u00ad]/u;
+
+/** The passage holds the span on whole words: nothing that binds to a word on either side. */
+function holdsOnWholeWords(passage: string, span: string): boolean {
+  for (let at = passage.indexOf(span); at !== -1; at = passage.indexOf(span, at + 1)) {
+    const before = passage[at - 1] ?? "";
+    const after = passage[at + span.length] ?? "";
+    if (!BINDS.test(before) && !BINDS.test(after)) return true;
+  }
+  return false;
+}
+
 /**
  * The text without its quotations of the given passages (invariant 1): only a span the text puts
- * between quotation marks, and that one of the passages holds as is, is quoted source and taken
- * out; every other word, a passage's words written without quotation marks included, stays.
- * Each removed quotation leaves a space, so that it never joins the words on either side.
+ * between quotation marks, that has at least MIN_PASSAGE_CHARS letters and digits, as a citation
+ * must, and that one of the passages holds as is on whole words, is quoted source and taken out;
+ * every other word, a passage's words written without quotation marks or a word lifted out of a
+ * passage between quotation marks included, stays. Each removed quotation leaves a space, so that
+ * it never joins the words on either side.
+ * Known limit, allowed by invariant 1 for quoted source text: a quotation that long, on whole
+ * words of a passage, is exempt even when it holds a verdict word or leaves out a negation that
+ * precedes it in the passage.
  */
 export function withoutQuotedPassages(text: string, passages: string[]): string {
   const sources = passages.map((p) => p.normalize("NFC")).filter((p) => p.trim());
@@ -140,7 +163,8 @@ export function withoutQuotedPassages(text: string, passages: string[]): string 
   let from = 0;
   for (const m of own.matchAll(QUOTED)) {
     const span = spanOf(m);
-    if (!span || !sources.some((p) => p.includes(span))) continue;
+    if (norm(span).length < MIN_PASSAGE_CHARS) continue;
+    if (!sources.some((p) => holdsOnWholeWords(p, span))) continue;
     kept += `${own.slice(from, m.index)} `;
     from = m.index + m[0].length;
   }
