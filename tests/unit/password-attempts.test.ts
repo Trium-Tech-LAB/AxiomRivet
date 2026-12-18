@@ -4,6 +4,7 @@ import {
   clientOf,
   PASSWORD_FAILURES_PER_ADDRESS,
   PASSWORD_FAILURES_PER_CLIENT,
+  PASSWORD_KEYS_COUNTED,
   resetPasswordLimits,
 } from "@/lib/password-attempts.server";
 
@@ -43,7 +44,58 @@ describe("the password failure budget (review F10)", () => {
   it("knows a client by the address the HTTPS proxy forwards, the nearest one", () => {
     expect(clientOf("203.0.113.5")).toBe("203.0.113.5");
     expect(clientOf("10.0.0.1, 203.0.113.5")).toBe("203.0.113.5");
-    expect(clientOf(undefined)).toBe("direct");
-    expect(clientOf("  ")).toBe("direct");
+  });
+
+  it("counts no client for a loopback, absent or unreadable address", () => {
+    // Behind an HTTPS proxy bound to the loopback, people come through SSH tunnels and share it.
+    for (const forwarded of [
+      undefined,
+      "  ",
+      "127.0.0.1",
+      "203.0.113.5, 127.0.0.1",
+      "127.9.8.7",
+      "::1",
+      "::ffff:127.0.0.1",
+      "not-an-address",
+    ])
+      expect(clientOf(forwarded), String(forwarded)).toBeNull();
+  });
+
+  it("knows an IPv6 client by its /64, an IPv4-mapped one by its IPv4 address", () => {
+    expect(clientOf("2001:db8:1:2:3:4:5:6")).toBe("2001:db8:1:2::/64");
+    expect(clientOf("2001:DB8:1:2::9")).toBe("2001:db8:1:2::/64");
+    expect(clientOf("2001:db8::1")).toBe("2001:db8:0:0::/64");
+    expect(clientOf("2001:db8:1:3::1")).toBe("2001:db8:1:3::/64");
+    expect(clientOf("::ffff:203.0.113.5")).toBe("203.0.113.5");
+  });
+
+  it("keeps only the budget of the address when no client is counted", () => {
+    for (let i = 0; i < 3 * PASSWORD_FAILURES_PER_CLIENT; i++)
+      expect(claimPasswordAttempt(`n${i}@example.test`, null, T)).not.toBeNull();
+    for (let i = 0; i < PASSWORD_FAILURES_PER_ADDRESS; i++)
+      expect(claimPasswordAttempt("same@example.test", null, T)).not.toBeNull();
+    expect(claimPasswordAttempt("same@example.test", null, T)).toBeNull();
+  });
+
+  it("forgets the least recently counted keys when full, never refusing a new one", () => {
+    // A recent address with its budget spent, then the table filled with other keys.
+    for (let i = 0; i < PASSWORD_FAILURES_PER_ADDRESS; i++)
+      claimPasswordAttempt("spent@example.test", `198.51.100.${i}`, T);
+    for (let i = 0; i < PASSWORD_KEYS_COUNTED; i++)
+      expect(
+        claimPasswordAttempt(`f${i}@example.test`, `c-${i}`, T - 1000 + (i % 1000)),
+      ).not.toBeNull();
+    // A new address from a new client still gets its attempt.
+    expect(claimPasswordAttempt("new@example.test", "203.0.113.200", T + 1)).not.toBeNull();
+    // Keys claimed again move to the end: the spent address, claimed last before the filling
+    // finished, is evicted only once every older key went.
+    resetPasswordLimits();
+    for (let i = 0; i < PASSWORD_KEYS_COUNTED - 1; i++)
+      claimPasswordAttempt(`g${i}@example.test`, null, T);
+    for (let i = 0; i < PASSWORD_FAILURES_PER_ADDRESS; i++)
+      claimPasswordAttempt("spent@example.test", null, T + 1);
+    for (let i = 0; i < 100; i++)
+      expect(claimPasswordAttempt(`h${i}@example.test`, null, T + 2)).not.toBeNull();
+    expect(claimPasswordAttempt("spent@example.test", null, T + 3)).toBeNull();
   });
 });

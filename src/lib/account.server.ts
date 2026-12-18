@@ -36,7 +36,7 @@ export async function verifyCode(
 export async function openInvitationWith(
   supabase: Db,
   service: Db,
-  input: { token: string; password: string; client?: string },
+  input: { token: string; password: string; client?: string | null },
 ): Promise<{
   error: "invitationInvalid" | "passwordRefused" | "passwordWrong" | "passwordTryLater" | null;
 }> {
@@ -61,7 +61,7 @@ export async function openInvitationWith(
   const signedIn = await signInWithPasswordWith(
     supabase,
     { email: invitation.email, password: input.password },
-    input.client ?? "direct",
+    input.client ?? null,
   );
   if (signedIn.error === "passwordTryLater") return { error: "passwordTryLater" };
   return { error: signedIn.error ? "passwordWrong" : null };
@@ -75,7 +75,7 @@ export async function openInvitationWith(
 export async function signInWithPasswordWith(
   supabase: Db,
   input: { email: string; password: string },
-  client: string,
+  client: string | null,
 ): Promise<{ error: "invalidCredentials" | "passwordTryLater" | null }> {
   const claim = claimPasswordAttempt(input.email, client);
   if (!claim) return { error: "passwordTryLater" };

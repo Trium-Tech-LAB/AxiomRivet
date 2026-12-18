@@ -541,13 +541,21 @@ only towards the server itself), user name, password or token, sender address an
   resets and copied invitation links (not sign-in by password) for everyone until the hour ends.
 - **Password.** Each password tried on the sign-in page, or on an invitation link for an address
   that already has an account, is counted before Auth is asked: ten wrong ones an hour for an
-  address, whoever tries them, and thirty an hour from one client (the address the HTTPS proxy
-  forwards, which replaces whatever the browser sends). Past either, the password is refused
-  without being checked, right or wrong, until the hour ends; a right one never counts. Known
-  limits: the counts live in the application's memory (a restart forgets them); whoever sends ten
-  wrong passwords for an address blocks password sign-in on that address for an hour (sign-in by a
-  code and a password reset still work); clients behind one shared address (an office's NAT, or a
-  proxy in front of this one that does not pass the client's address) share its thirty.
+  address, whoever tries them, and thirty an hour from one client. A client is the address the
+  HTTPS proxy forwards, which replaces whatever the browser sends, an IPv6 address counted by its
+  /64. A loopback address counts no client: with the proxy bound to `127.0.0.1` (the default),
+  everyone comes through an SSH tunnel and arrives from the loopback, so only the address's budget
+  applies. Past either budget, the password is refused without being checked, right or wrong,
+  until the hour ends; a right one never counts. Known limits: the counts live in the
+  application's memory (a restart forgets them), at most 10,000 addresses and 10,000 clients, the
+  one counted least recently forgotten first to make room; **anyone who knows an address can delay
+  password sign-in on it for an hour** by sending ten wrong passwords, and with e-mail on, sign-in
+  by a code and a password reset still work, while **with e-mail off there is no fallback**: no
+  code, no reset, the person waits for the hour to end or for the operator to restart the
+  application; clients behind one shared address (an office's NAT, or a proxy in front of this one
+  that does not pass the client's address) share its thirty; an account of the server that reaches
+  the application's port on the loopback directly can send any forwarded address it likes, so for
+  it only the address's budget holds.
 - **E-mail off.** Invitations give a link to copy; the reset page tells the person to ask the
   server's operator, who sets a new password through the Auth admin API with the service key
   (no `axr` command does it yet) and hands it over through another channel.
