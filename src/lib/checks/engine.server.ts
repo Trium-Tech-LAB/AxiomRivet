@@ -104,6 +104,8 @@ export async function runEngine(
       timeoutMs: ENGINE_TIMEOUT_MS,
       maxOutputBytes: MAX_OUTPUT_BYTES,
       env: {},
+      // The engine reads nothing but its own binary (and the system's libraries).
+      readable: [binary],
       writable: [],
       memoryMb: ENGINE_MEMORY_MB,
       processes: ENGINE_PROCESSES,

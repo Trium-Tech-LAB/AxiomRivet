@@ -1,10 +1,11 @@
 # Security profiles of the application container
 
-Each check of the rule engine and of Lean runs in bubblewrap inside the application container
-(`src/lib/checks/sandbox.server.ts`): new user, mount, network, PID, IPC, UTS and cgroup
-namespaces, the root read-only, no network, `prlimit` limits. Docker's defaults forbid a process
-without capabilities to create those namespaces, so the container gets exactly three relaxations,
-set in `deploy/compose.yml` and checked by `sudo axr selftest`:
+Each check of the rule engine and of Lean, and each rendering and OCR of a drawing zone, runs in
+bubblewrap inside the application container (`src/lib/checks/sandbox.server.ts`): new user, mount,
+network, PID, IPC, UTS and cgroup namespaces, a new root holding only the system's programs and
+libraries and the files that run needs, read-only, no network, `prlimit` limits. Docker's defaults forbid
+a process without capabilities to create those namespaces, so the container gets exactly three
+relaxations, set in `deploy/compose.yml` and checked by `sudo axr selftest`:
 
 | Relaxation | Why | What still holds |
 |---|---|---|

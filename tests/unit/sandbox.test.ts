@@ -1,5 +1,12 @@
-import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import {
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { EngineUnavailable, runEngine } from "@/lib/checks/engine.server";
@@ -12,6 +19,7 @@ import {
   type Sandbox,
   SandboxUnavailable,
   sandboxProblem,
+  systemBinds,
 } from "@/lib/checks/sandbox.server";
 
 const options = { timeoutMs: 5000, maxOutputBytes: 4096, env: {} };
@@ -47,7 +55,7 @@ describe("choice of the sandbox", () => {
     ]);
   });
 
-  it("runs bubblewrap with every namespace unshared, a read-only root and only the work dir bound", () => {
+  it("runs bubblewrap with every namespace unshared, only the system paths and the work dir bound", () => {
     const linux = findSandbox("linux", always);
     const [file, argv] = linux?.wrap("/bin/x", ["a"], {
       ...options,
@@ -55,7 +63,14 @@ describe("choice of the sandbox", () => {
       cwd: "/work",
     }) ?? ["", []];
     expect(file).toBe("/usr/bin/bwrap");
-    expect(argv.slice(0, 3)).toEqual(["--ro-bind", "/", "/"]);
+    // The host's root is never bound: only the system paths, read-only, and what the call names.
+    const binds = argv.flatMap((a, i) =>
+      a.endsWith("bind") || a.endsWith("bind-try") ? [argv[i + 1]] : [],
+    );
+    expect(binds).not.toContain("/");
+    expect(argv.join(" ")).toContain("--ro-bind /usr /usr");
+    expect(argv.join(" ")).toContain("--ro-bind-try /etc/ld.so.cache /etc/ld.so.cache");
+    expect(binds.filter((b) => b?.startsWith("/etc"))).toEqual(["/etc/ld.so.cache"]);
     expect(argv.join(" ")).toContain("--tmpfs /tmp --bind /work /work --unshare-all");
     expect(argv).toContain("--die-with-parent");
     expect(argv.filter((a) => a === "--bind")).toHaveLength(1);
@@ -63,6 +78,44 @@ describe("choice of the sandbox", () => {
     expect(argv.join(" ")).toContain("--tmpfs /run");
     expect(argv.join(" ")).toContain("--info-fd 3");
     expect(linux?.reportsChildPid).toBe(true);
+  });
+
+  it("binds what the command may read read-only, at its own path", () => {
+    const [, argv] = findSandbox("linux", always)?.wrap("/opt/tool/bin/x", [], {
+      ...options,
+      readable: ["/opt/tool", "/data/input.png"],
+    }) ?? ["", []];
+    expect(argv.join(" ")).toContain(
+      "--tmpfs /tmp --ro-bind /opt/tool /opt/tool --ro-bind /data/input.png /data/input.png --unshare-all",
+    );
+  });
+
+  it("recreates a merged /usr's links as links, binds directories, and leaves absent paths out", () => {
+    const entry = (kind: "link" | "dir") => ({
+      isSymbolicLink: () => kind === "link",
+      isDirectory: () => kind === "dir",
+    });
+    const host: Record<string, "link" | "dir"> = { "/usr": "dir", "/bin": "link", "/lib": "dir" };
+    const kind = (path: string) => host[path];
+    expect(
+      systemBinds(
+        (path) => {
+          const k = kind(path);
+          return k ? entry(k) : undefined;
+        },
+        () => "usr/bin",
+      ),
+    ).toEqual([
+      "--ro-bind",
+      "/usr",
+      "/usr",
+      "--symlink",
+      "usr/bin",
+      "/bin",
+      "--ro-bind",
+      "/lib",
+      "/lib",
+    ]);
   });
 
   it("reads the pid of the sandbox's init from bubblewrap's report, and nothing else", () => {
@@ -80,6 +133,11 @@ describe("choice of the sandbox", () => {
       memoryMb: 64,
       processes: 4,
     }) ?? ["", []];
+    const [, data] = findSandbox("linux", always)?.wrap("/bin/x", [], {
+      ...options,
+      dataMb: 32,
+    }) ?? ["", []];
+    expect(data.slice(-4)).toEqual(["/usr/bin/prlimit", "--data=33554432", "--", "/bin/x"]);
     expect(argv.slice(-7)).toEqual([
       "--",
       "/usr/bin/prlimit",
@@ -167,6 +225,40 @@ describe.runIf(SANDBOX !== null)(`confinement by ${SANDBOX?.kind}`, () => {
 });
 
 describe.runIf(SANDBOX?.kind === "bwrap")("bubblewrap on this machine", () => {
+  it("shows the command nothing of the host but the system paths and what it may read", async () => {
+    // A fabricated file outside the private /tmp and outside every system path.
+    const dir = mkdtempSync(join(homedir(), ".axiomrivet-sandbox-read-"));
+    try {
+      const secret = join(dir, "server.conf");
+      writeFileSync(secret, "fabricated setting\n");
+      const hidden = await runSandboxed("/bin/cat", [secret], options);
+      expect(hidden.code).not.toBe(0);
+      expect(hidden.stdout).toBe("");
+      const shown = await runSandboxed("/bin/cat", [secret], { ...options, readable: [dir] });
+      expect(shown.code).toBe(0);
+      expect(shown.stdout).toBe("fabricated setting\n");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    // The server's configuration, its accounts and the application's own files stay out of sight.
+    for (const path of ["/etc/passwd", "/etc/hostname", join(process.cwd(), "package.json")]) {
+      const run = await runSandboxed("/bin/cat", [path], options);
+      expect(run.code, path).not.toBe(0);
+      expect(run.stdout, path).toBe("");
+    }
+    const etc = await runSandboxed("/bin/ls", ["-A", "/etc"], options);
+    expect(etc.stdout.trim().split("\n").filter(Boolean)).toEqual(
+      readdirSync("/etc").includes("ld.so.cache") ? ["ld.so.cache"] : [],
+    );
+    for (const path of ["/home", "/root", "/opt", "/srv", "/var"]) {
+      const run = await runSandboxed("/bin/ls", ["-A", path], options);
+      expect(run.code, path).not.toBe(0);
+    }
+    // The system's programs still run.
+    const ls = await runSandboxed("/bin/sh", ["-c", "ls /usr/bin >/dev/null && echo ran"], options);
+    expect(ls.stdout).toBe("ran\n");
+  });
+
   it("hides every socket of the host under /run", async () => {
     const run = await runSandboxed("/bin/ls", ["-A", "/run"], options);
     expect(run.code).toBe(0);
@@ -195,6 +287,21 @@ describe.runIf(SANDBOX?.kind === "bwrap")("bubblewrap on this machine", () => {
     }
     expect(survivors()).toEqual([]);
   }, 60_000);
+
+  it("bounds the memory a Node child allocates, which an address-space limit cannot", async () => {
+    const node = { ...options, readable: [process.execPath], dataMb: 256 };
+    const allocate = (mb: number) =>
+      runSandboxed(
+        process.execPath,
+        [
+          "-e",
+          `try { Buffer.alloc(${mb} * 1024 * 1024).fill(1); console.log("allocated") } catch { console.log("refused") }`,
+        ],
+        node,
+      );
+    expect((await allocate(64)).stdout).toBe("allocated\n");
+    expect((await allocate(1024)).stdout).toBe("refused\n");
+  });
 
   it("applies the memory and process limits, and refuses a fork past them", async () => {
     const limited = { ...options, memoryMb: 64, processes: 4 };

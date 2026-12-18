@@ -93,8 +93,9 @@ COPY . .
 RUN pnpm build
 
 # ---------------------------------------------------------------------------------------------
-# What runs: Node, bubblewrap (each check of the engine and of Lean runs confined in it, see
-# src/lib/checks/sandbox.server.ts; curl is what the sandbox test shows refused the network),
+# What runs: Node, bubblewrap (each check of the engine and of Lean, and each rendering and OCR of
+# a drawing zone, runs confined in it, see src/lib/checks/sandbox.server.ts; curl is what the
+# sandbox tests show refused the network),
 # Tesseract with its French and English data (the drawing around a remark, src/lib/ocr/), the
 # build, the engine, Lean and the model. No compiler, no package manager cache, no secret.
 FROM docker.io/library/node:26.13.1-trixie-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS app

@@ -2,9 +2,11 @@
 // Tesseract. Nothing leaves the machine: no network at render or OCR time. The text read is data
 // about the drawing (invariant 7), never an instruction and never a citation source.
 
-import { execFile, execFileSync, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber } from "pdf-lib";
+import { runSandboxed, SANDBOX, type Sandbox } from "../checks/sandbox.server";
 
 /** Side of the square read around a callout target, in PDF points (about 7 cm). */
 export const TARGET_ZONE_PT = 200;
@@ -20,6 +22,15 @@ export const CONFIDENCE_FLOOR = 60;
 export const OCR_TIMEOUT_MS = 30_000;
 /** Longest time one zone may take to render; past it the rendering process is killed. */
 export const RENDER_TIMEOUT_MS = 20_000;
+/** Address space of one Tesseract run, in MiB: both languages' models and the largest zone. */
+export const OCR_MEMORY_MB = 1024;
+/** Heap of the rendering process, in MiB (V8's old space). */
+export const RENDER_HEAP_MB = 512;
+/**
+ * Memory the rendering process may allocate, in MiB (RLIMIT_DATA): its heap, the canvas and the
+ * images pdf.js decodes (MAX_IMAGE_PIXELS), with room to spare.
+ */
+export const RENDER_DATA_MB = 1024;
 /** Largest canvas side, in pixels: the largest zone at the OCR resolution. */
 export const MAX_ZONE_PIXELS = Math.ceil((MAX_ZONE_PT * OCR_DPI) / 72);
 /** Largest image pdf.js decodes, in pixels; a bigger one is skipped, not decoded. */
@@ -135,6 +146,19 @@ export function calloutFor(lines: Map<string, number[]>, page: number, rect: num
 
 const WORKER = fileURLToPath(new URL("./render-worker.mjs", import.meta.url));
 
+/**
+ * The node_modules the worker resolves its packages from (unpdf, pdf.js, the canvas): the first
+ * one above it that holds unpdf, as Node's own resolution finds it. pnpm links packages inside
+ * it with relative links, so binding it whole makes them all resolvable.
+ */
+function workerModules(): string[] {
+  for (let dir = dirname(WORKER); ; dir = dirname(dir)) {
+    const candidate = join(dir, "node_modules");
+    if (existsSync(join(candidate, "unpdf"))) return [candidate];
+    if (dirname(dir) === dir) return [];
+  }
+}
+
 /** The environment a child process gets: no key, no token, only what it needs to run. */
 const childEnv = () => ({
   PATH: process.env.PATH ?? "",
@@ -147,93 +171,123 @@ const childEnv = () => ({
 
 /**
  * Renders the zone of one page as a PNG, without the annotations themselves (the remark's own
- * text must not be read back as drawing context). Runs pdf.js in a child process killed past
- * RENDER_TIMEOUT_MS, with a bounded canvas and a bounded image size: a hostile PDF stalls or
- * bloats that process, never the server.
+ * text must not be read back as drawing context). pdf.js runs in a Node child process confined
+ * by the sandbox of the checks (no network, nothing of the host readable but the system's
+ * libraries, Node, the worker and its packages; the PDF comes on stdin), killed past
+ * RENDER_TIMEOUT_MS, with a capped heap, a bounded canvas and a bounded image size: a hostile PDF
+ * stalls or bloats that process, never the server. Its memory is bounded by RLIMIT_DATA rather
+ * than by an address-space limit, which V8's reservations of unused address space make fail at
+ * random. Without a sandbox nothing is rendered.
  */
-export function renderZone(
+export async function renderZone(
   bytes: Uint8Array,
   pageNumber: number,
   zone: Zone,
   timeoutMs = RENDER_TIMEOUT_MS,
+  sandbox: Sandbox | null = SANDBOX,
 ): Promise<Uint8Array> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ["--max-old-space-size=512", WORKER], {
+  const header = Buffer.from(
+    JSON.stringify({
+      page: pageNumber,
+      box: zone.box,
+      dpi: OCR_DPI,
+      maxSide: MAX_ZONE_PIXELS,
+      maxImagePixels: MAX_IMAGE_PIXELS,
+    }),
+  );
+  const size = Buffer.alloc(4);
+  size.writeUInt32BE(header.length);
+  const run = await runSandboxed(
+    process.execPath,
+    [`--max-old-space-size=${RENDER_HEAP_MB}`, WORKER],
+    {
+      input: Buffer.concat([size, header, Buffer.from(bytes)]),
+      timeoutMs,
+      // The PNG of the largest zone, in base64.
+      maxOutputBytes: MAX_RENDER_OUTPUT_BYTES,
       env: childEnv(),
-      stdio: ["pipe", "pipe", "ignore"],
-    });
-    const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
-    const out: Buffer[] = [];
-    child.stdout.on("data", (chunk: Buffer) => out.push(chunk));
-    child.on("error", (error) => {
-      clearTimeout(timer);
-      reject(error);
-    });
-    child.on("close", (code, signal) => {
-      clearTimeout(timer);
-      if (code === 0) resolve(new Uint8Array(Buffer.concat(out)));
-      else reject(new Error(`zone rendering stopped (${signal ?? code})`));
-    });
-    const header = Buffer.from(
-      JSON.stringify({
-        page: pageNumber,
-        box: zone.box,
-        dpi: OCR_DPI,
-        maxSide: MAX_ZONE_PIXELS,
-        maxImagePixels: MAX_IMAGE_PIXELS,
-      }),
-    );
-    const size = Buffer.alloc(4);
-    size.writeUInt32BE(header.length);
-    child.stdin.on("error", () => child.kill("SIGKILL"));
-    child.stdin.end(Buffer.concat([size, header, Buffer.from(bytes)]));
-  });
+      readable: [process.execPath, WORKER, ...workerModules()],
+      writable: [],
+      processes: RENDER_PROCESSES,
+      dataMb: RENDER_DATA_MB,
+    },
+    sandbox,
+  );
+  if (run.timedOut) throw new Error("zone rendering stopped (SIGKILL)");
+  if (run.code !== 0 || run.truncated)
+    throw new Error(`zone rendering stopped (${run.truncated ? "output cap" : run.code})`);
+  return new Uint8Array(Buffer.from(run.stdout, "base64"));
+}
+/** Base64 of an uncompressed PNG of the largest canvas, with room to spare. */
+const MAX_RENDER_OUTPUT_BYTES =
+  Math.ceil((MAX_ZONE_PIXELS * MAX_ZONE_PIXELS * 4 * 4) / 3) + 1024 * 1024;
+/** Node's main thread, its libuv pool and V8's workers. */
+const RENDER_PROCESSES = 32;
+/** Tesseract runs one OpenMP thread (OMP_THREAD_LIMIT). */
+const OCR_PROCESSES = 8;
+
+/**
+ * Tesseract's confinement: the sandbox of the checks, no network, its data and the system's
+ * libraries readable and nothing else of the host, the image on stdin, a time and an address
+ * space limit.
+ */
+export const ocrLimits = () => ({
+  timeoutMs: OCR_TIMEOUT_MS,
+  maxOutputBytes: 8 * 1024 * 1024,
+  // No key or token of the server in Tesseract's environment.
+  env: childEnv(),
+  // The data under /usr comes with the system paths; another one is named by TESSDATA_PREFIX.
+  readable: process.env.TESSDATA_PREFIX ? [process.env.TESSDATA_PREFIX] : [],
+  writable: [],
+  memoryMb: OCR_MEMORY_MB,
+  processes: OCR_PROCESSES,
+});
+
+/** Tesseract, as found on the server's PATH. */
+function tesseract(): string {
+  for (const dir of (process.env.PATH ?? "").split(delimiter)) {
+    const candidate = dir && join(dir, "tesseract");
+    if (candidate && existsSync(candidate)) return candidate;
+  }
+  throw new Error("Tesseract is not installed");
 }
 
-let languagesChecked = false;
+const languagesChecked = new WeakSet<Sandbox>();
 /** The OCR reads French and English: without either data file it does not run at all. */
-function requireLanguages() {
-  if (languagesChecked) return;
-  const listed = execFileSync("tesseract", ["--list-langs"], { env: childEnv(), encoding: "utf8" })
-    .split("\n")
-    .map((l) => l.trim());
-  if (!listed.includes("fra") || !listed.includes("eng"))
+async function requireLanguages(sandbox: Sandbox | null) {
+  if (sandbox && languagesChecked.has(sandbox)) return;
+  const run = await runSandboxed(tesseract(), ["--list-langs"], ocrLimits(), sandbox);
+  const listed = `${run.stdout}\n${run.stderr}`.split("\n").map((l) => l.trim());
+  if (run.code !== 0 || !listed.includes("fra") || !listed.includes("eng"))
     throw new Error("Tesseract lacks the French or English data");
-  languagesChecked = true;
+  if (sandbox) languagesChecked.add(sandbox);
 }
 
-/** Words read by the local Tesseract (French and English data), image passed on stdin. */
-export function ocr(png: Uint8Array): Promise<OcrWord[]> {
-  requireLanguages();
-  return new Promise((resolve, reject) => {
-    const child = execFile(
-      "tesseract",
-      ["stdin", "stdout", "-l", "fra+eng", "--psm", "11", "tsv"],
-      {
-        timeout: OCR_TIMEOUT_MS,
-        maxBuffer: 8 * 1024 * 1024,
-        // No key or token of the server in Tesseract's environment.
-        env: childEnv(),
-      },
-      (error, stdout) => {
-        if (error) return reject(error);
-        resolve(
-          stdout
-            .split("\n")
-            .slice(1)
-            .map((line) => line.split("\t"))
-            .filter((cells) => cells.length >= 12 && cells[11]?.trim())
-            .map((cells) => ({
-              text: (cells[11] ?? "").trim(),
-              confidence: Number(cells[10]),
-              box: [cells[6], cells[7], cells[8], cells[9]].map(Number) as OcrWord["box"],
-              line: cells.slice(2, 5).join("."),
-            })),
-        );
-      },
-    );
-    child.stdin?.end(png);
-  });
+/**
+ * Words read by the local Tesseract (French and English data), image passed on stdin, confined as
+ * ocrLimits says. Without a sandbox Tesseract is not run.
+ */
+export async function ocr(png: Uint8Array, sandbox: Sandbox | null = SANDBOX): Promise<OcrWord[]> {
+  await requireLanguages(sandbox);
+  const run = await runSandboxed(
+    tesseract(),
+    ["stdin", "stdout", "-l", "fra+eng", "--psm", "11", "tsv"],
+    { ...ocrLimits(), input: png },
+    sandbox,
+  );
+  if (run.timedOut) throw new Error("OCR stopped past its time limit");
+  if (run.code !== 0 || run.truncated) throw new Error(`OCR failed (${run.code})`);
+  return run.stdout
+    .split("\n")
+    .slice(1)
+    .map((line) => line.split("\t"))
+    .filter((cells) => cells.length >= 12 && cells[11]?.trim())
+    .map((cells) => ({
+      text: (cells[11] ?? "").trim(),
+      confidence: Number(cells[10]),
+      box: [cells[6], cells[7], cells[8], cells[9]].map(Number) as OcrWord["box"],
+      line: cells.slice(2, 5).join("."),
+    }));
 }
 
 /** Words that count: confident enough, with at least two letters or digits. */

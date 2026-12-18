@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync, readlinkSync } from "node:fs";
 import type { Readable } from "node:stream";
 
 export type SandboxResult = {
@@ -12,7 +12,7 @@ export type SandboxResult = {
 };
 
 export type SandboxOptions = {
-  input?: string;
+  input?: string | Uint8Array;
   timeoutMs: number;
   maxOutputBytes: number;
   cwd?: string;
@@ -24,8 +24,20 @@ export type SandboxOptions = {
    * outside the private /tmp; on macOS it means no restriction on writes.
    */
   writable?: string[];
+  /**
+   * Linux only: what the child may read besides the system's programs and libraries (see
+   * SYSTEM_PATHS): its binary, its toolchain, its data. Each is bound read-only at its own path;
+   * nothing else of the host's file system is visible inside. On macOS reads are not restricted.
+   */
+  readable?: string[];
   /** Linux only: the child's address space, in MiB (RLIMIT_AS). */
   memoryMb?: number;
+  /**
+   * Linux only: the memory the child may allocate, in MiB (RLIMIT_DATA: its heap and private
+   * writable mappings). For a runtime such as Node, whose reservations of address space it never
+   * uses make an address-space limit fail.
+   */
+  dataMb?: number;
   /** Linux only: processes and threads the child may have at once inside the sandbox (RLIMIT_NPROC). */
   processes?: number;
 };
@@ -71,11 +83,39 @@ const sandboxExec: Sandbox = {
 };
 
 /**
+ * What every command sees of the host on Linux, read-only: the system's programs and shared
+ * libraries, and the dynamic loader's cache. /etc, /home, /root, /opt, /srv, /var and the rest are
+ * not there; a command's own files come through `readable`.
+ */
+export const SYSTEM_PATHS = ["/usr", "/bin", "/sbin", "/lib", "/lib32", "/lib64", "/libx32"];
+const LOADER_CACHE = "/etc/ld.so.cache";
+
+/**
+ * The bubblewrap arguments that rebuild the system paths of this host: a directory is bound
+ * read-only, a link (merged /usr: /bin -> usr/bin) is recreated as the same link, an absent one
+ * is left out.
+ */
+export function systemBinds(
+  lstat: (path: string) => { isSymbolicLink(): boolean; isDirectory(): boolean } | undefined = (
+    path,
+  ) => lstatSync(path, { throwIfNoEntry: false }),
+  readlink: (path: string) => string = readlinkSync,
+): string[] {
+  return SYSTEM_PATHS.flatMap((path) => {
+    const stat = lstat(path);
+    if (stat?.isSymbolicLink()) return ["--symlink", readlink(path), path];
+    if (stat?.isDirectory()) return ["--ro-bind", path, path];
+    return [];
+  });
+}
+
+/**
  * Linux: bubblewrap. New user, network, PID, IPC, UTS and cgroup namespaces (the network one has
- * only a loopback that is down), the root file system read-only, a private /tmp, an empty /run (no
- * D-Bus or other socket of the host), the writable directories bound back read-write, the child
- * killed with its parent, and prlimit's limits when given. bubblewrap reports the pid of the
- * sandbox's init on file descriptor 3, so that a kill reaches the sandbox even while it is set up.
+ * only a loopback that is down), a new root that holds only the system paths and the command's
+ * own readable files (read-only), a private /dev, /proc and /tmp, an empty /run (no D-Bus or
+ * other socket of the host), the writable directories bound back read-write, the child killed
+ * with its parent, and prlimit's limits when given. bubblewrap reports the pid of the sandbox's
+ * init on file descriptor 3, so that a kill reaches the sandbox even while it is set up.
  */
 const bubblewrap: Sandbox = {
   kind: "bwrap",
@@ -83,9 +123,10 @@ const bubblewrap: Sandbox = {
   wrap: (command, args, options) => [
     BWRAP,
     [
-      "--ro-bind",
-      "/",
-      "/",
+      ...systemBinds(),
+      "--ro-bind-try",
+      LOADER_CACHE,
+      LOADER_CACHE,
       "--dev",
       "/dev",
       "--proc",
@@ -94,8 +135,9 @@ const bubblewrap: Sandbox = {
       "/run",
       "--tmpfs",
       "/tmp",
+      ...(options.readable ?? []).flatMap((path) => ["--ro-bind", path, path]),
       ...(options.writable ?? []).flatMap((dir) => ["--bind", dir, dir]),
-      // The working directory stays visible (read-only) even under the private /tmp.
+      // The working directory stays visible (read-only), wherever it is.
       ...(options.cwd && !options.writable?.includes(options.cwd)
         ? ["--ro-bind", options.cwd, options.cwd]
         : []),
@@ -106,10 +148,11 @@ const bubblewrap: Sandbox = {
       String(INFO_FD),
       ...(options.cwd ? ["--chdir", options.cwd] : []),
       "--",
-      ...(options.memoryMb || options.processes
+      ...(options.memoryMb || options.dataMb || options.processes
         ? [
             PRLIMIT,
             ...(options.memoryMb ? [`--as=${options.memoryMb * 1024 * 1024}`] : []),
+            ...(options.dataMb ? [`--data=${options.dataMb * 1024 * 1024}`] : []),
             ...(options.processes ? [`--nproc=${options.processes}`] : []),
             "--",
           ]

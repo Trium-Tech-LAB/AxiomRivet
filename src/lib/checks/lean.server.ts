@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { GROUP_SEPARATORS, THRESHOLD_PATTERN } from "../requirements/values";
 import type { EngineOutcome, EngineRequest } from "./engine.server";
 import { FIXED_INPUTS } from "./rules";
@@ -604,6 +604,9 @@ export async function leanPrefix(
       maxOutputBytes: 4096,
       // The elan shim needs HOME to find its toolchains; nothing else is passed.
       env: { HOME: process.env.HOME ?? "", PATH: path },
+      // The shim's own installation: elan's home (its toolchains and settings), or the toolchain
+      // itself when `lean` on PATH is the real binary. The working directory holds lean-toolchain.
+      readable: [dirname(dirname(realpathSync(shim)))],
       cwd,
     },
     sandbox,
@@ -647,6 +650,7 @@ export async function runTemplate(
       maxOutputBytes: MAX_OUTPUT_BYTES,
       env,
       cwd: work,
+      readable: [prefix],
       writable: [work],
     };
     const lean = join(prefix, "bin", "lean");
@@ -728,7 +732,7 @@ export async function checkWithLean(
   const version = await runSandboxed(
     lean,
     ["--version"],
-    { timeoutMs: 20_000, maxOutputBytes: 4096, env: {}, writable: [] },
+    { timeoutMs: 20_000, maxOutputBytes: 4096, env: {}, readable: [prefix], writable: [] },
     sandbox,
   );
   const toolchain = version.stdout.trim();
