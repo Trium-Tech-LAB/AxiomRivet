@@ -659,6 +659,13 @@ describe("verdict words", () => {
     ["nonconformance", "a nonconformance"],
     ["nonconforming", "nonconforming parts"],
     ["non-conforming", "non-conforming parts"],
+    ["a combining grapheme joiner", "con\u034fforme"],
+    ["a variation selector", "conf\ufe0forme"],
+    ["a Cyrillic letter", "c\u043enforme"],
+    ["a Greek letter", "c\u03bfmpliant"],
+    ["Cyrillic capitals", "\u0421\u041eNFORME"],
+    ["a decomposed accent", "conformite\u0301"],
+    ["a joiner before a decomposed accent", "non-conformite\u034f\u0301"],
   ])("finds a word hidden by %s", (_name, text) => {
     expect(findBannedWords(text)).not.toEqual([]);
   });
