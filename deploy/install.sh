@@ -130,16 +130,66 @@ fi
 
 say "secrets (generated once, readable by $(id -un) only)"
 umask 077
-# A JSON Web Token signed with HS256, base64url without padding.
+# BEGIN jwt (tests/unit/install-secrets.test.ts runs these functions)
+# A JSON Web Token signed with HS256, base64url without padding. No secret goes on a command line,
+# where any account of the machine would read it in the process list: the key and the data reach
+# openssl on its standard input only, through printf, a builtin of bash that starts no process.
 b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+# The bytes written in hexadecimal by $1, raw on standard output.
+hex_bytes() {
+	local hex=$1 out='' i
+	for ((i = 0; i < ${#hex}; i += 2)); do out+="\\x${hex:i:2}"; done
+	# shellcheck disable=SC2059 # the format holds only \xHH escapes built above
+	printf "$out"
+}
+# HMAC-SHA256 (RFC 2104) of $2 under the key $1, raw on standard output, with openssl's SHA-256
+# alone: the HMAC option of openssl would take the key as an argument.
+hmac_sha256() {
+	local key=$1 hex='' ipad='' opad='' inner i byte
+	for ((i = 0; i < ${#key}; i++)); do
+		printf -v byte '%02x' "'${key:i:1}"
+		hex+=$byte
+	done
+	# A key longer than the block (64 bytes) is hashed first.
+	if [ ${#hex} -gt 128 ]; then
+		hex=$(hex_bytes "$hex" | openssl dgst -sha256 -r | cut -c1-64)
+	fi
+	while [ ${#hex} -lt 128 ]; do hex="${hex}00"; done
+	for ((i = 0; i < 128; i += 2)); do
+		printf -v byte '%02x' $((16#${hex:i:2} ^ 0x36))
+		ipad+=$byte
+		printf -v byte '%02x' $((16#${hex:i:2} ^ 0x5c))
+		opad+=$byte
+	done
+	inner=$({
+		hex_bytes "$ipad"
+		printf '%s' "$2"
+	} | openssl dgst -sha256 -r | cut -c1-64)
+	{
+		hex_bytes "$opad"
+		hex_bytes "$inner"
+	} | openssl dgst -sha256 -binary
+}
 jwt() {
 	local header payload signature now
 	now=$(date +%s)
 	header=$(printf '{"alg":"HS256","typ":"JWT"}' | b64url)
 	payload=$(printf '{"role":"%s","iss":"supabase","iat":%d,"exp":%d}' "$2" "$now" $((now + 315360000)) | b64url)
-	signature=$(printf '%s.%s' "$header" "$payload" | openssl dgst -sha256 -hmac "$1" -binary | b64url)
+	signature=$(hmac_sha256 "$1" "$header.$payload" | b64url)
 	printf '%s.%s.%s' "$header" "$payload" "$signature"
 }
+# The template of app.env on standard input, with the publishable, service and Qdrant keys ($1 to
+# $3) filled in by bash itself, never by a command (sed) whose arguments would hold them.
+fill_app_env() {
+	local line
+	while IFS= read -r line || [ -n "$line" ]; do
+		line=${line//@ANON_KEY@/"$1"}
+		line=${line//@SERVICE_ROLE_KEY@/"$2"}
+		line=${line//@QDRANT_API_KEY@/"$3"}
+		printf '%s\n' "$line"
+	done
+}
+# END jwt
 if [ ! -f "$ETC/stack.env" ]; then
 	JWT_SECRET=$(openssl rand -hex 32)
 	{
@@ -159,9 +209,7 @@ chmod 600 "$ETC/stack.env"
 if [ ! -f "$ETC/app.env" ]; then
 	anon=$(sed -n 's/^ANON_KEY=//p' "$ETC/stack.env")
 	service=$(sed -n 's/^SERVICE_ROLE_KEY=//p' "$ETC/stack.env")
-	sed -e "s|@ANON_KEY@|$anon|" -e "s|@SERVICE_ROLE_KEY@|$service|" \
-		-e "s|@QDRANT_API_KEY@|$(openssl rand -hex 32)|" \
-		"$APP/deploy/app.env.example" >"$ETC/app.env"
+	fill_app_env "$anon" "$service" "$(openssl rand -hex 32)" <"$APP/deploy/app.env.example" >"$ETC/app.env"
 	unset anon service
 fi
 # The settings screen encrypts the provider's API key with it (docs/DEPLOY.md).
