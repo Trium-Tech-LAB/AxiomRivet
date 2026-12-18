@@ -201,8 +201,11 @@ cmd_up() {
 	# network with a warning. So, only when a dry run says so, everything stops first: the
 	# containers and networks are removed, the data stays (bind mounts and named volumes, never
 	# removed without -v), and both groups below create them again.
-	if compose --dry-run up -d --remove-orphans --no-build db auth rest storage gateway proxy 2>&1 |
-		grep -qE ' Network .* Removed|config has changed'; then
+	# The whole plan is read first: a reader that stops at the first match would end the dry run
+	# with SIGPIPE, which pipefail turns into "no change".
+	local plan
+	plan=$(compose --dry-run up -d --remove-orphans --no-build db auth rest storage gateway proxy 2>&1) || true
+	if grep -qE ' Network .* Removed|config has changed' <<<"$plan"; then
 		echo "axr: a network's settings changed: every container stops until it is created again" >&2
 		compose down --remove-orphans
 	fi
