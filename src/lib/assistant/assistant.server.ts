@@ -14,7 +14,7 @@ import { checkSentence, type KeptAnswer, keepAnswer, type SentPassage } from "./
 import { EXCERPT_CHARS, excerpt } from "./excerpt";
 import { completedSentences } from "./partial";
 import { asCandidates, assistantPrompt } from "./prompt";
-import { stampExchange } from "./stamp.server";
+import { stampExchange } from "../exchange-stamp.server";
 import {
   ASSISTANT_VERSION,
   type AssistantPhase,

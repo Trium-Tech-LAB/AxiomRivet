@@ -682,6 +682,7 @@ describe("the catalog (design test 2)", () => {
         "full_projects",
         "in_scope",
         "is_external_account",
+        "limited_fragments",
         "limited_projects",
         "member_projects",
         "my_listed_work_packages",

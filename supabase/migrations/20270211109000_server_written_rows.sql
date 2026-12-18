@@ -28,14 +28,29 @@ drop policy documents_insert on storage.objects;
 
 -- 2. Citations of a limited account -------------------------------------------------------------
 
+/**
+ * The fragments a limited account reads in its limited projects: those of the documents it reads,
+ * the rule of `fragment_member_select` for such an account. One set per query, hashed, where a
+ * lookup through the fragment's policies for each citation doubled the time of a count.
+ */
+create function public.limited_fragments() returns setof uuid
+language sql stable security definer set search_path = '' as $$
+  select public.require_aal2();
+  select f.id from public.fragment f
+  where f.project_id in (select public.limited_projects())
+    and f.document_id in (select public.readable_documents());
+$$;
+revoke execute on function public.limited_fragments() from public, anon;
+grant execute on function public.limited_fragments() to authenticated;
+
 drop policy citation_member_select on public.citation;
 -- A decision on a remark the account follows may cite a piece of another work package: the
--- passage is the piece's text, read only by who reads the piece (the fragment's own policies).
+-- passage is the piece's text, read only by who reads the piece.
 create policy citation_member_select on public.citation for select to authenticated
   using (project_id in (select public.full_projects())
     or (project_id in (select public.limited_projects())
       and assessment_id in (select a.id from public.assessment a)
-      and exists (select 1 from public.fragment f where f.id = citation.fragment_id)));
+      and fragment_id in (select public.limited_fragments())));
 
 -- 3. Exchanges with the assistant, as the server computed them ---------------------------------
 

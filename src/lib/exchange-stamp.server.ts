@@ -1,5 +1,5 @@
-import type { Json } from "../database.types";
-import { serviceClient } from "../service.server";
+import type { Json } from "./database.types";
+import { serviceClient } from "./service.server";
 
 /**
  * Stamps, with the service role, the exchange the server computed, just before it records it

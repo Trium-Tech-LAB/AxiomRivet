@@ -15,7 +15,7 @@ import {
   verdictAnswer,
 } from "../assistant/assistant.server";
 import { asCandidates } from "../assistant/prompt";
-import { stampExchange } from "../assistant/stamp.server";
+import { stampExchange } from "../exchange-stamp.server";
 import type { ExchangeStatus, StoredContradiction, StoredRemoval } from "../assistant/values";
 import type { Database } from "../database.types";
 import { type AssistantModel, CallCapError, LlmError } from "../llm";
