@@ -112,6 +112,20 @@ describe("what the sandbox shows of the lean on PATH", () => {
     });
   });
 
+  it("recreates a link on the way from a linked toolchain to its real directory", () => {
+    const chained = fakeFs({
+      "/home/u/.elan/bin/elan": null,
+      "/home/u/.elan/bin/lean": null,
+      "/home/u/.elan/toolchains/local": "/home/u/sdk/current",
+      "/home/u/sdk/current": "/opt/lean",
+      "/opt/lean/bin/lean": null,
+    });
+    expect(leanShimView("/home/u/.elan/bin/lean", { HOME: "/home/u" }, chained)).toEqual({
+      readable: ["/home/u/.elan", "/opt/lean"],
+      links: [["/home/u/sdk/current", "/opt/lean"]],
+    });
+  });
+
   it("refuses to bind the root or a directory right under it", () => {
     expect(leanShimView("/lean", {}, fakeFs({ "/lean": null }))).toBeNull();
     expect(leanShimView("/x/lean", {}, fakeFs({ "/x/lean": null }))).toBeNull();

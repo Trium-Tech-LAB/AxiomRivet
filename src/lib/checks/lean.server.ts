@@ -676,7 +676,12 @@ export function leanShimView(
       .readdir(toolchains)
       .map((name) => join(toolchains, name))
       .filter((path) => fs.lstat(path)?.isSymbolicLink())
-      .map((path) => resolveLinks(path, fs).real);
+      .map((path) => {
+        // Every link on its way too: one outside the bound directories is recreated.
+        const toolchain = resolveLinks(path, fs);
+        links.push(...toolchain.links);
+        return toolchain.real;
+      });
     readable = [bin, elanHome.real, ...linked];
   } else readable = [dirname(bin)];
   // Never the whole root, nor a directory right under it that the sandbox does not show anyway.
