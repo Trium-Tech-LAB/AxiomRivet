@@ -120,6 +120,12 @@ describe("an exchange with the assistant", () => {
     expect(code(await t.owner.db.from("assistant_exchange").insert(row as never))).toBe("42501");
   });
 
+  it("is recorded when its project is written in capitals", async () => {
+    const row = { ...exchange(), project_id: t.projectId.toUpperCase() };
+    await ok(serviceClient().rpc("stamp_exchange", { p_table: "assistant_exchange", p_row: row }));
+    expect(code(await t.owner.db.from("assistant_exchange").insert(row as never))).toBeUndefined();
+  });
+
   it("is not recorded from an answer the account wrote itself", async () => {
     expect(code(await t.owner.db.from("assistant_exchange").insert(exchange() as never))).toBe(
       "42501",

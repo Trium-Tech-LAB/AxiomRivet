@@ -77,12 +77,13 @@ revoke all on public.exchange_stamp from anon, authenticated, service_role;
  * column an account may insert, so a stamp serves only the row the server computed, its search
  * included (`tests/db/server-written-rows.test.ts` checks the keys against the column grants).
  * A list the row leaves out takes its column's default, the empty list, so it counts as one here
- * too; the two dates are read as dates, whatever their text.
+ * too; the project and the two dates are read as their types, whatever their text (a project
+ * written in capitals is the same project once stored).
  */
 create function public.exchange_stamp_of(p_row jsonb) returns text
 language sql stable set search_path = '' as $$
   select encode(sha256(convert_to(jsonb_build_object(
-    'project_id', p_row -> 'project_id', 'kind', p_row -> 'kind', 'question', p_row -> 'question',
+    'project_id', (p_row ->> 'project_id')::uuid, 'kind', p_row -> 'kind', 'question', p_row -> 'question',
     'as_of', (p_row ->> 'as_of')::date,
     'recorded_at', to_char((p_row ->> 'recorded_at')::timestamptz at time zone 'UTC',
       'YYYY-MM-DD"T"HH24:MI:SS.US'),
