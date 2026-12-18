@@ -160,30 +160,34 @@ create trigger tender_assistant_exchange_by_server before insert
 create function public.session_live() returns boolean
 language plpgsql stable security definer set search_path = '' as $$
 declare
-  v_claim text := (select auth.jwt()) ->> 'session_id';
+  v_raw text := current_setting('request.jwt.claims', true);
+  v_claim text;
 begin
-  if v_claim is null then
+  -- Found once per transaction for the token of the request: row policies call require_aal2 for
+  -- each row they read, and the token's text is compared before anything of it is parsed.
+  if v_raw is not null and current_setting('axr.session_live', true) = v_raw then
     return true;
   end if;
-  if v_claim !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
-    return false;
+  v_claim := (select auth.jwt()) ->> 'session_id';
+  if v_claim is not null then
+    if v_claim !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+      return false;
+    end if;
+    -- The session is there, not past its end, and its account is neither deleted nor disabled
+    -- (an account is disabled by ending its sessions, then banning it: a sign-in between the two
+    -- still finds a ban here).
+    if not exists (
+      select 1 from auth.sessions s join auth.users u on u.id = s.user_id
+      where s.id = v_claim::uuid and s.user_id = auth.uid()
+        and (s.not_after is null or s.not_after > now())
+        and u.deleted_at is null and (u.banned_until is null or u.banned_until <= now())
+    ) then
+      return false;
+    end if;
   end if;
-  -- Found once per transaction: row policies call require_aal2 for each row they read.
-  if current_setting('axr.session_live', true) = v_claim || ':' || auth.uid()::text then
-    return true;
+  if v_raw is not null then
+    perform set_config('axr.session_live', v_raw, true);
   end if;
-  -- The session is there, not past its end, and its account is neither deleted nor disabled
-  -- (an account is disabled by ending its sessions, then banning it: a sign-in between the two
-  -- still finds a ban here).
-  if not exists (
-    select 1 from auth.sessions s join auth.users u on u.id = s.user_id
-    where s.id = v_claim::uuid and s.user_id = auth.uid()
-      and (s.not_after is null or s.not_after > now())
-      and u.deleted_at is null and (u.banned_until is null or u.banned_until <= now())
-  ) then
-    return false;
-  end if;
-  perform set_config('axr.session_live', v_claim || ':' || auth.uid()::text, true);
   return true;
 end;
 $$;
