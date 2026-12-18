@@ -136,6 +136,44 @@ describe("an exchange with the assistant", () => {
     ).toBe("42501");
   });
 
+  it("covers what was searched, its dates and every column an account may insert", async () => {
+    const row = exchange();
+    await ok(serviceClient().rpc("stamp_exchange", { p_table: "assistant_exchange", p_row: row }));
+    for (const changed of [
+      { filters: { phase: ["execution"] } },
+      { searched: { variants: ["another"] } },
+      { recorded_at: "2020-01-01T00:00:00Z" },
+      { as_of: "2020-01-01" },
+    ])
+      expect(
+        code(await t.owner.db.from("assistant_exchange").insert({ ...row, ...changed } as never)),
+      ).toBe("42501");
+    // The same answer, its dates written another way, is the row that was stamped.
+    expect(
+      code(
+        await t.owner.db.from("assistant_exchange").insert({
+          ...row,
+          as_of: row.as_of.slice(0, 10),
+          recorded_at: new Date(row.recorded_at).toISOString().replace("Z", "+00:00"),
+        } as never),
+      ),
+    ).toBeUndefined();
+    // A column granted later and left out of the digest would let a stamp serve another row.
+    const body = ownerSql(
+      "select pg_get_functiondef('public.exchange_stamp_of(jsonb)'::regprocedure)",
+    );
+    const columns = ownerSql(
+      `select distinct column_name from information_schema.column_privileges
+       where table_schema = 'public' and grantee = 'authenticated' and privilege_type = 'INSERT'
+         and table_name in ('assistant_exchange', 'tender_assistant_exchange')`,
+    )
+      .split("\n")
+      .map((c) => c.trim())
+      .filter(Boolean);
+    expect(columns.length).toBeGreaterThan(10);
+    expect(columns.filter((c) => !body.includes(`'${c}'`))).toEqual([]);
+  });
+
   it("gives no account the stamp", async () => {
     const asked = await t.owner.db.rpc(
       "stamp_exchange" as never,
@@ -157,5 +195,23 @@ describe("a session that ended", () => {
     ownerSql(`delete from auth.sessions where user_id = '${account.userId}'`);
     const after = await account.db.from("project").select("id");
     expect(code(after)).toBe("42501");
+  });
+
+  it("reads nothing once the session is past its end", async () => {
+    const account = await newUser();
+    expect(code(await account.db.from("project").select("id"))).toBeUndefined();
+    ownerSql(
+      `update auth.sessions set not_after = now() - interval '1 minute' where user_id = '${account.userId}'`,
+    );
+    expect(code(await account.db.from("project").select("id"))).toBe("42501");
+  });
+
+  it("reads nothing once the account is disabled, even with a session left", async () => {
+    const account = await newUser();
+    expect(code(await account.db.from("project").select("id"))).toBeUndefined();
+    ownerSql(
+      `update auth.users set banned_until = now() + interval '1 day' where id = '${account.userId}'`,
+    );
+    expect(code(await account.db.from("project").select("id"))).toBe("42501");
   });
 });

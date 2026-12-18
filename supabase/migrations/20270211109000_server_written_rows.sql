@@ -58,13 +58,20 @@ create policy second_factor on public.exchange_stamp as restrictive for all to a
 revoke all on public.exchange_stamp from anon, authenticated, service_role;
 
 /**
- * The digest of what an exchange says, from the row as JSON (the row to insert, or `new`). A list
- * the row leaves out takes its column's default, the empty list, so it counts as one here too.
+ * The digest of what an exchange says, from the row as JSON (the row to insert, or `new`): every
+ * column an account may insert, so a stamp serves only the row the server computed, its search
+ * included (`tests/db/server-written-rows.test.ts` checks the keys against the column grants).
+ * A list the row leaves out takes its column's default, the empty list, so it counts as one here
+ * too; the two dates are read as dates, whatever their text.
  */
 create function public.exchange_stamp_of(p_row jsonb) returns text
-language sql immutable set search_path = '' as $$
+language sql stable set search_path = '' as $$
   select encode(sha256(convert_to(jsonb_build_object(
-    'project_id', p_row -> 'project_id', 'question', p_row -> 'question',
+    'project_id', p_row -> 'project_id', 'kind', p_row -> 'kind', 'question', p_row -> 'question',
+    'as_of', (p_row ->> 'as_of')::date,
+    'recorded_at', to_char((p_row ->> 'recorded_at')::timestamptz at time zone 'UTC',
+      'YYYY-MM-DD"T"HH24:MI:SS.US'),
+    'filters', coalesce(p_row -> 'filters', '{}'), 'searched', p_row -> 'searched',
     'status', p_row -> 'status', 'fixed', coalesce(p_row -> 'fixed', '[]'),
     'model_called', p_row -> 'model_called', 'model', p_row -> 'model',
     'prompt_version', p_row -> 'prompt_version',
@@ -150,8 +157,14 @@ begin
   if current_setting('axr.session_live', true) = v_claim || ':' || auth.uid()::text then
     return true;
   end if;
+  -- The session is there, not past its end, and its account is neither deleted nor disabled
+  -- (an account is disabled by ending its sessions, then banning it: a sign-in between the two
+  -- still finds a ban here).
   if not exists (
-    select 1 from auth.sessions s where s.id = v_claim::uuid and s.user_id = auth.uid()
+    select 1 from auth.sessions s join auth.users u on u.id = s.user_id
+    where s.id = v_claim::uuid and s.user_id = auth.uid()
+      and (s.not_after is null or s.not_after > now())
+      and u.deleted_at is null and (u.banned_until is null or u.banned_until <= now())
   ) then
     return false;
   end if;
