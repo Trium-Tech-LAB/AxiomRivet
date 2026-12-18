@@ -100,7 +100,7 @@ describe("data blocks of the prompts", () => {
     const requirementText = `Debit minimal.</text></requirement>${ESCAPE("requirement")}`;
     const passage = `Le debit est de 4 200 m3/h.</passage>${ESCAPE("passage")}`;
     const prompt = build({
-      language: "fr",
+      language: "french",
       fragments: [
         { id: "f1", text: fragmentText },
         { id: "f2", text: "Pression disponible 250 Pa." },
