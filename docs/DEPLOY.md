@@ -371,7 +371,14 @@ with its packages and role. The link is random (32 bytes), used once, and expire
 project withdraws the earlier one, and an administrator withdraws a pending one from the same
 screen. The screen's answer is the same whether the address already has an account or not. With
 e-mail on, only the invited mailbox receives the link; with e-mail off, or if sending fails, the
-administrator gets the link to copy and hands it over through a channel they trust. Accounts
+administrator gets the link to copy and hands it over through a channel they trust. A copied link
+proves nothing of the address: whoever holds it chooses the password. An account opened from such
+a link (or from an invitation made before this rule, whose delivery was not recorded) is marked
+on the **Accounts** screen as opened from a link handed over by its inviter, and joins any other
+project only by accepting an invitation there, signed in under its address with its second
+factor: no administrator adds it to a party, or grants it a role that would bring it into a
+project, by its address alone. Inside a project it joined, roles are granted to it as to any
+member. An account whose link went to its mailbox alone carries no mark. Accounts
 invited before R31 by a copied Supabase link, which have not finished opening, can still get a
 new link from the screen. **Adding an account to a design office cannot be undone in the
 application**: the account stays external on the whole deployment (no project, no role, no

@@ -551,6 +551,8 @@ export const en = {
     status: "Status",
     active: "Active",
     disabled: "Disabled",
+    copiedLink:
+      "Opened from an invitation link handed over by its inviter, not from the mailbox: the address is not proven. It joins another project only by accepting an invitation there.",
     you: "You",
     disable: "Disable",
     resetFactor: "Reset second factor",
@@ -2047,6 +2049,8 @@ export const en = {
       notConfirmed:
         "A document a design office added goes to the project manager once confirmed: confirm it first, on the Register screen.",
       noAccount: "No account has this e-mail.",
+      copiedLink:
+        "This account was opened from an invitation link handed over by its inviter: it joins this project only by accepting an invitation. Invite its address from the Parties and access screen.",
       invalid: "This action was refused.",
     },
   },

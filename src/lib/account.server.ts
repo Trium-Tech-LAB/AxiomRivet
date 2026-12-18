@@ -25,9 +25,12 @@ export async function verifyCode(
 }
 
 /**
- * Signs in from an invitation link (R31). The token proves the address: an address without an
- * account gets one with this password; an address with an account signs in with its own. Nothing
- * is granted here: accept_invitation does it, once the second factor is passed.
+ * Signs in from an invitation link (R31). An address without an account gets one with this
+ * password; an address with an account signs in with its own. Nothing is granted here:
+ * accept_invitation does it, once the second factor is passed. The token proves the address only
+ * when the link went to the mailbox alone: an account opened from a link the inviter could copy
+ * is marked `opened_from_copied_link` (review M2), shown on the Accounts screen, and joins another
+ * project only by accepting an invitation there (add_party_member, project_member_rules).
  */
 export async function openInvitationWith(
   supabase: Db,
@@ -36,7 +39,7 @@ export async function openInvitationWith(
 ): Promise<{ error: "invitationInvalid" | "passwordRefused" | "passwordWrong" | null }> {
   const { data: invitation } = await service
     .from("invitation")
-    .select("email")
+    .select("email, link_mailed_at")
     .eq("token_hash", sha256(input.token))
     .is("accepted_at", null)
     .is("withdrawn_at", null)
@@ -47,6 +50,7 @@ export async function openInvitationWith(
     email: invitation.email,
     password: input.password,
     email_confirm: true,
+    ...(invitation.link_mailed_at ? {} : { app_metadata: { opened_from_copied_link: true } }),
   });
   if (created.error && created.error.code !== "email_exists") return { error: "passwordRefused" };
   const { error } = await supabase.auth.signInWithPassword({

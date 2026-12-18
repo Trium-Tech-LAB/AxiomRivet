@@ -2941,14 +2941,14 @@ isOneToOne: false
                   ]
                 },"invitation": {
                   Row: {
-                    "accepted_at": string | null,"accepted_by": string | null,"created_at": string,"created_by": string,"email": string,"expires_at": string,"id": string,"locale": string,"party_id": string,"project_id": string,"role": Database["public"]['Enums']["project_role"] | null,"token_hash": string | null,"withdrawn_at": string | null,"work_package_ids": (string)[] | null
+                    "accepted_at": string | null,"accepted_by": string | null,"created_at": string,"created_by": string,"email": string,"expires_at": string,"id": string,"link_mailed_at": string | null,"locale": string,"party_id": string,"project_id": string,"role": Database["public"]['Enums']["project_role"] | null,"token_hash": string | null,"withdrawn_at": string | null,"work_package_ids": (string)[] | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "accepted_at"?: string | null,"accepted_by"?: string | null,"created_at"?: string,"created_by": string,"email": string,"expires_at"?: string,"id"?: string,"locale": string,"party_id": string,"project_id": string,"role"?: Database["public"]['Enums']["project_role"] | null,"token_hash"?: string | null,"withdrawn_at"?: string | null,"work_package_ids"?: (string)[] | null
+                    "accepted_at"?: string | null,"accepted_by"?: string | null,"created_at"?: string,"created_by": string,"email": string,"expires_at"?: string,"id"?: string,"link_mailed_at"?: string | null,"locale": string,"party_id": string,"project_id": string,"role"?: Database["public"]['Enums']["project_role"] | null,"token_hash"?: string | null,"withdrawn_at"?: string | null,"work_package_ids"?: (string)[] | null
                   }
                   Update: {
-                    "accepted_at"?: string | null,"accepted_by"?: string | null,"created_at"?: string,"created_by"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"locale"?: string,"party_id"?: string,"project_id"?: string,"role"?: Database["public"]['Enums']["project_role"] | null,"token_hash"?: string | null,"withdrawn_at"?: string | null,"work_package_ids"?: (string)[] | null
+                    "accepted_at"?: string | null,"accepted_by"?: string | null,"created_at"?: string,"created_by"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"link_mailed_at"?: string | null,"locale"?: string,"party_id"?: string,"project_id"?: string,"role"?: Database["public"]['Enums']["project_role"] | null,"token_hash"?: string | null,"withdrawn_at"?: string | null,"work_package_ids"?: (string)[] | null
                   }
                   Relationships: [
                     {

@@ -45,7 +45,8 @@ const linkOf = (hashedToken: string, type: "invite" | "recovery") =>
  * The answer is the same whether the address has an account or not. The caller's own session
  * creates the invitation; the service role then stores the SHA-256 of a fresh random token, so
  * that session never reads it. With e-mail set up, only the mailbox receives the link; without
- * it, or if sending fails, the administrator gets the link to hand over.
+ * it, or if sending fails, the administrator gets the link to hand over, and the account it opens
+ * is marked as opened from a copied link (review M2, openInvitationWith).
  */
 export async function inviteAs(
   supabase: Db,
@@ -89,6 +90,14 @@ export async function inviteAs(
       path,
       expiresAt: issued.data.expires_at,
     });
+    // The link went to the mailbox alone: the account it opens has its address proven (review
+    // M2). Not recorded, the account is marked as opened from a copied link: the cautious side.
+    const mailed = await service
+      .from("invitation")
+      .update({ link_mailed_at: new Date().toISOString() })
+      .eq("id", created.data)
+      .is("link_mailed_at", null);
+    if (mailed.error) console.error("invitation not recorded as mailed:", mailed.error.code);
     return { ok: true, link: null, mail: "sent" };
   } catch (error) {
     console.error("invitation e-mail not sent:", sendFailure(error));
