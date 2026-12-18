@@ -132,7 +132,7 @@ export function SupplyCell({
   const hydrated = useHydrated();
   const [open, setOpen] = useState(false);
   return (
-    <div className="flex flex-col gap-1" data-testid="supply-cell">
+    <div className="flex flex-col gap-1" data-testid="supply-cell" data-tour="supplyCell">
       {supply ? (
         <>
           <span>

@@ -845,6 +845,7 @@ export const en = {
       orders: "Tour of the orders to the design office",
       pmQuestions: "Tour of the questions to the project manager",
       snags: "Tour of the handover snags",
+      supplies: "Tour of the long-lead supplies",
     },
     help: {
       teamCompany: "Your colleagues on this project, and their roles.",
@@ -969,6 +970,12 @@ export const en = {
       snagAssign: "Who clears it, for which work package, by when.",
       snagList: "The latest list read, and its states written back.",
       snagFull: "Filters and the list import are one click away.",
+      supplyLate: "Late: the latest day to order has passed.",
+      supplySoon: "To order soon, while the datasheet waits for approval.",
+      supplyFollowed: "The other supplies followed. Open to see them.",
+      supplyNone: "Equipment with no supply dates yet. Open to add them.",
+      supplyCell: "Its dates, and the latest days to order and to send.",
+      supplyFull: "The equipment list and its drawings are one click away.",
       revalidateStatement: "What the tool never claims on these results.",
       revalidateSettled: "The new result of the check just settled.",
       queueCancel: "Cancel: nothing is recorded.",
@@ -985,6 +992,10 @@ export const en = {
       projectsTaken: "What was taken from the earlier project. Open the new one.",
     },
     screens: {
+      supplies: {
+        late: "The late orders first, then those to order soon.",
+        full: "The equipment list and its drawings are one click away.",
+      },
       snags: {
         toClear: "The snags still on us, the late ones first.",
         full: "Filters and the list import are one click away.",
@@ -5690,6 +5701,40 @@ export const en = {
             other: "{count} snags not in the latest list",
           },
           detail: "Listed before, absent from the latest list: counted nowhere.",
+        },
+      },
+    },
+    supplies: {
+      intro:
+        "Equipment made to order: order it in time, and send its datasheet early enough to be approved.",
+      empty: "No equipment on the list yet. Lines are added on the complete screen.",
+      openFull: "The equipment list, datasheets and drawings: complete screen",
+      datasheet: "Datasheet {code}",
+      groups: {
+        order_late: {
+          title: {
+            one: "{count} supply to order, latest day passed",
+            other: "{count} supplies to order, latest day passed",
+          },
+          detail: "No order recorded. Order it, then record the day.",
+        },
+        to_order_soon: {
+          title: { one: "{count} supply to order soon", other: "{count} supplies to order soon" },
+          detail: {
+            one: "Within {count} day, and its datasheet is not approved.",
+            other: "Within {count} days, and its datasheet is not approved.",
+          },
+        },
+        followed: {
+          title: { one: "{count} other supply followed", other: "{count} other supplies followed" },
+          detail: "Ordered, or not due yet. Open to see them.",
+        },
+        none: {
+          title: {
+            one: "{count} piece of equipment with no supply dates",
+            other: "{count} pieces of equipment with no supply dates",
+          },
+          detail: "Made to order? Record the day needed on site and the lead time.",
         },
       },
     },

@@ -156,6 +156,14 @@ the simple interface covers what it does.
   back of the states close the page. Importing a list and the filters stay on the complete screen.
   The destructive badge's text was darkened in light mode (shared component) so that a late snag's
   badge reaches the WCAG AA contrast.
+- **The long-lead supplies** (maintainer, 2026-12-18, same card): the To do card of the supplies
+  opens the simple version of `/equipment` (`?full=true` shows the complete equipment screen). It
+  shows the two lists of R98, the latest day to order passed with no order recorded first, then
+  those to order soon whose datasheet is not approved, then the other supplies followed and the
+  equipment with no supply dates, folded. Each piece of equipment shows its tag, designation, work
+  package and datasheet, and the complete screen's own supply cell: its dates, the two derived days
+  with their sources, and the form that records new dates for those the database lets write. The
+  equipment list, its lines, datasheets, proposals and drawings stay on the complete screen.
 - **The assistant's answer arrives sentence by sentence** (maintainer, 2026-12-16), in both
   interfaces. The model's answer is streamed to the server; each sentence is shown as soon as it is
   whole and passes the checks the final answer gets (its citations exact passages of the fragments

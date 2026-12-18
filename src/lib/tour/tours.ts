@@ -285,6 +285,13 @@ const SCREENS: ScreenTours = {
       { anchor: "ordersSent", text: "sent" },
     ],
   },
+  supplies: {
+    audiences: ["lead", "contributor", "approver"],
+    steps: [
+      { anchor: "supplyLate", text: "late" },
+      { anchor: "supplyFull", text: "full" },
+    ],
+  },
   snags: {
     audiences: ["lead", "contributor", "approver"],
     steps: [

@@ -851,6 +851,7 @@ export const fr: Messages = {
       orders: "Visite des commandes au bureau d'études",
       pmQuestions: "Visite des questions au maître d'œuvre",
       snags: "Visite des réserves de la réception",
+      supplies: "Visite des approvisionnements à long délai",
     },
     help: {
       teamCompany: "Vos collègues sur ce projet, et leurs rôles.",
@@ -976,6 +977,12 @@ export const fr: Messages = {
       snagAssign: "Qui la lève, pour quel lot, pour quand.",
       snagList: "La dernière liste lue, et ses états reportés.",
       snagFull: "Les filtres et l'import de la liste sont à un clic.",
+      supplyLate: "En retard : la date limite de commande est passée.",
+      supplySoon: "À commander bientôt, fiche technique pas encore approuvée.",
+      supplyFollowed: "Les autres approvisionnements suivis. Ouvrez pour les voir.",
+      supplyNone: "Équipements encore sans dates. Ouvrez pour les ajouter.",
+      supplyCell: "Ses dates, et les dates limites de commande et d'envoi.",
+      supplyFull: "La liste des équipements et ses plans sont à un clic.",
       revalidateStatement: "Ce que l'outil n'affirme jamais sur ces résultats.",
       revalidateSettled: "Le nouveau résultat de la vérification qu'on vient de régler.",
       queueCancel: "Annuler : rien n'est enregistré.",
@@ -992,6 +999,10 @@ export const fr: Messages = {
       projectsTaken: "Ce qui a été repris du projet précédent. Ouvrez le nouveau.",
     },
     screens: {
+      supplies: {
+        late: "Les commandes en retard d'abord, puis celles à passer bientôt.",
+        full: "La liste des équipements et ses plans sont à un clic.",
+      },
       snags: {
         toClear: "Les réserves encore à notre charge, les retards d'abord.",
         full: "Les filtres et l'import de la liste sont à un clic.",
@@ -5780,6 +5791,47 @@ export const fr: Messages = {
             other: "{count} réserves absentes de la dernière liste",
           },
           detail: "Listées avant, absentes de la dernière liste : comptées nulle part.",
+        },
+      },
+    },
+    supplies: {
+      intro:
+        "Les équipements fabriqués à la commande : les commander à temps, et envoyer leur fiche technique assez tôt pour qu'elle soit approuvée.",
+      empty:
+        "Aucun équipement dans la liste pour l'instant. Les lignes s'ajoutent dans l'écran complet.",
+      openFull: "La liste des équipements, fiches techniques et plans : écran complet",
+      datasheet: "Fiche technique {code}",
+      groups: {
+        order_late: {
+          title: {
+            one: "{count} approvisionnement à commander, date limite passée",
+            other: "{count} approvisionnements à commander, date limite passée",
+          },
+          detail: "Aucune commande notée. Commandez, puis notez le jour.",
+        },
+        to_order_soon: {
+          title: {
+            one: "{count} approvisionnement à commander bientôt",
+            other: "{count} approvisionnements à commander bientôt",
+          },
+          detail: {
+            one: "D'ici {count} jour, et sa fiche technique n'est pas approuvée.",
+            other: "D'ici {count} jours, et sa fiche technique n'est pas approuvée.",
+          },
+        },
+        followed: {
+          title: {
+            one: "{count} autre approvisionnement suivi",
+            other: "{count} autres approvisionnements suivis",
+          },
+          detail: "Commandés, ou pas encore dus. Ouvrez pour les voir.",
+        },
+        none: {
+          title: {
+            one: "{count} équipement sans dates d'approvisionnement",
+            other: "{count} équipements sans dates d'approvisionnement",
+          },
+          detail: "Fabriqué à la commande ? Notez le jour où il faut sur le chantier et le délai.",
         },
       },
     },

@@ -126,6 +126,7 @@ describe("screen tours", () => {
     expect(screensFor(["approver"])).toEqual([
       "documents",
       "queue",
+      "supplies",
       "snags",
       "pmQuestions",
       "approve",
@@ -135,6 +136,7 @@ describe("screen tours", () => {
       "documents",
       "verify",
       "queue",
+      "supplies",
       "snags",
       "pmQuestions",
     ]);
@@ -144,6 +146,7 @@ describe("screen tours", () => {
       "queue",
       "team",
       "orders",
+      "supplies",
       "snags",
       "pmQuestions",
     ]);
