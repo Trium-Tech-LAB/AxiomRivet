@@ -1,6 +1,6 @@
 // Tesseract and the pdf.js renderer read files that outside parties upload: both run in the
 // sandbox of the checks, with no network and nothing of the host readable but what they need.
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { homedir } from "node:os";
@@ -89,6 +89,38 @@ describe.runIf(SANDBOX?.kind === "bwrap")("rendering and OCR confined by bubblew
       read: reads.filter((run) => run.code === 0 || run.stdout !== "").length,
     };
   }
+
+  it("says so when Tesseract is installed where the sandbox does not show it", async () => {
+    // A copy of the system's Tesseract outside every system path, first on PATH.
+    const bin = join(dir, "bin");
+    mkdirSync(bin);
+    copyFileSync("/usr/bin/tesseract", join(bin, "tesseract"));
+    const path = process.env.PATH;
+    process.env.PATH = `${bin}:${path ?? ""}`;
+    try {
+      // A sandbox of its own, so that no earlier check of the languages is reused.
+      const { recorder } = recording(sandbox);
+      await expect(ocr(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), recorder)).rejects.toThrow(
+        "Tesseract is installed outside the system paths the sandbox shows",
+      );
+    } finally {
+      process.env.PATH = path;
+    }
+  });
+
+  it("renders when the server process has no HOME", async () => {
+    // The canvas module asks for the home directory as it loads; inside the sandbox the password
+    // file is not there to give one.
+    const { zone } = await remarkZone();
+    const home = process.env.HOME;
+    delete process.env.HOME;
+    try {
+      const png = await renderZone(BYTES, DRAWING_FIXTURE.page, zone, 20_000, sandbox);
+      expect(Buffer.from(png.subarray(1, 4)).toString("latin1")).toBe("PNG");
+    } finally {
+      if (home !== undefined) process.env.HOME = home;
+    }
+  }, 60_000);
 
   it("reads the label through a confined renderer and a confined Tesseract", async () => {
     const { remark, zone } = await remarkZone();

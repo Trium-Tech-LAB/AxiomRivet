@@ -2,11 +2,17 @@
 // Tesseract. Nothing leaves the machine: no network at render or OCR time. The text read is data
 // about the drawing (invariant 7), never an instruction and never a citation source.
 
-import { existsSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber } from "pdf-lib";
-import { runSandboxed, SANDBOX, type Sandbox } from "../checks/sandbox.server";
+import {
+  isSystemPath,
+  runSandboxed,
+  SANDBOX,
+  type Sandbox,
+  SYSTEM_PATHS,
+} from "../checks/sandbox.server";
 
 /** Side of the square read around a callout target, in PDF points (about 7 cm). */
 export const TARGET_ZONE_PT = 200;
@@ -162,9 +168,9 @@ function workerModules(): string[] {
 /** The environment a child process gets: no key, no token, only what it needs to run. */
 const childEnv = () => ({
   PATH: process.env.PATH ?? "",
-  // The canvas module asks for the home directory as it loads: a server account without an entry
-  // in the password file (a container's) has none but HOME.
-  ...(process.env.HOME ? { HOME: process.env.HOME } : {}),
+  // The canvas module asks for the home directory as it loads, and the password file is not
+  // visible in the sandbox: the private /tmp stands for it, whatever the server's own HOME.
+  HOME: "/tmp",
   ...(process.env.TESSDATA_PREFIX ? { TESSDATA_PREFIX: process.env.TESSDATA_PREFIX } : {}),
   OMP_THREAD_LIMIT: "1",
 });
@@ -172,12 +178,16 @@ const childEnv = () => ({
 /**
  * Renders the zone of one page as a PNG, without the annotations themselves (the remark's own
  * text must not be read back as drawing context). pdf.js runs in a Node child process confined
- * by the sandbox of the checks (no network, nothing of the host readable but the system's
- * libraries, Node, the worker and its packages; the PDF comes on stdin), killed past
- * RENDER_TIMEOUT_MS, with a capped heap, a bounded canvas and a bounded image size: a hostile PDF
- * stalls or bloats that process, never the server. Its memory is bounded by RLIMIT_DATA rather
- * than by an address-space limit, which V8's reservations of unused address space make fail at
- * random. Without a sandbox nothing is rendered.
+ * by the sandbox of the checks, the PDF on stdin, killed past RENDER_TIMEOUT_MS, with a capped
+ * heap, a bounded canvas and a bounded image size: a hostile PDF stalls or bloats that process,
+ * never the server. On Linux (bubblewrap) the child has no network, sees nothing of the host but
+ * the system's libraries, Node, the worker and its packages, writes only to a small private /tmp,
+ * and its memory is bounded by RLIMIT_DATA rather than by an address-space limit, which V8's
+ * reservations of unused address space make fail at random. On macOS (sandbox-exec) it has no
+ * network and writes only to /dev, but its reads and its memory are not restricted beyond the
+ * heap cap. Without a sandbox nothing is rendered. Only the rendering is confined: the server's own
+ * process still parses the PDF elsewhere (pdf.js for its text and annotations, pdf-lib for the
+ * callout lines above).
  */
 export async function renderZone(
   bytes: Uint8Array,
@@ -227,9 +237,10 @@ const RENDER_PROCESSES = 32;
 const OCR_PROCESSES = 8;
 
 /**
- * Tesseract's confinement: the sandbox of the checks, no network, its data and the system's
- * libraries readable and nothing else of the host, the image on stdin, a time and an address
- * space limit.
+ * Tesseract's confinement: the sandbox of the checks, no network, the image on stdin, a time
+ * limit. On Linux (bubblewrap) also its data and the system's libraries readable and nothing else
+ * of the host, writes only to a small private /tmp, and an address-space limit; on macOS
+ * (sandbox-exec) no write but to /dev, and reads and memory are not restricted.
  */
 export const ocrLimits = () => ({
   timeoutMs: OCR_TIMEOUT_MS,
@@ -253,10 +264,19 @@ function tesseract(): string {
 }
 
 const languagesChecked = new WeakSet<Sandbox>();
-/** The OCR reads French and English: without either data file it does not run at all. */
+/**
+ * The OCR reads French and English: without either data file it does not run at all. Bubblewrap
+ * shows Tesseract only from the system paths: one installed elsewhere is named as such, rather
+ * than reported as lacking its data.
+ */
 async function requireLanguages(sandbox: Sandbox | null) {
   if (sandbox && languagesChecked.has(sandbox)) return;
-  const run = await runSandboxed(tesseract(), ["--list-langs"], ocrLimits(), sandbox);
+  const binary = tesseract();
+  if (sandbox?.kind === "bwrap" && !isSystemPath(realpathSync(binary)))
+    throw new Error(
+      `Tesseract is installed outside the system paths the sandbox shows (${SYSTEM_PATHS.join(", ")}): install the system's package`,
+    );
+  const run = await runSandboxed(binary, ["--list-langs"], ocrLimits(), sandbox);
   const listed = `${run.stdout}\n${run.stderr}`.split("\n").map((l) => l.trim());
   if (run.code !== 0 || !listed.includes("fra") || !listed.includes("eng"))
     throw new Error("Tesseract lacks the French or English data");
