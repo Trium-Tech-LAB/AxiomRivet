@@ -11,7 +11,7 @@ import { readOfferExchanges } from "@/lib/tender/offer-exchanges.server";
 import { type BenchProject, setupBenchProject } from "../../evals/lib/assistant/setup";
 import { buildOfferAssistantFile, OFFER_ASSISTANT } from "../fixtures/tender";
 import { ok } from "./access-setup";
-import { type Db, newUser, ownerSql } from "./helpers";
+import { type Db, newUser, ownerSql, stampedInsert } from "./helpers";
 
 // R92b: the offer as a source group of the assistant (R43), on the assistant bench's fabricated
 // project extended with a fabricated tender file. Off by default for each question and offered
@@ -149,7 +149,7 @@ describe("the offer as a source group of the assistant (R92b)", () => {
     await expect(ask(reader.db, resolve)).rejects.toBeInstanceOf(TenderTextWithheld);
     expect(sent).toEqual([]);
     // Written directly, the database refuses it too (R90's guard).
-    const direct = await reader.db.from("tender_assistant_exchange").insert({
+    const direct = await stampedInsert(reader.db, "tender_assistant_exchange", {
       project_id: b.projectId,
       question: QUESTION,
       as_of: NOW.x,
@@ -356,17 +356,20 @@ describe("the offer as a source group of the assistant (R92b)", () => {
       citations: [{ tender_fragment_id: fragment.id, passage, labels }],
     });
     // A passage the fragment does not write.
-    const invented = await reader.db
-      .from("tender_assistant_exchange")
-      .insert({ ...base, sentences: [cite("Le débit nominal de la CTA-01 est de 9 999 m³/h")] });
+    const invented = await stampedInsert(reader.db, "tender_assistant_exchange", {
+      ...base,
+      sentences: [cite("Le débit nominal de la CTA-01 est de 9 999 m³/h")],
+    });
     expect(invented.error?.code).toBe("23514");
     // A fragment not sent.
-    const unsent = await reader.db
-      .from("tender_assistant_exchange")
-      .insert({ ...base, tender_passages: [], sentences: [cite(fragment.text.slice(0, 40))] });
+    const unsent = await stampedInsert(reader.db, "tender_assistant_exchange", {
+      ...base,
+      tender_passages: [],
+      sentences: [cite(fragment.text.slice(0, 40))],
+    });
     expect(unsent.error?.code).toBe("23514");
     // A difference set between the offer and anything else.
-    const differing = await reader.db.from("tender_assistant_exchange").insert({
+    const differing = await stampedInsert(reader.db, "tender_assistant_exchange", {
       ...base,
       sentences: [cite(fragment.text.slice(0, 40)), cite(fragment.text.slice(0, 40))],
       contradictions: [{ kind: "differing", a: [0, 0], b: [1, 0], precedence: null }],
@@ -374,12 +377,10 @@ describe("the offer as a source group of the assistant (R92b)", () => {
     expect(differing.error?.code).toBe("23514");
     // Labels written by the writer are replaced with the database's.
     const forged = must(
-      await reader.db
-        .from("tender_assistant_exchange")
-        .insert({
-          ...base,
-          sentences: [cite(fragment.text.slice(0, 40), { phase: "contract", piece: "cctp" })],
-        })
+      await stampedInsert(reader.db, "tender_assistant_exchange", {
+        ...base,
+        sentences: [cite(fragment.text.slice(0, 40), { phase: "contract", piece: "cctp" })],
+      })
         .select("sentences")
         .single(),
     );
@@ -397,7 +398,7 @@ describe("the offer as a source group of the assistant (R92b)", () => {
     const quoteText = ownerSql(
       `select text from public.tender_fragment where id = '${quoteFragment}'`,
     ).trim();
-    const quoted = await reader.db.from("tender_assistant_exchange").insert({
+    const quoted = await stampedInsert(reader.db, "tender_assistant_exchange", {
       ...base,
       tender_passages: [quoteFragment],
       sentences: [
@@ -410,17 +411,22 @@ describe("the offer as a source group of the assistant (R92b)", () => {
     });
     expect(quoted.error?.code).toBe("42501");
     // The fixed "no opinion" answer is sent nothing of the offer.
-    const noOpinion = await reader.db
-      .from("tender_assistant_exchange")
-      .insert({ ...base, status: "answered", fixed: ["no_opinion"], sentences: [] });
+    const noOpinion = await stampedInsert(reader.db, "tender_assistant_exchange", {
+      ...base,
+      status: "answered",
+      fixed: ["no_opinion"],
+      sentences: [],
+    });
     expect(noOpinion.error?.code).toBe("23514");
     // The asker is the account that writes: no column names another one.
-    const otherAsker = await reader.db
-      .from("tender_assistant_exchange")
-      .insert({ ...base, asked_by: member.userId, sentences: [cite(fragment.text.slice(0, 40))] });
+    const otherAsker = await stampedInsert(reader.db, "tender_assistant_exchange", {
+      ...base,
+      asked_by: member.userId,
+      sentences: [cite(fragment.text.slice(0, 40))],
+    });
     expect(otherAsker.error?.code).toBe("42501");
     // Another account's exchange cannot be written in its name.
-    const other = await member.db.from("tender_assistant_exchange").insert(base);
+    const other = await stampedInsert(member.db, "tender_assistant_exchange", base);
     expect(other.error).not.toBeNull();
     // Inserted rows only.
     const update = await reader.db

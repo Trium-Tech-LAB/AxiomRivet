@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/lib/database.types";
+import type { Database, Json } from "@/lib/database.types";
 import { serviceClient as serverServiceClient } from "@/lib/service.server";
 import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase-config";
 import { totp } from "../totp";
@@ -43,6 +43,18 @@ export const digest = () => randomUUID().replaceAll("-", "").padEnd(64, "0");
  */
 export const serviceClient = (): Db => serverServiceClient();
 
+/** What the server records once it stored a deposit's bytes for an account (index_file_stored). */
+export async function noteStored(db: Db, projectId: string, sha: string) {
+  const session = (await db.auth.getSession()).data.session;
+  if (!session) throw new Error("noteStored: no signed-in account");
+  const { error } = await serviceClient().rpc("note_stored_file", {
+    p_project_id: projectId,
+    p_sha256: sha,
+    p_stored_for: session.user.id,
+  });
+  if (error) throw new Error(`note_stored_file: ${error.code} ${error.message}`);
+}
+
 export const DB_URL =
   process.env.SUPABASE_DB_URL ?? "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
 
@@ -67,3 +79,43 @@ export const storedRow = (projectId: string | undefined, sha = digest()) => ({
   sha256: sha,
   storage_path: `${projectId}/${sha}`,
 });
+
+// biome-ignore lint/suspicious/noExplicitAny: the row as the chained select returns it.
+type Inserted = { data: any; error: { code?: string; message: string } | null };
+// biome-ignore lint/suspicious/noExplicitAny: a PostgREST builder of any table, chained as given.
+type Step = (query: any) => any;
+
+/**
+ * An exchange with the assistant written by hand, as a test of the database's own checks: the
+ * server's stamp first (stamp_exchange, what the assistant does before it records an answer),
+ * then the insert with the account's session, chained as `.insert(row)` would be.
+ */
+export function stampedInsert(
+  db: Db,
+  table: "assistant_exchange" | "tender_assistant_exchange",
+  row: Record<string, unknown>,
+  steps: Step[] = [],
+) {
+  return {
+    select: (...args: unknown[]) =>
+      stampedInsert(db, table, row, [...steps, (q) => q.select(...args)]),
+    single: () => stampedInsert(db, table, row, [...steps, (q) => q.single()]),
+    // biome-ignore lint/suspicious/noThenProperty: awaited like the builder it stands for.
+    then<A = Inserted, B = never>(
+      resolve?: ((value: Inserted) => A | PromiseLike<A>) | null,
+      reject?: ((reason: unknown) => B | PromiseLike<B>) | null,
+    ): Promise<A | B> {
+      const run = async (): Promise<Inserted> => {
+        const stamped = await serviceClient().rpc("stamp_exchange", {
+          p_table: table,
+          p_row: row as Json,
+        });
+        if (stamped.error) throw new Error(stamped.error.message);
+        let query = db.from(table).insert(row as never);
+        for (const step of steps) query = step(query);
+        return (await query) as Inserted;
+      };
+      return run().then(resolve, reject);
+    },
+  };
+}

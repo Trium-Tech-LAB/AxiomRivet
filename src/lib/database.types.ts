@@ -10938,6 +10938,9 @@ isOneToOne: false
 "note_previous_document":
 { Args: { "p_document_id": string }; Returns: string
                            },
+"note_stored_file":
+{ Args: { "p_project_id": string; "p_sha256": string; "p_stored_for": string }; Returns: undefined
+                           },
 "note_superseded":
 { Args: { "p_document_id": string }; Returns: boolean
                            },
@@ -12056,6 +12059,9 @@ isOneToOne: false
                            },
 "stale_revisions":
 { Args: { "p_project_id": string }; Returns: string[]
+                           },
+"stamp_exchange":
+{ Args: { "p_row": Json; "p_table": string }; Returns: undefined
                            },
 "start_baseline_review":
 { Args: { "p_call_cap": number,"p_effective_on": string,"p_passes": (Database["public"]['Enums']["review_pass"])[],"p_project_id": string,"p_versions": Json,"p_work_package_ids": (string)[] }; Returns: string

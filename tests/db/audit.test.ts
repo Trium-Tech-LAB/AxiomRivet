@@ -127,7 +127,7 @@ describe("dashboard", () => {
       await owner.db.from("document").select("id").eq("project_id", s.projectId).limit(1).single(),
     );
     ok(
-      await owner.db
+      await serviceClient()
         .from("comment")
         .insert({
           project_id: s.projectId,

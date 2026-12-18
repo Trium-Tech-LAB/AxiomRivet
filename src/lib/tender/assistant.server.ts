@@ -15,6 +15,7 @@ import {
   verdictAnswer,
 } from "../assistant/assistant.server";
 import { asCandidates } from "../assistant/prompt";
+import { stampExchange } from "../assistant/stamp.server";
 import type { ExchangeStatus, StoredContradiction, StoredRemoval } from "../assistant/values";
 import type { Database } from "../database.types";
 import { type AssistantModel, CallCapError, LlmError } from "../llm";
@@ -220,29 +221,27 @@ export async function askOfferQuestion(
     }
   }
 
+  const exchange = {
+    project_id: q.projectId,
+    question: q.question,
+    as_of: q.asOf,
+    recorded_at: g.recordedAt,
+    filters: g.filters,
+    status,
+    fixed,
+    model_called: model !== null,
+    model,
+    prompt_version: OFFER_ASSISTANT_VERSION,
+    passages,
+    tender_passages: offerSent.map((o) => o.sent.id),
+    sentences: status === "answered" ? stored.sentences : [],
+    removed: stored.removed,
+    contradictions: status === "answered" ? stored.contradictions : [],
+    searched: g.searched,
+  };
+  await stampExchange("tender_assistant_exchange", exchange);
   const row = must(
-    await db
-      .from("tender_assistant_exchange")
-      .insert({
-        project_id: q.projectId,
-        question: q.question,
-        as_of: q.asOf,
-        recorded_at: g.recordedAt,
-        filters: g.filters,
-        status,
-        fixed,
-        model_called: model !== null,
-        model,
-        prompt_version: OFFER_ASSISTANT_VERSION,
-        passages,
-        tender_passages: offerSent.map((o) => o.sent.id),
-        sentences: status === "answered" ? stored.sentences : [],
-        removed: stored.removed,
-        contradictions: status === "answered" ? stored.contradictions : [],
-        searched: g.searched,
-      })
-      .select("id")
-      .single(),
+    await db.from("tender_assistant_exchange").insert(exchange).select("id").single(),
   );
   return row.id;
 }

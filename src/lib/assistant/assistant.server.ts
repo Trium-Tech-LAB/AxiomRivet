@@ -14,6 +14,7 @@ import { checkSentence, type KeptAnswer, keepAnswer, type SentPassage } from "./
 import { EXCERPT_CHARS, excerpt } from "./excerpt";
 import { completedSentences } from "./partial";
 import { asCandidates, assistantPrompt } from "./prompt";
+import { stampExchange } from "./stamp.server";
 import {
   ASSISTANT_VERSION,
   type AssistantPhase,
@@ -325,30 +326,26 @@ export async function askQuestion(
     }
   }
 
-  const row = must(
-    await db
-      .from("assistant_exchange")
-      .insert({
-        project_id: q.projectId,
-        kind: "question",
-        question: q.question,
-        as_of: q.asOf,
-        recorded_at: recordedAt,
-        filters: g.filters,
-        status,
-        fixed,
-        model_called: model !== null,
-        model,
-        prompt_version: ASSISTANT_VERSION,
-        passages: rows.map((r) => r.fragment_id),
-        sentences: status === "answered" ? kept.sentences : [],
-        removed: kept.removed,
-        contradictions: status === "answered" ? kept.contradictions : [],
-        searched: variants ? { ...g.searched, variants } : g.searched,
-      })
-      .select("id")
-      .single(),
-  );
+  const exchange = {
+    project_id: q.projectId,
+    kind: "question",
+    question: q.question,
+    as_of: q.asOf,
+    recorded_at: recordedAt,
+    filters: g.filters,
+    status,
+    fixed,
+    model_called: model !== null,
+    model,
+    prompt_version: ASSISTANT_VERSION,
+    passages: rows.map((r) => r.fragment_id),
+    sentences: status === "answered" ? kept.sentences : [],
+    removed: kept.removed,
+    contradictions: status === "answered" ? kept.contradictions : [],
+    searched: variants ? { ...g.searched, variants } : g.searched,
+  };
+  await stampExchange("assistant_exchange", exchange);
+  const row = must(await db.from("assistant_exchange").insert(exchange).select("id").single());
   return row.id;
 }
 

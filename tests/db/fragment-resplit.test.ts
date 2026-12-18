@@ -79,7 +79,8 @@ describe("cutting a long fragment into parts", () => {
       split_from: longId,
       text: parts[0] as string,
     });
-    expect(inserted.error).not.toBeNull();
+    // No account inserts a fragment by hand, the project's owner included.
+    expect(inserted.error?.code).toBe("42501");
     const altered = [...parts];
     altered[1] = (altered[1] as string).replace("coupe-feu", "coupe-fe");
     expect((await resplit(service, longId, altered)).error?.message).toMatch(

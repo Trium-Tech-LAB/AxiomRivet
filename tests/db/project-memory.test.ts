@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { askQuestion } from "@/lib/assistant/assistant.server";
 import type { AssistantModel } from "@/lib/llm";
 import { type AccessProject, accessProject } from "./access-setup";
-import { type Db, digest } from "./helpers";
+import { type Db, digest, serviceClient } from "./helpers";
 import { importReturn, must } from "./register-setup";
 
 // R140: what the people of a project already validated, listed beside an answer of the assistant,
@@ -41,8 +41,8 @@ const memory = async (db: Db, exchangeIds: string[]) => {
 async function minutes(owner: Db, projectId: string, text: string, packages: string[]) {
   const sha = digest();
   const path = `${projectId}/${sha}`;
-  const upload = await owner.storage
-    .from("documents")
+  const upload = await serviceClient()
+    .storage.from("documents")
     .upload(path, new Blob(["fabricated minutes"]), { contentType: "application/pdf" });
   if (upload.error) throw upload.error;
   const documentId = await must(

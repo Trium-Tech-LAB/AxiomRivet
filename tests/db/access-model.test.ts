@@ -128,6 +128,10 @@ function do1Expected(): Record<string, string[]> {
     "deployment_admin_grant",
     "derogation",
     "document_share",
+    // The server's own tables of stamps and receipts: no account has a grant on them
+    // (server-written-rows.test.ts).
+    "exchange_stamp",
+    "stored_file",
     // Audit lot 3: nor a signed acknowledgement of a revision (masked-results.test.ts).
     "fire_safety_acknowledgement",
     // Audit lot 4: the passages of its own notes a run examined (note-inventory.test.ts), none
@@ -778,6 +782,15 @@ describe("storage objects and signed URLs", () => {
     const store = t.checker.db.storage.from("documents");
     for (const ok of [path(t.docs.cctpB), intakePath, snapshotPath])
       expect((await store.download(ok)).error).toBeNull();
+  });
+
+  it("lets no account upload, the owner and a full account included: the server stores the bytes", async () => {
+    for (const who of [t.owner, t.checker, t.limited, t.do1]) {
+      const upload = await who.db.storage
+        .from("documents")
+        .upload(`${t.projectId}/${digest()}`, new Blob(["x"]));
+      expect(upload.error, who.email).not.toBeNull();
+    }
   });
 });
 

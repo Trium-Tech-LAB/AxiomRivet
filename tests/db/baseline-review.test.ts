@@ -142,8 +142,8 @@ async function importPiece(
 ) {
   const sha = digest();
   const path = `${projectId}/${sha}`;
-  const upload = await db.storage
-    .from("documents")
+  const upload = await serviceClient()
+    .storage.from("documents")
     .upload(path, new Blob([bytes.slice().buffer as ArrayBuffer]), { contentType });
   if (upload.error) throw upload.error;
   return must(

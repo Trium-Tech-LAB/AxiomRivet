@@ -247,7 +247,8 @@ describe("who archives a project", () => {
       ordinal: 999,
       snapshot_path: `${t.projectId}/../${other}/${"a".repeat(64)}-snapshot-0.png`,
     } as never);
-    expect(refused.error).not.toBeNull();
+    // The owner has no insert on the table at all; the table's own check is shown below.
+    expect(refused.error?.code).toBe("42501");
     expect(() =>
       ownerSql(`insert into public.comment (project_id, document_id, ordinal, anchor,
           original_text, snapshot_path)

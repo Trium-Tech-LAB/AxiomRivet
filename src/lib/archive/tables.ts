@@ -1976,6 +1976,8 @@ export const ARCHIVED: Record<string, readonly string[]> = {
 export const LEFT_OUT: Record<string, LeftOutReason> = {
   account_action: "deployment",
   account_domain_change: "deployment",
+  // The stamps of the assistant's answers the server computed, consumed within minutes.
+  exchange_stamp: "deployment",
   // R119: the API's switch and a person's tokens belong to the deployment, not to a project.
   api_member_setting: "deployment",
   // R143: the switch of the analyses with a model on the design office's deposits.
@@ -2072,6 +2074,8 @@ export const LEFT_OUT: Record<string, LeftOutReason> = {
   // R136: the reports this server sent to the project, of the whole deployment.
   classification_report_send_outcome: "deployment",
   classification_report_sent: "deployment",
+  // The receipts of a deposit's bytes stored by the server, for an hour.
+  stored_file: "stagedPreview",
   upload_batch: "stagedPreview",
   upload_batch_end: "stagedPreview",
   upload_batch_purge: "stagedPreview",

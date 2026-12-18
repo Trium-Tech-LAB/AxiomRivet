@@ -9,7 +9,7 @@ import {
 import { NOTE_DOCX, NOTE_PDF, NOTE_XLSX } from "../fixtures/calc-notes";
 import { addExternal } from "./access-setup";
 import { depositFile, fixtureBytes } from "./deposit-setup";
-import { digest, newUser, ownerSql, serviceClient } from "./helpers";
+import { digest, newUser, noteStored, ownerSql, serviceClient } from "./helpers";
 import { event, must, newEntry, registerTeam } from "./register-setup";
 
 // R143: a design office adds an entry of its own with its first index; we confirm or refuse it;
@@ -33,7 +33,7 @@ const stored = async (bytes: Uint8Array) => {
   return sha;
 };
 
-const add = (
+const add = async (
   code: string,
   extra: Partial<{
     wp: string;
@@ -41,8 +41,12 @@ const add = (
     sha: string;
     db: typeof t.office.db;
   }> = {},
-) =>
-  (extra.db ?? t.office.db)
+) => {
+  const db = extra.db ?? t.office.db;
+  const sha = extra.sha ?? digest();
+  // Whoever deposits, the server stored the bytes for that account: a refusal is for its own reason.
+  await noteStored(db, t.projectId, sha);
+  return db
     .rpc("add_design_office_entry", {
       p_project_id: t.projectId,
       p_work_package_id: extra.wp ?? t.wp,
@@ -51,10 +55,11 @@ const add = (
       p_kind: extra.kind ?? "drawing",
       p_index: "A",
       p_file_name: `${code}.pdf`,
-      p_sha256: extra.sha ?? digest(),
+      p_sha256: sha,
       p_byte_size: 10,
     })
     .single();
+};
 
 const decide = (db: typeof t.office.db, entryId: string, decision: string, reason = "") =>
   db.rpc("decide_added_entry", { p_entry_id: entryId, p_decision: decision, p_reason: reason });

@@ -16,7 +16,7 @@ import {
   type ModelAnswer,
   type Prompt,
 } from "@/lib/llm";
-import { anonClient, type Db, newUser, storedAt, storedRow } from "./helpers";
+import { anonClient, type Db, newUser, serviceClient, storedAt, storedRow } from "./helpers";
 
 const E = String.fromCodePoint(0xe9); // no accented character in this file; NFC
 const FI = String.fromCodePoint(0xfb01); // "fi" ligature, as PDF text extraction yields it
@@ -83,8 +83,9 @@ async function addSpecification(
   return { documentId: document.data, fragments: rows.data };
 }
 
-async function addComment(db: Db, projectId: string, documentId: string, text: string, n = 0) {
-  const comment = await db
+async function addComment(_db: Db, projectId: string, documentId: string, text: string, n = 0) {
+  // No account inserts a remark by hand: the fixture uses the server's key.
+  const comment = await serviceClient()
     .from("comment")
     .insert({
       project_id: projectId,
@@ -345,7 +346,7 @@ describe("assessComment", () => {
     const { db } = await newUser();
     const projectId = await newProject(db);
     const spec = await addSpecification(db, projectId, [{ article: "3.2.1", text: GAINES }]);
-    const comment = await db
+    const comment = await serviceClient()
       .from("comment")
       .insert({
         project_id: projectId,
@@ -388,7 +389,7 @@ describe("assessComment", () => {
       { article: "3.2.1", text: GAINES },
       { article: "4.1", text: "Les radiateurs sont munis de robinets thermostatiques." },
     ]);
-    const comment = await db
+    const comment = await serviceClient()
       .from("comment")
       .insert({
         project_id: projectId,
@@ -734,7 +735,7 @@ describe("a model error does not stop the run", () => {
       anchor: { kind: "cell", sheet: "Visa", cell: `B${n + 3}` },
       original_text: "Zzzz qqqq xxxx.",
     }));
-    const inserted = await db.from("comment").insert(many);
+    const inserted = await serviceClient().from("comment").insert(many);
     if (inserted.error) throw inserted.error;
 
     const model = new ScriptedModel(() => answer());
@@ -953,8 +954,8 @@ describe("database checks", () => {
   });
 
   it("refuses a fragment whose document is not a specification", async () => {
-    const { db, projectId } = await seed();
-    const sheet = await db
+    const { projectId } = await seed();
+    const sheet = await serviceClient()
       .from("document")
       .insert({
         project_id: projectId,
@@ -966,7 +967,7 @@ describe("database checks", () => {
       .select("id")
       .single();
     if (sheet.error) throw sheet.error;
-    const fragment = await db.from("fragment").insert({
+    const fragment = await serviceClient().from("fragment").insert({
       project_id: projectId,
       document_id: sheet.data.id,
       ordinal: 0,

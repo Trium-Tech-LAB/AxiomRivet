@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { type AccessProject, accessProject } from "./access-setup";
-import { type Db, digest, ownerSql } from "./helpers";
+import { type Db, digest, ownerSql, serviceClient } from "./helpers";
 import { must } from "./register-setup";
 
 // R141: the decisions and actions of site meetings. The model proposes from one fragment of dated
@@ -30,8 +30,8 @@ async function minutes(
 ) {
   const sha = digest();
   const path = `${projectId}/${sha}`;
-  const upload = await owner.storage
-    .from("documents")
+  const upload = await serviceClient()
+    .storage.from("documents")
     .upload(path, new Blob(["fabricated minutes"]), { contentType: "application/pdf" });
   if (upload.error) throw upload.error;
   const documentId = await must(

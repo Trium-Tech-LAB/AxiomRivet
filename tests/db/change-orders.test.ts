@@ -403,7 +403,7 @@ describe("change orders (R35)", { timeout: 120_000 }, () => {
         .single(),
     ).document_id;
     const comment = ok(
-      await owner.db
+      await serviceClient()
         .from("comment")
         .insert({
           project_id: s.projectId,

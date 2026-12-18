@@ -10,7 +10,7 @@ import type { Anchor } from "@/lib/comments/types";
 import { buildResponseExport, buildResponseSheet } from "@/lib/export.server";
 import { SimulatedModel } from "@/lib/llm";
 import { importSpecificationFile } from "@/lib/specification/import.server";
-import { type Db, newUser, storedAt } from "./helpers";
+import { type Db, newUser, serviceClient, storedAt } from "./helpers";
 
 const load = (name: string): Uint8Array =>
   new Uint8Array(
@@ -234,7 +234,7 @@ describe("response sheet export", () => {
       db.from("fragment").select("id, ordinal").eq("document_id", spec).order("ordinal"),
     );
     const comment = await must(
-      db
+      serviceClient()
         .from("comment")
         .insert({
           project_id: project.id,
@@ -310,7 +310,7 @@ describe("response sheet export", () => {
     const addComment = async (ordinal: number, anchor: Anchor, text: string) =>
       (
         await must(
-          db
+          serviceClient()
             .from("comment")
             .insert({
               project_id: project.id,

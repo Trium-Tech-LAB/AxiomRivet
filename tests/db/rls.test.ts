@@ -35,7 +35,7 @@ async function seedProject(db: Db): Promise<Seed> {
   if (document.error) throw document.error;
   const fragment = await db.from("fragment").select("id").eq("document_id", document.data).single();
   if (fragment.error) throw fragment.error;
-  const comment = await db
+  const comment = await serviceClient()
     .from("comment")
     .insert({
       project_id: projectId,
@@ -156,13 +156,18 @@ describe("isolation between two users", () => {
   it("a second user cannot attach their rows to the first user's project", async () => {
     const own = await bob.from("project").insert({ name: "Projet de Bob" }).select().single();
     expect(own.error).toBeNull();
-    const crossed = await bob.from("fragment").insert({
+    const crossedRow = {
       project_id: own.data?.id ?? "",
       document_id: seed.documentId,
       ordinal: 77,
       text: "Fragment croise.",
-    });
-    expect(crossed.error?.code).toBe(FOREIGN_KEY_VIOLATION);
+    };
+    // By hand, even into their own project: no account inserts a fragment.
+    expect((await bob.from("fragment").insert(crossedRow)).error?.code).toBe(PERMISSION_DENIED);
+    // With the server's key, the composite foreign key still refuses a document of another project.
+    expect((await serviceClient().from("fragment").insert(crossedRow)).error?.code).toBe(
+      FOREIGN_KEY_VIOLATION,
+    );
     const { data: aliceProject } = await alice.from("project").select("owner_id").single();
     const forged = await bob
       .from("project")
@@ -353,14 +358,17 @@ describe("row constraints", () => {
 
   it("refuses a comment anchor without a known kind", async () => {
     for (const anchor of [{}, [1], { kind: "other" }]) {
-      const { error } = await alice.from("comment").insert({
+      const row = {
         project_id: seed.projectId,
         document_id: seed.documentId,
         ordinal: 50,
         anchor,
         original_text: "Remarque.",
-      });
+      };
+      // The table's check, reached with the server's key: no account inserts a remark by hand.
+      const { error } = await serviceClient().from("comment").insert(row);
       expect(error?.code, JSON.stringify(anchor)).toBe(CHECK_VIOLATION);
+      expect((await alice.from("comment").insert(row)).error?.code).toBe(PERMISSION_DENIED);
     }
   });
 

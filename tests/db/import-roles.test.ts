@@ -9,7 +9,7 @@ import { event, must, newEntry } from "./register-setup";
 
 // Audit of 1.7, second lot: imports and decisions on a remark follow the role and the scope, no
 // longer the account that created the project. The rights live in the import functions, behind
-// one guard; the table and storage policies stay the owner's, so nothing is written by hand.
+// one guard; no account, the owner included, writes those rows or those bytes by hand.
 
 let t: AccessProject;
 /** Full access, change manager: did not create the project. */
@@ -294,9 +294,9 @@ describe("imports by role (audit of 1.7, P1-1)", () => {
     expect(code(await execution(inHouse.db, entries.a, "Z"))).toBe("AR005");
   });
 
-  it("writes no row by hand: the tables and the storage stay closed to everyone but the owner", async () => {
+  it("writes no row by hand: the tables and the storage are closed to every account, the owner included", async () => {
     const documentId = await must(execution(producer.db, entries.b, "A"));
-    for (const who of [manager, producer, inHouse, t.do1, t.revoked]) {
+    for (const who of [t.owner, manager, producer, inHouse, t.do1, t.revoked]) {
       const sha = digest();
       const row = {
         project_id: t.projectId,
@@ -362,16 +362,18 @@ describe("imports by role (audit of 1.7, P1-1)", () => {
       p_comments: [],
     });
     expect(code(aliased)).toBe("23514");
-    // By hand, as the owner: the table itself refuses.
-    const byHand = await t.owner.db.from("document").insert({
+    // By hand, as the owner: the account has no insert on the table at all.
+    const row = {
       project_id: t.projectId,
-      type: "review_sheet",
+      type: "review_sheet" as const,
       file_name: "visa.xlsx",
       sha256: sha,
       storage_path: hidden.storage_path,
       source_entry_count: 0,
-    });
-    expect(code(byHand)).toBe("23514");
+    };
+    expect(code(await t.owner.db.from("document").insert(row))).toBe("42501");
+    // With the server's own key, the table's check still refuses a path that is not the digest's.
+    expect(code(await serviceClient().from("document").insert(row))).toBe("23514");
   });
 
   it("never lists a design office's deposit among the staged files to purge", async () => {

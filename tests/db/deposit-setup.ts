@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { proposeNoteInventory } from "@/lib/calc-note/propose.server";
 import { readDepositFile } from "@/lib/execution/import.server";
 import { SimulatedModel } from "@/lib/llm";
-import { type Db, serviceClient } from "./helpers";
+import { type Db, noteStored, serviceClient } from "./helpers";
 import { must } from "./register-setup";
 
 /** The bytes of a fabricated fixture file, by name. */
@@ -27,6 +27,7 @@ export async function depositFile(
     .storage.from("documents")
     .upload(`${projectId}/${sha}`, bytes, { contentType: "application/octet-stream" });
   if (upload.error && !/exists/i.test(upload.error.message)) throw upload.error;
+  await noteStored(db, projectId, sha);
   return db.rpc("deposit_index_file", {
     p_entry_id: entryId,
     p_index: index,
