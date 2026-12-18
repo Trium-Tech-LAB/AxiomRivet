@@ -81,7 +81,9 @@ limits, no Docker socket. **Never run it as root, privileged or with an added ca
 `systempaths=unconfined`, root in it could reach the host through `/proc`. The details, the tests
 and where the profiles come from: [deploy/security/README.md](../deploy/security/README.md).
 Compared with the earlier layout, where the application ran on the host under systemd, it no longer
-shares the host's network namespace or file system.
+shares the host's network namespace or file system. The one-shot `measure` container (of
+`axr measure-questions`) runs no check and no OCR, so it gets none of the three relaxations:
+Docker's default seccomp and AppArmor profiles apply to it.
 
 The ports are set in `/etc/axiomrivet/axiomrivet.conf`; the defaults avoid 3000, 3210, 3211,
 2019, 80 and 443, which other services of a shared server often hold. Neither Caddy has an admin
