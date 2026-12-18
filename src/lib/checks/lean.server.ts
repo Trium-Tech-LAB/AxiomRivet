@@ -2,19 +2,29 @@ import { createHash } from "node:crypto";
 import {
   accessSync,
   constants,
+  existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
+  readlinkSync,
   realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join, resolve } from "node:path";
+import { basename, delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { GROUP_SEPARATORS, THRESHOLD_PATTERN } from "../requirements/values";
 import type { EngineOutcome, EngineRequest } from "./engine.server";
 import { FIXED_INPUTS } from "./rules";
-import { runSandboxed, SANDBOX, type Sandbox, sandboxProblem } from "./sandbox.server";
+import {
+  isSystemPath,
+  runSandboxed,
+  SANDBOX,
+  type Sandbox,
+  sandboxProblem,
+} from "./sandbox.server";
 
 // Step 22: an independent second computation by Lean 4 of what the engine certifies. No Lean
 // text comes from a model or a document: the templates and the rules are files of this
@@ -588,6 +598,103 @@ export function shownMatchesCertificate(input: LeanInput): boolean {
   }
 }
 
+/** What leanShimView reads of the host's file system (a parameter for its tests). */
+export type ShimFs = {
+  lstat: (path: string) => { isSymbolicLink(): boolean } | undefined;
+  readlink: (path: string) => string;
+  exists: (path: string) => boolean;
+  readdir: (path: string) => string[];
+};
+const hostFs: ShimFs = {
+  lstat: (path) => lstatSync(path, { throwIfNoEntry: false }),
+  readlink: (path) => readlinkSync(path),
+  exists: existsSync,
+  readdir: (path) => {
+    try {
+      return readdirSync(path);
+    } catch {
+      return [];
+    }
+  },
+};
+
+/** Longest chain of links followed, as the kernel's own limit. */
+const MAX_LINKS = 40;
+
+/** The links met while resolving an absolute path, in order, and the path it resolves to. */
+function resolveLinks(path: string, fs: ShimFs): { links: [string, string][]; real: string } {
+  const links: [string, string][] = [];
+  const pending = path.split("/").filter(Boolean);
+  let current = "/";
+  while (pending.length > 0) {
+    const part = pending.shift() as string;
+    if (part === ".") continue;
+    // `current` holds no link, so its parent is its lexical parent.
+    if (part === "..") {
+      current = dirname(current);
+      continue;
+    }
+    const next = join(current, part);
+    if (!fs.lstat(next)?.isSymbolicLink()) {
+      current = next;
+      continue;
+    }
+    if (links.length >= MAX_LINKS) throw new Error("too many links");
+    const target = fs.readlink(next);
+    links.push([next, target]);
+    pending.unshift(...target.split("/").filter(Boolean));
+    if (isAbsolute(target)) current = "/";
+  }
+  return { links, real: current };
+}
+
+const under = (path: string, dir: string) => path === dir || path.startsWith(`${dir}/`);
+/** The system paths are visible in every sandbox, as on the host. */
+const visible = isSystemPath;
+
+/**
+ * What the sandbox must show for the `lean` found on PATH to run as it does outside: the links on
+ * its way, recreated at their path, and read-only the toolchain of a real lean binary, or elan's
+ * binary and home (ELAN_HOME, else ~/.elan) with every toolchain linked from it. Null when that
+ * would mean binding the root or a directory right under it, or when elan has no home.
+ */
+export function leanShimView(
+  shim: string,
+  env: { HOME?: string; ELAN_HOME?: string },
+  fs: ShimFs = hostFs,
+): { readable: string[]; links: [string, string][] } | null {
+  const { links, real } = resolveLinks(shim, fs);
+  const bin = dirname(real);
+  let readable: string[];
+  if (basename(real) === "elan" || fs.exists(join(bin, "elan"))) {
+    const home = env.ELAN_HOME || (env.HOME ? join(env.HOME, ".elan") : "");
+    if (!isAbsolute(home)) return null;
+    const elanHome = resolveLinks(home, fs);
+    links.push(...elanHome.links);
+    const toolchains = join(elanHome.real, "toolchains");
+    const linked = fs
+      .readdir(toolchains)
+      .map((name) => join(toolchains, name))
+      .filter((path) => fs.lstat(path)?.isSymbolicLink())
+      .map((path) => {
+        // Every link on its way too: one outside the bound directories is recreated.
+        const toolchain = resolveLinks(path, fs);
+        links.push(...toolchain.links);
+        return toolchain.real;
+      });
+    readable = [bin, elanHome.real, ...linked];
+  } else readable = [dirname(bin)];
+  // Never the whole root, nor a directory right under it that the sandbox does not show anyway.
+  if (readable.some((path) => path === "/" || (dirname(path) === "/" && !visible(path))))
+    return null;
+  const unique = [...new Set(readable.filter((path) => !visible(path)))];
+  const binds = unique.filter((path) => !unique.some((dir) => dir !== path && under(path, dir)));
+  return {
+    readable: binds,
+    links: links.filter(([path]) => !visible(path) && !binds.some((dir) => under(path, dir))),
+  };
+}
+
 /** The real `lean` binary of the active toolchain, resolved through the elan shim on PATH. */
 export async function leanPrefix(
   path = process.env.PATH ?? "",
@@ -596,14 +703,23 @@ export async function leanPrefix(
 ): Promise<string | null> {
   const shim = which("lean", path);
   if (!shim) return null;
+  const elanHome: Record<string, string> = process.env.ELAN_HOME
+    ? { ELAN_HOME: process.env.ELAN_HOME }
+    : {};
+  const view = leanShimView(shim, { HOME: process.env.HOME, ...elanHome });
+  if (!view) return null;
   const run = await runSandboxed(
     shim,
     ["--print-prefix"],
     {
       timeoutMs: 20_000,
       maxOutputBytes: 4096,
-      // The elan shim needs HOME to find its toolchains; nothing else is passed.
-      env: { HOME: process.env.HOME ?? "", PATH: path },
+      // The elan shim needs HOME (or ELAN_HOME) to find its toolchains; nothing else is passed.
+      env: { HOME: process.env.HOME ?? "", PATH: path, ...elanHome },
+      // The shim's own installation, and the links that lead to it from PATH. The working
+      // directory holds lean-toolchain.
+      readable: view.readable,
+      links: view.links,
       cwd,
     },
     sandbox,
@@ -647,6 +763,7 @@ export async function runTemplate(
       maxOutputBytes: MAX_OUTPUT_BYTES,
       env,
       cwd: work,
+      readable: [prefix],
       writable: [work],
     };
     const lean = join(prefix, "bin", "lean");
@@ -728,7 +845,7 @@ export async function checkWithLean(
   const version = await runSandboxed(
     lean,
     ["--version"],
-    { timeoutMs: 20_000, maxOutputBytes: 4096, env: {}, writable: [] },
+    { timeoutMs: 20_000, maxOutputBytes: 4096, env: {}, readable: [prefix], writable: [] },
     sandbox,
   );
   const toolchain = version.stdout.trim();

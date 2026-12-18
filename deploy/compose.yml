@@ -272,7 +272,9 @@ services:
   # `axr measure-questions` (evals/QUESTIONS.md): a one-shot container on the application's image
   # that alone receives the database's signing secret, as the digest's does, never the running
   # application. It shares the application's network namespace to reach Qdrant on its loopback.
-  # Started only by `compose run`: the profile keeps it out of `up`.
+  # Started only by `compose run`: the profile keeps it out of `up`. It runs no check of the engine
+  # or of Lean and no OCR, so no bubblewrap: Docker's default seccomp and AppArmor profiles apply,
+  # without the application's relaxations.
   measure:
     image: axiomrivet-app:${AXR_REVISION:?}
     profiles: [measure]
@@ -284,8 +286,6 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
-      - seccomp=${AXR_APP}/deploy/security/seccomp-app.json
-      - apparmor=${AXR_APPARMOR:?}
     # The embedding model and a rebuild of the index, apart from the application's own limits.
     mem_limit: ${AXR_MEASURE_MEMORY:-2g}
     pids_limit: 128

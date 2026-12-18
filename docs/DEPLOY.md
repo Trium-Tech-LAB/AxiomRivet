@@ -99,19 +99,31 @@ collection and point endpoint refuses a request without it (`401`).
 
 ### The application container
 
-The rule engine and Lean run each check in bubblewrap inside the application container (no
-network, the root read-only, per-run limits). Docker's defaults forbid that to a process without
-capabilities, so this one container gets three relaxations and nothing more: a seccomp profile
-that adds the five system calls bubblewrap needs to Docker's default one, `systempaths=unconfined`
-for the fresh `/proc` of each check, and, where AppArmor is on, the profile `axiomrivet-app` that
-`install.sh` loads, Docker's default one plus user namespaces and mounts. It keeps everything else:
-no capability (`cap_drop: [ALL]`), `no-new-privileges`, a read-only root with a private `/tmp`,
-a non-root account (the `axiomrivet` account's uid), memory, CPU and process limits, no Docker
-socket. **Never run it as root, privileged or with an added capability**: with
+The rule engine and Lean run each check in bubblewrap inside the application container, and so do
+the rendering of a drawing zone and Tesseract, which read files that outside parties upload: no
+network; nothing of the container's file system but the system's programs and libraries (`/usr` and
+the links into it, the loader's cache) and the files that run needs (its binary, Lean's toolchain,
+the renderer's Node packages), all read-only; the sandbox's own root and `/dev` read-only too, so
+that the one place a run may write besides its own work directory is a private `/tmp` of 16 MiB;
+a host name of its own and no further user namespace; per-run limits. The image goes to
+Tesseract and the PDF to the renderer on their standard input. Only the rendering and the OCR of
+a drawing are confined this way: the application's own process still opens each PDF to read its
+text layer and its annotations (pdf.js) and the callout lines of its remarks (pdf-lib), under the
+container's limits. This needs bubblewrap 0.8.0 or later (the image installs Debian's); with an
+older one the status shows the sandbox unhealthy and nothing runs. Docker's defaults forbid that to a
+process without capabilities, so this one container gets three relaxations and nothing more: a
+seccomp profile that adds the five system calls bubblewrap needs to Docker's default one,
+`systempaths=unconfined` for the fresh `/proc` of each check, and, where AppArmor is on, the profile
+`axiomrivet-app` that `install.sh` loads, Docker's default one plus user namespaces and mounts. It
+keeps everything else: no capability (`cap_drop: [ALL]`), `no-new-privileges`, a read-only root with
+a private `/tmp`, a non-root account (the `axiomrivet` account's uid), memory, CPU and process
+limits, no Docker socket. **Never run it as root, privileged or with an added capability**: with
 `systempaths=unconfined`, root in it could reach the host through `/proc`. The details, the tests
 and where the profiles come from: [deploy/security/README.md](../deploy/security/README.md).
-Compared with the earlier layout, where the application ran on the host under systemd, it no
-longer shares the host's network namespace or file system.
+Compared with the earlier layout, where the application ran on the host under systemd, it no longer
+shares the host's network namespace or file system. The one-shot `measure` container (of
+`axr measure-questions`) runs no check and no OCR, so it gets none of the three relaxations:
+Docker's default seccomp and AppArmor profiles apply to it.
 
 The ports are set in `/etc/axiomrivet/axiomrivet.conf`; the defaults avoid 3000, 3210, 3211,
 2019, 80 and 443, which other services of a shared server often hold. Neither Caddy has an admin
@@ -889,7 +901,10 @@ reason to encrypt backups at rest.
 **Operator choice; default: sized for a shared server of 4 CPUs and 8 GB.** The application
 container caps the application and every check it runs: 4 GB of memory, two CPUs, 512
 processes. Each rule-engine run is further capped at 512 MiB of address space and 16 processes
-(`prlimit` inside bubblewrap); each Lean check at 2 GB (Lean's `--memory`). On another server, set
+(`prlimit` inside bubblewrap); each Lean check at 2 GB (Lean's `--memory`); each Tesseract run at
+1 GiB of address space and 30 s; each zone rendering at 20 s, a 512 MiB heap and 1 GiB of
+allocated memory (`RLIMIT_DATA`: Node reserves more address space than it uses, so an
+address-space limit does not fit it). On another server, set
 `AXR_APP_MEMORY` and `AXR_APP_CPUS` in `/etc/axiomrivet/axiomrivet.conf`, then `sudo axr up`.
 
 Below 3 GB of memory, a Lean check may be killed by the limit; the check then reports that it
@@ -986,8 +1001,9 @@ database, read by the project's administrators and the operator.
   it in `/etc/axiomrivet/axiomrivet.conf` before installing: the build receives it as a secret,
   never stored in the image.
 - If a hardened kernel forbids user namespaces altogether, checks refuse to run (state
-  `not_checked`, reason `sandbox_unavailable`, or Lean's `proof_unavailable`) and the status shows
-  the sandbox unhealthy; they never run unconfined.
+  `not_checked`, reason `sandbox_unavailable`, or Lean's `proof_unavailable`), no drawing zone is
+  rendered or read (remarks are assessed without drawing context), and the status shows the
+  sandbox unhealthy; they never run unconfined.
 
 ## Install
 

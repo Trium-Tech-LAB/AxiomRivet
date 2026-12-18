@@ -1,7 +1,8 @@
 // Renders one zone of one PDF page as a PNG, in a child process of its own so that a hostile PDF
 // can stall or bloat only this process, which its parent kills past a time cap (zone.ts).
 // stdin: 4-byte big-endian length of a JSON header {page, box, dpi, maxSide, maxImagePixels},
-// then the PDF bytes. stdout: the PNG. Exit codes: 0 rendered, 3 zone too large, 1 failure.
+// then the PDF bytes. stdout: the PNG, in base64. Exit codes: 0 rendered, 3 zone too large, 1
+// failure. It runs in the sandbox of the checks (zone.ts): no network, no file of the host.
 import { createRequire } from "node:module";
 import { getDocumentProxy, getResolvedPDFJS } from "unpdf";
 
@@ -49,4 +50,4 @@ await page.render({
   transform: [1, 0, 0, 1, -Math.min(ax, bx), -Math.min(ay, by)],
   annotationMode: pdfjs.AnnotationMode.DISABLE,
 }).promise;
-process.stdout.write(canvas.toBuffer("image/png"), () => process.exit(0));
+process.stdout.write(canvas.toBuffer("image/png").toString("base64"), () => process.exit(0));
