@@ -5,6 +5,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { MIN_PASSAGE_CHARS, norm } from "../assessment/verify";
 import type { Database } from "../database.types";
+import { stampExchange } from "../exchange-stamp.server";
 import { type AssistantModel, CallCapError, LlmError, type ReformulationModel } from "../llm";
 import { databaseArms, type SearchArm } from "../search/arms";
 import { searchArmsInForce } from "../search/arms.server";
@@ -14,7 +15,6 @@ import { checkSentence, type KeptAnswer, keepAnswer, type SentPassage } from "./
 import { EXCERPT_CHARS, excerpt } from "./excerpt";
 import { completedSentences } from "./partial";
 import { asCandidates, assistantPrompt } from "./prompt";
-import { stampExchange } from "../exchange-stamp.server";
 import {
   ASSISTANT_VERSION,
   type AssistantPhase,
