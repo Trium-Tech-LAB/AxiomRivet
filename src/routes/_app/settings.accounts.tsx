@@ -76,6 +76,14 @@ function AccountsPage() {
                   <td className="py-2 pr-3">{account.email}</td>
                   <td className="pr-3" data-testid="account-status">
                     {t(account.disabled ? "accounts.disabled" : "accounts.active")}
+                    {account.openedFromCopiedLink && (
+                      <p
+                        className="text-xs text-muted-foreground"
+                        data-testid="account-copied-link"
+                      >
+                        {t("accounts.copiedLink")}
+                      </p>
+                    )}
                   </td>
                   <td className="py-2 pr-3">
                     <Domains account={account} />

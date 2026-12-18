@@ -78,3 +78,16 @@ describe("pins of the deployment", () => {
     for (const line of allowed) expect(line).not.toMatch(/corpus|standards|reference|\.env/);
   });
 });
+
+describe("networks of the deployment", () => {
+  it("gives the host no address on any internal network (isolated gateway mode)", () => {
+    const section = compose.slice(compose.search(/^networks:$/m)).split(/^\S.*:$/m)[1] ?? "";
+    const networks = section.split(/^ {2}(?=\S)/m).filter((n) => n.trim() !== "");
+    const internal = networks.filter((n) => /^\s+internal: true$/m.test(n));
+    expect(internal.map((n) => n.split(":")[0])).toEqual(["internal", "api"]);
+    for (const network of internal) {
+      expect(network).toMatch(/^\s+com\.docker\.network\.bridge\.gateway_mode_ipv4: isolated$/m);
+      expect(network).toMatch(/^\s+com\.docker\.network\.bridge\.gateway_mode_ipv6: isolated$/m);
+    }
+  });
+});

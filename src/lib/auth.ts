@@ -9,11 +9,13 @@ import {
   openSetupWith,
   resetPasswordWith,
   type SignInCodeErrorCode,
+  signInWithPasswordWith,
   verifyCode,
   verifyLink,
   verifySignInCodeWith,
 } from "./account.server";
 import { mailEnabled, sendFailure, sendReset, sendSignInCode } from "./mail.server";
+import { clientOf } from "./password-attempts.server";
 import { serviceClient } from "./service.server";
 import { currentUser } from "./shell.server";
 import { getSupabase, requireUser } from "./supabase.server";
@@ -28,7 +30,7 @@ const totpCode = z.string().regex(/^[0-9]{6}$/);
 /** The token of an invitation (R31) or of the setup link: 32 random bytes, base64url. */
 export const invitationToken = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
-export type AuthErrorCode = "invalidCredentials" | "signUpFailed";
+export type AuthErrorCode = "invalidCredentials" | "passwordTryLater" | "signUpFailed";
 export type { SignInCodeErrorCode };
 
 export type SecondFactorErrorCode = "invalidCode" | "codeUsed" | "tooManyAttempts" | "enrolFailed";
@@ -86,8 +88,11 @@ export const authenticate = createServerFn({ method: "POST" })
       const { error } = await supabase.auth.signUp({ email, password });
       return { error: error ? "signUpFailed" : null };
     }
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    return { error: error ? "invalidCredentials" : null };
+    return signInWithPasswordWith(
+      supabase,
+      { email, password },
+      clientOf(getRequestHeader("x-forwarded-for")),
+    );
   });
 
 /**
@@ -131,7 +136,12 @@ export const acceptInvitation = createServerFn({ method: "POST" })
 /** Signs in from an invitation link (R31): creates the account if the address has none. */
 export const openInvitation = createServerFn({ method: "POST" })
   .validator(z.object({ token: invitationToken, password: credentials.shape.password }))
-  .handler(({ data }) => openInvitationWith(getSupabase(), serviceClient(), data));
+  .handler(({ data }) =>
+    openInvitationWith(getSupabase(), serviceClient(), {
+      ...data,
+      client: clientOf(getRequestHeader("x-forwarded-for")),
+    }),
+  );
 
 /** Opens the first account of a new server from the link install.sh printed. */
 export const openSetup = createServerFn({ method: "POST" })

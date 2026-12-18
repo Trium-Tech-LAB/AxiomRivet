@@ -45,7 +45,8 @@ const linkOf = (hashedToken: string, type: "invite" | "recovery") =>
  * The answer is the same whether the address has an account or not. The caller's own session
  * creates the invitation; the service role then stores the SHA-256 of a fresh random token, so
  * that session never reads it. With e-mail set up, only the mailbox receives the link; without
- * it, or if sending fails, the administrator gets the link to hand over.
+ * it, or if sending fails, the administrator gets the link to hand over, and the account it opens
+ * is marked as opened from a copied link (review M2, openInvitationWith).
  */
 export async function inviteAs(
   supabase: Db,
@@ -89,6 +90,14 @@ export async function inviteAs(
       path,
       expiresAt: issued.data.expires_at,
     });
+    // The link went to the mailbox alone: the account it opens has its address proven (review
+    // M2). Not recorded, the account is marked as opened from a copied link: the cautious side.
+    const mailed = await service
+      .from("invitation")
+      .update({ link_mailed_at: new Date().toISOString() })
+      .eq("id", created.data)
+      .is("link_mailed_at", null);
+    if (mailed.error) console.error("invitation not recorded as mailed:", mailed.error.code);
     return { ok: true, link: null, mail: "sent" };
   } catch (error) {
     console.error("invitation e-mail not sent:", sendFailure(error));
@@ -102,6 +111,7 @@ export async function inviteAs(
  * accepted (its link lasts an hour), or an invited account whose password may have been
  * refused before it set its second factor. Only for an account that came from an invitation and
  * holds nothing beyond it (can_reissue_link); any other account goes to the server's operator.
+ * The account is marked `opened_from_copied_link`: the inviter receives the link.
  */
 export function reissueAs(supabase: Db, service: Db, input: { projectId: string; userId: string }) {
   return serialised(async () => {
@@ -118,6 +128,12 @@ export function reissueAs(supabase: Db, service: Db, input: { projectId: string;
     if (factors.error) throw new Error(factors.error.message);
     if (factors.data.factors.some((f) => f.status === "verified"))
       return { ok: false as const, error: "notPending" as const };
+    // The link goes to the inviter, who could open the account with it: the account is marked as
+    // opened from a copied link before the link exists (review M2), its other app metadata kept.
+    const marked = await admin.updateUserById(input.userId, {
+      app_metadata: { ...account.data.user.app_metadata, opened_from_copied_link: true },
+    });
+    if (marked.error) throw new Error(marked.error.message);
     const type = account.data.user.email_confirmed_at ? "recovery" : "invite";
     const link = await admin.generateLink({ type, email: account.data.user.email ?? "" });
     if (link.error) throw new Error(link.error.message);

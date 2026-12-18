@@ -56,11 +56,41 @@ to every answer of that route, so no file an account imported runs a script on t
 origin (`axr selftest` checks the header). An operator who puts another proxy in place of this one
 keeps that header on `/storage/v1/object/sign/*`.
 
+The gateway answers only a request that carries one of the deployment's two API keys (`apikey`,
+the publishable key or the service key of `stack.env`), as Supabase's own gateway does, and
+refuses any other with `401`; the one exception is a signed download (`GET` or `HEAD` on
+`/storage/v1/object/sign/...`), whose URL carries its own signature. The application, the API's
+signer and the `axr` commands that run in the application's container hold the keys; the browser
+never receives one, and on the server they sit in `/etc/axiomrivet` (mode 600, root) and in the
+environment of those containers. So an account of the server that is not root, or a person who
+opens an SSH tunnel to it, reaches neither Auth nor PostgREST nor Storage through the loopback
+port: passwords, sign-in codes, invitation links and second factor codes are tried only through
+the application and its attempt limits. `sudo axr selftest` checks the refusal.
+
+Auth applies no limit per IP address here. Supabase Auth (v2.199.0, as pinned) counts its
+per-address limits (verifications, token requests, second factor attempts, recovery and code
+requests) only by the value of the header that `GOTRUE_RATE_LIMIT_HEADER` names, or of
+`Sb-Forwarded-For` when `GOTRUE_SECURITY_SB_FORWARDED_FOR_ENABLED` is on; with neither set, as
+here, it applies none of them. Neither is set on purpose: every request reaches Auth from the
+application's server code, so the only address such a header could carry is the application's
+own, and the limits would then be one ceiling for the whole server that one person could spend
+for everyone. The limits that hold are the application's: wrong passwords per address and per
+client, codes and links, second factor codes (see [Invitation and password-reset
+e-mails](#invitation-and-password-reset-e-mails) and [Second factor](#second-factor)). Auth's
+limit on e-mails it sends itself counts for the whole server and still applies.
+
 Postgres, Auth, PostgREST and Storage share an internal Docker network (`internal: true`): no
 route out of it, neither to the Internet nor to the host's other services. Only the gateway
 joins it, and the default network too for its loopback port. The application reaches the gateway
 over a second internal network, and the Internet (its LLM provider) over the default one; it
-cannot reach Postgres directly, nor the host's loopback services. Qdrant shares the application's
+cannot reach Postgres directly, nor the host's loopback services. Both internal networks are
+created in Docker's `isolated` gateway mode (`com.docker.network.bridge.gateway_mode_ipv4` and
+`_ipv6`, Docker Engine 28.0 or later): the host itself has no address on them, so an account of
+the server, or an SSH tunnel to a container's address, reaches neither Auth, PostgREST, Storage
+nor the API's signer directly; only the containers on the network do. An internal network
+without it still lets the host reach every container on it. `sudo axr selftest` checks that
+Auth, PostgREST and Storage refuse a connection from the host on their containers' addresses.
+Qdrant shares the application's
 network namespace and listens on its loopback only: no other container and no port of the host
 reaches it, and the checks in bubblewrap have a network of their own.
 
@@ -360,9 +390,22 @@ with its packages and role. The link is random (32 bytes), used once, and expire
 project withdraws the earlier one, and an administrator withdraws a pending one from the same
 screen. The screen's answer is the same whether the address already has an account or not. With
 e-mail on, only the invited mailbox receives the link; with e-mail off, or if sending fails, the
-administrator gets the link to copy and hands it over through a channel they trust. Accounts
+administrator gets the link to copy and hands it over through a channel they trust. A copied link
+proves nothing of the address: whoever holds it chooses the password. An account opened from such
+a link (or from an invitation made before this rule, whose delivery was not recorded) is marked
+on the **Accounts** screen as opened from a link handed over by its inviter, and joins any other
+project only by accepting an invitation there, signed in under its address with its second
+factor: no administrator adds it to a party, or grants it a role that would bring it into a
+project, by its address alone. Inside a project it joined, roles are granted to it as to any
+member. An account whose link went to its mailbox alone carries no mark. Accounts
 invited before R31 by a copied Supabase link, which have not finished opening, can still get a
-new link from the screen. **Adding an account to a design office cannot be undone in the
+new link from the screen; that link goes to the administrator too, so the account is marked when
+it is issued. Known limit: an account opened from a copied link before the mark existed (before
+migration `20270211109100`: from a pre-R31 Supabase link, a link issued again from the screen or
+an R31 link copied by its inviter) carries no mark, since nothing recorded how its link travelled,
+and is added and given roles by its address as before; nothing guesses it afterwards. The operator
+who wants such an account marked sets `opened_from_copied_link` to `true` in its Auth app
+metadata, through the Auth admin API with the service key. **Adding an account to a design office cannot be undone in the
 application**: the account stays external on the whole deployment (no project, no role, no
 deployment right), so check the e-mail before confirming. Sign-up stays disabled in this
 deployment; the local development configuration (`supabase/config.jsonc`) keeps it on because the
@@ -490,8 +533,8 @@ only towards the server itself), user name, password or token, sender address an
   8 here); a magic link is never used, since Auth would create an account for an unknown address.
   The application accepts the code for ten minutes after it was asked for, five attempts on the
   address at most, and sends none if Auth issues fewer than eight digits. Auth derives the token of
-  a reset or invitation link from the address and the same kind of code, and counts attempts per
-  IP address, which behind the application is the server's own: so every attempt of a code or of a
+  a reset or invitation link from the address and the same kind of code, and applies no limit per
+  IP address in this deployment (see [What runs](#what-runs)): so every attempt of a code or of a
   link is claimed, before Auth is asked, on one budget of twenty failed attempts an hour for the
   whole server; past it, codes and links are refused until the hour ends. The code is used once and replaced by the next one; it
   also replaces the link of a pending password reset of the account, and the reverse. Codes and
@@ -506,6 +549,23 @@ only towards the server itself), user name, password or token, sender address an
   hour), not only ten minutes, though with the second factor required that page still asks for
   it; whoever sends twenty wrong codes or links in an hour blocks sign-in by code, password
   resets and copied invitation links (not sign-in by password) for everyone until the hour ends.
+- **Password.** Each password tried on the sign-in page, or on an invitation link for an address
+  that already has an account, is counted before Auth is asked: ten wrong ones an hour for an
+  address, whoever tries them, and thirty an hour from one client. A client is the address the
+  HTTPS proxy forwards, which replaces whatever the browser sends, an IPv6 address counted by its
+  /64. A loopback address counts no client: with the proxy bound to `127.0.0.1` (the default),
+  everyone comes through an SSH tunnel and arrives from the loopback, so only the address's budget
+  applies. Past either budget, the password is refused without being checked, right or wrong,
+  until the hour ends; a right one never counts. Known limits: the counts live in the
+  application's memory (a restart forgets them), at most 10,000 addresses and 10,000 clients, the
+  one counted least recently forgotten first to make room; **anyone who knows an address can delay
+  password sign-in on it for an hour** by sending ten wrong passwords, and with e-mail on, sign-in
+  by a code and a password reset still work, while **with e-mail off there is no fallback**: no
+  code, no reset, the person waits for the hour to end or for the operator to restart the
+  application; clients behind one shared address (an office's NAT, or a proxy in front of this one
+  that does not pass the client's address) share its thirty; an account of the server that reaches
+  the application's port on the loopback directly can send any forwarded address it likes, so for
+  it only the address's budget holds.
 - **E-mail off.** Invitations give a link to copy; the reset page tells the person to ask the
   server's operator, who sets a new password through the Auth admin API with the service key
   (no `axr` command does it yet) and hands it over through another channel.
@@ -773,9 +833,9 @@ its mailbox**: a password reset or a sign-in code goes to any confirmed, not dis
 such account. Keep it on for a
 deployment that holds client documents or is reachable from the Internet. The application refuses a code
 already used on the factor, which Auth alone would accept again within its window, and more than
-ten attempts on a factor in five minutes or thirty in a day; Auth's own limits count per IP
-address, and behind the application every request comes from the application's address. Someone
-who holds the password can therefore lock the account's factor for a day.
+ten attempts on a factor in five minutes or thirty in a day; Auth applies no limit per IP
+address here (see [What runs](#what-runs)), so these are the only limits on a factor's codes.
+Someone who holds the password can therefore lock the account's factor for a day.
 
 A deployment administrator (see [Accounts with deployment rights](#accounts-with-deployment-rights))
 manages accounts on the **Accounts** screen:
@@ -909,9 +969,12 @@ database, read by the project's administrators and the operator.
   check) and 30 GB of free disk (the images, the build cache and the data). Demonstrated on
   Ubuntu 26.04 LTS (see [Verification](#verification)); nothing in the install is specific to
   Ubuntu but the AppArmor part, which any distribution with AppArmor shares.
-- Docker Engine with the compose and buildx plugins. From Ubuntu:
+- Docker Engine 28.0 or later, with the compose and buildx plugins: the internal networks use
+  its `isolated` gateway mode (see [What runs](#what-runs)), which earlier versions do not have,
+  and `install.sh` stops on an earlier one. From Ubuntu:
   `sudo apt install docker.io docker-compose-v2 docker-buildx`. A server that already runs Docker
-  keeps its version. Docker itself and the kernel are the only parts the repository does not pin.
+  28.0 or later keeps its version. Docker itself and the kernel are the only parts the repository
+  does not pin.
 - Where AppArmor is on (Ubuntu, Debian, SUSE), `apparmor_parser` (package `apparmor`, installed
   by default on Ubuntu). Docker must not run rootless or with `userns-remap`: both change how user
   namespaces nest, untested here.
@@ -993,7 +1056,8 @@ and open the link `install.sh` printed to create [the first account](#the-first-
 
 `sudo axr selftest` checks, on the running server: the site answers over HTTPS with a
 certificate it can verify; every port of the deployment listens on the loopback only (unless the
-domain option is set) and no container publishes outside `127.0.0.1`; Auth refuses a sign-up;
+domain option is set) and no container publishes outside `127.0.0.1`; the Supabase gateway refuses
+Auth, PostgREST and Storage without one of the API keys, and with another key; Auth refuses a sign-up;
 Auth's settings and admin endpoints and PostgREST are not reachable through the HTTPS proxy;
 Qdrant publishes no port, does not answer on the application's network address, refuses a
 request without its key and answers with it; no key or secret is in the browser's bundle; the

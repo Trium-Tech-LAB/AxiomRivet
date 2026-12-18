@@ -20,6 +20,7 @@ type JoinError =
   | "joinInvalid"
   | "passwordRefused"
   | "passwordWrong"
+  | "passwordTryLater"
   | "alreadyMember"
   | "invitationInvalid";
 

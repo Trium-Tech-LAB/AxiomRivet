@@ -20,6 +20,11 @@ export type Account = {
   id: string;
   email: string;
   disabled: boolean;
+  /**
+   * Opened from an invitation link its inviter could copy (review M2): its address was never
+   * proven by its mailbox, and it joins another project only by accepting an invitation.
+   */
+  openedFromCopiedLink: boolean;
   /** Belongs to an external party: its scope is its work packages, it takes no domain. */
   external: boolean;
   /** Empty: every trade. */
@@ -62,6 +67,7 @@ export const listAccounts = createServerFn({ method: "GET" }).handler(async () =
       id: u.id,
       email: u.email ?? "",
       disabled: u.banned_until ? Date.parse(u.banned_until) > Date.now() : false,
+      openedFromCopiedLink: u.app_metadata?.opened_from_copied_link === true,
       external: externalIds.has(u.id),
       domains: TRADE_DOMAINS.filter((d) =>
         domains.some((r) => r.user_id === u.id && r.domain === d),

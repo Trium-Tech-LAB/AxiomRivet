@@ -464,9 +464,17 @@ describe("a new link for an account R11 invited (before R31)", () => {
       ok: false,
       error: "operatorOnly",
     });
-    // Opened: it joins our project as an account that signs in as usual.
-    await must(owner.db.rpc("add_party_member", { p_party_id: internal, p_email: address }));
-    // In two projects now: neither administrator issues a link any more.
+    // Opened from a link its administrator handed over (review M2): our project reaches it only
+    // through an invitation the account accepts, not by its address.
+    const added = await owner.db.rpc("add_party_member", {
+      p_party_id: internal,
+      p_email: address,
+    });
+    expect(added.error?.code).toBe("AR290");
+    // An account in two projects (as one could be before the mark): neither administrator issues
+    // a link any more.
+    ownerSql(`insert into public.party_member (project_id, user_id, party_id, scope_all)
+      values ('${projectId}', '${userId}', '${internal}', true)`);
     expect(await reissueAs(other.db, serviceClient(), { projectId: otherProject, userId })).toEqual(
       { ok: false, error: "operatorOnly" },
     );

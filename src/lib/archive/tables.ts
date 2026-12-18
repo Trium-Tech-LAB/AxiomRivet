@@ -844,6 +844,7 @@ export const ARCHIVED: Record<string, readonly string[]> = {
     "accepted_at",
     "accepted_by",
     "withdrawn_at",
+    "link_mailed_at",
   ],
   lighting_zone: [
     "id",

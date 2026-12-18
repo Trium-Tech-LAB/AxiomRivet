@@ -72,6 +72,8 @@ function refusal(code: string | undefined) {
       return "entrySubmitted" as const;
     case "AR285":
       return "notConfirmed" as const;
+    case "AR290":
+      return "copiedLink" as const;
     case "P0002":
       return "noAccount" as const;
     default:

@@ -484,6 +484,8 @@ export const fr: Messages = {
       passwordRefused:
         "Ce mot de passe est refusé. Choisissez-en un autre et validez à nouveau sur cette page.",
       invalidCredentials: "E-mail ou mot de passe incorrect.",
+      passwordTryLater:
+        "Trop de mots de passe erronés ont été essayés pour cette adresse, ou depuis cette connexion, au cours de la dernière heure. Réessayez plus tard, ou demandez la réinitialisation du mot de passe.",
       signUpFailed: "Le compte n'a pas pu être créé. Il existe peut-être déjà.",
       passwordWrong: "Ce mot de passe ne correspond pas au compte de cette adresse.",
       joinInvalid:
@@ -556,6 +558,8 @@ export const fr: Messages = {
     status: "État",
     active: "Actif",
     disabled: "Désactivé",
+    copiedLink:
+      "Ouvert depuis un lien d'invitation remis par la personne qui invitait, et non depuis la boîte aux lettres : l'adresse n'est pas prouvée. Il ne rejoint un autre projet qu'en y acceptant une invitation.",
     you: "Vous",
     disable: "Désactiver",
     resetFactor: "Réinitialiser le second facteur",
@@ -2068,6 +2072,8 @@ export const fr: Messages = {
       notConfirmed:
         "Un document ajouté par un BE part au MOE une fois confirmé : confirmez-le d'abord, sur l'écran Registre.",
       noAccount: "Aucun compte n'a cet e-mail.",
+      copiedLink:
+        "Ce compte a été ouvert depuis un lien d'invitation remis par la personne qui invitait : il ne rejoint ce projet qu'en acceptant une invitation. Invitez son adresse depuis l'écran Intervenants et accès.",
       invalid: "Cette action a été refusée.",
     },
   },

@@ -5,7 +5,8 @@
 # versions follow its self-hosting setup of 2026-11-30. Run through `axr`, which passes
 # axiomrivet.conf, stack.env and the variables below that it computes (docs/DEPLOY.md).
 # No service publishes a port outside 127.0.0.1. Postgres, Auth, PostgREST and Storage sit on an
-# internal network: no route out of it, to the Internet or to the host's services. Only the
+# internal network: no route out of it, to the Internet or to the host's services, and no route
+# into it from the host (`networks`, at the end). Only the
 # gateway joins it and the default network too, for its loopback port. (Auth needs a route out
 # once SMTP or a directory federation is configured: docs/DEPLOY.md.) The application reaches the
 # gateway over another internal network, and the Internet (its LLM provider) over the default
@@ -128,7 +129,9 @@ services:
       retries: 20
 
   # One loopback port for the API, as Supabase's own gateway gives: only the application server
-  # (and `axr`) call it; the HTTPS proxy forwards nothing to it but signed Storage downloads.
+  # (and `axr`) call it; the HTTPS proxy forwards nothing to it but signed Storage downloads. It
+  # answers only a request that carries one of the two API keys, but for those downloads
+  # (deploy/caddy/gateway.Caddyfile).
   gateway:
     image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     restart: unless-stopped
@@ -136,6 +139,8 @@ services:
     depends_on: [auth, rest, storage]
     environment:
       AXR_CONFIG: ${AXR_GATEWAY_CONFIG:?}
+      AXR_GATEWAY_ANON_KEY: ${ANON_KEY:?}
+      AXR_GATEWAY_SERVICE_KEY: ${SERVICE_ROLE_KEY:?}
     ports:
       - 127.0.0.1:${AXR_SUPABASE_PORT:?}:8000
     volumes:
@@ -314,11 +319,21 @@ services:
       # The public page's presentation video, if the operator put one there.
       - ${AXR_DATA}/media:/srv/media:ro
 
+# Both internal networks in the `isolated` gateway mode (Docker Engine 28.0 or later, checked by
+# install.sh): the host has no address on them, so neither an account of the server nor an SSH
+# tunnel to a container's address reaches Auth, PostgREST, Storage or the API's signer directly;
+# `internal: true` alone still lets the host reach every container on the network.
 networks:
   internal:
     internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
   api:
     internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.gateway_mode_ipv6: isolated
 
 secrets:
   # Only for a build behind a proxy that re-signs TLS (AXR_BUILD_CA); empty otherwise.
