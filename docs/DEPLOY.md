@@ -524,6 +524,15 @@ only towards the server itself), user name, password or token, sender address an
   hour), not only ten minutes, though with the second factor required that page still asks for
   it; whoever sends twenty wrong codes or links in an hour blocks sign-in by code, password
   resets and copied invitation links (not sign-in by password) for everyone until the hour ends.
+- **Password.** Each password tried on the sign-in page, or on an invitation link for an address
+  that already has an account, is counted before Auth is asked: ten wrong ones an hour for an
+  address, whoever tries them, and thirty an hour from one client (the address the HTTPS proxy
+  forwards, which replaces whatever the browser sends). Past either, the password is refused
+  without being checked, right or wrong, until the hour ends; a right one never counts. Known
+  limits: the counts live in the application's memory (a restart forgets them); whoever sends ten
+  wrong passwords for an address blocks password sign-in on that address for an hour (sign-in by a
+  code and a password reset still work); clients behind one shared address (an office's NAT, or a
+  proxy in front of this one that does not pass the client's address) share its thirty.
 - **E-mail off.** Invitations give a link to copy; the reset page tells the person to ask the
   server's operator, who sets a new password through the Auth admin API with the service key
   (no `axr` command does it yet) and hands it over through another channel.

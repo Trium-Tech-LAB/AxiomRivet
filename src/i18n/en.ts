@@ -480,6 +480,8 @@ export const en = {
       passwordRefused:
         "This password was refused. Choose another one and submit again on this page.",
       invalidCredentials: "Wrong e-mail or password.",
+      passwordTryLater:
+        "Too many wrong passwords were tried for this address, or from this connection, in the last hour. Try again later, or ask for a password reset.",
       signUpFailed: "The account could not be created. It may already exist.",
       passwordWrong: "This password does not match the account of this address.",
       joinInvalid:

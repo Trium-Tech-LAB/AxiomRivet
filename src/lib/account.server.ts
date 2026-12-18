@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SecondFactorErrorCode } from "./auth";
 import type { Database } from "./database.types";
 import { sha256 } from "./mail.server";
+import { claimPasswordAttempt } from "./password-attempts.server";
 import { secondFactorRequired } from "./second-factor.server";
 import { claimAttempt, claimCodeAttempt, codeAddress, codeUsed } from "./sign-in-code.server";
 
@@ -35,8 +36,10 @@ export async function verifyCode(
 export async function openInvitationWith(
   supabase: Db,
   service: Db,
-  input: { token: string; password: string },
-): Promise<{ error: "invitationInvalid" | "passwordRefused" | "passwordWrong" | null }> {
+  input: { token: string; password: string; client?: string },
+): Promise<{
+  error: "invitationInvalid" | "passwordRefused" | "passwordWrong" | "passwordTryLater" | null;
+}> {
   const { data: invitation } = await service
     .from("invitation")
     .select("email, link_mailed_at")
@@ -53,11 +56,33 @@ export async function openInvitationWith(
     ...(invitation.link_mailed_at ? {} : { app_metadata: { opened_from_copied_link: true } }),
   });
   if (created.error && created.error.code !== "email_exists") return { error: "passwordRefused" };
-  const { error } = await supabase.auth.signInWithPassword({
-    email: invitation.email,
-    password: input.password,
-  });
-  return { error: error ? "passwordWrong" : null };
+  // An address with an account signs in with its own password: on the same budget of wrong
+  // passwords as the sign-in page (review F10).
+  const signedIn = await signInWithPasswordWith(
+    supabase,
+    { email: invitation.email, password: input.password },
+    input.client ?? "direct",
+  );
+  if (signedIn.error === "passwordTryLater") return { error: "passwordTryLater" };
+  return { error: signedIn.error ? "passwordWrong" : null };
+}
+
+/**
+ * Signs in with a password, each attempt claimed first on the budget of wrong passwords of the
+ * address and of the client (password-attempts.server.ts, review F10); a right one gives its claim
+ * back. Past the budget, Auth is not asked and the answer is the same for every address.
+ */
+export async function signInWithPasswordWith(
+  supabase: Db,
+  input: { email: string; password: string },
+  client: string,
+): Promise<{ error: "invalidCredentials" | "passwordTryLater" | null }> {
+  const claim = claimPasswordAttempt(input.email, client);
+  if (!claim) return { error: "passwordTryLater" };
+  const { error } = await supabase.auth.signInWithPassword(input);
+  if (error) return { error: "invalidCredentials" };
+  claim.release();
+  return { error: null };
 }
 
 /**

@@ -484,6 +484,8 @@ export const fr: Messages = {
       passwordRefused:
         "Ce mot de passe est refusé. Choisissez-en un autre et validez à nouveau sur cette page.",
       invalidCredentials: "E-mail ou mot de passe incorrect.",
+      passwordTryLater:
+        "Trop de mots de passe erronés ont été essayés pour cette adresse, ou depuis cette connexion, au cours de la dernière heure. Réessayez plus tard, ou demandez la réinitialisation du mot de passe.",
       signUpFailed: "Le compte n'a pas pu être créé. Il existe peut-être déjà.",
       passwordWrong: "Ce mot de passe ne correspond pas au compte de cette adresse.",
       joinInvalid:
