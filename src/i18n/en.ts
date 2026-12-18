@@ -844,6 +844,7 @@ export const en = {
       team: "Tour of the project's team",
       orders: "Tour of the orders to the design office",
       pmQuestions: "Tour of the questions to the project manager",
+      snags: "Tour of the handover snags",
     },
     help: {
       teamCompany: "Your colleagues on this project, and their roles.",
@@ -960,6 +961,14 @@ export const en = {
       revalidateResult: "The result before the change. It no longer holds.",
       revalidateCompute: "The engine computes again on the validated values.",
       revalidateNotApplicable: "This check no longer applies: say why.",
+      snagToClear: "The snags still on us, by work package.",
+      snagAwaitingAnswer: "Cleared by us: the project manager's answer is awaited.",
+      snagAccepted: "Clearances accepted. Open to see them.",
+      snagAbsent: "Snags missing from the latest list. Open to see them.",
+      snagState: "Record what happened to this snag, and on which day.",
+      snagAssign: "Who clears it, for which work package, by when.",
+      snagList: "The latest list read, and its states written back.",
+      snagFull: "Filters and the list import are one click away.",
       revalidateStatement: "What the tool never claims on these results.",
       revalidateSettled: "The new result of the check just settled.",
       queueCancel: "Cancel: nothing is recorded.",
@@ -976,6 +985,10 @@ export const en = {
       projectsTaken: "What was taken from the earlier project. Open the new one.",
     },
     screens: {
+      snags: {
+        toClear: "The snags still on us, the late ones first.",
+        full: "Filters and the list import are one click away.",
+      },
       team: {
         invite: "Invite a colleague: you choose what they will do.",
         offices: "Design offices read only their work packages.",
@@ -5646,6 +5659,37 @@ export const en = {
         done: {
           title: { one: "{count} question done", other: "{count} questions done" },
           detail: "Answered or closed. A question can be reopened.",
+        },
+      },
+    },
+    snags: {
+      intro:
+        "The snags the project manager listed at the handover. Record what was cleared; the project manager accepts or refuses.",
+      importOnFull: "No list yet: the project manager's sheet is imported on the complete screen.",
+      openFull: "Filter, import a new list: complete screen",
+      noPackage: "No work package",
+      groups: {
+        toClear: {
+          title: { one: "{count} snag to clear", other: "{count} snags to clear" },
+          detail: "By work package, the late ones first. Record the day each was cleared.",
+        },
+        awaitingAnswer: {
+          title: {
+            one: "{count} snag waits for the project manager",
+            other: "{count} snags wait for the project manager",
+          },
+          detail: "Cleared on our side. Record their acceptance or refusal.",
+        },
+        accepted: {
+          title: { one: "{count} clearance accepted", other: "{count} clearances accepted" },
+          detail: "Nothing more to do. A snag can be reopened.",
+        },
+        absent: {
+          title: {
+            one: "{count} snag not in the latest list",
+            other: "{count} snags not in the latest list",
+          },
+          detail: "Listed before, absent from the latest list: counted nowhere.",
         },
       },
     },

@@ -146,6 +146,16 @@ the simple interface covers what it does.
   workflow of a deliverable stay on the complete screen. The card and the actions are for the roles
   that decide a value and run a check (producer or checker: a contributor, or the project lead); an
   approver or a reader reads the check and acts on nothing.
+- **The handover snags** (maintainer, 2026-12-18, same card): the To do card of the snags opens the
+  simple version of `/snags` (`?full=true` shows the complete one). The snags come in the order the
+  work goes: those still on us (never cleared, reopened, or refused), one block per work package
+  with the package holding a late snag first and the late ones first in it; those cleared and
+  waiting for the project manager's answer; then the accepted ones and those absent from the latest
+  list, folded. Each snag is the complete screen's own card, with its state actions and its
+  assignment for the roles the database lets act; the latest list, its unread rows and the write
+  back of the states close the page. Importing a list and the filters stay on the complete screen.
+  The destructive badge's text was darkened in light mode (shared component) so that a late snag's
+  badge reaches the WCAG AA contrast.
 - **The assistant's answer arrives sentence by sentence** (maintainer, 2026-12-16), in both
   interfaces. The model's answer is streamed to the server; each sentence is shown as soon as it is
   whole and passes the checks the final answer gets (its citations exact passages of the fragments

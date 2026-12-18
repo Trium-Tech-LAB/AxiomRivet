@@ -285,6 +285,13 @@ const SCREENS: ScreenTours = {
       { anchor: "ordersSent", text: "sent" },
     ],
   },
+  snags: {
+    audiences: ["lead", "contributor", "approver"],
+    steps: [
+      { anchor: "snagToClear", text: "toClear" },
+      { anchor: "snagFull", text: "full" },
+    ],
+  },
   pmQuestions: {
     audiences: ["lead", "contributor", "approver"],
     steps: [

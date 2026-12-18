@@ -850,6 +850,7 @@ export const fr: Messages = {
       team: "Visite de l'équipe du projet",
       orders: "Visite des commandes au bureau d'études",
       pmQuestions: "Visite des questions au maître d'œuvre",
+      snags: "Visite des réserves de la réception",
     },
     help: {
       teamCompany: "Vos collègues sur ce projet, et leurs rôles.",
@@ -967,6 +968,14 @@ export const fr: Messages = {
       revalidateResult: "Le résultat d'avant le changement. Il ne tient plus.",
       revalidateCompute: "Le moteur recalcule sur les valeurs validées.",
       revalidateNotApplicable: "Cette vérification ne s'applique plus : dites pourquoi.",
+      snagToClear: "Les réserves encore à notre charge, par lot.",
+      snagAwaitingAnswer: "Levées par nous : la réponse du maître d'œuvre est attendue.",
+      snagAccepted: "Levées acceptées. Ouvrez pour les voir.",
+      snagAbsent: "Réserves absentes de la dernière liste. Ouvrez pour les voir.",
+      snagState: "Notez ce qui est arrivé à cette réserve, et quel jour.",
+      snagAssign: "Qui la lève, pour quel lot, pour quand.",
+      snagList: "La dernière liste lue, et ses états reportés.",
+      snagFull: "Les filtres et l'import de la liste sont à un clic.",
       revalidateStatement: "Ce que l'outil n'affirme jamais sur ces résultats.",
       revalidateSettled: "Le nouveau résultat de la vérification qu'on vient de régler.",
       queueCancel: "Annuler : rien n'est enregistré.",
@@ -983,6 +992,10 @@ export const fr: Messages = {
       projectsTaken: "Ce qui a été repris du projet précédent. Ouvrez le nouveau.",
     },
     screens: {
+      snags: {
+        toClear: "Les réserves encore à notre charge, les retards d'abord.",
+        full: "Les filtres et l'import de la liste sont à un clic.",
+      },
       team: {
         invite: "Invitez un collègue : vous choisissez ce qu'il fera.",
         offices: "Un bureau d'études ne lit que ses lots.",
@@ -5735,6 +5748,38 @@ export const fr: Messages = {
         done: {
           title: { one: "{count} question terminée", other: "{count} questions terminées" },
           detail: "Répondues ou closes. Une question peut être rouverte.",
+        },
+      },
+    },
+    snags: {
+      intro:
+        "Les réserves que le maître d'œuvre a listées à la réception. Notez ce qui est levé ; le maître d'œuvre accepte ou refuse.",
+      importOnFull:
+        "Pas encore de liste : la feuille du maître d'œuvre s'importe dans l'écran complet.",
+      openFull: "Filtrer, importer une nouvelle liste : écran complet",
+      noPackage: "Sans lot",
+      groups: {
+        toClear: {
+          title: { one: "{count} réserve à lever", other: "{count} réserves à lever" },
+          detail: "Par lot, les retards d'abord. Notez le jour de chaque levée.",
+        },
+        awaitingAnswer: {
+          title: {
+            one: "{count} réserve attend le maître d'œuvre",
+            other: "{count} réserves attendent le maître d'œuvre",
+          },
+          detail: "Levées de notre côté. Notez leur acceptation ou leur refus.",
+        },
+        accepted: {
+          title: { one: "{count} levée acceptée", other: "{count} levées acceptées" },
+          detail: "Plus rien à faire. Une réserve peut être rouverte.",
+        },
+        absent: {
+          title: {
+            one: "{count} réserve absente de la dernière liste",
+            other: "{count} réserves absentes de la dernière liste",
+          },
+          detail: "Listées avant, absentes de la dernière liste : comptées nulle part.",
         },
       },
     },
