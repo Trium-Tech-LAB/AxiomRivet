@@ -118,7 +118,7 @@ export async function importCommentFile(
 
   // A leftover of a failed attempt has the same digest, hence the same content.
   const storagePath = `${projectId}/${digest}`;
-  await importer.store(digest, file.bytes, file.type || "application/octet-stream");
+  await importer.store(digest, file.bytes);
 
   const comments = [];
   for (const comment of reconciliation.comments) {
@@ -129,7 +129,7 @@ export async function importCommentFile(
       const extension = snapshot.contentType === "image/png" ? "png" : "jpg";
       const name = `${digest}-snapshot-${comment.ordinal}.${extension}`;
       snapshotPath = `${projectId}/${name}`;
-      await importer.store(name, snapshot.bytes, snapshot.contentType);
+      await importer.store(name, snapshot.bytes);
     }
     comments.push({
       ordinal: comment.ordinal,

@@ -78,6 +78,9 @@ export async function importReferenceFile(
 ): Promise<ReferenceImportResult> {
   const reference = referenceSchema.parse(options);
   const digest = sha256(file.bytes);
+  // The name as it is stored decides the reader: a longer name cut to 255 characters would
+  // otherwise be read as one format and shown as another.
+  const fileName = cleanText(file.name).slice(0, 255);
   const existing = await supabase
     .from("document")
     .select("id, storage_path, fragment(count), reference_clause(count)")
@@ -97,7 +100,7 @@ export async function importReferenceFile(
 
   let read: FragmentDraft[];
   try {
-    read = await readReferenceText(file.name, file.bytes);
+    read = await readReferenceText(fileName, file.bytes);
   } catch (error) {
     if (error instanceof ImportError) return { ok: false, error: error.code };
     throw error;
@@ -113,7 +116,7 @@ export async function importReferenceFile(
   const clauses = clausesOf(read);
   const imported = await supabase.rpc("import_reference_text", {
     p_project_id: projectId,
-    p_file_name: cleanText(file.name).slice(0, 255),
+    p_file_name: fileName,
     p_sha256: digest,
     p_storage_path: storagePath as string,
     p_fragments: fragments.map((f) => ({
@@ -138,8 +141,7 @@ export async function importReferenceFile(
   if (imported.error) throw new Error(imported.error.message);
   // The file after its row: a refused import leaves no file behind. A failed upload leaves a row
   // without its file, which the viewer reports as unreadable.
-  if (storagePath)
-    await importer.store(digest, file.bytes, file.type || "application/octet-stream");
+  if (storagePath) await importer.store(digest, file.bytes);
   if (fragments.length > 0 && searchMode() === "hybrid") {
     // The vector index is derived (maintainer, 2026-12-16): when it cannot be fed now, the search
     // screen reports the project's index as stale and falls back to full text until

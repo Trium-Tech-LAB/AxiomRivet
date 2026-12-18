@@ -448,8 +448,7 @@ async function advanceOne(supabase: Client, model: ClassificationModel | null, b
     );
     // The bytes first: a staged row always has them. Stored without a row (the slice refused),
     // they are the same bytes a retried slice stores again.
-    for (const [digest, content] of kept)
-      await importer.store(digest, content, "application/octet-stream");
+    for (const [digest, content] of kept) await importer.store(digest, content);
     check(
       await supabase.rpc("stage_upload_slice", {
         p_batch_id: batchId,

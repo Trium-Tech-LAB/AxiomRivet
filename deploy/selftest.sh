@@ -89,6 +89,9 @@ check "Auth admin endpoint not reachable through HTTPS" \
 	bash -c '! grep -q "\"users\"" <<<"$1"' _ "$(curl_site -H "apikey: $SERVICE_ROLE_KEY" -H "authorization: Bearer $SERVICE_ROLE_KEY" "$site/auth/v1/admin/users")"
 check "PostgREST not reachable through HTTPS" \
 	bash -c '! grep -q swagger <<<"$1"' _ "$(curl_site "$site/rest/v1/")"
+# A stored file is served as data: no script of it runs on the application's origin.
+check "signed downloads answer with a sandboxing Content-Security-Policy" \
+	grep -qi '^content-security-policy: sandbox' <<<"$(curl_site -o /dev/null -D - "$site/storage/v1/object/sign/documents/selftest")"
 
 # 5. Qdrant: on the application's loopback only, refused without its key.
 qdrant_status() { in_app app curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$@" http://127.0.0.1:6333/collections; }

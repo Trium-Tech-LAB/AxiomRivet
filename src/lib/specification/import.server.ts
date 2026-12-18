@@ -173,7 +173,7 @@ export async function importSpecificationFile(
 
   const storagePath = `${projectId}/${digest}`;
   // An object left by an earlier attempt or a staged drop has the same digest, hence content.
-  const store = () => importer.store(digest, file.bytes, file.type || "application/octet-stream");
+  const store = () => importer.store(digest, file.bytes);
   await store();
 
   const imported = await supabase.rpc("import_specification", {

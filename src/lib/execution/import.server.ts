@@ -138,7 +138,7 @@ async function importFile(
     throw error;
   }
   const path = `${projectId}/${digest}`;
-  await importer.store(digest, file.bytes, file.type || "application/octet-stream");
+  await importer.store(digest, file.bytes);
   const imported = await insert({
     fileName: cleanText(file.name).slice(0, 255),
     digest,

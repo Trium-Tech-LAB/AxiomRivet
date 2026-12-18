@@ -28,6 +28,10 @@ https://{$AXR_SITE_NAME}:{$AXR_HTTPS_PORT} {
 		method GET HEAD
 	}
 	handle @signed_download {
+		# A stored file is data, on the application's own origin: whatever type it is served
+		# with, the browser renders it without scripts, plugins or same-origin access. The PDF
+		# viewer (a fetch), images and downloads are unaffected. Set after the upstream answered.
+		header >Content-Security-Policy "sandbox; default-src 'none'"
 		reverse_proxy {$AXR_SUPABASE_UPSTREAM}
 	}
 	# The public page's presentation video (docs/DEPLOY.md, "Presentation video"): the files the

@@ -89,7 +89,7 @@ export async function importChangeOrderFile(
   }
 
   const storagePath = `${projectId}/${digest}`;
-  const store = () => importer.store(digest, file.bytes, file.type || "application/octet-stream");
+  const store = () => importer.store(digest, file.bytes);
   await store();
 
   const imported = await supabase.rpc("import_change_order", {
