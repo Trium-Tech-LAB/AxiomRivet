@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import ExcelJS from "exceljs";
@@ -231,6 +232,31 @@ describe("in reference_only", () => {
     expect(result.stored).toBe(true);
     expect(await clausesOf(admin.db, regulationId)).toEqual(["1", "2"]);
     expect(await fragmentCount(admin.db, regulationId)).toBeGreaterThan(1);
+  });
+
+  it("stores a file under the type its bytes show, whatever type the sender declared", async () => {
+    // A text file declared as an image a browser would render, scripts included.
+    const file = { ...markdown("FAB-REG-0002.md", REGULATION_MD), type: "image/svg+xml" };
+    const result = await imported(admin.db, file, {
+      kind: "regulation",
+      reference: "FAB-REG-0002",
+      inForceOn: "2026-01-01",
+    });
+    expect(result.stored).toBe(true);
+    const sha = createHash("sha256").update(file.bytes).digest("hex");
+    const object = await serviceClient().storage.from("documents").download(`${projectId}/${sha}`);
+    expect(object.data?.type).toBe("application/octet-stream");
+  });
+
+  it("reads a file as the format of its name as stored, cut to 255 characters", async () => {
+    // Markdown by its full name, a PDF by the name the row keeps: refused, the bytes are no PDF.
+    const name = `${"a".repeat(251)}.pdf.md`;
+    const result = await importAs(admin.db, markdown(name, REGULATION_MD), {
+      kind: "regulation",
+      reference: "FAB-REG-0003",
+      inForceOn: "2026-01-01",
+    });
+    expect(result).toEqual({ ok: false, error: "unsupportedFormat" });
   });
 
   it("keeps a standard's clauses, never its file or its words (.md and PDF)", async () => {

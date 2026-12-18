@@ -87,7 +87,7 @@ export async function importReplySheet(
   }
 
   const storagePath = `${projectId}/${digest}`;
-  await importer.store(digest, file.bytes, file.type || "application/octet-stream");
+  await importer.store(digest, file.bytes);
 
   const replies = parsed.comments.map((c) => ({
     ordinal: c.ordinal,

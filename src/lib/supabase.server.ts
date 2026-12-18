@@ -4,13 +4,28 @@ import type { Database } from "./database.types";
 import { passedSecondFactor } from "./second-factor.server";
 import { supabasePublishableKey, supabaseUrl } from "./supabase-config";
 
+/**
+ * The session cookies hold the access and refresh tokens. No script reads them (there is no
+ * Supabase client in the browser), so they are `HttpOnly`; they are `Secure` wherever the site is
+ * served over HTTPS, which the reference deployment always is (AXR_PUBLIC_URL). Local development
+ * over plain HTTP keeps them usable.
+ */
+export const sessionCookieOptions = (publicUrl: string | undefined) => ({
+  httpOnly: true,
+  secure: publicUrl?.startsWith("https:") ?? false,
+});
+
 /** Supabase client bound to the current request: the user's session travels in cookies. */
 export function getSupabase() {
   return createServerClient<Database>(supabaseUrl, supabasePublishableKey, {
     cookies: {
       getAll: () => Object.entries(getCookies()).map(([name, value]) => ({ name, value })),
       setAll: (cookies) => {
-        for (const { name, value, options } of cookies) setCookie(name, value, options);
+        for (const { name, value, options } of cookies)
+          setCookie(name, value, {
+            ...options,
+            ...sessionCookieOptions(process.env.AXR_PUBLIC_URL),
+          });
       },
     },
   });

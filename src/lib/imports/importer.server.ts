@@ -22,12 +22,32 @@ export type ImportSource =
 export type Importer = {
   /**
    * Stores bytes under `<project>/<name>`. The name is one the server computed from the bytes
-   * (their digest, or the digest and a snapshot rank), never one taken from the request.
+   * (their digest, or the digest and a snapshot rank), never one taken from the request. The type
+   * the object is served with is read from the bytes (`storedContentType`), never declared.
    */
-  store(name: string, bytes: Uint8Array, contentType: string): Promise<void>;
+  store(name: string, bytes: Uint8Array): Promise<void>;
 };
 
 const NAME = /^[0-9a-f]{64}(-snapshot-\d{1,9}\.(png|jpg))?$/;
+
+const PDF = [0x25, 0x50, 0x44, 0x46, 0x2d];
+const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+const JPEG = [0xff, 0xd8, 0xff];
+const starts = (bytes: Uint8Array, signature: number[]) =>
+  signature.every((byte, i) => bytes[i] === byte);
+
+/**
+ * The type an imported object is stored and served with, from its first bytes: a PDF, the two
+ * image types of a snapshot, or opaque bytes. Never the type a browser or a caller declared: the
+ * signed download of an object answers with its stored type, so a declared `image/svg+xml` or
+ * `text/xml` would be rendered, scripts included, by whoever opens the link. Office files are
+ * downloaded, never rendered: they are opaque bytes too.
+ */
+export function storedContentType(name: string, bytes: Uint8Array) {
+  if (name.endsWith(".png")) return starts(bytes, PNG) ? "image/png" : "application/octet-stream";
+  if (name.endsWith(".jpg")) return starts(bytes, JPEG) ? "image/jpeg" : "application/octet-stream";
+  return starts(bytes, PDF) ? "application/pdf" : "application/octet-stream";
+}
 
 /**
  * The right of the signed-in account to import this source into the project, or null. An
@@ -50,14 +70,14 @@ export async function importerOf(
   if (allowed.error) throw new Error(allowed.error.message);
   if (allowed.data !== true) return null;
   return {
-    async store(name, bytes, contentType) {
+    async store(name, bytes) {
       if (!NAME.test(name)) throw new Error("an imported object is named by its digest");
       // A bare digest names exactly these bytes: no caller stores other bytes under it.
       if (/^[0-9a-f]{64}$/.test(name) && createHash("sha256").update(bytes).digest("hex") !== name)
         throw new Error("an imported object's bytes are not its digest");
       const stored = await serviceClient()
         .storage.from("documents")
-        .upload(`${projectId}/${name}`, bytes, { contentType });
+        .upload(`${projectId}/${name}`, bytes, { contentType: storedContentType(name, bytes) });
       // An object already there has the same digest, hence the same content.
       if (stored.error && !/exists/i.test(stored.error.message))
         throw new Error(stored.error.message);

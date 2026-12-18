@@ -266,8 +266,7 @@ export async function stageIntakeFiles(
   });
   if (error?.code === "42501") return { ok: false, error: "forbidden" };
   if (error) throw new Error(error.message);
-  for (const [digest, bytes] of kept)
-    await importer.store(digest, bytes, "application/octet-stream");
+  for (const [digest, bytes] of kept) await importer.store(digest, bytes);
   return { ok: true, batchId, files: rows.length };
 }
 

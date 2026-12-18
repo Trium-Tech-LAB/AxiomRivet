@@ -50,7 +50,11 @@ and to Storage only for signed download URLs (`/storage/v1/object/sign/...`), wh
 application hands out for one hour. Auth, its admin endpoints, PostgREST and Storage uploads are
 reachable only from the server itself, through the gateway on the loopback; Postgres, Qdrant and
 the engine have no network entry at all from outside. Through the proxy, the signed route answers
-`GET` and `HEAD` only.
+`GET` and `HEAD` only. A stored file is served there as data: its type is the one the server read
+from its bytes at import, and the proxy adds `Content-Security-Policy: sandbox; default-src 'none'`
+to every answer of that route, so no file an account imported runs a script on the application's
+origin (`axr selftest` checks the header). An operator who puts another proxy in place of this one
+keeps that header on `/storage/v1/object/sign/*`.
 
 Postgres, Auth, PostgREST and Storage share an internal Docker network (`internal: true`): no
 route out of it, neither to the Internet nor to the host's other services. Only the gateway
