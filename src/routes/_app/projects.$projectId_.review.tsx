@@ -7,17 +7,18 @@ import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { Hint } from "@/components/Hint";
 import { AnchorLabel } from "@/components/project/CommentsPanel";
 import { FragmentLocation, PieceKind } from "@/components/project/piece";
+import { Library } from "@/components/review/Library";
 import { PdfPage } from "@/components/review/PdfPage";
+import { SimpleSort } from "@/components/simple/SimpleSort";
 import { SourceViewer } from "@/components/source/SourceViewer";
 import { OfferBeside } from "@/components/tender/OfferBeside";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { modelName, useLocale, useT } from "@/i18n";
+import { modelName, useT } from "@/i18n";
 import { runAssessment } from "@/lib/assessment/assess";
 import { CONTRACT_STATUS, reasonLabel, TECHNICAL_MERIT } from "@/lib/assessment/values";
 import { citesSeveralPieces } from "@/lib/contract/precedence";
-import { getSimilarReplies, type LibraryReply } from "@/lib/library/library";
 import {
   decide,
   getReview,
@@ -29,9 +30,22 @@ import {
 import { keptByReviewer, NOT_RECORDED } from "@/lib/reviewers/reviewers";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/review")({
+  // `full` opens the complete screen from the simple interface (docs/UI-SIMPLE.md).
+  validateSearch: (search: Record<string, unknown>): { full?: boolean } =>
+    search.full === true || search.full === "true" ? { full: true } : {},
   loader: ({ params }) => getReview({ data: { projectId: params.projectId } }),
-  component: ReviewScreen,
+  component: Page,
 });
+
+/** The simple interface sorts the remarks one at a time; `full` opens the complete screen. */
+function Page() {
+  const { uiMode } = Route.useRouteContext().preferences;
+  const { full } = Route.useSearch();
+  const { projectId } = Route.useParams();
+  const review = Route.useLoaderData();
+  if (uiMode === "simple" && !full) return <SimpleSort projectId={projectId} review={review} />;
+  return <ReviewScreen />;
+}
 
 type Status = ReturnType<typeof reviewStatus>;
 const selectClass = "h-9 w-full rounded-md border bg-background px-2 text-sm";
@@ -670,65 +684,3 @@ type Draft = {
   /** The validated reply copied; the server reads its citations again. */
   copiedFrom: string | undefined;
 };
-
-/**
- * R47: validated replies to similar remarks, from this project and the others the caller reads,
- * found without a model. A reply is copied as the starting point of this one, then edited and
- * validated as usual.
- */
-function Library({
-  commentId,
-  projectId,
-  onUse,
-}: {
-  commentId: string;
-  projectId: string;
-  onUse: (reply: LibraryReply) => void;
-}) {
-  const t = useT();
-  const locale = useLocale();
-  const date = (iso: string) =>
-    new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(iso));
-  const load = useServerFn(getSimilarReplies);
-  const [replies, setReplies] = useState<LibraryReply[] | null>(null);
-  useEffect(() => {
-    let live = true;
-    load({ data: { commentId } })
-      .then((r) => live && setReplies(r))
-      .catch(() => live && setReplies([]));
-    return () => {
-      live = false;
-    };
-  }, [commentId, load]);
-  if (!replies || replies.length === 0) return null;
-  return (
-    <section aria-labelledby="library-title" className="mt-6 flex flex-col gap-2 text-sm">
-      <h3 id="library-title" className="font-medium">
-        {t("library.title")}
-      </h3>
-      <p className="text-xs text-muted-foreground">{t("library.explain")}</p>
-      <ul className="flex flex-col gap-2">
-        {replies.map((r) => (
-          <li
-            key={r.commentId}
-            className="flex flex-col gap-1 rounded border px-3 py-2"
-            data-testid="library-reply"
-          >
-            <p className="text-xs text-muted-foreground">
-              {r.projectId === projectId ? t("library.thisProject") : r.projectName} ·{" "}
-              {date(r.decidedAt)}
-              {r.theme && ` · ${t("library.theme", { name: r.theme })}`}
-            </p>
-            <p className="italic">{r.remark}</p>
-            <p>{r.reply}</p>
-            <div>
-              <Button type="button" size="sm" variant="outline" onClick={() => onUse(r)}>
-                {t("library.use")}
-              </Button>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
