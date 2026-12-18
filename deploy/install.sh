@@ -74,7 +74,14 @@ docker compose version >/dev/null 2>&1 || die "the Docker compose plugin is requ
 docker buildx version >/dev/null 2>&1 || die "the Docker buildx plugin is required (it builds the image)"
 command -v openssl >/dev/null || die "openssl is required"
 docker info >/dev/null 2>&1 || die "Docker is not running, or this account may not use it"
-echo "docker $(docker version -f '{{.Server.Version}}'), compose $(docker compose version --short)"
+# The internal networks are created in the isolated gateway mode, which Docker Engine has from
+# 28.0: an earlier one would let the server's host reach Auth directly (docs/DEPLOY.md).
+docker_version=$(docker version -f '{{.Server.Version}}')
+docker_major=${docker_version%%.*}
+case "$docker_major" in '' | *[!0-9]*) die "cannot read Docker Engine's version ('$docker_version'); 28.0 or later is required (docs/DEPLOY.md, Prerequisites)" ;; esac
+[ "$docker_major" -ge 28 ] ||
+	die "Docker Engine 28.0 or later is required, this server runs $docker_version (docs/DEPLOY.md, Prerequisites)"
+echo "docker $docker_version, compose $(docker compose version --short)"
 
 if [ "$mode" = server ]; then
 	say "account axiomrivet"

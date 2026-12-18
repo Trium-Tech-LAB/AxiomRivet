@@ -2,8 +2,9 @@
  * Limits on what proves a mailbox to Supabase Auth: the codes e-mailed to sign in
  * (docs/DEPLOY.md, "Sign-in with an e-mailed code") and the links of a reset or of a copied
  * invitation. Auth derives a link's token from the address and the same short code
- * (sha224(address + code)), and counts attempts per IP address, which behind the application is
- * the server's own: unbounded, a guesser would find either. So every attempt is claimed here,
+ * (sha224(address + code)), and applies no limit per IP address in this deployment, where every
+ * request reaches it from the application (docs/DEPLOY.md, "What runs"): unbounded, a guesser
+ * would find either. So every attempt is claimed here,
  * before Auth is asked, against one budget for the whole server: FAILURES_PER_HOUR wrong codes and
  * links together. A code is also accepted only within CODE_MINUTES of its request and refused
  * after FAILURES_PER_CODE attempts on the address. An accepted attempt gives its claim back.

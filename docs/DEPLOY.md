@@ -61,17 +61,32 @@ never receives one, and on the server they sit in `/etc/axiomrivet` (mode 600, r
 environment of those containers. So an account of the server that is not root, or a person who
 opens an SSH tunnel to it, reaches neither Auth nor PostgREST nor Storage through the loopback
 port: passwords, sign-in codes, invitation links and second factor codes are tried only through
-the application and its attempt limits. Auth's own limits (Supabase's defaults: 30 verifications
-and 150 token requests per 5 minutes, 15 second factor attempts a minute) count per IP address,
-and every request reaches Auth from the gateway's address: they are a ceiling for the whole server,
-not a limit per person, and are left at their defaults so that they never lock everyone out
-before the application's own limits do. `sudo axr selftest` checks the refusal.
+the application and its attempt limits. `sudo axr selftest` checks the refusal.
+
+Auth applies no limit per IP address here. Supabase Auth (v2.199.0, as pinned) counts its
+per-address limits (verifications, token requests, second factor attempts, recovery and code
+requests) only by the value of the header that `GOTRUE_RATE_LIMIT_HEADER` names, or of
+`Sb-Forwarded-For` when `GOTRUE_SECURITY_SB_FORWARDED_FOR_ENABLED` is on; with neither set, as
+here, it applies none of them. Neither is set on purpose: every request reaches Auth from the
+application's server code, so the only address such a header could carry is the application's
+own, and the limits would then be one ceiling for the whole server that one person could spend
+for everyone. The limits that hold are the application's: wrong passwords per address and per
+client, codes and links, second factor codes (see [Invitation and password-reset
+e-mails](#invitation-and-password-reset-e-mails) and [Second factor](#second-factor)). Auth's
+limit on e-mails it sends itself counts for the whole server and still applies.
 
 Postgres, Auth, PostgREST and Storage share an internal Docker network (`internal: true`): no
 route out of it, neither to the Internet nor to the host's other services. Only the gateway
 joins it, and the default network too for its loopback port. The application reaches the gateway
 over a second internal network, and the Internet (its LLM provider) over the default one; it
-cannot reach Postgres directly, nor the host's loopback services. Qdrant shares the application's
+cannot reach Postgres directly, nor the host's loopback services. Both internal networks are
+created in Docker's `isolated` gateway mode (`com.docker.network.bridge.gateway_mode_ipv4` and
+`_ipv6`, Docker Engine 28.0 or later): the host itself has no address on them, so an account of
+the server, or an SSH tunnel to a container's address, reaches neither Auth, PostgREST, Storage
+nor the API's signer directly; only the containers on the network do. An internal network
+without it still lets the host reach every container on it. `sudo axr selftest` checks that
+Auth, PostgREST and Storage refuse a connection from the host on their containers' addresses.
+Qdrant shares the application's
 network namespace and listens on its loopback only: no other container and no port of the host
 reaches it, and the checks in bubblewrap have a network of their own.
 
@@ -508,8 +523,8 @@ only towards the server itself), user name, password or token, sender address an
   8 here); a magic link is never used, since Auth would create an account for an unknown address.
   The application accepts the code for ten minutes after it was asked for, five attempts on the
   address at most, and sends none if Auth issues fewer than eight digits. Auth derives the token of
-  a reset or invitation link from the address and the same kind of code, and counts attempts per
-  IP address, which behind the application is the server's own: so every attempt of a code or of a
+  a reset or invitation link from the address and the same kind of code, and applies no limit per
+  IP address in this deployment (see [What runs](#what-runs)): so every attempt of a code or of a
   link is claimed, before Auth is asked, on one budget of twenty failed attempts an hour for the
   whole server; past it, codes and links are refused until the hour ends. The code is used once and replaced by the next one; it
   also replaces the link of a pending password reset of the account, and the reverse. Codes and
@@ -800,9 +815,9 @@ its mailbox**: a password reset or a sign-in code goes to any confirmed, not dis
 such account. Keep it on for a
 deployment that holds client documents or is reachable from the Internet. The application refuses a code
 already used on the factor, which Auth alone would accept again within its window, and more than
-ten attempts on a factor in five minutes or thirty in a day; Auth's own limits count per IP
-address, and behind the application every request comes from the application's address. Someone
-who holds the password can therefore lock the account's factor for a day.
+ten attempts on a factor in five minutes or thirty in a day; Auth applies no limit per IP
+address here (see [What runs](#what-runs)), so these are the only limits on a factor's codes.
+Someone who holds the password can therefore lock the account's factor for a day.
 
 A deployment administrator (see [Accounts with deployment rights](#accounts-with-deployment-rights))
 manages accounts on the **Accounts** screen:
@@ -936,9 +951,12 @@ database, read by the project's administrators and the operator.
   check) and 30 GB of free disk (the images, the build cache and the data). Demonstrated on
   Ubuntu 26.04 LTS (see [Verification](#verification)); nothing in the install is specific to
   Ubuntu but the AppArmor part, which any distribution with AppArmor shares.
-- Docker Engine with the compose and buildx plugins. From Ubuntu:
+- Docker Engine 28.0 or later, with the compose and buildx plugins: the internal networks use
+  its `isolated` gateway mode (see [What runs](#what-runs)), which earlier versions do not have,
+  and `install.sh` stops on an earlier one. From Ubuntu:
   `sudo apt install docker.io docker-compose-v2 docker-buildx`. A server that already runs Docker
-  keeps its version. Docker itself and the kernel are the only parts the repository does not pin.
+  28.0 or later keeps its version. Docker itself and the kernel are the only parts the repository
+  does not pin.
 - Where AppArmor is on (Ubuntu, Debian, SUSE), `apparmor_parser` (package `apparmor`, installed
   by default on Ubuntu). Docker must not run rootless or with `userns-remap`: both change how user
   namespaces nest, untested here.

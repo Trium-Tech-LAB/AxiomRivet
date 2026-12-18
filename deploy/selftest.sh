@@ -99,6 +99,26 @@ signup=$(curl -s --max-time 10 -X POST "$gateway/auth/v1/signup" -H 'content-typ
 check "sign-up refused by Auth ($(echo "$signup" | head -c 80))" \
 	grep -qi 'signups not allowed' <<<"$signup"
 
+# 3b. Nor directly from the host: the internal networks give the host no address (isolated gateway
+# mode), so Auth, PostgREST and Storage refuse a connection from the host on their containers'
+# addresses.
+for upstream in auth:9999 rest:3000 storage:5000; do
+	service=${upstream%:*} port=${upstream#*:}
+	container=$(axr compose ps -q "$service" 2>/dev/null | head -n 1)
+	# Every IPv4 and global IPv6 address of the container (Docker prints an empty one as text).
+	addresses=$([ -n "$container" ] &&
+		docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{.GlobalIPv6Address}} {{end}}' "$container" |
+		tr ' ' '\n' | sed -nE 's/^([0-9.]+)$/\1/p; s/^([0-9a-fA-F:]*:[0-9a-fA-F:]*)$/[\1]/p' | tr '\n' ' ')
+	if [ -z "${addresses// /}" ]; then
+		fail "$service: no container address found to test from the host"
+		continue
+	fi
+	for address in $addresses; do
+		code=$(status --connect-timeout 3 "http://$address:$port/")
+		check "$service on its container address $address refuses a connection from the host ($code)" test "$code" = 000
+	done
+done
+
 # 4. Nothing of Supabase but signed downloads behind the HTTPS proxy.
 check "Auth settings not reachable through HTTPS" \
 	bash -c '! grep -q disable_signup <<<"$1"' _ "$(curl_site "$site/auth/v1/settings")"
