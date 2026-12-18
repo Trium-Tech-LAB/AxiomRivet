@@ -55,6 +55,13 @@ export const getOrders = createServerFn({ method: "GET" })
     const revised = new Set(must(revisions));
     // The database decides; this only hides the forms from those it would refuse.
     const canSend = must(roles).some((r) => r === "administrator" || r === "change_manager");
+    // The offices whose people have joined: an order names only what their accounts read.
+    const members = canSend
+      ? await supabase.rpc("party_members", { p_project_id: data.projectId })
+      : null;
+    const joined = new Set(
+      (members?.data ?? []).filter((m) => m.revoked_at === null).map((m) => m.party_id),
+    );
     const choices = canSend
       ? await Promise.all(
           must(parties).map(async (p) => {
@@ -64,6 +71,7 @@ export const getOrders = createServerFn({ method: "GET" })
             return {
               partyId: p.id,
               name: p.name ?? "",
+              joined: joined.has(p.id),
               entries: items
                 .filter((i) => i.item === "register_entry")
                 .map((i) => ({ id: i.id, label: i.label })),

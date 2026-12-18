@@ -57,7 +57,7 @@ export const getRegister = createServerFn({ method: "GET" })
         data.entryId ? readEntry(supabase, data.entryId, calibrationRead) : null,
         supabase
           .from("register_entry_party")
-          .select("entry_id, party(kind, name)")
+          .select("entry_id, party_id, party(kind, name)")
           .eq("project_id", data.projectId)
           .order("seq"),
         supabase
@@ -78,8 +78,11 @@ export const getRegister = createServerFn({ method: "GET" })
     // R12: the design office producing each entry (latest assignment), and whether the remarks to
     // rework of its last return are sent to it.
     const officeOf = new Map<string, string | null>();
-    for (const a of assigned.data ?? [])
+    const officeIdOf = new Map<string, string | null>();
+    for (const a of assigned.data ?? []) {
       officeOf.set(a.entry_id, a.party?.kind === "internal" ? null : (a.party?.name ?? null));
+      officeIdOf.set(a.entry_id, a.party?.kind === "internal" ? null : a.party_id);
+    }
     const offices = Object.fromEntries(
       rows
         .filter((r) => officeOf.get(r.entryId))
@@ -87,6 +90,7 @@ export const getRegister = createServerFn({ method: "GET" })
           r.entryId,
           {
             name: officeOf.get(r.entryId) ?? "",
+            partyId: officeIdOf.get(r.entryId) ?? null,
             // A package per file returned for the index: some file is not sent yet.
             toSend: r.step === "drafting" && r.nextIndex && (r.returnsToSend ?? 0) > 0,
           },

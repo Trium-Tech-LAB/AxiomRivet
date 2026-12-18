@@ -93,6 +93,28 @@ the simple interface covers what it does.
   per project by its administrator and stay on the project's feedback screen. Installing a
   version, accounts' trades and roles, the anonymised classification report and the search
   reindex stay on the complete screens.
+- **The project's team, orders and questions** (maintainer, 2026-12-18, after installing 1.15):
+  To do ends with three links, "The project's team", "Orders to the design office" and
+  "Questions to the project manager", for anyone with a role on the project, and a lead alone on a
+  project (no other account, no invitation, nobody in a design office) gets a first card "Invite
+  your team". Each link opens the simple version on the complete screen's own address (`?full=true`
+  shows the complete one):
+  - **The team** (`/parties`): our accounts with their roles in plain words; a colleague invited
+    by e-mail on every work package with one role chosen from its one-line description (project
+    lead, contributor, approver, or reader); the project's work packages and a new one; each design
+    office with its accounts and invitations, its person invited on chosen work packages after the
+    activation list of everything it will read, and a new design office. Changing a member's
+    packages, removing an access, a new link and sharing a piece stay on the complete screen.
+  - **The orders** (`/orders`): the order form of the complete screen, open at once with its four
+    steps said first (the office, the documents and their dates, the pieces, the instructions),
+    and before it the hand-over of a register document to the office, the register's own
+    assignment asked once, so that an order can name it; then the orders sent, with the office's
+    answers. Recording a packaged piece's new revision stays on the complete screen.
+  - **The questions to the project manager** (`/pm-questions`): grouped in the order the work goes,
+    to send (with the export: the tool sends nothing), an answer that changes the contract with no
+    change order linked, waiting for the answer (the late ones first), and done (folded); each
+    question is the complete screen's own card and acts. A question is still raised from what it is
+    about; the filters and the project's own question sheet stay on the complete screen.
 - **The assistant's answer arrives sentence by sentence** (maintainer, 2026-12-16), in both
   interfaces. The model's answer is streamed to the server; each sentence is shown as soon as it is
   whole and passes the checks the final answer gets (its citations exact passages of the fragments
@@ -102,9 +124,9 @@ the simple interface covers what it does.
   at the end keeps nothing.
 - **The source viewer zooms with Ctrl + wheel** (and a trackpad pinch) inside the document, not
   the whole page.
-- The rare and setup screens (tender file, standards, per-trade calculations, audit, project and
-  server settings) stay in the complete interface. Their pending actions still reach To do as
-  cards.
+- The rare and setup screens (tender file, standards, per-trade calculations, audit, the
+  project's settings beyond its team, server settings) stay in the complete interface. Their
+  pending actions still reach To do as cards.
 
 Mockups (fabricated data) were reviewed in the project's design canvas; they are not part of the
 repository.

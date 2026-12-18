@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight, MessageSquareQuote, Plus, Send, Users } from "lucide-react";
 import { useState } from "react";
 import { PARTY_ICON, partyColor } from "@/components/Party";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -79,6 +79,12 @@ function QueueAction({
     </>
   );
   switch (queue) {
+    case "team":
+      return (
+        <Link to="/projects/$projectId/parties" params={params} className={className}>
+          {body}
+        </Link>
+      );
     case "findings":
       return (
         <Link to="/projects/$projectId/baseline-review" params={params} className={className}>
@@ -421,6 +427,39 @@ export function SimpleToday({
             {t("simple.today.site")}
           </Link>
         </section>
+      )}
+
+      {roles.length > 0 && (
+        <nav
+          aria-labelledby="simple-project"
+          className="flex flex-col gap-3"
+          data-tour="projectLinks"
+          data-testid="simple-project-links"
+        >
+          <h2 id="simple-project" className="text-xl font-semibold">
+            {t("simple.today.project.title")}
+          </h2>
+          <ul className="grid gap-3 sm:grid-cols-3">
+            {(
+              [
+                ["/projects/$projectId/parties", "team", Users],
+                ["/projects/$projectId/orders", "orders", Send],
+                ["/projects/$projectId/pm-questions", "pmQuestions", MessageSquareQuote],
+              ] as const
+            ).map(([to, key, Icon]) => (
+              <li key={key}>
+                <Link
+                  to={to}
+                  params={params}
+                  className="flex min-h-11 items-center gap-3 rounded-2xl border bg-card p-4 text-[0.9375rem] font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                >
+                  <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+                  {t(`simple.today.project.${key}`)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
       )}
     </section>
   );

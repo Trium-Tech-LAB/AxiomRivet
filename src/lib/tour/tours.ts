@@ -271,6 +271,27 @@ const SCREENS: ScreenTours = {
       { anchor: "officeNew", text: "new" },
     ],
   },
+  team: {
+    audiences: ["lead"],
+    steps: [
+      { anchor: "teamInvite", text: "invite" },
+      { anchor: "teamOffices", text: "offices" },
+    ],
+  },
+  orders: {
+    audiences: ["lead"],
+    steps: [
+      { anchor: "ordersNew", text: "new" },
+      { anchor: "ordersSent", text: "sent" },
+    ],
+  },
+  pmQuestions: {
+    audiences: ["lead", "contributor", "approver"],
+    steps: [
+      { anchor: "pmHowToRaise", text: "toSend" },
+      { anchor: "pmFull", text: "full" },
+    ],
+  },
   approve: {
     audiences: ["approver"],
     steps: [
