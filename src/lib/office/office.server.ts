@@ -7,6 +7,7 @@ import { type LinkEvidence, type LinkProposal, proposeLinks } from "../chains/th
 import type { Database } from "../database.types";
 import type { LinkKind } from "../links/templates";
 import type { RefusalCause } from "../refusals/list";
+import { browserUrl } from "../supabase-config";
 
 type Client = SupabaseClient<Database>;
 type LinkState = "proposed" | "confirmed" | "rejected";
@@ -191,7 +192,8 @@ export async function readExchanges(
       const signed = await supabase.storage
         .from("documents")
         .createSignedUrl(f.storage_path, 60 * 60, { download: f.file_name });
-      return signed.data?.signedUrl ?? null;
+      // As the browser reaches Storage (the proxy), not as the server does (the gateway).
+      return browserUrl(signed.data?.signedUrl);
     }),
   );
   must(files).forEach((f, i) => {
