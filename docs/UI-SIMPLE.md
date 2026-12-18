@@ -133,6 +133,19 @@ the simple interface covers what it does.
   to the remark) see the decision; only those with access to every remark see "Propose replies";
   a reader and a design office read the remarks and nothing else here, and To do counts no remark
   to sort for them.
+- **Checks to review again** (maintainer, 2026-12-18, same card): the To do card of the checks to
+  review opens the simple version of `/checks` (`?full=true`, or a reading at a past date, shows
+  the complete one). It shows one check whose last result no longer holds at a time (a value
+  replaced, a change order, the requirement or the rule revised): the requirement's passage and the
+  source of each value on the left, a tab each; on the right why it no longer holds, the
+  requirement, its values with their status and source, and the last result as the engine stated
+  it, with its assurance and its rule's status. The person validates or rejects a value proposed
+  since, then has the engine compute again, or records that the check no longer applies, with a
+  reason; the new result is shown once, then the next check comes. Entering a new value, linking
+  a passage or a drawing zone, setting up a check, the fire safety mark of a requirement and the
+  workflow of a deliverable stay on the complete screen. The card and the actions are for the roles
+  that decide a value and run a check (producer or checker: a contributor, or the project lead); an
+  approver or a reader reads the check and acts on nothing.
 - **The assistant's answer arrives sentence by sentence** (maintainer, 2026-12-16), in both
   interfaces. The model's answer is streamed to the server; each sentence is shown as soon as it is
   whole and passes the checks the final answer gets (its citations exact passages of the fragments
