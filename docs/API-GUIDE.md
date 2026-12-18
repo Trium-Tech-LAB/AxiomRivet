@@ -143,9 +143,9 @@ Every error is `{ "error": code }` and never echoes the request or any data.
 | 404 | `not_found` | No such path, project or item for this person. The whole API answers 404 while it is off. |
 | 409 | `unexpected` / `parts_missing` / `busy` / `not_awaiting_index` | Uploads only: a part or file not expected (wrong size, no such part, a `known` file), a file closed while a part is missing, another call staging the batch (retry), or a deposit for an entry not awaiting an index (R138). |
 | 410 | `closed` | Uploads only: the batch is past its 72 hours. Open a new one. |
-| 413 | `too_large` / `over_limits` | A body over its size (16 KB for JSON, 4 MB for a manifest, 8 MiB for a part), or a manifest over the deployment's limits of a batch (3,000 files and 10 GB by default). |
+| 413 | `too_large` / `over_limits` | A body over its size (16 KB for JSON, 4 MiB for an upload manifest, read no further than that, 8 MiB for a part), or a manifest over the deployment's limits of a batch (3,000 files and 10 GB by default). |
 | 415 | `unsupported_media_type` | A body that is not JSON, or for a part not `application/octet-stream`. |
-| 429 | `rate_limited` | The token made too many calls this minute, or (uploads) is sending more parts at once than the deployment allows. Wait `Retry-After` seconds (at most 60). |
+| 429 | `rate_limited` | The token made too many calls this minute (uploads have a budget of their own, below), or (uploads) is sending more parts at once than the deployment allows. Wait `Retry-After` seconds (at most 60). |
 | 429 | `daily_upload_cap_reached` | Uploads only: a new batch would take the person past their files or volume of the day (every token of theirs counts). `Retry-After` gives the seconds until midnight UTC. |
 | 429 | `daily_cap_reached` | The person's analyses of the day are used up (every token of theirs counts; never for a server administrator). `Retry-After` gives the seconds until midnight UTC. |
 | 429 | `model_cap_reached` | The deployment's model cap is reached. |
@@ -234,8 +234,9 @@ question, a passage or an answer. The person reads their own calls on the screen
 
 The administrator sets two limits on the same screen:
 
-- **Calls per minute, per token** (120 by default): every call counts, read or analysis. Past it
-  the API answers 429 `rate_limited` with `Retry-After`.
+- **Calls per minute, per token** (120 by default): every call counts, read or analysis (uploads
+  have a budget of their own, below). Past it the API answers 429 `rate_limited` with
+  `Retry-After`.
 - **Analyses per day, per person** (100 by default): the calls of the `analyse` scope, plus the
   searches that made a model call (the reformulation), over every token of the person, counted
   from midnight UTC. Past it an analysis answers 429 `daily_cap_reached`; a search still answers,
@@ -252,9 +253,16 @@ Uploads (scope `upload`, R129) have limits of their own, on the same screen whil
   batch counts nothing again. Past it, opening answers 429 `daily_upload_cap_reached`.
 - **Parts sent at once, per token** (8 by default): a part beyond it answers 429 `rate_limited`
   with `Retry-After: 1`. The push client sends three at a time.
+- **Calls of uploads per minute, per token** (1,800 by default, fifteen times the calls per minute
+  above): every call of the `upload` and `tender_upload` scopes (opening, parts, closes, reports)
+  counts in a budget of its own, so that a folder of many small files does not crawl; past it a
+  call answers 429 `rate_limited` with the seconds until the minute has room again (the push
+  client waits them and goes on). The calls of uploads do not count in the other calls per minute, nor those in theirs. There is no daily limit
+  on the calls of uploads: the day's limits are the files and volume above.
+- **A manifest** is read up to 4 MiB, then refused with 413 `too_large`: a batch of the default
+  limit fits with long paths and full hints; a larger folder goes as several batches.
 
-The calls of uploads do not count in the calls per minute, so that a folder of many small files
-does not crawl; they stay in the log, which holds no file name or path. Their classification's
+The calls of uploads stay in the log, which holds no file name or path. Their classification's
 model calls count in the person's analyses of the day. A push of files whose names and first pages say
 nothing calls the model once per such file: at the default limit, the model stops after 100 of
 them for the day, and the rest stay staged without a proposal (M-upload, `docs/MEASUREMENT-v3.md`).
