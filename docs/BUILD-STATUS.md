@@ -123,8 +123,9 @@ Release 1.15.1 adds to the simple interface an Assistant entry in each project's
 the project's team, the orders to a design office and the questions to the project manager
 ([releases/1.15.1.md](releases/1.15.1.md)).
 Release 1.15.2 adds to the simple interface the client's remarks sorted one at a time with the
-response sheet export, the checks to review again, the handover snags and the long-lead supplies
-([releases/1.15.2.md](releases/1.15.2.md)).
+response sheet export, the checks to review again, the handover snags and the long-lead supplies,
+and hardens imports, sign-in, the database's write rules and the sandbox (three migrations; the
+server needs Docker Engine 28.0 or later) ([releases/1.15.2.md](releases/1.15.2.md)).
 
 | R | Step | State | Notes |
 | --- | --- | --- | --- |
