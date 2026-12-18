@@ -208,6 +208,8 @@ test("a design office answers what the contractor waits for, then adds a documen
     "href",
     new RegExp(`/projects/${projectId}/office\\?add=true$`),
   );
+  // Its assistant stays in the complete interface: no entry for it.
+  await expect(phone.getByRole("link", { name: t("simple.nav.assistant") })).toHaveCount(0);
   await phone.getByRole("link", { name: t("simple.nav.documents") }).click();
   await expect(page).toHaveURL(/\/search$/);
   await expect(page.getByTestId("simple-find")).toBeVisible();

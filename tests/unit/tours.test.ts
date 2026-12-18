@@ -82,7 +82,10 @@ describe("welcome tour", () => {
     const promoted = welcomeToOffer(["contributor", "approver"], seen);
     expect(promoted?.delta).toBe(true);
     expect(promoted?.audiences).toEqual(["approver"]);
-    expect(promoted?.steps.map((s) => s.text)).toEqual(["welcome.cardApprover"]);
+    expect(promoted?.steps.map((s) => s.text)).toEqual([
+      "welcome.assistant",
+      "welcome.cardApprover",
+    ]);
   });
   it("leaves out a step whose element is not on the screen", () => {
     const steps = welcomeSteps(["contributor"]);

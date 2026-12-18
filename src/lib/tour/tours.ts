@@ -83,12 +83,14 @@ const WELCOME: Record<Audience, { anchor: TourAnchor; text: WelcomeKey; act?: bo
   approver: [
     { anchor: "navToday", text: "today" },
     { anchor: "navDocuments", text: "documents" },
+    { anchor: "navAssistant", text: "assistant" },
     { anchor: "help", text: "help" },
     { anchor: "todoCard", text: "cardApprover", act: true },
   ],
   reader: [
     { anchor: "site", text: "siteReader" },
     { anchor: "navDocuments", text: "documents" },
+    { anchor: "navAssistant", text: "assistant" },
     { anchor: "help", text: "help" },
   ],
   // A design office's To do has no cards: the indices expected of it, deposited in place.
@@ -113,6 +115,7 @@ const ORDER: TourAnchor[] = [
   "navToday",
   "add",
   "navDocuments",
+  "navAssistant",
   "site",
   "account",
   "adminActions",
@@ -131,6 +134,7 @@ const PRIORITY: TourAnchor[] = [
   "help",
   "add",
   "navDocuments",
+  "navAssistant",
   "account",
   "adminSettings",
   "projectsList",

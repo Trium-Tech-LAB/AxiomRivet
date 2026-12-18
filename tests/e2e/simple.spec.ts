@@ -76,8 +76,13 @@ test("the simple interface, switched on and off in the settings (fr)", async ({ 
     "aria-current",
     "page",
   );
-  await expect(nav.getByRole("link")).toHaveCount(2);
+  await expect(nav.getByRole("link")).toHaveCount(3);
   await expect(nav.getByRole("link", { name: t("simple.nav.documents") })).toBeVisible();
+  // The assistant has its own entry, not only a button under the search box.
+  await expect(nav.getByRole("link", { name: t("simple.nav.assistant") })).toHaveAttribute(
+    "href",
+    /\/assistant$/,
+  );
   await expect(page.getByRole("link", { name: t("simple.nav.add") })).toBeVisible();
   await expect(page.getByTestId("simple-count")).toBeVisible();
   // The demonstration's remarks are imported and not sorted yet.
@@ -99,6 +104,9 @@ test("the simple interface, switched on and off in the settings (fr)", async ({ 
   await expect(bar).toBeVisible();
   await expect(nav).toBeHidden();
   await expectAccessible(page);
+  await bar.getByRole("link", { name: t("simple.nav.assistant") }).click();
+  await expect(page).toHaveURL(/\/assistant$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(t("assistant.title"));
   await bar.getByRole("link", { name: t("simple.nav.documents") }).click();
   await expect(page).toHaveURL(/\/register/);
 

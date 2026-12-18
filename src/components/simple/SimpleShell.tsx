@@ -7,6 +7,7 @@ import {
   LayoutGrid,
   ListTodo,
   LogOut,
+  MessageCircleQuestion,
   Plus,
   Server,
   SlidersHorizontal,
@@ -178,6 +179,17 @@ export function SimpleShell({
               >
                 {t("simple.nav.documents")}
               </Link>
+              {/* A design office asks the assistant from the complete interface. */}
+              {!external && (
+                <Link
+                  to="/projects/$projectId/assistant"
+                  params={params}
+                  className={entry}
+                  data-tour="navAssistant"
+                >
+                  {t("simple.nav.assistant")}
+                </Link>
+              )}
             </nav>
           ) : (
             <span className="hidden flex-1 lg:block" />
@@ -238,6 +250,17 @@ export function SimpleShell({
               <FolderOpen aria-hidden />
               {t("simple.nav.documents")}
             </Link>
+            {!external && (
+              <Link
+                to="/projects/$projectId/assistant"
+                params={params}
+                className={phoneEntry}
+                data-tour="navAssistant"
+              >
+                <MessageCircleQuestion aria-hidden />
+                {t("simple.nav.assistant")}
+              </Link>
+            )}
             <Link
               to={external ? "/projects/$projectId/office" : "/projects/$projectId"}
               params={params}
