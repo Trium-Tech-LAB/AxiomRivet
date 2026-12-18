@@ -12,6 +12,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { EngineUnavailable, runEngine } from "@/lib/checks/engine.server";
 import { checkWithLean } from "@/lib/checks/lean.server";
 import {
+  bubblewrapVersionProblem,
   childPidOf,
   findSandbox,
   runSandboxed,
@@ -71,13 +72,60 @@ describe("choice of the sandbox", () => {
     expect(argv.join(" ")).toContain("--ro-bind /usr /usr");
     expect(argv.join(" ")).toContain("--ro-bind-try /etc/ld.so.cache /etc/ld.so.cache");
     expect(binds.filter((b) => b?.startsWith("/etc"))).toEqual(["/etc/ld.so.cache"]);
-    expect(argv.join(" ")).toContain("--tmpfs /tmp --bind /work /work --unshare-all");
+    expect(argv.join(" ")).toContain("--tmpfs /tmp --bind /work /work --remount-ro /dev");
     expect(argv).toContain("--die-with-parent");
     expect(argv.filter((a) => a === "--bind")).toHaveLength(1);
     expect(argv.slice(-5)).toEqual(["--chdir", "/work", "--", "/bin/x", "a"]);
-    expect(argv.join(" ")).toContain("--tmpfs /run");
     expect(argv.join(" ")).toContain("--info-fd 3");
     expect(linux?.reportsChildPid).toBe(true);
+  });
+
+  it("leaves bubblewrap's memory file systems read-only, but for a small private /tmp", () => {
+    const [, argv] = findSandbox("linux", always)?.wrap("/bin/x", [], {
+      ...options,
+      readable: ["/opt/tool"],
+      writable: ["/work"],
+    }) ?? ["", []];
+    const line = argv.join(" ");
+    // /run is an empty directory of the read-only root, not a file system of its own.
+    expect(line).toContain("--dir /run");
+    expect(line).not.toContain("--tmpfs /run");
+    // The only writable memory file system is /tmp, with a fixed size.
+    expect(argv.filter((a) => a === "--tmpfs")).toHaveLength(1);
+    expect(line).toContain(`--size ${16 * 1024 * 1024} --tmpfs /tmp`);
+    // /dev and the root are made read-only after every bind, so that each bind still has its
+    // mount point and the writable directories stay writable (a remount is not recursive).
+    const lastBind = Math.max(
+      ...argv.flatMap((a, i) => (a.endsWith("bind") || a.endsWith("bind-try") ? [i] : [])),
+    );
+    const devRo = argv.indexOf("/dev", argv.indexOf("--remount-ro"));
+    expect(argv[devRo - 1]).toBe("--remount-ro");
+    expect(devRo).toBeGreaterThan(argv.indexOf("--dev"));
+    const rootRo = argv.findIndex((a, i) => a === "/" && argv[i - 1] === "--remount-ro");
+    expect(rootRo).toBeGreaterThan(lastBind);
+    expect(rootRo).toBeGreaterThan(devRo);
+    expect(rootRo).toBeLessThan(argv.indexOf("--"));
+  });
+
+  it("names the sandbox's host and forbids it a further user namespace", () => {
+    const [, argv] = findSandbox("linux", always)?.wrap("/bin/x", [], options) ?? ["", []];
+    const line = argv.join(" ");
+    expect(line).toContain("--unshare-all --unshare-user --disable-userns --hostname sandbox");
+  });
+
+  it("requires a bubblewrap that can size a file system and forbid nested user namespaces", () => {
+    expect(bubblewrapVersionProblem("bubblewrap 0.11.0\n")).toBeNull();
+    expect(bubblewrapVersionProblem("bubblewrap 0.8.0\n")).toBeNull();
+    expect(bubblewrapVersionProblem("bubblewrap 1.0.0\n")).toBeNull();
+    expect(bubblewrapVersionProblem("bubblewrap 0.7.0\n")).toBe(
+      "bubblewrap 0.8.0 or later is needed, found 0.7.0",
+    );
+    expect(bubblewrapVersionProblem("bubblewrap 0.6.1\n")).toBe(
+      "bubblewrap 0.8.0 or later is needed, found 0.6.1",
+    );
+    expect(bubblewrapVersionProblem("")).toBe(
+      "bubblewrap 0.8.0 or later is needed, found an unknown version",
+    );
   });
 
   it("binds what the command may read read-only, at its own path", () => {
@@ -86,7 +134,7 @@ describe("choice of the sandbox", () => {
       readable: ["/opt/tool", "/data/input.png"],
     }) ?? ["", []];
     expect(argv.join(" ")).toContain(
-      "--tmpfs /tmp --ro-bind /opt/tool /opt/tool --ro-bind /data/input.png /data/input.png --unshare-all",
+      "--tmpfs /tmp --ro-bind /opt/tool /opt/tool --ro-bind /data/input.png /data/input.png --remount-ro",
     );
   });
 
@@ -189,6 +237,23 @@ describe("without a sandbox, nothing runs unconfined", () => {
     expect(result.toolchain).toBeNull();
   });
 
+  it("refuses, with the reason, when the installed bubblewrap lacks an option the sandbox uses", async () => {
+    let wrapped = false;
+    const old: Sandbox = {
+      kind: "bwrap",
+      requirement: async () => bubblewrapVersionProblem("bubblewrap 0.6.1\n"),
+      wrap: () => {
+        wrapped = true;
+        return ["/bin/sh", ["-c", "exit 0"]];
+      },
+    };
+    expect(await sandboxProblem(old)).toBe("bubblewrap 0.8.0 or later is needed, found 0.6.1");
+    await expect(runSandboxed("/usr/bin/true", [], options, old)).rejects.toBeInstanceOf(
+      SandboxUnavailable,
+    );
+    expect(wrapped).toBe(false);
+  });
+
   it("refuses when an installed sandbox cannot confine a command", async () => {
     const broken: Sandbox = {
       kind: "bwrap",
@@ -257,6 +322,50 @@ describe.runIf(SANDBOX?.kind === "bwrap")("bubblewrap on this machine", () => {
     // The system's programs still run.
     const ls = await runSandboxed("/bin/sh", ["-c", "ls /usr/bin >/dev/null && echo ran"], options);
     expect(ls.stdout).toBe("ran\n");
+  });
+
+  it("keeps the new root, /dev and /run read-only, whatever the call may write", async () => {
+    // Bubblewrap's root and /dev are memory file systems: a write there would escape every
+    // memory limit of the child, and a write in /run or /etc would be seen by the next tool.
+    const paths = ["/x", "/etc/x", "/run/x", "/dev/x", "/dev/shm/x", "/usr/x", "/home/x"];
+    for (const writable of [undefined, []]) {
+      for (const path of paths) {
+        const run = await runSandboxed("/bin/sh", ["-c", `echo written > ${path} && echo wrote`], {
+          ...options,
+          writable,
+        });
+        expect(run.stdout, path).toBe("");
+        expect(run.code, path).not.toBe(0);
+      }
+    }
+    // The null device still takes the output a tool throws away.
+    const devNull = await runSandboxed("/bin/sh", ["-c", "echo x > /dev/null && echo ok"], {
+      ...options,
+      writable: [],
+    });
+    expect(devNull.stdout).toBe("ok\n");
+  });
+
+  it("caps the private /tmp, so that a write there cannot outgrow the child's memory limit", async () => {
+    const write = (mb: number) =>
+      runSandboxed(
+        "/bin/sh",
+        ["-c", `head -c ${mb * 1024 * 1024} /dev/zero > /tmp/fill && echo wrote`],
+        { ...options, writable: [], memoryMb: 64 },
+      );
+    expect((await write(1)).stdout).toBe("wrote\n");
+    const past = await write(64);
+    expect(past.stdout).toBe("");
+    expect(past.code).not.toBe(0);
+  });
+
+  it("gives the command a host name of its own and no further user namespace", async () => {
+    const name = await runSandboxed("/bin/cat", ["/proc/sys/kernel/hostname"], options);
+    expect(name.stdout).toBe("sandbox\n");
+    // A nested user namespace would give the child a root of its own and every capability in it.
+    const nested = await runSandboxed("/usr/bin/unshare", ["-Ur", "/usr/bin/id", "-u"], options);
+    expect(nested.stdout).toBe("");
+    expect(nested.code).not.toBe(0);
   });
 
   it("hides every socket of the host under /run", async () => {

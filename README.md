@@ -164,8 +164,10 @@ Requirements: Node.js, pnpm, and the Supabase CLI (v3 or later). No Docker: loca
 the CLI's native runtime. Reading the drawing around a remark needs a local Tesseract (5 or later)
 with the French and English data, for example `brew install tesseract tesseract-lang`; it runs on
 this machine with no network, and without it remarks are assessed without drawing context. On
-Linux the drawing's rendering, the OCR and the checks run in bubblewrap (`apt install bubblewrap`),
-and without it they do not run.
+Linux the drawing's rendering, the OCR and the checks run in bubblewrap 0.8.0 or later (`apt
+install bubblewrap`; Ubuntu 22.04's 0.6 is too old), and without it they do not run. On macOS they
+run in `sandbox-exec`, which denies the network and writes outside each run's own directories
+but restricts neither reads nor memory.
 
 Checks (v2) also need Rust (`cargo`) for the rule engine and Lean 4 for the formal check. Lean is
 installed through elan, for example `brew install elan-init`; the toolchain version is pinned in

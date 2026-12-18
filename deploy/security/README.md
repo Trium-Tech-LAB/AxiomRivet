@@ -2,8 +2,10 @@
 
 Each check of the rule engine and of Lean, and each rendering and OCR of a drawing zone, runs in
 bubblewrap inside the application container (`src/lib/checks/sandbox.server.ts`): new user, mount,
-network, PID, IPC, UTS and cgroup namespaces, a new root holding only the system's programs and
-libraries and the files that run needs, read-only, no network, `prlimit` limits. The one-shot
+network, PID, IPC, UTS and cgroup namespaces, no further user namespace inside, a new root
+holding only the system's programs and libraries and the files that run needs, read-only (the
+sandbox's root and `/dev` included; a private `/tmp` of 16 MiB), no network, `prlimit` limits.
+The parsing of a PDF's text and annotations stays in the application's process. The one-shot
 `measure` container runs none of them and keeps Docker's default profiles. Docker's defaults forbid
 a process without capabilities to create those namespaces, so the container gets exactly three
 relaxations, set in `deploy/compose.yml` and checked by `sudo axr selftest`:

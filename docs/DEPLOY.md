@@ -69,8 +69,14 @@ The rule engine and Lean run each check in bubblewrap inside the application con
 the rendering of a drawing zone and Tesseract, which read files that outside parties upload: no
 network; nothing of the container's file system but the system's programs and libraries (`/usr` and
 the links into it, the loader's cache) and the files that run needs (its binary, Lean's toolchain,
-the renderer's Node packages), all read-only; a private `/tmp`; per-run limits. The image goes to
-Tesseract and the PDF to the renderer on their standard input. Docker's defaults forbid that to a
+the renderer's Node packages), all read-only; the sandbox's own root and `/dev` read-only too, so
+that the one place a run may write besides its own work directory is a private `/tmp` of 16 MiB;
+a host name of its own and no further user namespace; per-run limits. The image goes to
+Tesseract and the PDF to the renderer on their standard input. Only the rendering and the OCR of
+a drawing are confined this way: the application's own process still opens each PDF to read its
+text layer and its annotations (pdf.js) and the callout lines of its remarks (pdf-lib), under the
+container's limits. This needs bubblewrap 0.8.0 or later (the image installs Debian's); with an
+older one the status shows the sandbox unhealthy and nothing runs. Docker's defaults forbid that to a
 process without capabilities, so this one container gets three relaxations and nothing more: a
 seccomp profile that adds the five system calls bubblewrap needs to Docker's default one,
 `systempaths=unconfined` for the fresh `/proc` of each check, and, where AppArmor is on, the profile
