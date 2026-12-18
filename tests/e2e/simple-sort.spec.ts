@@ -48,6 +48,11 @@ async function signIn(page: Page, locale: Locale, who: Who) {
 
 /** WCAG 2.1 A and AA rules on the whole page, on a desktop and on a phone: no violation. */
 async function expectAccessible(page: Page) {
+  // Colours are checked as they settle: a button just enabled fades in from half opacity, and a
+  // check that lands mid-fade reads a contrast nobody sees.
+  await page.addStyleTag({
+    content: "*, *::before, *::after { transition: none !important; animation: none !important; }",
+  });
   for (const size of [
     { width: 390, height: 844 },
     { width: 1280, height: 800 },
