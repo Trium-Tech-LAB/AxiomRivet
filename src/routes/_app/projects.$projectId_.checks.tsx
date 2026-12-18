@@ -3,6 +3,7 @@ import { useState } from "react";
 import { ElectricalStatement } from "@/components/electrical/ElectricalStatement";
 import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { FireSafetyStatement } from "@/components/fire-safety/FireSafetyStatement";
+import { SimpleRevalidate } from "@/components/simple/SimpleRevalidate";
 import { SourceButton } from "@/components/source/SourceViewer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,26 +29,49 @@ import { revalidationReason } from "@/lib/checks/revalidation";
 import { inputLabel, parseInputName, RULE_GROUPS, type RuleId } from "@/lib/checks/rules";
 import { getProject } from "@/lib/projects";
 import { selectClass } from "@/lib/utils";
-import { getWorkflow } from "@/lib/workflow/workflow";
+import { getMyRoles, getWorkflow } from "@/lib/workflow/workflow";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/checks")({
-  validateSearch: (search: Record<string, unknown>): { asOf?: string } =>
-    typeof search.asOf === "string" && !Number.isNaN(Date.parse(search.asOf))
-      ? { asOf: new Date(search.asOf).toISOString() }
-      : {},
+  // `full` opens the complete screen from the simple interface (docs/UI-SIMPLE.md).
+  validateSearch: (search: Record<string, unknown>): { asOf?: string; full?: boolean } => ({
+    ...(typeof search.asOf === "string" &&
+      !Number.isNaN(Date.parse(search.asOf)) && { asOf: new Date(search.asOf).toISOString() }),
+    ...((search.full === true || search.full === "true") && { full: true }),
+  }),
   loaderDeps: ({ search }) => ({ asOf: search.asOf }),
   loader: async ({ params, deps }) => {
     const data = { projectId: params.projectId };
-    const [project, checks, workflow] = await Promise.all([
+    const [project, checks, workflow, roles] = await Promise.all([
       getProject({ data }),
       listChecks({ data }),
       getWorkflow({ data }),
+      getMyRoles({ data }),
     ]);
     const asOf = await readAsOf({ data: { ...data, asOf: deps.asOf } });
-    return { project, checks, workflow, asOf, reading: deps.asOf ?? null };
+    return { project, checks, workflow, roles, asOf, reading: deps.asOf ?? null };
   },
-  component: ChecksPage,
+  component: Page,
 });
+
+/**
+ * The simple interface reviews the checks whose result no longer holds, one at a time; `full`, or a
+ * reading at a past date, opens the complete screen.
+ */
+function Page() {
+  const { uiMode } = Route.useRouteContext().preferences;
+  const { full, asOf: at } = Route.useSearch();
+  const { project, checks, asOf, roles } = Route.useLoaderData();
+  if (uiMode === "simple" && !full && !at)
+    return (
+      <SimpleRevalidate
+        projectId={project.id}
+        checks={checks}
+        asOf={asOf}
+        canAct={roles.some((r) => r === "producer" || r === "checker")}
+      />
+    );
+  return <ChecksPage />;
+}
 
 type Data = Awaited<ReturnType<typeof listChecks>>;
 type Check = Data["deliverables"][number]["checks"][number];
@@ -829,7 +853,10 @@ function AsOfPanel({ asOf, reading }: { asOf: AsOf; reading: string | null }) {
         onSubmit={(event) => {
           event.preventDefault();
           const value = String(new FormData(event.currentTarget).get("asOf") ?? "");
-          if (value) void navigate({ search: { asOf: new Date(`${value}Z`).toISOString() } });
+          if (value)
+            void navigate({
+              search: (prev) => ({ ...prev, asOf: new Date(`${value}Z`).toISOString() }),
+            });
         }}
       >
         <div className="flex flex-col gap-1">
@@ -851,7 +878,7 @@ function AsOfPanel({ asOf, reading }: { asOf: AsOf; reading: string | null }) {
             type="button"
             size="sm"
             variant="ghost"
-            onClick={() => void navigate({ search: {} })}
+            onClick={() => void navigate({ search: (prev) => ({ full: prev.full }) })}
           >
             {t("checks.asOfNow")}
           </Button>

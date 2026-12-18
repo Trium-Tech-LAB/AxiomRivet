@@ -954,6 +954,7 @@ function FindingChecks({ finding, open }: { finding: FindingView; open: boolean 
     <Link
       to="/projects/$projectId/checks"
       params={{ projectId }}
+      search={{ full: true }}
       className="text-link hover:underline"
     >
       {t("baselineReview.findingCheck.openChecks")}

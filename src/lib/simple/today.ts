@@ -79,7 +79,9 @@ export function todayCards(input: {
   };
   const cards: TodayCard[] = [];
   if (input.toSort > 0) cards.push({ kind: "sort", count: input.toSort });
-  if (input.toRevalidate > 0) cards.push({ kind: "revalidate", count: input.toRevalidate });
+  // A check is reviewed by the roles that decide its values and compute it: producer or checker.
+  if (input.toRevalidate > 0 && input.roles.some((r) => r === "producer" || r === "checker"))
+    cards.push({ kind: "revalidate", count: input.toRevalidate });
   for (const step of OPEN_STEPS) {
     if (!mayAct(step, input.roles)) continue;
     const mine = input.rows.filter(

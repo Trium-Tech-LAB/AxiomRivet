@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, MessageSquareQuote, Plus, Send, Users } from "lucide-react";
+import { ArrowRight, MessageSquareQuote, MessagesSquare, Plus, Send, Users } from "lucide-react";
 import { useState } from "react";
 import { PARTY_ICON, partyColor } from "@/components/Party";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -382,7 +382,7 @@ export function SimpleToday({
             </h2>
             <p className="text-sm text-muted-foreground">{t("simple.today.othersHint")}</p>
           </div>
-          <ul className="grid gap-3 sm:grid-cols-3">
+          <ul className="grid gap-3 sm:grid-cols-2">
             {HOLDERS.filter((h) => h !== "us").map((holder) => {
               const Icon = PARTY_ICON[holder];
               return (
@@ -439,9 +439,10 @@ export function SimpleToday({
           <h2 id="simple-project" className="text-xl font-semibold">
             {t("simple.today.project.title")}
           </h2>
-          <ul className="grid gap-3 sm:grid-cols-3">
+          <ul className="grid gap-3 sm:grid-cols-2">
             {(
               [
+                ["/projects/$projectId/review", "remarks", MessagesSquare],
                 ["/projects/$projectId/parties", "team", Users],
                 ["/projects/$projectId/orders", "orders", Send],
                 ["/projects/$projectId/pm-questions", "pmQuestions", MessageSquareQuote],

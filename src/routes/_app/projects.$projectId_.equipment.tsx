@@ -2,6 +2,7 @@ import { createFileRoute, useHydrated } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { SupplyCell, SupplyLists } from "@/components/equipment/Supplies";
 import type { PageTarget } from "@/components/review/PdfPage";
+import { SimpleSupplies } from "@/components/simple/SimpleSupplies";
 import { SourceButton, SourceViewer } from "@/components/source/SourceViewer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +23,9 @@ import { getSupplies, type SuppliesRead } from "@/lib/supplies/supplies";
 import { selectClass } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/equipment")({
+  // `full` opens the complete screen from the simple interface (docs/UI-SIMPLE.md).
+  validateSearch: (search: Record<string, unknown>): { full?: boolean } =>
+    search.full === true || search.full === "true" ? { full: true } : {},
   loader: async ({ params }) => {
     const [equipment, supplies] = await Promise.all([
       getEquipment({ data: { projectId: params.projectId } }),
@@ -29,8 +33,19 @@ export const Route = createFileRoute("/_app/projects/$projectId_/equipment")({
     ]);
     return { equipment, supplies };
   },
-  component: EquipmentPage,
+  component: Page,
 });
+
+/** The simple interface shows the long-lead supplies; `full` opens the complete equipment screen. */
+function Page() {
+  const { uiMode } = Route.useRouteContext().preferences;
+  const { full } = Route.useSearch();
+  const { equipment, supplies } = Route.useLoaderData();
+  const { projectId } = Route.useParams();
+  if (uiMode === "simple" && !full)
+    return <SimpleSupplies projectId={projectId} equipment={equipment} supplies={supplies} />;
+  return <EquipmentPage />;
+}
 
 type Data = Awaited<ReturnType<typeof getEquipment>>;
 

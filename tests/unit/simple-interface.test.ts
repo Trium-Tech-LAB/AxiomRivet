@@ -94,6 +94,14 @@ describe("To do cards", () => {
     expect(todayCount(cards)).toBe(7);
   });
 
+  it("offers the checks to review only to the roles that compute them", () => {
+    const input = { rows: [], today: TODAY, toSort: 0, toRevalidate: 2, external: {} };
+    expect(todayCards({ ...input, roles: ["approver"] })).toEqual([]);
+    expect(todayCards({ ...input, roles: ["producer"] })).toEqual([
+      { kind: "revalidate", count: 2 },
+    ]);
+  });
+
   it("gives a producer the in-house drafts, not those an external office produces", () => {
     // The register names the holder of every draft design_office, in-house ones included.
     const rows = [

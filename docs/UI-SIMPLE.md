@@ -115,6 +115,56 @@ the simple interface covers what it does.
     change order linked, waiting for the answer (the late ones first), and done (folded); each
     question is the complete screen's own card and acts. A question is still raised from what it is
     about; the filters and the project's own question sheet stay on the complete screen.
+- **Sorting the client's remarks** (maintainer, 2026-12-18, card "yes, and the checks too"): the
+  To do card of the remarks to sort, and a fourth link "The client's remarks and the response
+  sheet", open the simple version of `/review` (`?full=true` shows the complete one). It shows one
+  remark not yet validated or rejected at a time, file by file and in each file's order: the cited passages
+  and the remark on its own drawing (framed where it points) on the left, a tab each; on the right
+  the remark as written, then the model's proposal with its origin and the "not validated,
+  indicative result" label when it applies, the two axes as two separate groups of choices
+  (invariant 4), the reply, the cited passages, the missing information, and the replies already
+  validated for similar remarks (R47). Validate records the proposal with the person's corrections
+  (a new row, invariant 6), Reject sets it aside; a reply holding a verdict word is refused and
+  stays as typed. Remarks with no proposal yet are proposed by the model on request, in the same
+  bounded runs as the complete screen; nothing is decided in bulk. The response sheet is exported
+  beside each remark and at the end of the list. The filters by status and reviewer, the keyboard
+  shortcuts and the tender offer beside a remark (R92) stay on the complete screen. Only those the
+  database lets decide a remark (the owner, or a project lead, contributor or approver with access
+  to the remark) see the decision; only those with access to every remark see "Propose replies";
+  a reader and a design office read the remarks and nothing else here, and To do counts no remark
+  to sort for them.
+- **Checks to review again** (maintainer, 2026-12-18, same card): the To do card of the checks to
+  review opens the simple version of `/checks` (`?full=true`, or a reading at a past date, shows
+  the complete one). It shows one check whose last result no longer holds at a time (a value
+  replaced, a change order, the requirement or the rule revised): the requirement's passage and the
+  source of each value on the left, a tab each; on the right why it no longer holds, the
+  requirement, its values with their status and source, and the last result as the engine stated
+  it, with its assurance and its rule's status. The person validates or rejects a value proposed
+  since, then has the engine compute again, or records that the check no longer applies, with a
+  reason; the new result is shown once, then the next check comes. Entering a new value, linking
+  a passage or a drawing zone, setting up a check, the fire safety mark of a requirement and the
+  workflow of a deliverable stay on the complete screen. The card and the actions are for the roles
+  that decide a value and run a check (producer or checker: a contributor, the project's owner
+  included); a lead who is not a contributor, an approver or a reader reads the check and acts on
+  nothing.
+- **The handover snags** (maintainer, 2026-12-18, same card): the To do card of the snags opens the
+  simple version of `/snags` (`?full=true` shows the complete one). The snags come in the order the
+  work goes: those still on us (never cleared, reopened, or refused), one block per work package
+  with the package holding a late snag first and the late ones first in it; those cleared and
+  waiting for the project manager's answer; then the accepted ones and those absent from the latest
+  list, folded. Each snag is the complete screen's own card, with its state actions and its
+  assignment for the roles the database lets act; the latest list, its unread rows and the write
+  back of the states close the page. Importing a list and the filters stay on the complete screen.
+  The destructive badge's text was darkened in light mode (shared component) so that a late snag's
+  badge reaches the WCAG AA contrast.
+- **The long-lead supplies** (maintainer, 2026-12-18, same card): the To do card of the supplies
+  opens the simple version of `/equipment` (`?full=true` shows the complete equipment screen). It
+  shows the two lists of R98, the latest day to order passed with no order recorded first, then
+  those to order soon whose datasheet is not approved, then the other supplies followed and the
+  equipment with no supply dates, folded. Each piece of equipment shows its tag, designation, work
+  package and datasheet, and the complete screen's own supply cell: its dates, the two derived days
+  with their sources, and the form that records new dates for those the database lets write. The
+  equipment list, its lines, datasheets, proposals and drawings stay on the complete screen.
 - **The assistant's answer arrives sentence by sentence** (maintainer, 2026-12-16), in both
   interfaces. The model's answer is streamed to the server; each sentence is shown as soon as it is
   whole and passes the checks the final answer gets (its citations exact passages of the fragments

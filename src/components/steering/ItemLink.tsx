@@ -47,7 +47,13 @@ export function ItemLink({
       );
     case "check":
       return (
-        <Link to="/projects/$projectId/checks" params={params} hash={hash} className={className}>
+        <Link
+          to="/projects/$projectId/checks"
+          params={params}
+          search={{ full: true }}
+          hash={hash}
+          className={className}
+        >
           {children}
         </Link>
       );
@@ -75,13 +81,25 @@ export function ItemLink({
       );
     case "equipment":
       return (
-        <Link to="/projects/$projectId/equipment" params={params} hash={hash} className={className}>
+        <Link
+          to="/projects/$projectId/equipment"
+          params={params}
+          search={{ full: true }}
+          hash={hash}
+          className={className}
+        >
           {children}
         </Link>
       );
     case "snag":
       return (
-        <Link to="/projects/$projectId/snags" params={params} hash={hash} className={className}>
+        <Link
+          to="/projects/$projectId/snags"
+          params={params}
+          search={{ full: true }}
+          hash={hash}
+          className={className}
+        >
           {children}
         </Link>
       );

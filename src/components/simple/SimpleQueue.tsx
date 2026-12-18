@@ -86,6 +86,7 @@ export function SimpleQueue({
   projectId,
   kind,
   title,
+  itemKey,
   index,
   total,
   onMove,
@@ -98,6 +99,8 @@ export function SimpleQueue({
   /** What is decided here, above the title ("A requirement to validate"). */
   kind: string;
   title: string;
+  /** The item's own id, when two items can share a title: the document opens afresh on each. */
+  itemKey?: string;
   /** The item's place in the list of what waits, from 0. */
   index: number;
   total: number;
@@ -157,7 +160,7 @@ export function SimpleQueue({
         </div>
       </div>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <Documents key={title + index} sources={sources} />
+        <Documents key={itemKey ?? title + index} sources={sources} />
         <div className="flex min-w-0 flex-col gap-5">
           {children}
           <div data-tour="decisionFull">{full}</div>

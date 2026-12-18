@@ -848,6 +848,8 @@ export const en = {
       team: "Tour of the project's team",
       orders: "Tour of the orders to the design office",
       pmQuestions: "Tour of the questions to the project manager",
+      snags: "Tour of the handover snags",
+      supplies: "Tour of the long-lead supplies",
     },
     help: {
       teamCompany: "Your colleagues on this project, and their roles.",
@@ -869,7 +871,7 @@ export const en = {
       pmWaiting: "Questions waiting for the answer, late ones first.",
       pmDone: "Answered or closed questions. One can be reopened.",
       pmFull: "The complete questions screen.",
-      projectLinks: "The team, the orders and the questions of this project.",
+      projectLinks: "The remarks, the team, the orders and the questions of this project.",
       logo: "Back to the list of projects.",
       project: "Change project.",
       navToday: "What you have to do now, on this project.",
@@ -950,6 +952,36 @@ export const en = {
       queueMove: "Your place in the list. The arrows change item.",
       queueValidate: "Right as written: validated in your name.",
       queueReject: "Wrong or useless: set aside in your name.",
+      sortRemark: "The client's remark, as written, and where it points.",
+      sortAssess: "Ask the model to propose the missing replies. You decide each.",
+      sortMerit: "Is the request justified on technical grounds?",
+      sortContract: "Does the signed contract cover it?",
+      sortReply: "The reply written into the response sheet. Correct it freely.",
+      sortCitations: "The passages the reply rests on, found word for word.",
+      sortLibrary: "Replies already validated for similar remarks.",
+      sortExport: "Download the sheet, then record which replies were sent.",
+      revalidateReason: "What changed since the last computation.",
+      revalidateRequirement: "The requirement checked, and its passage.",
+      revalidateValues: "The values the engine computes with. Decide the proposed ones.",
+      revalidateResult: "The result before the change. It no longer holds.",
+      revalidateCompute: "The engine computes again on the validated values.",
+      revalidateNotApplicable: "This check no longer applies: say why.",
+      snagToClear: "The snags still on us, by work package.",
+      snagAwaitingAnswer: "Cleared by us: the project manager's answer is awaited.",
+      snagAccepted: "Clearances accepted. Open to see them.",
+      snagAbsent: "Snags missing from the latest list. Open to see them.",
+      snagState: "Record what happened to this snag, and on which day.",
+      snagAssign: "Who clears it, for which work package, by when.",
+      snagList: "The latest list read, and its states written back.",
+      snagFull: "Filters and the list import are one click away.",
+      supplyLate: "Late: the latest day to order has passed.",
+      supplySoon: "To order soon, while the datasheet waits for approval.",
+      supplyFollowed: "The other supplies followed. Open to see them.",
+      supplyNone: "Equipment with no supply dates yet. Open to add them.",
+      supplyCell: "Its dates, and the latest days to order and to send.",
+      supplyFull: "The equipment list and its drawings are one click away.",
+      revalidateStatement: "What the tool never claims on these results.",
+      revalidateSettled: "The new result of the check just settled.",
       queueCancel: "Cancel: nothing is recorded.",
       reqTolerance: "The tolerance allowed on this value.",
       findingQuestion: "Mark it as a question for the project manager.",
@@ -964,6 +996,14 @@ export const en = {
       projectsTaken: "What was taken from the earlier project. Open the new one.",
     },
     screens: {
+      supplies: {
+        late: "The late orders first, then those to order soon.",
+        full: "The equipment list and its drawings are one click away.",
+      },
+      snags: {
+        toClear: "The snags still on us, the late ones first.",
+        full: "Filters and the list import are one click away.",
+      },
       team: {
         invite: "Invite a colleague: you choose what they will do.",
         offices: "Design offices read only their work packages.",
@@ -5639,6 +5679,71 @@ export const en = {
         },
       },
     },
+    snags: {
+      intro:
+        "The snags the project manager listed at the handover. Record what was cleared; the project manager accepts or refuses.",
+      importOnFull: "No list yet: the project manager's sheet is imported on the complete screen.",
+      openFull: "Filter, import a new list: complete screen",
+      noPackage: "No work package",
+      groups: {
+        toClear: {
+          title: { one: "{count} snag to clear", other: "{count} snags to clear" },
+          detail: "By work package, the late ones first.",
+        },
+        awaitingAnswer: {
+          title: {
+            one: "{count} snag waits for the project manager",
+            other: "{count} snags wait for the project manager",
+          },
+          detail: "Cleared on our side. Record their acceptance or refusal.",
+        },
+        accepted: {
+          title: { one: "{count} clearance accepted", other: "{count} clearances accepted" },
+          detail: "Nothing more to do. A snag can be reopened.",
+        },
+        absent: {
+          title: {
+            one: "{count} snag not in the latest list",
+            other: "{count} snags not in the latest list",
+          },
+          detail: "Listed before, absent from the latest list: counted nowhere.",
+        },
+      },
+    },
+    supplies: {
+      intro:
+        "Equipment made to order: order it in time, and send its datasheet early enough to be approved.",
+      empty: "No equipment on the list yet. Lines are added on the complete screen.",
+      openFull: "The equipment list, datasheets and drawings: complete screen",
+      datasheet: "Datasheet {code}",
+      groups: {
+        order_late: {
+          title: {
+            one: "{count} supply to order, latest day passed",
+            other: "{count} supplies to order, latest day passed",
+          },
+          detail: "No order recorded yet.",
+        },
+        to_order_soon: {
+          title: { one: "{count} supply to order soon", other: "{count} supplies to order soon" },
+          detail: {
+            one: "Within {count} day, and its datasheet is not approved.",
+            other: "Within {count} days, and its datasheet is not approved.",
+          },
+        },
+        followed: {
+          title: { one: "{count} other supply followed", other: "{count} other supplies followed" },
+          detail: "Ordered, or not due yet. Open to see them.",
+        },
+        none: {
+          title: {
+            one: "{count} piece of equipment with no supply dates",
+            other: "{count} pieces of equipment with no supply dates",
+          },
+          detail: "Their day needed on site and lead time are not recorded yet.",
+        },
+      },
+    },
     nav: {
       label: "Main navigation",
       phone: "Shortcuts",
@@ -6070,6 +6175,7 @@ export const en = {
         team: "The project's team",
         orders: "Orders to the design office",
         pmQuestions: "Questions to the project manager",
+        remarks: "The client's remarks and the response sheet",
       },
       queues: {
         team: {
@@ -6144,6 +6250,35 @@ export const en = {
           action: "See the list",
         },
       },
+    },
+    sort: {
+      kind: "A client remark to sort",
+      none: "No remark waits to be sorted.",
+      onDocument: "The remark on its document",
+      noProposal: "No proposal yet for this remark.",
+      toAssess: {
+        one: "{count} remark has no proposal yet.",
+        other: "{count} remarks have no proposal yet.",
+      },
+      assess: "Propose replies",
+      hint: "Validate keeps both assessments and the reply as shown, with your corrections.",
+      export: "The response sheet holds the replies validated so far.",
+      full: "Open the complete screen of remarks",
+      readOnly:
+        "You can read these remarks. Sorting them is for the project lead, the contributors and the approvers.",
+    },
+    revalidate: {
+      kind: "A check to review again",
+      none: "No check waits to be reviewed again.",
+      full: "Open the complete screen of checks",
+      requirement: "Requirement",
+      why: "Why: {reason}",
+      before: "Last result, before the change",
+      hint: "Decide the values proposed since, then compute again. The engine states the result.",
+      compute: "Compute again",
+      notApplicable: "Record as not applicable",
+      missing: "Missing values: {names}. Enter them on the complete screen, then come back.",
+      readOnly: "You can read these checks. Reviewing them is for the contributors.",
     },
     queue: {
       sources: "Sources",

@@ -854,6 +854,8 @@ export const fr: Messages = {
       team: "Visite de l'équipe du projet",
       orders: "Visite des commandes au bureau d'études",
       pmQuestions: "Visite des questions au maître d'œuvre",
+      snags: "Visite des réserves de la réception",
+      supplies: "Visite des approvisionnements à long délai",
     },
     help: {
       teamCompany: "Vos collègues sur ce projet, et leurs rôles.",
@@ -875,7 +877,7 @@ export const fr: Messages = {
       pmWaiting: "Questions qui attendent leur réponse, les retards d'abord.",
       pmDone: "Questions répondues ou closes. On peut en rouvrir une.",
       pmFull: "L'écran complet des questions.",
-      projectLinks: "L'équipe, les commandes et les questions de ce projet.",
+      projectLinks: "Les remarques, l'équipe, les commandes et les questions de ce projet.",
       logo: "Revenir à la liste des projets.",
       project: "Changer de projet.",
       navToday: "Ce que vous devez faire maintenant, sur ce projet.",
@@ -957,6 +959,36 @@ export const fr: Messages = {
       queueMove: "Votre place dans la liste. Les flèches changent d'élément.",
       queueValidate: "Juste tel qu'écrit : validé en votre nom.",
       queueReject: "Faux ou inutile : écarté en votre nom.",
+      sortRemark: "La remarque du client, telle qu'écrite, et où elle pointe.",
+      sortAssess: "Faire proposer les réponses manquantes par le modèle. Vous décidez chacune.",
+      sortMerit: "La demande est-elle justifiée techniquement ?",
+      sortContract: "Le marché signé la couvre-t-il ?",
+      sortReply: "La réponse écrite dans la feuille de réponse. Corrigez-la librement.",
+      sortCitations: "Les passages sur lesquels repose la réponse, trouvés mot pour mot.",
+      sortLibrary: "Des réponses déjà validées pour des remarques proches.",
+      sortExport: "Télécharger la feuille, puis noter les réponses envoyées.",
+      revalidateReason: "Ce qui a changé depuis le dernier calcul.",
+      revalidateRequirement: "L'exigence vérifiée, et son passage.",
+      revalidateValues: "Les valeurs du calcul. Décidez celles qui sont proposées.",
+      revalidateResult: "Le résultat d'avant le changement. Il ne tient plus.",
+      revalidateCompute: "Le moteur recalcule sur les valeurs validées.",
+      revalidateNotApplicable: "Cette vérification ne s'applique plus : dites pourquoi.",
+      snagToClear: "Les réserves encore à notre charge, par lot.",
+      snagAwaitingAnswer: "Levées par nous : la réponse du maître d'œuvre est attendue.",
+      snagAccepted: "Levées acceptées. Ouvrez pour les voir.",
+      snagAbsent: "Réserves absentes de la dernière liste. Ouvrez pour les voir.",
+      snagState: "Notez ce qui est arrivé à cette réserve, et quel jour.",
+      snagAssign: "Qui la lève, pour quel lot, pour quand.",
+      snagList: "La dernière liste lue, et ses états reportés.",
+      snagFull: "Les filtres et l'import de la liste sont à un clic.",
+      supplyLate: "En retard : la date limite de commande est passée.",
+      supplySoon: "À commander bientôt, fiche technique pas encore approuvée.",
+      supplyFollowed: "Les autres approvisionnements suivis. Ouvrez pour les voir.",
+      supplyNone: "Équipements encore sans dates. Ouvrez pour les ajouter.",
+      supplyCell: "Ses dates, et les dates limites de commande et d'envoi.",
+      supplyFull: "La liste des équipements et ses plans sont à un clic.",
+      revalidateStatement: "Ce que l'outil n'affirme jamais sur ces résultats.",
+      revalidateSettled: "Le nouveau résultat de la vérification qu'on vient de régler.",
       queueCancel: "Annuler : rien n'est enregistré.",
       reqTolerance: "La tolérance admise sur cette valeur.",
       findingQuestion: "Le marquer comme question à poser à la MOE.",
@@ -971,6 +1003,14 @@ export const fr: Messages = {
       projectsTaken: "Ce qui a été repris du projet précédent. Ouvrez le nouveau.",
     },
     screens: {
+      supplies: {
+        late: "Les commandes en retard d'abord, puis celles à passer bientôt.",
+        full: "La liste des équipements et ses plans sont à un clic.",
+      },
+      snags: {
+        toClear: "Les réserves encore à notre charge, les retards d'abord.",
+        full: "Les filtres et l'import de la liste sont à un clic.",
+      },
       team: {
         invite: "Invitez un collègue : vous choisissez ce qu'il fera.",
         offices: "Un bureau d'études ne lit que ses lots.",
@@ -5728,6 +5768,79 @@ export const fr: Messages = {
         },
       },
     },
+    snags: {
+      intro:
+        "Les réserves que le maître d'œuvre a listées à la réception. Notez ce qui est levé ; le maître d'œuvre accepte ou refuse.",
+      importOnFull:
+        "Pas encore de liste : la feuille du maître d'œuvre s'importe dans l'écran complet.",
+      openFull: "Filtrer, importer une nouvelle liste : écran complet",
+      noPackage: "Sans lot",
+      groups: {
+        toClear: {
+          title: { one: "{count} réserve à lever", other: "{count} réserves à lever" },
+          detail: "Par lot, les retards d'abord.",
+        },
+        awaitingAnswer: {
+          title: {
+            one: "{count} réserve attend le maître d'œuvre",
+            other: "{count} réserves attendent le maître d'œuvre",
+          },
+          detail: "Levées de notre côté. Notez leur acceptation ou leur refus.",
+        },
+        accepted: {
+          title: { one: "{count} levée acceptée", other: "{count} levées acceptées" },
+          detail: "Plus rien à faire. Une réserve peut être rouverte.",
+        },
+        absent: {
+          title: {
+            one: "{count} réserve absente de la dernière liste",
+            other: "{count} réserves absentes de la dernière liste",
+          },
+          detail: "Listées avant, absentes de la dernière liste : comptées nulle part.",
+        },
+      },
+    },
+    supplies: {
+      intro:
+        "Les équipements fabriqués à la commande : les commander à temps, et envoyer leur fiche technique assez tôt pour qu'elle soit approuvée.",
+      empty:
+        "Aucun équipement dans la liste pour l'instant. Les lignes s'ajoutent dans l'écran complet.",
+      openFull: "La liste des équipements, fiches techniques et plans : écran complet",
+      datasheet: "Fiche technique {code}",
+      groups: {
+        order_late: {
+          title: {
+            one: "{count} approvisionnement à commander, date limite passée",
+            other: "{count} approvisionnements à commander, date limite passée",
+          },
+          detail: "Aucune commande notée pour l'instant.",
+        },
+        to_order_soon: {
+          title: {
+            one: "{count} approvisionnement à commander bientôt",
+            other: "{count} approvisionnements à commander bientôt",
+          },
+          detail: {
+            one: "D'ici {count} jour, et sa fiche technique n'est pas approuvée.",
+            other: "D'ici {count} jours, et sa fiche technique n'est pas approuvée.",
+          },
+        },
+        followed: {
+          title: {
+            one: "{count} autre approvisionnement suivi",
+            other: "{count} autres approvisionnements suivis",
+          },
+          detail: "Commandés, ou pas encore dus. Ouvrez pour les voir.",
+        },
+        none: {
+          title: {
+            one: "{count} équipement sans dates d'approvisionnement",
+            other: "{count} équipements sans dates d'approvisionnement",
+          },
+          detail: "Leur date de besoin sur le chantier et leur délai ne sont pas encore notés.",
+        },
+      },
+    },
     nav: {
       label: "Navigation principale",
       phone: "Raccourcis",
@@ -6169,6 +6282,7 @@ export const fr: Messages = {
         team: "L'équipe du projet",
         orders: "Commandes au bureau d'études",
         pmQuestions: "Questions au maître d'œuvre",
+        remarks: "Les remarques du client et la feuille de réponse",
       },
       queues: {
         team: {
@@ -6243,6 +6357,35 @@ export const fr: Messages = {
           action: "Voir la liste",
         },
       },
+    },
+    sort: {
+      kind: "Une remarque du client à trier",
+      none: "Aucune remarque n'attend d'être triée.",
+      onDocument: "La remarque sur son document",
+      noProposal: "Pas encore de proposition pour cette remarque.",
+      toAssess: {
+        one: "{count} remarque n'a pas encore de proposition.",
+        other: "{count} remarques n'ont pas encore de proposition.",
+      },
+      assess: "Proposer des réponses",
+      hint: "Valider garde les deux avis et la réponse tels qu'affichés, avec vos corrections.",
+      export: "La feuille de réponse reprend les réponses déjà validées.",
+      full: "Ouvrir l'écran complet des remarques",
+      readOnly:
+        "Vous pouvez lire ces remarques. Les trier revient au responsable du projet, aux contributeurs et aux approbateurs.",
+    },
+    revalidate: {
+      kind: "Une vérification à revoir",
+      none: "Aucune vérification n'attend d'être revue.",
+      full: "Ouvrir l'écran complet des vérifications",
+      requirement: "Exigence",
+      why: "Pourquoi : {reason}",
+      before: "Dernier résultat, avant le changement",
+      hint: "Décidez les valeurs proposées depuis, puis relancez le calcul. Le moteur donne le résultat.",
+      compute: "Relancer le calcul",
+      notApplicable: "Noter comme sans objet",
+      missing: "Valeurs manquantes : {names}. Saisissez-les dans l'écran complet, puis revenez.",
+      readOnly: "Vous pouvez lire ces vérifications. Les revoir revient aux contributeurs.",
     },
     queue: {
       sources: "Sources",

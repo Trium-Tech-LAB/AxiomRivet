@@ -32,6 +32,11 @@ const outcome = (error: { code?: string } | null) =>
 export const snagsSearch = z.object({
   state: z.enum(SNAG_FILTERS).optional(),
   wp: z.string().optional(),
+  // Opens the complete screen from the simple interface (docs/UI-SIMPLE.md).
+  full: z
+    .union([z.literal(true), z.literal("true")])
+    .transform(() => true as const)
+    .optional(),
 });
 export type SnagsSearch = z.infer<typeof snagsSearch>;
 

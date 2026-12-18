@@ -7,19 +7,21 @@ import { FeedbackButton } from "@/components/feedback/FeedbackButton";
 import { Hint } from "@/components/Hint";
 import { AnchorLabel } from "@/components/project/CommentsPanel";
 import { FragmentLocation, PieceKind } from "@/components/project/piece";
+import { Library } from "@/components/review/Library";
 import { PdfPage } from "@/components/review/PdfPage";
+import { useAssessRuns } from "@/components/review/useAssessRuns";
+import { SimpleSort } from "@/components/simple/SimpleSort";
 import { SourceViewer } from "@/components/source/SourceViewer";
 import { OfferBeside } from "@/components/tender/OfferBeside";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { modelName, useLocale, useT } from "@/i18n";
-import { runAssessment } from "@/lib/assessment/assess";
+import { modelName, useT } from "@/i18n";
 import { CONTRACT_STATUS, reasonLabel, TECHNICAL_MERIT } from "@/lib/assessment/values";
 import { citesSeveralPieces } from "@/lib/contract/precedence";
-import { getSimilarReplies, type LibraryReply } from "@/lib/library/library";
 import {
   decide,
+  getRemarkRights,
   getReview,
   type ReviewComment,
   reviewStatus,
@@ -29,9 +31,27 @@ import {
 import { keptByReviewer, NOT_RECORDED } from "@/lib/reviewers/reviewers";
 
 export const Route = createFileRoute("/_app/projects/$projectId_/review")({
-  loader: ({ params }) => getReview({ data: { projectId: params.projectId } }),
-  component: ReviewScreen,
+  // `full` opens the complete screen from the simple interface (docs/UI-SIMPLE.md).
+  validateSearch: (search: Record<string, unknown>): { full?: boolean } =>
+    search.full === true || search.full === "true" ? { full: true } : {},
+  loader: async ({ params }) => {
+    const data = { projectId: params.projectId };
+    const [review, rights] = await Promise.all([getReview({ data }), getRemarkRights({ data })]);
+    return { ...review, rights };
+  },
+  component: Page,
 });
+
+/** The simple interface sorts the remarks one at a time; `full` opens the complete screen. */
+function Page() {
+  const { uiMode } = Route.useRouteContext().preferences;
+  const { full } = Route.useSearch();
+  const { projectId } = Route.useParams();
+  const review = Route.useLoaderData();
+  if (uiMode === "simple" && !full)
+    return <SimpleSort projectId={projectId} review={review} rights={review.rights} />;
+  return <ReviewScreen />;
+}
 
 type Status = ReturnType<typeof reviewStatus>;
 const selectClass = "h-9 w-full rounded-md border bg-background px-2 text-sm";
@@ -58,7 +78,7 @@ function ReviewScreen() {
   const router = useRouter();
   const { projectId } = Route.useParams();
   const review = Route.useLoaderData();
-  const assess = useServerFn(runAssessment);
+  const runs = useAssessRuns(projectId);
   const record = useServerFn(decide);
   const [filter, setFilter] = useState<StatusFilter>("all");
   // R99: the remarks of one reviewer's files, or of returned files whose reviewer is not recorded.
@@ -69,10 +89,10 @@ function ReviewScreen() {
   const [error, setError] = useState<"noProvider" | "callCap" | "actionFailed" | null>(null);
   // The verdict words that stopped the validation of the reply being written (invariant 1).
   const [verdictWords, setVerdictWords] = useState<string[]>([]);
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  // Comments of the last run whose hybrid search answered with full text alone.
-  const [searchFallback, setSearchFallback] = useState(0);
   const replyRef = useRef<HTMLTextAreaElement>(null);
+  // A decision waits while the model proposes: the screen reloads after each run.
+  const busy = pending || runs.pending;
+  const failure = error ?? runs.error;
   const listRef = useRef<HTMLOListElement>(null);
 
   const visible = useMemo(
@@ -138,7 +158,7 @@ function ReviewScreen() {
 
   const act = useCallback(
     async (action: "validate" | "reject") => {
-      if (!current || !assessment || pending) return;
+      if (!current || !assessment || busy) return;
       // Right after a move the draft still belongs to the previous comment for one render: decide
       // on the displayed proposal as it stands, never on another comment's draft.
       const own = draft.assessmentId === assessment.id;
@@ -182,7 +202,7 @@ function ReviewScreen() {
         setPending(false);
       }
     },
-    [current, assessment, pending, record, edited, draft, router, move],
+    [current, assessment, busy, record, edited, draft, router, move],
   );
 
   useEffect(() => {
@@ -245,44 +265,6 @@ function ReviewScreen() {
         (c.assessment.undetermined_reason ?? "").split(",").includes("modelError")),
   ).length;
 
-  async function assessAll() {
-    setPending(true);
-    setError(null);
-    setProgress(null);
-    setSearchFallback(0);
-    try {
-      let done = 0;
-      let fallback = 0;
-      let total = 0;
-      let runs = 0;
-      let maxRuns = 1;
-      for (;;) {
-        const result = await assess({ data: { projectId } });
-        if (!result.ok) {
-          setError(result.error);
-          break;
-        }
-        done += result.assessed + result.undetermined + result.skippedHuman;
-        fallback += result.searchFallback;
-        setSearchFallback(fallback);
-        if (runs === 0) {
-          total = done + result.remaining;
-          // A comment that fails again is retried by the next run: bound the number of runs.
-          maxRuns = Math.ceil(total / Math.max(done, 1));
-        }
-        runs++;
-        setProgress({ done, total });
-        await router.invalidate();
-        if (result.remaining === 0 || runs >= maxRuns) break;
-      }
-    } catch {
-      setError("actionFailed");
-    } finally {
-      setPending(false);
-      setProgress(null);
-    }
-  }
-
   return (
     <div className="review flex flex-col lg:h-[calc(100vh-6.75rem-var(--preview-h))]">
       <div className="flex flex-wrap items-center gap-4 border-b px-5 pb-3">
@@ -324,13 +306,20 @@ function ReviewScreen() {
         <div className="ml-auto flex flex-wrap items-center gap-3">
           <ExportButton projectId={projectId} />
           {unassessed > 0 && (
-            <Button variant="outline" disabled={pending} onClick={() => void assessAll()}>
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                setError(null);
+                void runs.run();
+              }}
+            >
               {t.plural("review.assess", unassessed)}
             </Button>
           )}
-          {progress && (
+          {runs.progress && (
             <p className="text-xs text-muted-foreground" role="status">
-              {t("review.progress", progress)}
+              {t("review.progress", runs.progress)}
             </p>
           )}
           <Hint id="shortcuts" align="right">
@@ -339,9 +328,9 @@ function ReviewScreen() {
         </div>
       </div>
 
-      {error && (
+      {failure && (
         <Alert variant="destructive" className="mx-5 my-2 w-auto">
-          <AlertDescription>{t(`review.errors.${error}`)}</AlertDescription>
+          <AlertDescription>{t(`review.errors.${failure}`)}</AlertDescription>
         </Alert>
       )}
       {verdictWords.length > 0 && (
@@ -352,9 +341,11 @@ function ReviewScreen() {
         </Alert>
       )}
 
-      {searchFallback > 0 && (
+      {runs.searchFallback > 0 && (
         <Alert className="mx-5 my-2 w-auto" role="status">
-          <AlertDescription>{t.plural("review.searchFallback", searchFallback)}</AlertDescription>
+          <AlertDescription>
+            {t.plural("review.searchFallback", runs.searchFallback)}
+          </AlertDescription>
         </Alert>
       )}
 
@@ -615,13 +606,13 @@ function ReviewScreen() {
                 </p>
               )}
               <div className="flex flex-wrap gap-2 pt-2">
-                <Button type="submit" disabled={pending} aria-keyshortcuts="v">
+                <Button type="submit" disabled={busy} aria-keyshortcuts="v">
                   {edited ? t("review.correctAndValidate") : t("review.validate")}
                 </Button>
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={pending}
+                  disabled={busy}
                   aria-keyshortcuts="x"
                   onClick={() => void act("reject")}
                 >
@@ -670,65 +661,3 @@ type Draft = {
   /** The validated reply copied; the server reads its citations again. */
   copiedFrom: string | undefined;
 };
-
-/**
- * R47: validated replies to similar remarks, from this project and the others the caller reads,
- * found without a model. A reply is copied as the starting point of this one, then edited and
- * validated as usual.
- */
-function Library({
-  commentId,
-  projectId,
-  onUse,
-}: {
-  commentId: string;
-  projectId: string;
-  onUse: (reply: LibraryReply) => void;
-}) {
-  const t = useT();
-  const locale = useLocale();
-  const date = (iso: string) =>
-    new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(iso));
-  const load = useServerFn(getSimilarReplies);
-  const [replies, setReplies] = useState<LibraryReply[] | null>(null);
-  useEffect(() => {
-    let live = true;
-    load({ data: { commentId } })
-      .then((r) => live && setReplies(r))
-      .catch(() => live && setReplies([]));
-    return () => {
-      live = false;
-    };
-  }, [commentId, load]);
-  if (!replies || replies.length === 0) return null;
-  return (
-    <section aria-labelledby="library-title" className="mt-6 flex flex-col gap-2 text-sm">
-      <h3 id="library-title" className="font-medium">
-        {t("library.title")}
-      </h3>
-      <p className="text-xs text-muted-foreground">{t("library.explain")}</p>
-      <ul className="flex flex-col gap-2">
-        {replies.map((r) => (
-          <li
-            key={r.commentId}
-            className="flex flex-col gap-1 rounded border px-3 py-2"
-            data-testid="library-reply"
-          >
-            <p className="text-xs text-muted-foreground">
-              {r.projectId === projectId ? t("library.thisProject") : r.projectName} ·{" "}
-              {date(r.decidedAt)}
-              {r.theme && ` · ${t("library.theme", { name: r.theme })}`}
-            </p>
-            <p className="italic">{r.remark}</p>
-            <p>{r.reply}</p>
-            <div>
-              <Button type="button" size="sm" variant="outline" onClick={() => onUse(r)}>
-                {t("library.use")}
-              </Button>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
