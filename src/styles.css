@@ -363,3 +363,11 @@ body {
   outline-offset: 3px;
   cursor: help;
 }
+
+/*
+ * The simple interface reuses the complete screens' small buttons (a snag's states, a supply's
+ * dates): on a phone each one keeps a touch target of 44 px.
+ */
+[data-interface="simple"] [data-slot="button"][data-size="sm"] {
+  min-height: 2.75rem;
+}

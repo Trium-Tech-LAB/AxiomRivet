@@ -87,6 +87,7 @@ function Item({
 }) {
   return (
     <li
+      id={`item-${equipmentId}`}
       className="flex flex-col gap-2 rounded-xl border bg-card px-5 py-4 text-sm"
       data-testid="simple-supply"
     >

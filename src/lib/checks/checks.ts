@@ -197,6 +197,19 @@ export const markRequirementFireSafety = createServerFn({ method: "POST" })
       : { ok: true as const };
   });
 
+/**
+ * The checks of a project whose last result no longer holds, counted as the simple screen lists
+ * them (`checks_as_of` now): the To do card's figure equals its list, whatever the caller's access.
+ */
+export const countChecksToRevalidate = createServerFn({ method: "GET" })
+  .validator(z.object({ projectId: z.uuid() }))
+  .handler(async ({ data }) => {
+    const { supabase } = await requireUser();
+    const checks = await supabase.rpc("checks_as_of", { p_project_id: data.projectId });
+    if (checks.error) throw new Error(checks.error.message);
+    return (checks.data ?? []).filter((c) => c.state === "to_revalidate").length;
+  });
+
 /** Checks and decisions of a project as they stood at a date, and the impact of each requirement. */
 export const readAsOf = createServerFn({ method: "GET" })
   .validator(z.object({ projectId: z.uuid(), asOf: z.iso.datetime({ offset: true }).optional() }))

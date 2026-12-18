@@ -5772,7 +5772,7 @@ export const fr: Messages = {
       groups: {
         toClear: {
           title: { one: "{count} réserve à lever", other: "{count} réserves à lever" },
-          detail: "Par lot, les retards d'abord. Notez le jour de chaque levée.",
+          detail: "Par lot, les retards d'abord.",
         },
         awaitingAnswer: {
           title: {
@@ -5807,7 +5807,7 @@ export const fr: Messages = {
             one: "{count} approvisionnement à commander, date limite passée",
             other: "{count} approvisionnements à commander, date limite passée",
           },
-          detail: "Aucune commande notée. Commandez, puis notez le jour.",
+          detail: "Aucune commande notée pour l'instant.",
         },
         to_order_soon: {
           title: {
@@ -5831,7 +5831,7 @@ export const fr: Messages = {
             one: "{count} équipement sans dates d'approvisionnement",
             other: "{count} équipements sans dates d'approvisionnement",
           },
-          detail: "Fabriqué à la commande ? Notez le jour où il faut sur le chantier et le délai.",
+          detail: "Leur date de besoin sur le chantier et leur délai ne sont pas encore notés.",
         },
       },
     },
@@ -6379,8 +6379,7 @@ export const fr: Messages = {
       compute: "Relancer le calcul",
       notApplicable: "Noter comme sans objet",
       missing: "Valeurs manquantes : {names}. Saisissez-les dans l'écran complet, puis revenez.",
-      readOnly:
-        "Vous pouvez lire ces vérifications. Les revoir revient aux contributeurs et au responsable du projet.",
+      readOnly: "Vous pouvez lire ces vérifications. Les revoir revient aux contributeurs.",
     },
     queue: {
       sources: "Sources",

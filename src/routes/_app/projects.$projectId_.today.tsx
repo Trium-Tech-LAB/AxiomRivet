@@ -6,6 +6,7 @@ import { HolderChip } from "@/components/register/Lifecycle";
 import { SimpleToday } from "@/components/simple/SimpleToday";
 import { buttonVariants } from "@/components/ui/button";
 import { useLocale, useT } from "@/i18n";
+import { countChecksToRevalidate } from "@/lib/checks/checks";
 import { getDashboard } from "@/lib/dashboard/dashboard";
 import { getProject } from "@/lib/projects";
 import { HOLDERS, isLate, type RegisterRow, STEPS } from "@/lib/register/rank";
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/_app/projects/$projectId_/today")({
   loader: async ({ params, context }) => {
     const data = { projectId: params.projectId };
     const simple = context.preferences.uiMode === "simple";
-    const [project, register, dashboard, toSort, roles, work] = await Promise.all([
+    const [project, register, dashboard, toSort, roles, work, checksToReview] = await Promise.all([
       getProject({ data }),
       getRegister({ data }),
       // The counts of checks: an account without a role on them is not allowed and has none.
@@ -36,6 +37,8 @@ export const Route = createFileRoute("/_app/projects/$projectId_/today")({
       getMyRoles({ data }),
       // The indices this person verified and the notes with values open (simple interface only).
       simple ? getMyWork({ data }) : null,
+      // The simple screen lists the checks to review from `checks_as_of`: its card counts the same.
+      simple ? countChecksToRevalidate({ data }) : null,
     ]);
     // The decisions outside the register, each read through its own screen's function.
     const queues = simple ? await readQueues(params.projectId, roles) : {};
@@ -53,7 +56,7 @@ export const Route = createFileRoute("/_app/projects/$projectId_/today")({
       work,
       queues,
       // Checks whose inputs changed since they were computed.
-      toRevalidate: count("to_revalidate", "check"),
+      toRevalidate: checksToReview ?? count("to_revalidate", "check"),
     };
   },
   component: TodayScreen,

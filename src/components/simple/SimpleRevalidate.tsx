@@ -100,6 +100,11 @@ function Result({ result }: { result: NonNullable<Check["result"]> }) {
           {t(result.indicative ? "validation.ruleIndicative" : "validation.ruleValidated")}
         </span>
       )}
+      {result.reason && (
+        <span className="text-muted-foreground">
+          {result.reason === "too_close_to_decide" ? t("checks.tooClose") : result.reason}
+        </span>
+      )}
     </p>
   );
 }
@@ -201,23 +206,32 @@ export function SimpleRevalidate({
   const compute = useServerFn(runCheckFn);
   const setAside = useServerFn(decideNotApplicable);
   const { run, busy, errorAlert } = useAction(refusalKey);
-  // The check just settled, read again after the reload: its new result is shown once.
-  const [settled, setSettled] = useState<string | null>(null);
+  // The check just settled and the result it had: its new result is shown once, after the reload.
+  const [settled, setSettled] = useState<{ checkId: string; before: string | null } | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
   const [why, setWhy] = useState("");
   const whyId = useId();
   const allChecks = checks.deliverables.flatMap((d) => d.checks);
-  const justSettled = settled ? allChecks.find((c) => c.id === settled) : undefined;
-  const settledBlock = justSettled?.result ? (
-    <div
-      className="flex flex-col gap-1 rounded-xl border p-4"
-      data-testid="simple-revalidate-settled"
-      data-tour="revalidateSettled"
-    >
-      <p className="text-[0.9375rem] font-medium">{justSettled.objectLabel}</p>
-      <Result result={justSettled.result} />
-    </div>
-  ) : null;
+  const justSettled = settled ? allChecks.find((c) => c.id === settled.checkId) : undefined;
+  const settledBlock =
+    justSettled?.result && justSettled.result.id !== settled?.before ? (
+      <div
+        className="flex flex-col gap-1 rounded-xl border p-4"
+        data-testid="simple-revalidate-settled"
+        data-tour="revalidateSettled"
+      >
+        <p className="text-[0.9375rem] font-medium">{justSettled.objectLabel}</p>
+        <Result result={justSettled.result} />
+        <p className="text-xs text-muted-foreground">{t("checks.scope")}</p>
+        <div data-tour="feedback">
+          <FeedbackButton
+            key={justSettled.result.id}
+            kind="check_result"
+            subjectId={justSettled.result.id}
+          />
+        </div>
+      </div>
+    ) : null;
   if (!item)
     return (
       <>
@@ -231,7 +245,7 @@ export function SimpleRevalidate({
     );
   const { check } = item;
   const done = () => {
-    setSettled(check.id);
+    setSettled({ checkId: check.id, before: check.result?.id ?? null });
     setAsking(null);
     setWhy("");
   };

@@ -853,7 +853,10 @@ function AsOfPanel({ asOf, reading }: { asOf: AsOf; reading: string | null }) {
         onSubmit={(event) => {
           event.preventDefault();
           const value = String(new FormData(event.currentTarget).get("asOf") ?? "");
-          if (value) void navigate({ search: { asOf: new Date(`${value}Z`).toISOString() } });
+          if (value)
+            void navigate({
+              search: (prev) => ({ ...prev, asOf: new Date(`${value}Z`).toISOString() }),
+            });
         }}
       >
         <div className="flex flex-col gap-1">
@@ -875,7 +878,7 @@ function AsOfPanel({ asOf, reading }: { asOf: AsOf; reading: string | null }) {
             type="button"
             size="sm"
             variant="ghost"
-            onClick={() => void navigate({ search: {} })}
+            onClick={() => void navigate({ search: (prev) => ({ full: prev.full }) })}
           >
             {t("checks.asOfNow")}
           </Button>

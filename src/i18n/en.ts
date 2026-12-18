@@ -5682,7 +5682,7 @@ export const en = {
       groups: {
         toClear: {
           title: { one: "{count} snag to clear", other: "{count} snags to clear" },
-          detail: "By work package, the late ones first. Record the day each was cleared.",
+          detail: "By work package, the late ones first.",
         },
         awaitingAnswer: {
           title: {
@@ -5716,7 +5716,7 @@ export const en = {
             one: "{count} supply to order, latest day passed",
             other: "{count} supplies to order, latest day passed",
           },
-          detail: "No order recorded. Order it, then record the day.",
+          detail: "No order recorded yet.",
         },
         to_order_soon: {
           title: { one: "{count} supply to order soon", other: "{count} supplies to order soon" },
@@ -5734,7 +5734,7 @@ export const en = {
             one: "{count} piece of equipment with no supply dates",
             other: "{count} pieces of equipment with no supply dates",
           },
-          detail: "Made to order? Record the day needed on site and the lead time.",
+          detail: "Their day needed on site and lead time are not recorded yet.",
         },
       },
     },
@@ -6272,8 +6272,7 @@ export const en = {
       compute: "Compute again",
       notApplicable: "Record as not applicable",
       missing: "Missing values: {names}. Enter them on the complete screen, then come back.",
-      readOnly:
-        "You can read these checks. Reviewing them is for the contributors and the project lead.",
+      readOnly: "You can read these checks. Reviewing them is for the contributors.",
     },
     queue: {
       sources: "Sources",

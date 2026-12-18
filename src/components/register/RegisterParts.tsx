@@ -1104,6 +1104,7 @@ export function NoteChecks({
       <Link
         to="/projects/$projectId/checks"
         params={{ projectId }}
+        search={{ full: true }}
         className="self-start underline underline-offset-4"
       >
         {t("register.noteChecks.open")}
