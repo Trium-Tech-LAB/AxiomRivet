@@ -126,10 +126,11 @@ check "application container has no capability, is not privileged and its root i
 	test "$(docker inspect -f '{{.HostConfig.Privileged}} {{.HostConfig.CapDrop}} {{.HostConfig.CapAdd}} {{.HostConfig.ReadonlyRootfs}}' "$app_id")" = "false [ALL] [] true"
 check "application has no Docker socket" test "$(in_app app sh -c 'test -e /var/run/docker.sock && echo yes || echo no')" = no
 
-# 7. The rule engine and Lean run confined: no network, no write outside their directory.
+# 7. The rule engine and Lean run confined: no network, no write outside their directory and a
+#    small /tmp, the toolchain found through the links on PATH.
 check "engine and Lean tests in bubblewrap in the container: network refused, writes confined, refusal without sandbox" \
 	axr pnpm -s exec vitest run --configLoader runner --project main \
-	tests/unit/sandbox.test.ts tests/unit/engine.test.ts tests/unit/lean.test.ts
+	tests/unit/sandbox.test.ts tests/unit/engine.test.ts tests/unit/lean.test.ts tests/unit/lean-shim.test.ts
 
 # 7b. The drawing around a remark is read by the image's own Tesseract (French and English data).
 check "local OCR in the container: a drawing zone rendered and read in bubblewrap with the French and English data" \
