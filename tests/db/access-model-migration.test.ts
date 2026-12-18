@@ -682,6 +682,7 @@ describe("the catalog (design test 2)", () => {
         "full_projects",
         "in_scope",
         "is_external_account",
+        "limited_fragments",
         "limited_projects",
         "member_projects",
         "my_listed_work_packages",
@@ -892,6 +893,8 @@ describe("the catalog (design test 2)", () => {
         // R121: whether an API session's token holds the scope `analyse`.
         "api_session_analyses",
         "api_session_live",
+        // Whether a person's session still exists in Auth, which require_aal2 itself calls.
+        "session_live",
         "api_tokens",
         "create_api_token",
         "revoke_api_token",

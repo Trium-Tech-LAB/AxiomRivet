@@ -6,7 +6,7 @@ import { SimulatedModel } from "@/lib/llm";
 import { importSpecificationFile, type PieceOptions } from "@/lib/specification/import.server";
 import { BASELINE_DRAWINGS, CCAP_DOCX, DPGF_XLSX } from "../fixtures/baseline";
 import { CCTP_NUMBERED } from "../fixtures/expected";
-import { type Db, newUser, storedAt, storedRow } from "./helpers";
+import { type Db, newUser, ownerSql, serviceClient, storedAt, storedRow } from "./helpers";
 
 // R8 (first half of step 42): every piece kind imports with its kind, effective date and work
 // packages; a DPGF is read row by row with its reconciliation; drawings are listed, not read.
@@ -141,7 +141,7 @@ describe("contract baseline import", () => {
     ]);
 
     // A remark on the quantity of fire dampers: the simulated model cites the best candidate.
-    const sheet = await db
+    const sheet = await serviceClient()
       .from("document")
       .insert({
         project_id: projectId,
@@ -153,7 +153,7 @@ describe("contract baseline import", () => {
       .select("id")
       .single();
     if (sheet.error) throw sheet.error;
-    const comment = await db
+    const comment = await serviceClient()
       .from("comment")
       .insert({
         project_id: projectId,
@@ -218,26 +218,25 @@ describe("contract baseline import", () => {
   });
 
   it("takes the first effective date from the recording day, never from imported_at", async () => {
-    const { db } = await newUser();
+    const { db, userId } = await newUser();
     const projectId = await newProject(db);
-    const inserted = await db
-      .from("document")
-      .insert({
-        project_id: projectId,
-        type: "specification",
-        file_name: "backdated.pdf",
-        ...storedRow(projectId),
-        piece_kind: "cctp",
-        phase: "contract",
-        imported_at: "2020-01-01T00:00:00Z",
-      })
-      .select("id")
-      .single();
-    if (inserted.error) throw inserted.error;
+    // No account inserts a document by hand any more: the row is written as the database owner,
+    // with the owner's identity in the request claims, which the baseline's stamp records.
+    const { sha256, storage_path } = storedRow(projectId);
+    const id = ownerSql(`with claims as (
+        select set_config('request.jwt.claim.sub', '${userId}', false)),
+      inserted as (
+        insert into public.document (project_id, type, file_name, sha256, storage_path, piece_kind,
+          phase, imported_at)
+        select '${projectId}', 'specification', 'backdated.pdf', '${sha256}', '${storage_path}',
+          'cctp', 'contract', '2020-01-01T00:00:00Z'::timestamptz
+        from claims
+        returning id)
+      select id from inserted`);
     const entry = await db
       .from("baseline_entry")
       .select("effective_on")
-      .eq("document_id", inserted.data.id)
+      .eq("document_id", id)
       .single();
     expect(entry.data?.effective_on).toBe(new Date().toISOString().slice(0, 10));
   });

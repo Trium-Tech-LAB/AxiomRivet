@@ -6,7 +6,7 @@ import { readChainView } from "@/lib/chains/view.server";
 import { readExchanges } from "@/lib/office/office.server";
 import { readEntry } from "@/lib/register/register.server";
 import { addExternal } from "./access-setup";
-import { newUser, ownerSql, serviceClient, storedAt } from "./helpers";
+import { newUser, noteStored, ownerSql, serviceClient, storedAt } from "./helpers";
 import { deposit, event, must, newEntry, registerTeam, stateOf, TODAY } from "./register-setup";
 
 // Audit lot 4b, part 2 (J11): one index of a document may be returned by several files, one per
@@ -36,6 +36,7 @@ async function stored(projectId: string, text: string) {
 /** The office deposits index `index` of its entry, and we verify, approve and send it. */
 async function depositByOffice(entryId: string, index: string) {
   const file = await stored(t.projectId, randomUUID());
+  await noteStored(t.office.db, t.projectId, file.sha);
   await must(
     t.office.db.rpc("deposit_index_file", {
       p_entry_id: entryId,
@@ -290,6 +291,7 @@ describe("an index returned by several files", () => {
       await must(t.office.db.rpc("design_office_work", { p_project_id: t.projectId })),
     ).toEqual([{ entry_id: entry, index_label: "A", holder: "us", due: false }]);
     const file = await stored(t.projectId, randomUUID());
+    await noteStored(t.office.db, t.projectId, file.sha);
     const early = await t.office.db.rpc("deposit_index_file", {
       p_entry_id: entry,
       p_index: "B",

@@ -6,7 +6,7 @@ import { importExecutionFile } from "@/lib/execution/import.server";
 import type { AssistantModel } from "@/lib/llm";
 import { type BenchProject, setupBenchProject } from "../../evals/lib/assistant/setup";
 import { addExternal } from "./access-setup";
-import { type Db, newUser, ownerSql, serviceClient } from "./helpers";
+import { type Db, newUser, ownerSql, serviceClient, stampedInsert } from "./helpers";
 
 // R43 (step 46 of docs/PLAN-v3.md, extended by docs/ROADMAP.md): the assistant's exchanges are
 // stored once, checked again by the database under the asker's rights, readable by the asker and
@@ -357,9 +357,7 @@ describe("a stored exchange", () => {
     };
   };
   const insert = (db: Db, r: Record<string, unknown>) =>
-    db
-      .from("assistant_exchange")
-      .insert(r as never)
+    stampedInsert(db, "assistant_exchange", r as never)
       .select("id")
       .single();
 

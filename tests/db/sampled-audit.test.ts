@@ -95,7 +95,7 @@ describe("sampled audit", () => {
     );
     const assess = async (status: "in_scope" | "potentially_out_of_scope", prompt: string) => {
       const comment = ok(
-        await owner.db
+        await serviceClient()
           .from("comment")
           .insert({
             project_id: projectId,

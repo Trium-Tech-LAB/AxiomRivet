@@ -5,7 +5,7 @@ import { remarkRoutes } from "@/lib/chains/routes.server";
 import { readChainView } from "@/lib/chains/view.server";
 import { readEntry } from "@/lib/register/register.server";
 import { addExternal } from "./access-setup";
-import { type Db, newUser, ownerSql, serviceClient, storedAt } from "./helpers";
+import { type Db, newUser, noteStored, ownerSql, serviceClient, storedAt } from "./helpers";
 import { event, must, newEntry, registerTeam, stateOf, TODAY } from "./register-setup";
 
 // Audit lot 4b (J11): one returned file may answer several documents. Each (file, index of a
@@ -52,6 +52,7 @@ async function stored(projectId: string, text: string) {
 /** The office deposits index `index` of its entry, and we verify, approve and send it. */
 async function depositByOffice(office: Db, entryId: string, index: string) {
   const file = await stored(t.projectId, randomUUID());
+  await noteStored(office, t.projectId, file.sha);
   await must(
     office.rpc("deposit_index_file", {
       p_entry_id: entryId,
@@ -235,14 +236,16 @@ describe("a returned file answering several documents", () => {
     expect([first.first_of_file, second.first_of_file]).toEqual([true, false]);
     // Whatever a caller writes, the first return of a file stays the first.
     const other = await importSheet("Q-1", "A", [["Voir aussi ce document.", "Q-2"]]);
+    // The rows are written with the server's key: no account, the owner included, inserts a
+    // submission or a return by hand any more.
     const submission = await must(
-      t.owner.db
+      serviceClient()
         .from("submission")
         .insert({ project_id: t.projectId, document_code: "Q-2", revision: "A" })
         .select("id")
         .single(),
     );
-    const forged = await t.owner.db.from("review_return").insert({
+    const forged = await serviceClient().from("review_return").insert({
       project_id: t.projectId,
       submission_id: submission.id,
       document_id: other.documentId,
@@ -251,21 +254,23 @@ describe("a returned file answering several documents", () => {
     expect(forged.error).toBeNull();
     expect((await returnOf("Q-2", other.documentId)).first_of_file).toBe(false);
     // An account that may not insert a return by hand is told so, and nothing about the file:
-    // not whether one of its remarks names the document.
+    // not whether one of its remarks names the document. The owner is refused like any other.
     const q3 = await must(
-      t.owner.db
+      serviceClient()
         .from("submission")
         .insert({ project_id: t.projectId, document_code: "Q-3", revision: "A" })
         .select("id")
         .single(),
     );
     for (const submissionId of [submission.id, q3.id]) {
-      const byHand = await t.checker.db.from("review_return").insert({
-        project_id: t.projectId,
-        submission_id: submissionId,
-        document_id: other.documentId,
-      });
-      expect(byHand.error?.code).toBe(FORBIDDEN);
+      for (const who of [t.owner, t.checker]) {
+        const byHand = await who.db.from("review_return").insert({
+          project_id: t.projectId,
+          submission_id: submissionId,
+          document_id: other.documentId,
+        });
+        expect(byHand.error?.code, who.email).toBe(FORBIDDEN);
+      }
     }
   });
 

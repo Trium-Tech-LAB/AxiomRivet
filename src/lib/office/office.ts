@@ -5,7 +5,6 @@ import { readDepositFile } from "../execution/import.server";
 import { hoursOffered, readOrders } from "../orders/orders.server";
 import { CAUSES } from "../refusals/list";
 import { nextIndexName } from "../register/rank";
-import { serviceClient } from "../service.server";
 import { isExternalAccount as isExternal } from "../shell.server";
 import { readUpload, sha256 } from "../specification/import.server";
 import { requireUser } from "../supabase.server";
@@ -22,9 +21,9 @@ import type {
 } from "./analyses";
 import { readDepositOnArrival, recordOurDepositReading } from "./arrival.server";
 import { advanceArrivalsSoon } from "./arrival-queue.server";
-import { depositContentType } from "./content-type";
 import { depositSent, depositsWaiting } from "./deposit-sent.server";
 import { noExchange, officePackages, readExchanges } from "./office.server";
+import { storeDeposit } from "./stored.server";
 
 /** An account of an external design office, on every project of the deployment (R11, D9). */
 export const isExternalAccount = createServerFn({ method: "GET" }).handler(async () => {
@@ -152,7 +151,7 @@ export const depositIndex = createServerFn({ method: "POST" })
     return data;
   })
   .handler(async ({ data }) => {
-    const { supabase } = await requireUser();
+    const { supabase, user } = await requireUser();
     const entryId = z.uuid().parse(data.get("entryId"));
     const index = z.string().trim().min(1).max(50).parse(data.get("index"));
     // Offered only under the order's accepted clause; the database checks it again.
@@ -171,13 +170,7 @@ export const depositIndex = createServerFn({ method: "POST" })
     const digest = sha256(upload.bytes);
     // The service role writes the bytes only: the office has no Storage write of its own, and the
     // path is the digest the server computed, so no object can be planted under another name.
-    const stored = await serviceClient()
-      .storage.from("documents")
-      .upload(`${upload.projectId}/${digest}`, upload.bytes, {
-        contentType: depositContentType(upload.file.name),
-      });
-    if (stored.error && !/exists/i.test(stored.error.message))
-      throw new Error(stored.error.message);
+    await storeDeposit(upload.projectId, digest, upload.bytes, upload.file.name, user.id);
     const { error } = await supabase.rpc("deposit_index_file", {
       p_entry_id: entryId,
       p_index: index.normalize("NFC"),
@@ -207,8 +200,8 @@ function addedState(
 export const depositSentFile = createServerFn({ method: "POST" })
   .validator(z.object({ projectId: z.uuid(), batchId: z.uuid(), ordinal: z.number().int().min(0) }))
   .handler(async ({ data }) => {
-    const { supabase } = await requireUser();
-    return depositSent(supabase, data.projectId, data.batchId, data.ordinal);
+    const { supabase, user } = await requireUser();
+    return depositSent(supabase, user.id, data.projectId, data.batchId, data.ordinal);
   });
 
 export const replyRemark = createServerFn({ method: "POST" })

@@ -8,7 +8,15 @@ import { NOTE_PDF } from "../fixtures/calc-notes";
 import { totp } from "../totp";
 import { addExternal, ok } from "./access-setup";
 import { depositFile, fixtureBytes, readAndSettle } from "./deposit-setup";
-import { anonClient, type Db, newUser, ownerSql, serviceClient, storedAt } from "./helpers";
+import {
+  anonClient,
+  type Db,
+  newUser,
+  noteStored,
+  ownerSql,
+  serviceClient,
+  storedAt,
+} from "./helpers";
 import { event, must, newEntry, registerTeam, stateOf, TODAY } from "./register-setup";
 
 // R12: the design office deposits the indices of its own entries and nothing else; we return an
@@ -46,6 +54,7 @@ async function stored(projectId: string, text: string) {
 
 async function deposit(db: Db, entryId: string, index: string, text: string = randomUUID()) {
   const file = await stored(t.projectId, text);
+  await noteStored(db, t.projectId, file.sha);
   return db.rpc("deposit_index_file", {
     p_entry_id: entryId,
     p_index: index,
@@ -163,6 +172,51 @@ describe("the design office's deposits", () => {
     expect(await signed(t.owner.db)).toBe(true);
     expect(await signed(t.do2.db)).toBe(false);
     expect(await signed(t.limitedB.db)).toBe(false);
+  });
+
+  it("refuses a deposit of bytes the server did not store for that account", async () => {
+    // An office of its own, so that the other tests' queues and counts stay what they are.
+    const office = await newUser();
+    const wp = await must(
+      t.owner.db.rpc("create_work_package", {
+        p_project_id: t.projectId,
+        p_code: "RCT",
+        p_name: "Lot RCT",
+        p_trade: "hvac",
+      }),
+    );
+    const party = await must(
+      t.owner.db.rpc("create_party", { p_project_id: t.projectId, p_name: "BE Exemple C" }),
+    );
+    const entry = await newEntry(t.owner.db, t.projectId, "NDC-OF-C", {
+      work_package_id: wp,
+      kind: "calculation_note",
+    });
+    await must(t.owner.db.rpc("assign_register_entry", { p_entry_id: entry, p_party_id: party }));
+    await addExternal(t.owner.db, party, office.email, [wp]);
+
+    // The object is in storage, and the server recorded it for the project owner, not the office.
+    const file = await stored(t.projectId, randomUUID());
+    await noteStored(t.owner.db, t.projectId, file.sha);
+    const deposit = () =>
+      office.db.rpc("deposit_index_file", {
+        p_entry_id: entry,
+        p_index: "A",
+        p_file_name: "note-A.pdf",
+        p_sha256: file.sha,
+        p_byte_size: file.size,
+      });
+    expect((await deposit()).error?.code).toBe(PERMISSION_DENIED);
+    expect(ownerSql(`select count(*) from public.index_file where entry_id = '${entry}'`)).toBe(
+      "0",
+    );
+
+    // Recorded for the office itself, the same deposit goes through.
+    await noteStored(office.db, t.projectId, file.sha);
+    await must(deposit());
+    expect(ownerSql(`select count(*) from public.index_file where entry_id = '${entry}'`)).toBe(
+      "1",
+    );
   });
 });
 

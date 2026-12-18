@@ -320,7 +320,7 @@ describe("hybrid search", () => {
     const { db } = await newUser();
     const projectId = await newProject(db);
     const spec = await addSpecification(db, projectId, TEXTS);
-    const comment = await db
+    const comment = await serviceClient()
       .from("comment")
       .insert({
         project_id: projectId,

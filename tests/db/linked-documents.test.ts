@@ -4,7 +4,7 @@ import { readEntryLinks } from "@/lib/links/links.server";
 import { NOTE_PDF } from "../fixtures/calc-notes";
 import { addExternal, ok } from "./access-setup";
 import { depositFile, fixtureBytes, readAndSettle } from "./deposit-setup";
-import { type Db, newUser, ownerSql, serviceClient, storedAt } from "./helpers";
+import { type Db, newUser, noteStored, ownerSql, serviceClient, storedAt } from "./helpers";
 import { event, must, registerTeam, TODAY } from "./register-setup";
 
 // R12a: on a fabricated project, a calculation note produced by a design office sizes a schematic
@@ -55,6 +55,7 @@ async function deposit(db: Db, entryId: string, index: string) {
     .storage.from("documents")
     .upload(`${t.projectId}/${sha}`, bytes, { contentType: "application/pdf" });
   if (upload.error) throw upload.error;
+  await noteStored(db, t.projectId, sha);
   return db.rpc("deposit_index_file", {
     p_entry_id: entryId,
     p_index: index,

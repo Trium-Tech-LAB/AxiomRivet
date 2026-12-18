@@ -3,14 +3,13 @@
 // (arrival.server.ts); nothing goes to the project manager before we confirm the entry.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { serviceClient } from "../service.server";
 import { readUpload, sha256 } from "../specification/import.server";
 import { requireUser } from "../supabase.server";
 import { all, allIn } from "../tags/tags.server";
 import { cleanText } from "../text";
 import { outcome } from "../workflow/workflow";
 import { readDepositOnArrival } from "./arrival.server";
-import { depositContentType } from "./content-type";
+import { storeDeposit } from "./stored.server";
 
 /** The kinds a design office adds: never a control points list, which is ours (R100). */
 export const ADDED_KINDS = [
@@ -32,7 +31,7 @@ export const addDesignOfficeEntry = createServerFn({ method: "POST" })
     return data;
   })
   .handler(async ({ data }) => {
-    const { supabase } = await requireUser();
+    const { supabase, user } = await requireUser();
     const fields = z
       .object({
         workPackageId: z.uuid(),
@@ -65,13 +64,7 @@ export const addDesignOfficeEntry = createServerFn({ method: "POST" })
     const digest = sha256(upload.bytes);
     // The service role writes the bytes only, at the digest the server computed: the office has
     // no Storage write of its own, and no object can be planted under another name.
-    const stored = await serviceClient()
-      .storage.from("documents")
-      .upload(`${upload.projectId}/${digest}`, upload.bytes, {
-        contentType: depositContentType(upload.file.name),
-      });
-    if (stored.error && !/exists/i.test(stored.error.message))
-      throw new Error(stored.error.message);
+    await storeDeposit(upload.projectId, digest, upload.bytes, upload.file.name, user.id);
     const added = await supabase
       .rpc("add_design_office_entry", {
         p_project_id: upload.projectId,

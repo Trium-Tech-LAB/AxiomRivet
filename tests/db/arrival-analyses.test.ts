@@ -6,7 +6,7 @@ import { readDepositOnArrival } from "@/lib/office/arrival.server";
 import { advanceArrivals } from "@/lib/office/arrival-queue.server";
 import { addExternal, ok } from "./access-setup";
 import { fixtureBytes } from "./deposit-setup";
-import { newUser, ownerSql, serviceClient } from "./helpers";
+import { newUser, noteStored, ownerSql, serviceClient } from "./helpers";
 import { event, must, registerTeam } from "./register-setup";
 
 // R143, part 2: the analyses run on a design office's deposit once read, without a click. The
@@ -74,6 +74,7 @@ async function addNote(
 ) {
   const bytes = file?.bytes ?? (await noteDocx(`Note ${code}`));
   const sha = await stored(bytes);
+  await noteStored(t.office.db, t.projectId, sha);
   const added = await must(
     t.office.db
       .rpc("add_design_office_entry", {
@@ -478,12 +479,13 @@ describe("the entry's current document", () => {
     });
     expect(returned.error).toBeNull();
     const bytes = await noteDocx("Note NDC-ORD-T1, index B");
-    await stored(bytes);
+    const sha = await stored(bytes);
+    await noteStored(t.office.db, t.projectId, sha);
     const again = await t.office.db.rpc("deposit_index_file", {
       p_entry_id: entryId,
       p_index: "B",
       p_file_name: "NDC-ORD-T1-B.docx",
-      p_sha256: createHash("sha256").update(bytes).digest("hex"),
+      p_sha256: sha,
       p_byte_size: bytes.length,
     });
     expect(again.error).toBeNull();

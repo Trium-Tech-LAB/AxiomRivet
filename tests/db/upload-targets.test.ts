@@ -529,14 +529,16 @@ describe("a design office's deposits sent through the API", () => {
     expect(
       (await db.rpc("deposit_uploaded_file", { p_batch_id: batchId, p_ordinal: 0 })).error?.code,
     ).toBe("42501");
-    expect(await depositSent(t.do2.db, t.projectId, batchId, 0)).toEqual({
+    expect(await depositSent(t.do2.db, t.do2.userId, t.projectId, batchId, 0)).toEqual({
       ok: false,
       error: "wrongStage",
     });
     expect(files()).toBe(0);
 
     // The person deposits it: R12's deposit, with the bytes sent.
-    expect(await depositSent(t.do1.db, t.projectId, batchId, 0)).toEqual({ ok: true });
+    expect(await depositSent(t.do1.db, t.do1.userId, t.projectId, batchId, 0)).toEqual({
+      ok: true,
+    });
     expect(
       ownerSql(`select index_label || ' ' || sha256 || ' ' || byte_size from public.index_file
         where entry_id = '${entry}'`),
@@ -548,7 +550,7 @@ describe("a design office's deposits sent through the API", () => {
     expect(
       (await t.do1.db.rpc("deposits_waiting", { p_project_id: t.projectId })).data ?? [],
     ).toEqual([]);
-    expect((await depositSent(t.do1.db, t.projectId, batchId, 0)).ok).toBe(false);
+    expect((await depositSent(t.do1.db, t.do1.userId, t.projectId, batchId, 0)).ok).toBe(false);
   });
 
   it("are refused at opening once the entry no longer awaits an index", async () => {

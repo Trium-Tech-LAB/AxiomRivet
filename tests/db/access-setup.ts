@@ -1,4 +1,4 @@
-import { type Db, digest, newUser } from "./helpers";
+import { type Db, digest, newUser, serviceClient } from "./helpers";
 import { importReturn, must, newEntry } from "./register-setup";
 
 // R11: one fabricated project with three work packages and every kind of account of the design's
@@ -26,8 +26,8 @@ export async function piece(
 ) {
   const sha = digest();
   const path = `${projectId}/${sha}`;
-  const upload = await owner.storage
-    .from("documents")
+  const upload = await serviceClient()
+    .storage.from("documents")
     .upload(path, new Blob([`fabricated ${kind}`]), { contentType: "application/pdf" });
   if (upload.error) throw upload.error;
   return must(

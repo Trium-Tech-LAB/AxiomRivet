@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { addExternal } from "./access-setup";
 import { settleByHand } from "./deposit-setup";
-import { newUser, serviceClient, storedAt } from "./helpers";
+import { newUser, noteStored, serviceClient, storedAt } from "./helpers";
 import { deposit, event, must, newEntry, registerTeam, TODAY } from "./register-setup";
 
 // R37a: fabricated indices A and B of an invented calculation note, with planted remarks, shared
@@ -75,6 +75,7 @@ async function officeDeposit(
   fragments: typeof TEXT_A,
 ) {
   const file = await stored(t.projectId, `index ${index} ${randomUUID()}`);
+  await noteStored(t.office.db, t.projectId, file.sha);
   await must(
     t.office.db.rpc("deposit_index_file", {
       p_entry_id: t.entry,

@@ -203,7 +203,7 @@ describe("revision chains: isolation between users", () => {
       });
     const existing = await attempt(chain?.returns[0]?.documentId ?? "");
     const unknown = await attempt("00000000-0000-4000-8000-000000000000");
-    expect(existing.error?.code).toBeDefined();
+    expect(existing.error?.code).toBe("42501");
     // Same refusal for an existing foreign document and an unknown id: no existence oracle.
     expect(existing.error?.code).toBe(unknown.error?.code);
     expect(existing.error?.message).toBe(unknown.error?.message);
@@ -213,10 +213,16 @@ describe("revision chains: isolation between users", () => {
     const { db } = await newUser();
     const projectId = await newProject(db);
     for (const document_code of ["DOC ", "D\u0045\u0301S", "DOC\u0007", "X".repeat(201)]) {
-      const inserted = await db
+      // The table's own check, reached with the server's key: an account inserts no submission by
+      // hand, the owner included.
+      const inserted = await serviceClient()
         .from("submission")
         .insert({ project_id: projectId, document_code, revision: "A" });
       expect(inserted.error?.code).toBe("23514");
+      const byOwner = await db
+        .from("submission")
+        .insert({ project_id: projectId, document_code, revision: "A" });
+      expect(byOwner.error?.code).toBe("42501");
     }
   });
 

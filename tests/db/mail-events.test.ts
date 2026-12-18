@@ -6,7 +6,7 @@ import { MAIL_EVENT_KINDS, type MailEventKind, OUR_KINDS } from "@/lib/mail-even
 import { MAIL_EVENT_MAX_AGE_MS, runMailEvents } from "@/lib/mail-events/run.server";
 import { type AccessProject, accessProject, addExternal, ok } from "./access-setup";
 import { acrossProject } from "./across-setup";
-import { type Db, newUser, ownerSql, serviceClient } from "./helpers";
+import { type Db, newUser, noteStored, ownerSql, serviceClient } from "./helpers";
 import { event, must, newEntry } from "./register-setup";
 
 // R97: event e-mails without content. Each event goes to the accounts that read its object, under
@@ -83,6 +83,7 @@ async function deposit(db: Db, entryId: string, fileName: string) {
   await serviceClient()
     .storage.from("documents")
     .upload(`${p.projectId}/${sha}`, bytes, { contentType: "application/pdf" });
+  await noteStored(db, p.projectId, sha);
   return must(
     db.rpc("deposit_index_file", {
       p_entry_id: entryId,

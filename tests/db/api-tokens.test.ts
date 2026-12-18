@@ -577,6 +577,8 @@ describe("an API session reads as its person's screens, never the tender file", 
       "record_account_action",
       "revoke_party_member",
       "revoke_role",
+      // Whether a person's own session still exists in Auth (no project involved).
+      "session_live",
       "tender_projects",
       // R137: writes_tender now answers false to every API session outright; its rule is
       // account_writes_tender_any_session, which no client may call.

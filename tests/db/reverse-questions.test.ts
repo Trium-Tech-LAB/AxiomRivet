@@ -521,8 +521,8 @@ describe("questions per passage (R116)", () => {
     );
     const sha = digest();
     const path = `${capped}/${sha}`;
-    const upload = await owner.db.storage
-      .from("documents")
+    const upload = await serviceClient()
+      .storage.from("documents")
       .upload(path, new Blob(["fabricated cctp"]), { contentType: "application/pdf" });
     if (upload.error) throw upload.error;
     const longDoc = must(
@@ -588,8 +588,8 @@ describe("questions per passage (R116)", () => {
     const fragments = async (kind: "cctp" | "ccap", texts: string[]) => {
       const sha = digest();
       const path = `${quoted}/${sha}`;
-      const upload = await owner.db.storage
-        .from("documents")
+      const upload = await serviceClient()
+        .storage.from("documents")
         .upload(path, new Blob([`fabricated ${kind}`]), { contentType: "application/pdf" });
       if (upload.error) throw upload.error;
       return must(

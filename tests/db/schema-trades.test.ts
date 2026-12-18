@@ -330,7 +330,7 @@ describe("R6 schema: work packages, pieces, baseline on two time axes", () => {
       });
       expect(link.error?.code).toBe(FOREIGN_KEY_VIOLATION);
       const comment = ok(
-        await alice.db
+        await serviceClient()
           .from("comment")
           .insert({
             project_id: p,

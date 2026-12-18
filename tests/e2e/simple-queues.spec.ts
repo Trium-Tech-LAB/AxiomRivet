@@ -6,7 +6,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { type Locale, translate } from "../../src/i18n";
 import type { Json } from "../../src/lib/database.types";
 import { addExternal } from "../db/access-setup";
-import { type Db, digest, newUser, serviceClient } from "../db/helpers";
+import { type Db, digest, newUser, noteStored, serviceClient } from "../db/helpers";
 import { INTERFACE_TEXT, interfaceProject } from "../db/interfaces-setup";
 import { must } from "../db/register-setup";
 import { NOTE_PDF } from "../fixtures/calc-notes";
@@ -51,8 +51,8 @@ const MINUTES =
 async function minutes(db: Db, projectId: string, workPackageId: string) {
   const sha = digest();
   const path = `${projectId}/${sha}`;
-  const upload = await db.storage
-    .from("documents")
+  const upload = await serviceClient()
+    .storage.from("documents")
     .upload(path, new Blob(["fabricated minutes"]), { contentType: "application/pdf" });
   if (upload.error) throw upload.error;
   const documentId = await must(
@@ -139,6 +139,7 @@ test("the missing decisions, one at a time beside their document (fr)", async ({
     .storage.from("documents")
     .upload(`${p.projectId}/${sha}`, bytes, { contentType: "application/pdf" });
   if (stored.error && !/exists/i.test(stored.error.message)) throw stored.error;
+  await noteStored(office.db, p.projectId, sha);
   await must(
     office.db
       .rpc("add_design_office_entry", {

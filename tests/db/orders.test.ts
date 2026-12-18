@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { addExternal } from "./access-setup";
-import { type Db, newUser, ownerSql, serviceClient } from "./helpers";
+import { type Db, newUser, noteStored, ownerSql, serviceClient } from "./helpers";
 import { must, newEntry, registerTeam, TODAY } from "./register-setup";
 
 // R13: an order to a design office covers its entries with due dates entered by a person, ships a
@@ -50,8 +50,8 @@ async function storedPiece(
   const bytes = new TextEncoder().encode(`fabricated ${kind} ${randomUUID()}`);
   const sha = createHash("sha256").update(bytes).digest("hex");
   const path = `${projectId}/${sha}`;
-  const upload = await owner.storage
-    .from("documents")
+  const upload = await serviceClient()
+    .storage.from("documents")
     .upload(path, bytes, { contentType: "application/pdf" });
   if (upload.error) throw upload.error;
   return must(
@@ -100,6 +100,7 @@ async function deposit(db: Db, entryId: string, hours?: number) {
   await serviceClient()
     .storage.from("documents")
     .upload(`${t.projectId}/${sha}`, bytes, { contentType: "application/pdf" });
+  await noteStored(db, t.projectId, sha);
   return db.rpc("deposit_index_file", {
     p_entry_id: entryId,
     p_index: "A",

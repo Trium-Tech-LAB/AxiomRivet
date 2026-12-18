@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { addExternal } from "./access-setup";
-import { type Db, newUser, ownerSql, serviceClient } from "./helpers";
+import { type Db, newUser, noteStored, ownerSql, serviceClient } from "./helpers";
 import { event, importReturn, must, newEntry, registerTeam, TODAY } from "./register-setup";
 
 // R12b: a returned index and a remark of the project manager we do not accept each record a cause
@@ -34,6 +34,7 @@ async function officeDeposit(db: Db, entryId: string, index: string) {
     .storage.from("documents")
     .upload(`${t.projectId}/${sha}`, bytes, { contentType: "application/pdf" });
   if (upload.error && !/exists/i.test(upload.error.message)) throw upload.error;
+  await noteStored(db, t.projectId, sha);
   return db.rpc("deposit_index_file", {
     p_entry_id: entryId,
     p_index: index,

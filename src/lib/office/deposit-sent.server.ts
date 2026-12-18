@@ -6,7 +6,7 @@ import { serviceClient } from "../service.server";
 import { purgeExpiredUploads, receivedBytes } from "../upload/batch.server";
 import { outcome } from "../workflow/workflow";
 import { readDepositOnArrival } from "./arrival.server";
-import { depositContentType } from "./content-type";
+import { storeDeposit } from "./stored.server";
 
 /**
  * Deposits a file the person sent through the API, as the index its manifest named. The database
@@ -40,6 +40,7 @@ export async function depositsWaiting(supabase: SupabaseClient<Database>, projec
 
 export async function depositSent(
   supabase: SupabaseClient<Database>,
+  accountId: string,
   projectId: string,
   batchId: string,
   ordinal: number,
@@ -57,12 +58,7 @@ export async function depositSent(
   if (!bytes) return { ok: false as const, error: "sentFileGone" as const };
   // The service role writes the bytes only, at the digest the server checked, as a deposit from
   // the screen does.
-  const stored = await serviceClient()
-    .storage.from("documents")
-    .upload(`${projectId}/${file.sha256}`, bytes, {
-      contentType: depositContentType(file.path),
-    });
-  if (stored.error && !/exists/i.test(stored.error.message)) throw new Error(stored.error.message);
+  await storeDeposit(projectId, file.sha256, bytes, file.path, accountId);
   const { error } = await supabase.rpc("deposit_uploaded_file", {
     p_batch_id: batchId,
     p_ordinal: ordinal,

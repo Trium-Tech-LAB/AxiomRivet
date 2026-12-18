@@ -10,7 +10,7 @@ import {
   importSpecificationFile,
   type PieceOptions,
 } from "../../src/lib/specification/import.server";
-import { newUser } from "../db/helpers";
+import { newUser, serviceClient } from "../db/helpers";
 import { CCAP_DOCX } from "../fixtures/baseline";
 import { passSecondFactor } from "./second-factor";
 
@@ -92,7 +92,7 @@ async function seed() {
 
   // A remark with a proposal citing the three pieces.
   const comment = must(
-    await db
+    await serviceClient()
       .from("comment")
       .insert({
         project_id: projectId,
