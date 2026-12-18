@@ -469,11 +469,13 @@ const buildBareNumber = (language: NoteLanguage) =>
 
 /**
  * A pure number at the end of a line, after a label and a colon or an equals sign, with no unit:
- * "Coefficient de Hazen-Williams C = 120", "cos φ : 0,85". Only the last number of the line, and
- * only when the label holds two letters in a row.
+ * "Coefficient de Hazen-Williams C = 120", "cos φ : 0,85". This is what follows the separator:
+ * the number alone, to the end. The label is read by `labelledPureNumberOf`, without a pattern
+ * that would try every way of cutting a long line (minutes on a cell of a few thousand
+ * characters).
  */
 const buildLabelledPureNumber = (language: NoteLanguage) =>
-  new RegExp(`^(.*\\p{L}{2}.*?)\\s*[:=]\\s*(${SIGN}${numberSource(language)})\\s*\\.?$`, "u");
+  new RegExp(`^\\s*(${SIGN}${numberSource(language)})\\s*\\.?$`, "u");
 
 /** Compiled once per language; `matchAll` and `exec` without the g flag keep no state here. */
 const PATTERNS = Object.fromEntries(
@@ -677,9 +679,17 @@ export function labelledPureNumberOf(
   text: string,
   language: NoteLanguage = "fr",
 ): { label: string; number: string; offset: number } | null {
-  const m = PATTERNS[language].labelledPureNumber.exec(text);
+  // The first separator of the line: a label that holds another one is not a label (below), so
+  // no later separator can be the one.
+  const colon = text.indexOf(":");
+  const equals = text.indexOf("=");
+  const separator = colon < 0 ? equals : equals < 0 ? colon : Math.min(colon, equals);
+  if (separator < 0) return null;
+  const label = text.slice(0, separator).trimEnd();
+  // One line, with two letters in a row.
+  if (/[\n\r\u2028\u2029]/u.test(label) || !/\p{L}{2}/u.test(label)) return null;
+  const m = PATTERNS[language].labelledPureNumber.exec(text.slice(separator + 1));
   if (!m) return null;
-  const label = m[1] ?? "";
   // Not a pure number (expert review of 1.5): a label that names a unit ("en %", "(mm)",
   // "[mbar/m]") or ends with any bracketed token ("(gpm)"), a label ending with a digit ("DN 50 =
   // 2", the "1" of "Pente : 1:2"), or a second separator ("Heure : 14:30").
@@ -691,7 +701,7 @@ export function labelledPureNumberOf(
     /[:=]/u.test(trimmed)
   )
     return null;
-  const number = m[2] ?? "";
+  const number = m[1] ?? "";
   const offset = text.lastIndexOf(number);
   return { label: label.trim(), number, offset };
 }

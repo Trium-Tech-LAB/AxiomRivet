@@ -48,7 +48,30 @@ const HEADING = /^(\d{1,2}(?:\.\d{1,2}){0,5})\.?\s+(\p{Lu}.{0,118})$/u;
 // A table-of-contents entry looks like a heading but ends with dot leaders and a page number.
 // shortcut: leaders are required, so a leaderless "1 Title 2" stays a heading (it may be "Class 2");
 // upgrade if real specifications show leaderless tables of contents.
-const TOC_LEADERS = /(?:\.\s?){3,}\d{0,4}$|\u2026\s*\d{0,4}$/u;
+const LEADER_SPACE = /\s/u;
+/**
+ * Whether a line ends with the leaders of a table of contents and at most four digits: three
+ * dots or more, each followed by at most one space, or an ellipsis. Read from the end of the
+ * line, one character at a time: a pattern tried from every dot of a long run of dots takes
+ * seconds.
+ */
+export function endsWithLeaders(line: string): boolean {
+  let end = line.length;
+  for (let digits = 0; digits < 4 && end > 0 && /\d/.test(line.charAt(end - 1)); digits++) end--;
+  let at = end;
+  while (at > 0 && LEADER_SPACE.test(line.charAt(at - 1))) at--;
+  if (at > 0 && line.charAt(at - 1) === "\u2026") return true;
+  let dots = 0;
+  at = end;
+  while (dots < 3) {
+    if (at > 0 && line.charAt(at - 1) === ".") at--;
+    else if (at > 1 && LEADER_SPACE.test(line.charAt(at - 1)) && line.charAt(at - 2) === ".")
+      at -= 2;
+    else return false;
+    dots++;
+  }
+  return true;
+}
 
 export function detectFormat(bytes: Uint8Array): SpecificationFormat {
   if (startsWith(bytes, [0x25, 0x50, 0x44, 0x46, 0x2d])) return "pdf";
@@ -350,7 +373,23 @@ function splitByStyles(paragraphs: DocxParagraph[], cap: number): FragmentDraft[
 }
 
 /** A Markdown heading: its level and its title, a clause number such as 4.2 or A.1 first if any. */
-const MD_HEADING = /^(#{1,6})\s+(.+?)\s*#*\s*$/;
+const MD_HEADING_START = /^(#{1,6})\s+/;
+
+/**
+ * A Markdown heading: its level, and its title without the spaces and the closing hashes that
+ * may follow it. The end of the line is trimmed by hand: a pattern that tries every way to
+ * share a run of spaces and hashes between the title and its end takes seconds on one line.
+ */
+export function mdHeading(line: string): { level: number; title: string } | null {
+  const start = MD_HEADING_START.exec(line);
+  if (!start?.[1]) return null;
+  const rest = line.slice(start[0].length);
+  let end = rest.trimEnd().length;
+  while (end > 0 && rest.charAt(end - 1) === "#") end--;
+  const title = rest.slice(0, end).trimEnd();
+  // A title of hashes only ("# ##") keeps its first one, as it always did.
+  return { level: start[1].length, title: title || rest.slice(0, 1) };
+}
 const MD_CLAUSE = /^((?:[A-Z]|\d{1,4})(?:\.\d{1,4}){0,7})\.?\s+\S/;
 
 /**
@@ -371,16 +410,16 @@ export function splitMarkdown(bytes: Uint8Array): FragmentDraft[] {
     .flatMap((line) => cutLine(cleanText(line).trim()))
     .filter(Boolean);
   let fragments: FragmentDraft[];
-  if (lines.some((line) => MD_HEADING.test(line))) {
+  if (lines.some((line) => mdHeading(line)?.title)) {
     const builder = new FragmentBuilder();
     for (const line of lines) {
-      const heading = MD_HEADING.exec(line);
-      if (!heading?.[1] || !heading[2]) builder.append(line, null);
+      const heading = mdHeading(line);
+      if (!heading?.title) builder.append(line, null);
       else
         builder.heading(
-          heading[1].length,
-          heading[2],
-          MD_CLAUSE.exec(heading[2])?.[1] ?? null,
+          heading.level,
+          heading.title,
+          MD_CLAUSE.exec(heading.title)?.[1] ?? null,
           null,
         );
     }
@@ -399,7 +438,7 @@ function splitNumbered(lines: Line[], cap = FRAGMENT_CAP): FragmentDraft[] | nul
   let previous: number[] | null = null;
   let found = false;
   for (const line of lines) {
-    const number = TOC_LEADERS.test(line.text) ? undefined : HEADING.exec(line.text)?.[1];
+    const number = endsWithLeaders(line.text) ? undefined : HEADING.exec(line.text)?.[1];
     const parts = number?.split(".").map(Number);
     if (number && parts && (previous === null || compareNumbers(parts, previous) > 0)) {
       builder.heading(parts.length, line.text, number, line.page);

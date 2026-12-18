@@ -14,7 +14,7 @@ import {
   type SheetPreview,
   withHeaderRow,
 } from "@/lib/comments/xlsx";
-import { ImportError } from "@/lib/import-error";
+import { ImportError, requireZipWithinLimits } from "@/lib/import-error";
 import { MAX_OFFICE_ENTRIES, officeExpandedLimit } from "@/lib/office-memory";
 import {
   ANNOTATED_PDF,
@@ -231,6 +231,33 @@ describe("review sheet (.xlsx) expansion limits", () => {
 
   it("still reads a workbook within the caps", async () => {
     await expect(previewSheets(visa)).resolves.toHaveLength(2);
+  });
+
+  it("refuses a workbook whose entries expand beyond what they declare", async () => {
+    const bytes = declareSizes(visa, 10);
+    await expect(previewSheets(bytes)).rejects.toMatchObject({ code: "unsafeArchive" });
+    await expect(parseReviewSheet(bytes, "Visa", MAPPING)).rejects.toMatchObject({
+      code: "unsafeArchive",
+    });
+  });
+
+  it("refuses an entry declared at a thousand bytes that holds 64 MB, without keeping it", () => {
+    const bomb = declareSizes(
+      zipSync({ ...entriesOf(visa), "xl/big.xml": new Uint8Array(64 * 1024 * 1024) }),
+      1000,
+    );
+    expect(bomb.length).toBeLessThan(1024 * 1024);
+    expect(codeOf(() => requireZipWithinLimits(bomb))).toBe("unsafeArchive");
+  });
+
+  it("refuses a workbook whose entries hold less than they declare", () => {
+    expect(codeOf(() => requireZipWithinLimits(declareSizes(visa, 100_000)))).toBe("unsafeArchive");
+  });
+
+  it("refuses a file with no central directory", () => {
+    expect(codeOf(() => requireZipWithinLimits(visa.slice(0, visa.length - 30)))).toBe(
+      "unsupportedFormat",
+    );
   });
 });
 

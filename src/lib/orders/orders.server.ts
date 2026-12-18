@@ -1,6 +1,7 @@
 // R13: the orders a caller reads, with the caller's own session (see orders.ts).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "../database.types";
+import { browserUrl } from "../supabase-config";
 import type { OrderFormat } from "./orders";
 
 type Client = SupabaseClient<Database>;
@@ -73,7 +74,8 @@ export async function readOrders(supabase: Client, projectId: string): Promise<O
         const signed = await supabase.storage
           .from("documents")
           .createSignedUrl(d.storage_path, 60 * 60, { download: d.file_name });
-        return [d.id, signed.data?.signedUrl ?? null] as const;
+        // As the browser reaches Storage (the proxy), not as the server does (the gateway).
+        return [d.id, browserUrl(signed.data?.signedUrl)] as const;
       }),
     ),
   );
