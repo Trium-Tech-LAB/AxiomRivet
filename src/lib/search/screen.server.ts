@@ -25,6 +25,16 @@ type Options = {
 };
 
 /**
+ * Whether the caller is a member of the project, at any level (`access_level`): the reformulation
+ * is a model call, made only for the people of the project searched.
+ */
+async function membersOf(supabase: Client, projectId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc("access_level", { p_project_id: projectId });
+  if (error) throw new Error(error.message);
+  return data !== null;
+}
+
+/**
  * The search screen's query (R9): full text over the project's fragments, filtered in the
  * database before the limit, read with the caller's own rights. No model. In hybrid mode
  * (SEARCH_MODE=hybrid, off by default: step 28 did not measure it better), the vector index
@@ -32,7 +42,8 @@ type Options = {
  * standards held as text (R17, maintainer 2026-12-16); they are read back by id
  * through the same filters and rights, and both lists are merged by reciprocal rank fusion. A
  * vector search that fails answers with full text alone, and says so. With the reformulation on
- * (R117), the query and each of its variants are searched and the lists merged by the same fusion;
+ * (R117) and the caller a member of the project, the query and each of its variants are searched
+ * and the lists merged by the same fusion (anyone else gets the query alone, with no model call);
  * a query asking for a phrase or excluding a word is searched as written, and a failed call
  * answers with the query alone and says so. The vector search reads the query alone.
  */
@@ -65,7 +76,11 @@ export async function searchProjectWith(
     return data;
   };
   let data = await query(filters.q);
-  if (inForce.includes("reformulation") && !keepsItsWording(filters.q)) {
+  if (
+    inForce.includes("reformulation") &&
+    !keepsItsWording(filters.q) &&
+    (await membersOf(supabase, projectId))
+  ) {
     if (!options.reformulate) throw new Error("the reformulation needs its model");
     search.variants = await variantsOf(options.reformulate, filters.q);
     const lists = [data];

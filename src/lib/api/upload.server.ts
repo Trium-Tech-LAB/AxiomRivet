@@ -11,6 +11,7 @@ import {
 import {
   type BatchFile,
   type BatchReport,
+  MANIFEST_BYTES,
   type ManifestFile,
   PART_BYTES,
   type UploadTarget,
@@ -87,11 +88,8 @@ const TRANSPORT: Allowlist = {
   ]),
 };
 
-/**
- * A manifest of the largest batch a deployment may allow (100,000 files, `upload_limit`) with
- * ordinary paths fits within it; the deployment's own limit is enforced when the batch opens.
- */
-const MANIFEST_BYTES = 32 * 1024 * 1024;
+// The manifest is read up to MANIFEST_BYTES (src/lib/upload/limits.ts), cut off as it streams in;
+// the deployment's own limits of a batch are enforced when the batch opens.
 
 /**
  * The bytes of a hint as the database measures it, `octet_length(hint::text)`: jsonb's text puts

@@ -152,7 +152,9 @@ describe("inventory hints (R23 into R19)", () => {
     const hints = dictionaryOf(["hvac"]).inventoryHints;
     const prompt = buildInventoryPrompt(fragment, [], hints);
     expect(prompt.user).toContain(`Hints: ${JSON.stringify(hints)}`);
-    expect(prompt.user.indexOf("Hints:")).toBeGreaterThan(prompt.user.indexOf("</fragment>"));
+    const close = prompt.user.search(/<\/fragment-[0-9a-f]{16}>/);
+    expect(close).toBeGreaterThan(0);
+    expect(prompt.user.indexOf("Hints:")).toBeGreaterThan(close);
     expect(prompt.system).toContain("never copy a hint into a passage");
     expect(buildInventoryPrompt(fragment, []).user).not.toContain("Hints:");
   });

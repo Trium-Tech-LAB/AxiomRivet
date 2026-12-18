@@ -35,6 +35,7 @@ const SETTING = [
   // R127: the switch of uploads through the API, one row for the whole database too.
   "tests/db/upload-api.test.ts",
   "tests/db/upload-push.test.ts",
+  "tests/db/upload-call-budget.test.ts",
   // R137, R138: the tender uploads switch, one row for the whole database too.
   "tests/db/upload-targets.test.ts",
   // R142: one of its tests turns the API on to check that an API session decides nothing.

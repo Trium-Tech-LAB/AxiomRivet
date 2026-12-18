@@ -9,6 +9,8 @@ import { PART_BYTES } from "./limits";
 // R125: the import screen's transport. A drop is declared, each file sent in parts of 8 MiB (one
 // request each, far under the reference proxy's 64 MB), closed, then classified in slices.
 
+export const MAX_DROP_FILES = 3000;
+
 const manifestSchema = z.object({
   projectId: z.uuid(),
   files: z
@@ -20,8 +22,20 @@ const manifestSchema = z.object({
       }),
     )
     .min(1)
-    .max(3000),
+    .max(MAX_DROP_FILES),
 });
+
+/**
+ * The shape of a drop's manifest, checked before the caller is known: an object with a list of at
+ * most MAX_DROP_FILES entries, none of them read. The entries are parsed in the handler, once the
+ * caller is signed in.
+ */
+export function dropShape(data: unknown): { projectId: unknown; files: unknown[] } {
+  if (typeof data !== "object" || data === null) throw new Error("Expected a manifest");
+  const { projectId, files } = data as { projectId?: unknown; files?: unknown };
+  if (!Array.isArray(files) || files.length > MAX_DROP_FILES) throw new Error("Expected files");
+  return { projectId, files };
+}
 
 /** A refusal the screen shows; anything else is a fault. */
 async function refusing<T>(run: () => Promise<T>) {
@@ -44,10 +58,11 @@ async function classificationModel(): Promise<ModelClient | null> {
 
 /** Declares a drop (R8's limits), or resumes the caller's open drop with the same files. */
 export const openDropFn = createServerFn({ method: "POST" })
-  .validator((data: unknown) => manifestSchema.parse(data))
+  .validator(dropShape)
   .handler(async ({ data }) => {
     const { supabase } = await requireUser();
-    return refusing(() => openBatch(supabase, data.projectId, "drop", data.files));
+    const manifest = manifestSchema.parse(data);
+    return refusing(() => openBatch(supabase, manifest.projectId, "drop", manifest.files));
   });
 
 /** One part of one file, as form data: batchId, ordinal, partNo, part. */

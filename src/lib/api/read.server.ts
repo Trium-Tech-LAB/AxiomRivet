@@ -197,10 +197,12 @@ export const READ_ENDPOINTS: Endpoint[] = [
     description:
       "Full text, with the trade glossary and the reformulation unless the deployment's administrator turned them off (both on by default), and the questions written at indexing only where the administrator turned them on (`search.variants` lists the reformulations used). Each item is a passage (`fragment_id`) with its document, article and page: cite it by `fragment_id` and an exact substring of `text`. A change order not yet in force is marked `in_force: false`. Reads only: stores nothing, decides nothing.",
     query: searchSchema,
-    // `fragment` and `document`: the hybrid mode reads its vector hits' rows (hybrid.server.ts).
+    // `fragment` and `document`: the hybrid mode reads its vector hits' rows (hybrid.server.ts);
+    // `access_level`: the reformulation runs for a member of the project only (screen.server.ts).
     allow: allow(
       ["project", "fragment", "live_fragment", "document"],
       [
+        "access_level",
         "search_arms",
         "search_project_fragments",
         "search_project_fragments_by_ids",

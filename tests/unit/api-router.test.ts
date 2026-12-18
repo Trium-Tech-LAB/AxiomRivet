@@ -174,6 +174,78 @@ describe("the API's router", () => {
     expect(sent).toBeLessThanOrEqual(16_384 + 2 * 4096);
   });
 
+  it("cuts an upload manifest off at 4 MiB, on every upload target, without buffering more", async () => {
+    const MANIFEST_CAP = 4 * 1024 * 1024;
+    const opens = ENDPOINTS.filter((e) => e.uploads && e.method === "POST" && e.maxBody);
+    expect(opens.map((e) => e.operationId).sort()).toEqual(
+      expect.arrayContaining(["openDeposit", "openTenderUpload", "openUpload"]),
+    );
+    for (const open of opens.filter((e) => /^open/.test(e.operationId)))
+      expect(open.maxBody, open.operationId).toBeLessThanOrEqual(MANIFEST_CAP);
+    let sent = 0;
+    let cancelled = false;
+    const chunk = 64 * 1024;
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        sent += chunk;
+        controller.enqueue(new Uint8Array(chunk).fill(32));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const r = await handleApi(
+      new Request(`http://app/api/v1/projects/${P1}/uploads`, {
+        method: "POST",
+        headers: { authorization: "Bearer x", "content-type": "application/json" },
+        body: endless,
+        duplex: "half",
+      } as RequestInit),
+      {
+        enabled: async () => true,
+        uploadsEnabled: async () => true,
+        log,
+        signer: async () => ({ ...session([P1]), scopes: ["read", "upload"] }),
+        db: () => projectRows as never,
+      },
+    );
+    expect(r.status).toBe(413);
+    expect(await r.json()).toEqual({ error: "too_large" });
+    expect(cancelled).toBe(true);
+    expect(sent).toBeLessThanOrEqual(MANIFEST_CAP + 2 * chunk);
+  });
+
+  it("refuses an upload manifest whose declared length is over 4 MiB before reading it", async () => {
+    let pulled = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled++;
+        controller.enqueue(new Uint8Array(1));
+      },
+    });
+    const r = await handleApi(
+      new Request(`http://app/api/v1/projects/${P1}/uploads`, {
+        method: "POST",
+        headers: {
+          authorization: "Bearer x",
+          "content-type": "application/json",
+          "content-length": String(4 * 1024 * 1024 + 1),
+        },
+        body,
+        duplex: "half",
+      } as RequestInit),
+      {
+        enabled: async () => true,
+        uploadsEnabled: async () => true,
+        log,
+        signer: async () => ({ ...session([P1]), scopes: ["read", "upload"] }),
+        db: () => projectRows as never,
+      },
+    );
+    expect(r.status).toBe(413);
+    expect(pulled).toBeLessThanOrEqual(1);
+  });
+
   it("never returns the session's JWT", async () => {
     const r = await call(`/things/${P1}`, null, async () => ({ ok: true }));
     expect(await r.text()).not.toContain("eyJ");

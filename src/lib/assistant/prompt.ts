@@ -1,5 +1,5 @@
-import { randomBytes } from "node:crypto";
 import type { CandidateFragment, Prompt } from "../llm";
+import { promptNonce } from "../prompt-data";
 import type { SentPassage } from "./answer";
 
 /**
@@ -42,7 +42,7 @@ export function assistantPrompt(
   passages: SentPassage[],
   system: string = ASSISTANT_SYSTEM,
 ): Prompt {
-  const nonce = randomBytes(8).toString("hex");
+  const nonce = promptNonce();
   const block = (lines: string[]) => [`<data-${nonce}>`, ...lines, `</data-${nonce}>`].join("\n");
   return {
     system,

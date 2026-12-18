@@ -103,7 +103,7 @@
       "protobufjs"
     ],
     "overrides": {
-      "unzipper": "0.12.3"
+      "unzipper": "0.12.5"
     }
   }
 }

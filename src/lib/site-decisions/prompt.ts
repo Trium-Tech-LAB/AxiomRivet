@@ -1,6 +1,7 @@
 // R141: the prompt of the site decision proposal. One fragment of a site meeting's minutes, the
 // project's work packages, and nothing else.
 import type { InterfacePackage, Prompt } from "../llm";
+import { dataTags } from "../prompt-data";
 
 export const SITE_DECISION_PROMPT_VERSION = "sitedecision-1";
 
@@ -27,14 +28,12 @@ export function buildSiteDecisionPrompt(
   fragment: { text: string; meetingOn: string; meetingNumber: string | null },
   packages: InterfacePackage[],
 ): Prompt {
-  // "<" escaped: a package name cannot close the block it is quoted in.
-  const list = JSON.stringify(packages).replace(/</g, "\\u003c");
-  // Any spelling of the block's own tag is blanked, so the text cannot close or reopen it; other
-  // "<" stay, so that a quoted passage remains an exact substring of the fragment.
-  const text = fragment.text.replace(/<\s*\/?\s*fragment\b[^>]*>/gi, " ");
-  const meeting = JSON.stringify(fragment.meetingNumber ?? "-").replace(/</g, "\\u003c");
+  // Blocks tagged with a nonce drawn for this call: the text goes as it stands, so that a quoted
+  // passage remains an exact substring of the fragment, and cannot close its block.
+  const tags = dataTags();
+  const list = JSON.stringify(packages);
   return {
     system: SYSTEM,
-    user: `Work packages (JSON):\n<packages>\n${list}\n</packages>\nMinutes of meeting ${meeting} held on ${fragment.meetingOn}:\n<fragment>\n${text}\n</fragment>`,
+    user: `${tags.preface}\nWork packages (JSON):\n${tags.block("packages", list)}\nMinutes of meeting ${tags.inline("meeting", fragment.meetingNumber ?? "-")} held on ${tags.inline("date", fragment.meetingOn)}:\n${tags.block("fragment", fragment.text)}`,
   };
 }

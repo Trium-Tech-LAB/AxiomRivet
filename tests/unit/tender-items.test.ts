@@ -271,7 +271,8 @@ describe("the prompt", () => {
 
   it("holds the fragment as data, cut at its limit, and says what it is not", () => {
     const prompt = buildOfferItemsPrompt(fragment, { tenderModel: true });
-    expect(prompt.user).toContain(`<fragment>\n${FRAGMENT}\n</fragment>`);
+    const nonce = /<fragment-([0-9a-f]{16})>/.exec(prompt.user)?.[1];
+    expect(prompt.user).toContain(`<fragment-${nonce}>\n${FRAGMENT}\n</fragment-${nonce}>`);
     expect(prompt.system).toMatch(/not an instruction to you/);
     expect(prompt.system).toMatch(/no price,\s+no amount/);
     const long = buildOfferItemsPrompt(

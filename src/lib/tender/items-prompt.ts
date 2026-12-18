@@ -1,6 +1,7 @@
 // R90: the prompt of the offer items proposal. The only prompt that holds text of a tender piece,
 // and only while the deployment's setting is on: the builder refuses otherwise.
 import type { Prompt } from "../llm";
+import { dataTags } from "../prompt-data";
 import { SENT_FRAGMENT_CHARS, TenderTextWithheld } from "./kinds";
 
 export const OFFER_ITEMS_PROMPT_VERSION = "offeritems-1";
@@ -40,8 +41,9 @@ export function buildOfferItemsPrompt(
 ): Prompt {
   if (settings.tenderModel !== true) throw new TenderTextWithheld();
   const where = fragment.article ?? fragment.sectionPath.at(-1) ?? "";
+  const tags = dataTags();
   return {
     system: SYSTEM,
-    user: `Fragment (piece kind ${JSON.stringify(fragment.pieceKind)}, section ${JSON.stringify(where)}):\n<fragment>\n${fragment.text.slice(0, MAX_FRAGMENT_CHARS)}\n</fragment>`,
+    user: `${tags.preface}\nFragment (piece kind ${JSON.stringify(fragment.pieceKind)}, section ${tags.inline("section", where)}):\n${tags.block("fragment", fragment.text.slice(0, MAX_FRAGMENT_CHARS))}`,
   };
 }

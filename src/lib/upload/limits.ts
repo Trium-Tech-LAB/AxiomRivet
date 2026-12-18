@@ -10,6 +10,16 @@ export const MAX_FILE_BYTES = 50 * 1024 * 1024;
 /** A screen drop keeps R8's limits (INTAKE_LIMITS), checked against its declaration. */
 export const DROP_LIMITS = { maxFiles: 300, maxTotalBytes: 250 * 1024 * 1024 };
 
+/**
+ * The largest manifest the API reads, in bytes (docs/API-GUIDE.md). A file takes about 100 bytes
+ * of it besides its path and its hint: 3,000 files fit with paths of up to 1,000 one-byte
+ * characters and no hint, or with hints of 1,000 bytes and paths of up to about 280; with paths of
+ * 60 characters and no hint, one manifest holds about 25,000 files, so a batch never reaches an
+ * `upload_limit.max_files` set above that. The push client sends a folder whose manifest is
+ * larger as several batches (`manifestGroups`).
+ */
+export const MANIFEST_BYTES = 4 * 1024 * 1024;
+
 /** Parts sent at once by the screen. */
 export const PARTS_IN_FLIGHT = 3;
 

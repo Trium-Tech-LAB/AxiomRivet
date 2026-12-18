@@ -451,7 +451,7 @@ const fr: ApiContent = {
     "410":
       "Envois seulement : le lot a dépassé ses 72 heures. Code : closed. Ouvrez-en un nouveau.",
     "413":
-      "Un corps trop gros (too_large : 16 Ko pour du JSON, 4 Mo pour un manifeste, 8 Mio pour un morceau), ou un manifeste au-delà des limites d'un lot (over_limits).",
+      "Un corps trop gros (too_large : 16 Ko pour du JSON, 4 Mio pour un manifeste, 8 Mio pour un morceau), ou un manifeste au-delà des limites d'un lot (over_limits).",
     "415":
       "Un corps qui n'est pas du JSON, ou pour un morceau, pas application/octet-stream. Code : unsupported_media_type.",
     "429":
