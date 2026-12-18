@@ -44,6 +44,6 @@ export function buildOfferItemsPrompt(
   const tags = dataTags();
   return {
     system: SYSTEM,
-    user: `${tags.preface}\nFragment (piece kind ${JSON.stringify(fragment.pieceKind)}, section ${JSON.stringify(where)}):\n${tags.block("fragment", fragment.text.slice(0, MAX_FRAGMENT_CHARS))}`,
+    user: `${tags.preface}\nFragment (piece kind ${JSON.stringify(fragment.pieceKind)}, section ${tags.inline("section", where)}):\n${tags.block("fragment", fragment.text.slice(0, MAX_FRAGMENT_CHARS))}`,
   };
 }

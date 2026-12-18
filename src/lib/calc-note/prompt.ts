@@ -32,11 +32,15 @@ export function buildInventoryPrompt(
   candidates: NoteCandidate[],
   hints: readonly string[] = [],
 ): Prompt {
-  const where = fragment.sheet ? `sheet ${JSON.stringify(fragment.sheet)}, ${fragment.cell}` : "-";
-  const hinted = hints.length > 0 ? `\nHints: ${JSON.stringify(hints)}` : "";
   const tags = dataTags();
+  // The sheet name, the cell and the candidates (a reader's values, passages and labels) are read
+  // from the note: each goes in a block, as the fragment does.
+  const where = fragment.sheet
+    ? `sheet ${tags.inline("sheet", fragment.sheet)}, cell ${tags.inline("cell", fragment.cell ?? "")}`
+    : "-";
+  const hinted = hints.length > 0 ? `\nHints: ${JSON.stringify(hints)}` : "";
   return {
     system: SYSTEM,
-    user: `${tags.preface}\nFragment (${where}):\n${tags.block("fragment", fragment.text.slice(0, MAX_FRAGMENT_CHARS))}\nCandidates: ${JSON.stringify(candidates)}${hinted}`,
+    user: `${tags.preface}\nFragment (${where}):\n${tags.block("fragment", fragment.text.slice(0, MAX_FRAGMENT_CHARS))}\nCandidates (JSON):\n${tags.block("candidates", JSON.stringify(candidates))}${hinted}`,
   };
 }
