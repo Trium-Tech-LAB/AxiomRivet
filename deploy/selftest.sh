@@ -76,8 +76,25 @@ done
 published=$(docker ps --filter label=com.docker.compose.project=axiomrivet --format '{{.Ports}}' | tr ',' '\n' | grep -- '->' | grep -v '127.0.0.1:' || true)
 check "no container of the deployment publishes a port outside 127.0.0.1" test -z "$published"
 
-# 3. Sign-up is refused; an administrator creates accounts.
+# A key as request headers, from a file descriptor: never on curl's command line (printf is a
+# builtin, so no process lists it either).
+key_headers() { printf 'apikey: %s\nauthorization: Bearer %s\n' "$1" "$1"; }
+
+# 3. The gateway answers only a caller that holds one of the API keys, but for signed downloads:
+# an account of this server without them reaches neither Auth nor PostgREST nor Storage, and so
+# signs in only through the application and its attempt limits.
+for path in /auth/v1/settings /auth/v1/token?grant_type=password /rest/v1/ /storage/v1/status; do
+	code=$(status "$gateway$path")
+	check "gateway without a key refuses $path ($code)" test "$code" = 401
+done
+code=$(status -H 'apikey: not-a-key-of-this-server' "$gateway/auth/v1/settings")
+check "gateway with another key refuses Auth ($code)" test "$code" = 401
+code=$(status -H @<(key_headers "$ANON_KEY") "$gateway/auth/v1/settings")
+check "gateway with the publishable key reaches Auth ($code)" test "$code" = 200
+
+# 3a. Sign-up is refused; an administrator creates accounts.
 signup=$(curl -s --max-time 10 -X POST "$gateway/auth/v1/signup" -H 'content-type: application/json' \
+	-H @<(key_headers "$ANON_KEY") \
 	-d "{\"email\":\"selftest-$RANDOM@example.test\",\"password\":\"selftest-$RANDOM-$RANDOM\"}")
 check "sign-up refused by Auth ($(echo "$signup" | head -c 80))" \
 	grep -qi 'signups not allowed' <<<"$signup"
@@ -86,7 +103,7 @@ check "sign-up refused by Auth ($(echo "$signup" | head -c 80))" \
 check "Auth settings not reachable through HTTPS" \
 	bash -c '! grep -q disable_signup <<<"$1"' _ "$(curl_site "$site/auth/v1/settings")"
 check "Auth admin endpoint not reachable through HTTPS" \
-	bash -c '! grep -q "\"users\"" <<<"$1"' _ "$(curl_site -H "apikey: $SERVICE_ROLE_KEY" -H "authorization: Bearer $SERVICE_ROLE_KEY" "$site/auth/v1/admin/users")"
+	bash -c '! grep -q "\"users\"" <<<"$1"' _ "$(curl_site -H @<(key_headers "$SERVICE_ROLE_KEY") "$site/auth/v1/admin/users")"
 check "PostgREST not reachable through HTTPS" \
 	bash -c '! grep -q swagger <<<"$1"' _ "$(curl_site "$site/rest/v1/")"
 

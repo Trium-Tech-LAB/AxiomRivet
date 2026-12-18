@@ -128,7 +128,9 @@ services:
       retries: 20
 
   # One loopback port for the API, as Supabase's own gateway gives: only the application server
-  # (and `axr`) call it; the HTTPS proxy forwards nothing to it but signed Storage downloads.
+  # (and `axr`) call it; the HTTPS proxy forwards nothing to it but signed Storage downloads. It
+  # answers only a request that carries one of the two API keys, but for those downloads
+  # (deploy/caddy/gateway.Caddyfile).
   gateway:
     image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     restart: unless-stopped
@@ -136,6 +138,8 @@ services:
     depends_on: [auth, rest, storage]
     environment:
       AXR_CONFIG: ${AXR_GATEWAY_CONFIG:?}
+      AXR_GATEWAY_ANON_KEY: ${ANON_KEY:?}
+      AXR_GATEWAY_SERVICE_KEY: ${SERVICE_ROLE_KEY:?}
     ports:
       - 127.0.0.1:${AXR_SUPABASE_PORT:?}:8000
     volumes:

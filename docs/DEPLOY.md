@@ -52,6 +52,21 @@ reachable only from the server itself, through the gateway on the loopback; Post
 the engine have no network entry at all from outside. Through the proxy, the signed route answers
 `GET` and `HEAD` only.
 
+The gateway answers only a request that carries one of the deployment's two API keys (`apikey`,
+the publishable key or the service key of `stack.env`), as Supabase's own gateway does, and
+refuses any other with `401`; the one exception is a signed download (`GET` or `HEAD` on
+`/storage/v1/object/sign/...`), whose URL carries its own signature. The application, the API's
+signer and the `axr` commands that run in the application's container hold the keys; the browser
+never receives one, and on the server they sit in `/etc/axiomrivet` (mode 600, root) and in the
+environment of those containers. So an account of the server that is not root, or a person who
+opens an SSH tunnel to it, reaches neither Auth nor PostgREST nor Storage through the loopback
+port: passwords, sign-in codes, invitation links and second factor codes are tried only through
+the application and its attempt limits. Auth's own limits (Supabase's defaults: 30 verifications
+and 150 token requests per 5 minutes, 15 second factor attempts a minute) count per IP address,
+and every request reaches Auth from the gateway's address: they are a ceiling for the whole server,
+not a limit per person, and are left at their defaults so that they never lock everyone out
+before the application's own limits do. `sudo axr selftest` checks the refusal.
+
 Postgres, Auth, PostgREST and Storage share an internal Docker network (`internal: true`): no
 route out of it, neither to the Internet nor to the host's other services. Only the gateway
 joins it, and the default network too for its loopback port. The application reaches the gateway
@@ -989,7 +1004,8 @@ and open the link `install.sh` printed to create [the first account](#the-first-
 
 `sudo axr selftest` checks, on the running server: the site answers over HTTPS with a
 certificate it can verify; every port of the deployment listens on the loopback only (unless the
-domain option is set) and no container publishes outside `127.0.0.1`; Auth refuses a sign-up;
+domain option is set) and no container publishes outside `127.0.0.1`; the Supabase gateway refuses
+Auth, PostgREST and Storage without one of the API keys, and with another key; Auth refuses a sign-up;
 Auth's settings and admin endpoints and PostgREST are not reachable through the HTTPS proxy;
 Qdrant publishes no port, does not answer on the application's network address, refuses a
 request without its key and answers with it; no key or secret is in the browser's bundle; the

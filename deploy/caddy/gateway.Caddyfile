@@ -1,22 +1,45 @@
 # Supabase API gateway, inside the compose network, published on 127.0.0.1 only.
+#
+# It answers only a caller that presents one of the deployment's two API keys in `apikey`, as
+# Supabase's own gateway does: the application, the API's signer and `axr` (inside the
+# application's container). Both keys stay in /etc/axiomrivet (mode 600) and in those containers;
+# the browser never receives one. So an account of the server that reaches this loopback port
+# without them reaches neither Auth nor PostgREST nor Storage, and every sign-in, code and second
+# factor goes through the application's own attempt limits (docs/DEPLOY.md). The one exception is
+# a signed Storage download (GET or HEAD), which the HTTPS proxy forwards without a key: the
+# signature in its URL is its right.
 {
 	admin off
 	auto_https off
 }
 
 :8000 {
-	handle_path /auth/v1/* {
-		reverse_proxy auth:9999
-	}
-	handle_path /rest/v1/* {
-		reverse_proxy rest:3000
-	}
-	handle_path /storage/v1/* {
-		reverse_proxy storage:5000 {
-			header_up X-Forwarded-Prefix /storage/v1
+	# Neither key nor a signed download: refused before any route.
+	@refused {
+		not {
+			header apikey {$AXR_GATEWAY_ANON_KEY}
+			header apikey {$AXR_GATEWAY_SERVICE_KEY}
+		}
+		not {
+			path /storage/v1/object/sign/*
+			method GET HEAD
 		}
 	}
-	handle {
-		respond 404
+	route {
+		respond @refused 401
+		handle_path /auth/v1/* {
+			reverse_proxy auth:9999
+		}
+		handle_path /rest/v1/* {
+			reverse_proxy rest:3000
+		}
+		handle_path /storage/v1/* {
+			reverse_proxy storage:5000 {
+				header_up X-Forwarded-Prefix /storage/v1
+			}
+		}
+		handle {
+			respond 404
+		}
 	}
 }
