@@ -108,3 +108,15 @@ jobs:
           name: e2e-${{ matrix.search }}
           path: test-results/
           retention-days: 7
+      # The local Auth server, PostgREST, Storage and Postgres: what they logged when a test failed
+      # on a 500 or a timeout of theirs, tokens blanked, summarised here and kept as an artifact.
+      - name: Service logs
+        if: failure()
+        run: .github/scripts/service-logs.sh "$RUNNER_TEMP/service-logs"
+      - name: Service logs artifact
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: service-logs-${{ matrix.search }}
+          path: ${{ runner.temp }}/service-logs/
+          retention-days: 7
