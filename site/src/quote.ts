@@ -6,7 +6,9 @@
 // data is never collected on a site that does not say who collects it.
 
 export const QUOTE_LIMITS = {
-  body: 16_384,
+  // Percent-encoded: a character outside ASCII takes up to nine bytes (twelve for one outside the
+  // basic plane), so every field at its own limit still fits.
+  body: 65_536,
   name: 120,
   company: 160,
   email: 254,

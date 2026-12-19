@@ -293,6 +293,17 @@ describe("the quote request page", () => {
     expect(html).toContain('value="Jane Example"');
     expect(html).not.toContain(`value="${old}"`);
     expect(rows()).toHaveLength(0);
+    // Sent again at once, it is stored, not taken for a robot's.
+    const fresh = html.match(/name="t" value="(\d+)"/)?.[1] ?? "";
+    expect(fresh).not.toBe("");
+    expect((await post("/en/quote/", filled({ t: fresh }))).status).toBe(303);
+    expect(rows()).toHaveLength(1);
+  });
+
+  it("takes a message at its full length outside ASCII", async () => {
+    const accented = filled({ message: "é".repeat(QUOTE_LIMITS.message) });
+    expect((await post("/devis/", accented)).status).toBe(303);
+    expect(rows()).toHaveLength(1);
   });
 
   it("refuses a post from another site, another body type and an oversized body", async () => {

@@ -161,7 +161,7 @@ holds), by a form posted less than three seconds after the page was first served
 requests a UTC day in all; a robot is answered with the thank-you page and nothing is stored. A
 refused field, the rate limit or the cap brings the form back with what was typed; the time the
 form was first served travels with it, so that a quick correction is not taken for a robot, and a
-form served more than a day earlier is given back to be sent again, never dropped. Every post must
+form served more than a day earlier is given back to be sent again at once, never dropped. The body may reach 64 KiB, enough for every field at its limit once percent-encoded. Every post must
 come from the site's own origin; the page's CSP allows its form to post to the site itself and its
 referrer policy is `same-origin` so that the browser sends that origin.
 

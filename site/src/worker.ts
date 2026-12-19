@@ -227,7 +227,11 @@ async function receiveQuote(
   const thanks = `${url.origin}${locale === "fr" ? "/devis/merci/" : "/en/quote/thanks/"}`;
   // A robot is answered as a person would be, so that it learns nothing; nothing is stored.
   if (parsed.kind === "robot") return Response.redirect(thanks, 303);
-  if (parsed.kind === "expired") return back(400, "expired", now);
+  // Served again as if shown the minimum time ago, so that sending it at once is not taken for
+  // a robot's.
+  if (parsed.kind === "expired") {
+    return back(400, "expired", now - QUOTE_LIMITS.minSeconds * 1000);
+  }
   if (parsed.kind === "invalid") return back(400, parsed.field);
   const id = await storeQuote(env.REPORTS, parsed.quote, locale, new Date(now));
   if (id === null) return back(429, "cap");
