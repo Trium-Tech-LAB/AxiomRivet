@@ -16,8 +16,11 @@ import { type PdfDocument, withPdf } from "../pdf-document";
 import { cleanText } from "../text";
 import { findTags, type TagPattern, tagRegex } from "./pattern";
 
-/** Recorded with each reading, so that a later reader can be told apart. */
-export const TAG_ENGINE = `pdf.js text layer tags-1; tesseract fra+eng psm11 ${OCR_DPI}dpi tiles`;
+/**
+ * Recorded with each reading, so that a later reader can be told apart. r2 (2026-12-19): a tile
+ * whose image pdf.js did not draw makes its page unreadable instead of a page without text.
+ */
+export const TAG_ENGINE = `pdf.js text layer tags-1; tesseract fra+eng psm11 ${OCR_DPI}dpi tiles r2`;
 /** Pages read at most in one drawing; past it a page is listed as unreadable (`ocr_limit`). */
 export const MAX_PAGES = 500;
 /** Pages a reading lists at most (the database's bound): a longer file is refused. */

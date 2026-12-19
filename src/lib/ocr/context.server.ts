@@ -5,8 +5,12 @@ import { calloutFor, calloutLines, ocr, renderZone, usableWords, zoneOf } from "
 
 type Client = SupabaseClient<Database>;
 
-/** Recorded with each reading, so that a later engine or setting can be told apart. */
-export const OCR_ENGINE = "tesseract fra+eng psm11 300dpi";
+/**
+ * Recorded with each reading, so that a later engine or setting can be told apart, and the key
+ * of the stored readings: a new value reads every remark again. r2 (2026-12-19): a zone whose image
+ * pdf.js did not draw is refused instead of read blank, so readings stored blank are redone.
+ */
+export const OCR_ENGINE = "tesseract fra+eng psm11 300dpi r2";
 /** Longest drawing text kept per remark. */
 export const MAX_DRAWING_TEXT_CHARS = 2000;
 

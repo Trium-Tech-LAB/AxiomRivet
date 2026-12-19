@@ -902,9 +902,12 @@ reason to encrypt backups at rest.
 container caps the application and every check it runs: 4 GB of memory, two CPUs, 512
 processes. Each rule-engine run is further capped at 512 MiB of address space and 16 processes
 (`prlimit` inside bubblewrap); each Lean check at 2 GB (Lean's `--memory`); each Tesseract run at
-1 GiB of address space and 30 s; each zone rendering at 20 s, a 512 MiB heap and 1 GiB of
-allocated memory (`RLIMIT_DATA`: Node reserves more address space than it uses, so an
-address-space limit does not fit it). On another server, set
+1 GiB of address space and 30 s; each zone rendering at 20 s, a 512 MiB heap and 3 GiB of
+reserved memory (`RLIMIT_DATA`, which counts reservations, not memory in use: Node 26 reserves
+about 570 MiB before any work, and a scanned sheet at the largest image decoded, 50 million
+pixels, reserves 2.8 GiB for about 0.8 GiB in use), two renderings at once. A drawing whose
+image is not drawn (larger, or one the renderer cannot decode) is not read as a zone without
+text: its remarks are assessed without the drawing's words. On another server, set
 `AXR_APP_MEMORY` and `AXR_APP_CPUS` in `/etc/axiomrivet/axiomrivet.conf`, then `sudo axr up`.
 
 Below 3 GB of memory, a Lean check may be killed by the limit; the check then reports that it

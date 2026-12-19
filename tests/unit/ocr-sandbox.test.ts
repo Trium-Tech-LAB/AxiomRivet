@@ -5,6 +5,8 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { deflateSync } from "node:zlib";
+import { PDFDocument, PDFName } from "pdf-lib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   runSandboxed,
@@ -13,7 +15,15 @@ import {
   type SandboxOptions,
   SandboxUnavailable,
 } from "@/lib/checks/sandbox.server";
-import { calloutFor, calloutLines, ocr, renderZone, usableWords, zoneOf } from "@/lib/ocr/zone";
+import {
+  calloutFor,
+  calloutLines,
+  MAX_IMAGE_PIXELS,
+  ocr,
+  renderZone,
+  usableWords,
+  zoneOf,
+} from "@/lib/ocr/zone";
 import { DRAWING_FIXTURE } from "../fixtures/drawing";
 
 const BYTES = new Uint8Array(
@@ -121,6 +131,62 @@ describe.runIf(SANDBOX?.kind === "bwrap")("rendering and OCR confined by bubblew
       if (home !== undefined) process.env.HOME = home;
     }
   }, 60_000);
+
+  /**
+   * A one-page PDF drawing one image over the page, with the stream, size and decoding
+   * parameters given.
+   */
+  async function pageWithImage(
+    data: Uint8Array,
+    side: number,
+    filter: string,
+    { width = 600, height = 600, parameters = {} } = {},
+  ) {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([width, height]);
+    const image = doc.context.stream(data, {
+      Type: "XObject",
+      Subtype: "Image",
+      Width: side,
+      Height: side,
+      ColorSpace: "DeviceRGB",
+      BitsPerComponent: 8,
+      Filter: filter,
+      DecodeParms: doc.context.obj(parameters),
+    });
+    page.node.setXObject(PDFName.of("Im0"), doc.context.register(image));
+    page.node.set(
+      PDFName.of("Contents"),
+      doc.context.register(doc.context.stream(`q ${width} 0 0 ${height} 0 0 cm /Im0 Do Q`)),
+    );
+    return doc.save();
+  }
+  const middle = { box: [100, 100, 500, 500], origin: "rectangle" as const };
+
+  it("refuses a zone whose image pdf.js could not decode instead of returning it blank", async () => {
+    // A JPEG image whose bytes are not a JPEG: pdf.js warns and draws the page without it, and
+    // the zone would come back white, read as a zone without text.
+    const bytes = await pageWithImage(new Uint8Array(4096).fill(7), 400, "DCTDecode");
+    await expect(renderZone(bytes, 1, middle, 20_000, sandbox)).rejects.toThrow(
+      "an image of the page was not drawn",
+    );
+  }, 60_000);
+
+  it("draws a scanned A0 sheet just under the image size pdf.js decodes", async () => {
+    // RGB rows behind a PNG predictor, as scanners write them: pdf.js holds the compressed
+    // stream, the rows it unpredicts and the decoded pixels at once. With Node's own reservations
+    // (Node 26 counts about 570 MiB before any work) they must fit the process's data limit.
+    const side = Math.floor(Math.sqrt(MAX_IMAGE_PIXELS)) - 1;
+    const bytes = await pageWithImage(
+      deflateSync(Buffer.alloc(side * (1 + side * 3))),
+      side,
+      "FlateDecode",
+      { width: 2384, height: 3370, parameters: { Predictor: 15, Colors: 3, Columns: side } },
+    );
+    const zone = { box: [1000, 1500, 1600, 2100], origin: "rectangle" as const };
+    const png = await renderZone(bytes, 1, zone, 60_000, sandbox);
+    expect(png.subarray(1, 4)).toEqual(new Uint8Array([0x50, 0x4e, 0x47]));
+  }, 120_000);
 
   it("reads the label through a confined renderer and a confined Tesseract", async () => {
     const { remark, zone } = await remarkZone();
