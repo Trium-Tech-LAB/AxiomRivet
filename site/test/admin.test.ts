@@ -443,7 +443,28 @@ describe("maintainer's screen", () => {
     expect(moved.status).toBe(303);
     expect(moved.headers.get("location")).toBe("/admin/quotes/?status=new");
     expect(status()).toEqual({ status: "contacted" });
-    expect((await post("/admin/quotes/delete", { id: ID }, auth)).status).toBe(303);
+    const ask = await post("/admin/quotes/delete", { id: ID, from: "new" }, auth);
+    expect(ask.status).toBe(200);
+    expect(await ask.text()).toContain('name="confirm" value="yes"');
+    expect(status()).toEqual({ status: "contacted" });
+    expect((await post("/admin/quotes/delete", { id: ID, confirm: "yes" }, auth)).status).toBe(303);
     expect(status()).toBeUndefined();
+  });
+
+  it("deletes every request of a list, after asking", async () => {
+    const insert = sqlite.prepare(
+      "INSERT INTO quote_request (id, received_at, locale, name, company, email, services, team_size, hosting, status) VALUES (?, '2026-12-19T09:00:00.000Z', 'fr', 'n', 'c', 'e@x.y', 'install', '1-10', 'undecided', ?)",
+    );
+    for (let i = 0; i < 3; i++) insert.run(crypto.randomUUID(), "new");
+    insert.run(ID, "contacted");
+    const jwt = await token();
+    const auth = { "cf-access-jwt-assertion": jwt, "accept-language": "en" };
+    const ask = await post("/admin/quotes/delete-list", { from: "new" }, auth);
+    expect(await ask.text()).toContain("Delete these 3 requests for good?");
+    const count = () => sqlite.prepare("SELECT count(*) AS n FROM quote_request").get();
+    expect(count()).toEqual({ n: 4 });
+    const done = await post("/admin/quotes/delete-list", { from: "new", confirm: "yes" }, auth);
+    expect(done.status).toBe(303);
+    expect(count()).toEqual({ n: 1 });
   });
 });

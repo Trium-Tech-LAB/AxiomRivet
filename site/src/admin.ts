@@ -61,6 +61,13 @@ const TEXT = {
       hosting: "Serveur",
     },
     remove: "Supprimer définitivement",
+    removeList: "Supprimer toutes les demandes de cette liste",
+    removeAsk: (n: number) =>
+      n === 1
+        ? "Supprimer définitivement cette demande ? Elle ne pourra pas être récupérée depuis cet écran."
+        : `Supprimer définitivement ces ${n} demandes ? Elles ne pourront pas être récupérées depuis cet écran.`,
+    confirm: "Oui, supprimer",
+    cancel: "Annuler",
     logout: "Se déconnecter",
     status: {
       new: "Nouveau",
@@ -127,6 +134,13 @@ const TEXT = {
       hosting: "Server",
     },
     remove: "Delete for good",
+    removeList: "Delete every request in this list",
+    removeAsk: (n: number) =>
+      n === 1
+        ? "Delete this request for good? It cannot be recovered from this screen."
+        : `Delete these ${n} requests for good? They cannot be recovered from this screen.`,
+    confirm: "Yes, delete",
+    cancel: "Cancel",
     logout: "Sign out",
     status: {
       new: "New",
@@ -480,29 +494,75 @@ async function quotesPage(
       return `<article class="admin-card">
 <header><time datetime="${e(r.received_at)}">${e(when(lang, r.received_at))}</time> <span class="admin-badge admin-${e(r.status)}">${e(t.quoteStatus[r.status] ?? r.status)}</span> <strong>${e(r.name)}</strong></header>
 ${message}
-<dl><dt>${e(f.company)}</dt><dd>${e(r.company)}</dd><dt>${e(f.email)}</dt><dd>${e(r.email)}</dd><dt>${e(f.phone)}</dt><dd>${e(r.phone === "" ? "—" : r.phone)}</dd><dt>${e(f.services)}</dt><dd>${e(labels(r.services, q.services))}</dd><dt>${e(f.trades)}</dt><dd>${e(labels(r.trades, q.trades))}</dd><dt>${e(f.teamSize)}</dt><dd>${e(labels(r.team_size, q.teamSizes))}</dd><dt>${e(f.hosting)}</dt><dd>${e(labels(r.hosting, q.hosting))}</dd><dt>${e(t.language)}</dt><dd>${e(r.locale)}</dd></dl>
+<dl><dt>${e(f.company)}</dt><dd>${e(r.company)}</dd><dt>${e(f.email)}</dt><dd><!--email_off-->${e(r.email)}<!--/email_off--></dd><dt>${e(f.phone)}</dt><dd>${e(r.phone === "" ? "—" : r.phone)}</dd><dt>${e(f.services)}</dt><dd>${e(labels(r.services, q.services))}</dd><dt>${e(f.trades)}</dt><dd>${e(labels(r.trades, q.trades))}</dd><dt>${e(f.teamSize)}</dt><dd>${e(labels(r.team_size, q.teamSizes))}</dd><dt>${e(f.hosting)}</dt><dd>${e(labels(r.hosting, q.hosting))}</dd><dt>${e(t.language)}</dt><dd>${e(r.locale)}</dd></dl>
 <form method="post" action="/admin/quotes/status"><input type="hidden" name="id" value="${e(r.id)}"><input type="hidden" name="from" value="${filter}">${e(t.markAs)} ${buttons}</form>
 <form method="post" action="/admin/quotes/delete"><input type="hidden" name="id" value="${e(r.id)}"><input type="hidden" name="from" value="${filter}"><button type="submit" class="admin-link">${e(t.remove)}</button></form>
 </article>`;
     })
     .join("\n");
+  const removeList =
+    inList === 0
+      ? ""
+      : `<form method="post" action="/admin/quotes/delete-list"><input type="hidden" name="from" value="${filter}"><button type="submit" class="admin-link">${e(t.removeList)} (${inList})</button></form>`;
   const body = `<h1>${e(t.quotes)}</h1>
 <nav class="admin-tabs" aria-label="${e(t.quotes)}">${tabs}</nav>
 <p class="admin-note">${e(t.shown(rows.length, inList))} ${e(t.quoteNote)}</p>
+${removeList}
 ${rows.length === 0 ? `<p>${e(t.noneQuotes)}</p>` : cards}`;
+  return html(frame(lang, t.quotes, body, "quotes", who));
+}
+
+/** Asks before a deletion: the same form posted again with `confirm=yes`. */
+function confirmDelete(
+  lang: Lang,
+  who: AccessIdentity,
+  action: string,
+  fields: Record<string, string>,
+  count: number,
+  from: string,
+): Response {
+  const t = TEXT[lang];
+  const hidden = Object.entries(fields)
+    .map(([name, value]) => `<input type="hidden" name="${e(name)}" value="${e(value)}">`)
+    .join("");
+  const body = `<h1>${e(t.quotes)}</h1>
+<p>${e(t.removeAsk(count))}</p>
+<form method="post" action="${action}">${hidden}<input type="hidden" name="from" value="${e(from)}"><input type="hidden" name="confirm" value="yes"><button type="submit" class="admin-link">${e(t.confirm)}</button> <a href="/admin/quotes/?status=${e(from)}">${e(t.cancel)}</a></form>`;
   return html(frame(lang, t.quotes, body, "quotes", who));
 }
 
 async function quoteAction(
   request: Request,
   env: AdminEnv,
-  action: "status" | "delete",
+  action: "status" | "delete" | "delete-list",
+  lang: Lang,
+  who: AccessIdentity,
 ): Promise<Response> {
   const form = await readForm(request);
+  const asked = form?.get("from") ?? "new";
+  const from = asked === "all" || isQuoteStatus(asked) ? asked : "new";
+  const confirmed = form?.get("confirm") === "yes";
+  if (action === "delete-list") {
+    if (!confirmed) {
+      const n =
+        (from === "all"
+          ? await env.REPORTS.prepare("SELECT count(*) AS n FROM quote_request").first<{
+              n: number;
+            }>()
+          : await env.REPORTS.prepare("SELECT count(*) AS n FROM quote_request WHERE status = ?")
+              .bind(from)
+              .first<{ n: number }>()
+        )?.n ?? 0;
+      return confirmDelete(lang, who, "/admin/quotes/delete-list", {}, n, from);
+    }
+    if (from === "all") await env.REPORTS.prepare("DELETE FROM quote_request").run();
+    else await env.REPORTS.prepare("DELETE FROM quote_request WHERE status = ?").bind(from).run();
+    return redirect(`/admin/quotes/?status=${from}`);
+  }
   const id = form?.get("id") ?? "";
-  const from = form?.get("from") ?? "new";
   if (!/^[0-9a-f-]{36}$/.test(id)) return new Response("Bad request", { status: 400 });
   if (action === "delete") {
+    if (!confirmed) return confirmDelete(lang, who, "/admin/quotes/delete", { id }, 1, from);
     await env.REPORTS.prepare("DELETE FROM quote_request WHERE id = ?").bind(id).run();
   } else {
     const status = form?.get("status") ?? null;
@@ -511,8 +571,7 @@ async function quoteAction(
       .bind(status, id)
       .run();
   }
-  const back = from === "all" || isQuoteStatus(from) ? from : "new";
-  return redirect(`/admin/quotes/?status=${back}`);
+  return redirect(`/admin/quotes/?status=${from}`);
 }
 
 async function setStatus(request: Request, env: AdminEnv): Promise<Response> {
@@ -553,8 +612,15 @@ export async function adminRoute(
   if (method === "POST") {
     if (!sameOrigin(request, url)) return new Response("Forbidden", { status: 403 });
     if (pathname === "/admin/reports/status") return setStatus(request, env);
-    if (pathname === "/admin/quotes/status") return quoteAction(request, env, "status");
-    if (pathname === "/admin/quotes/delete") return quoteAction(request, env, "delete");
+    if (pathname === "/admin/quotes/status") {
+      return quoteAction(request, env, "status", lang, who);
+    }
+    if (pathname === "/admin/quotes/delete") {
+      return quoteAction(request, env, "delete", lang, who);
+    }
+    if (pathname === "/admin/quotes/delete-list") {
+      return quoteAction(request, env, "delete-list", lang, who);
+    }
     return notFound();
   }
   if (pathname === "/admin") return Response.redirect(`${url.origin}/admin/`, 301);

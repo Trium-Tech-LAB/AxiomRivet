@@ -22,8 +22,12 @@ export const QUOTE_CSP =
 export type FormState = {
   /** What was typed, given back when a field was refused. */
   values?: URLSearchParams;
-  error?: QuoteField | "busy";
+  error?: QuoteField | "busy" | "cap" | "expired";
 };
+
+/** An e-mail address Cloudflare's address obfuscation must leave as it is: rewritten, it would
+ * need a script that the site's CSP refuses. */
+export const emailOff = (address: string) => `<!--email_off-->${e(address)}<!--/email_off-->`;
 
 function textInput(
   name: string,
@@ -35,7 +39,7 @@ function textInput(
 ): string {
   const id = `q-${name}`;
   const star = options.required ? " *" : "";
-  return `<div><label for="${id}">${e(label)}${star}</label><input id="${id}" name="${name}" type="${type}" maxlength="${max}" autocomplete="${options.autocomplete}"${options.required ? " required" : ""}${options.invalid ? ' aria-invalid="true" aria-describedby="q-error"' : ""} value="${e(values.get(name) ?? "")}"></div>`;
+  return `<div><label for="${id}">${e(label)}${star}</label><input id="${id}" name="${name}" type="${type}" maxlength="${max}" autocomplete="${options.autocomplete}"${options.required ? " required" : ""}${options.invalid ? ' aria-invalid="true" aria-describedby="q-error" autofocus' : ""} value="${e(values.get(name) ?? "")}"></div>`;
 }
 
 function group(
@@ -51,24 +55,24 @@ function group(
   const chosen = new Set(values.getAll(name));
   const items = options
     .map(
-      (value) =>
-        `<label class="choice"><input type="${type}" name="${name}" value="${e(value)}"${chosen.has(value) ? " checked" : ""}${type === "radio" && required ? " required" : ""}> <span>${e(labels[value] ?? value)}</span></label>`,
+      (value, i) =>
+        `<label class="choice"><input type="${type}" name="${name}" value="${e(value)}"${chosen.has(value) ? " checked" : ""}${type === "radio" && required ? " required" : ""}${invalid && i === 0 ? ' aria-describedby="q-error" autofocus' : ""}> <span>${e(labels[value] ?? value)}</span></label>`,
     )
     .join("");
-  return `<fieldset${invalid ? ' aria-invalid="true" aria-describedby="q-error"' : ""}><legend>${e(legend)}${required ? " *" : ""}</legend><div class="choices">${items}</div></fieldset>`;
+  return `<fieldset><legend>${e(legend)}${required ? " *" : ""}</legend><div class="choices">${items}</div></fieldset>`;
 }
 
 /** The quote request page: the form when it is open, otherwise a short note. */
 export function renderQuotePage(
   locale: Locale,
   origin: string,
-  open: boolean,
-  now: number,
+  notice: LegalNotice | null,
+  shownAt: number,
   state: FormState = {},
 ): string {
   const t = QUOTE_TEXT[locale];
   const p = t.page;
-  if (!open) {
+  if (notice === null) {
     return shell({
       locale,
       origin,
@@ -81,10 +85,20 @@ export function renderQuotePage(
   const values = state.values ?? new URLSearchParams();
   const error = state.error;
   const bad = (field: QuoteField) => error === field;
+  const message =
+    error === undefined
+      ? ""
+      : error === "busy"
+        ? e(p.busy)
+        : error === "cap"
+          ? `${e(p.cap)} ${emailOff(notice.contact)}.`
+          : error === "expired"
+            ? e(p.expired)
+            : e(p.errors[error]);
   const errorBox =
     error === undefined
       ? ""
-      : `<div class="form-error" id="q-error" role="alert"><h2>${e(p.errorTitle)}</h2><p>${e(error === "busy" ? p.busy : p.errors[error])}</p></div>`;
+      : `<div class="form-error" id="q-error" role="alert"><h2>${e(p.errorTitle)}</h2><p>${message}</p></div>`;
   const f = p.fields;
   const body = `<div class="form-page">
 <h1>${e(p.title)}</h1>
@@ -103,7 +117,7 @@ ${group(FIELD.teamSize, f.teamSize, "radio", TEAM_SIZES, t.teamSizes, values, tr
 ${group(FIELD.hosting, f.hosting, "radio", HOSTING, t.hosting, values, true, bad("hosting"))}
 <div><label for="q-message">${e(f.message)}</label><textarea id="q-message" name="${FIELD.message}" maxlength="${QUOTE_LIMITS.message}"${bad("message") ? ' aria-invalid="true" aria-describedby="q-error"' : ""}>${e(values.get(FIELD.message) ?? "")}</textarea></div>
 <div class="trap" aria-hidden="true"><label for="q-website">${e(p.trap)}</label><input id="q-website" name="${FIELD.trap}" type="text" tabindex="-1" autocomplete="off" value=""></div>
-<input type="hidden" name="${FIELD.shownAt}" value="${now}">
+<input type="hidden" name="${FIELD.shownAt}" value="${shownAt}">
 <label class="choice"><input type="checkbox" name="${FIELD.consent}" value="yes" required${values.get(FIELD.consent) === "yes" ? " checked" : ""}${bad("consent") ? ' aria-invalid="true" aria-describedby="q-error"' : ""}> <span>${e(f.consent)} <a href="${PATHS[locale].legal}#privacy">${e(p.privacyLink)}</a> *</span></label>
 <button type="submit" class="pill big accent">${e(p.submit)}</button>
 </form>
@@ -112,7 +126,7 @@ ${group(FIELD.hosting, f.hosting, "radio", HOSTING, t.hosting, values, true, bad
     locale,
     origin,
     page: "quote",
-    title: `${p.title} · AxiomRivet`,
+    title: `${error === undefined ? "" : p.errorPrefix}${p.title} · AxiomRivet`,
     description: p.description,
     body,
   });
@@ -140,7 +154,7 @@ export function renderLegalPage(
   const publisher =
     notice === null
       ? `<p>${e(l.publisherMissing)}</p>`
-      : `<dl><dt>${e(l.publisher)}</dt><dd>${e(notice.publisher)}</dd><dt>${e(l.registration)}</dt><dd>${e(notice.registration)}</dd><dt>${e(l.address)}</dt><dd>${e(notice.address)}</dd><dt>${e(l.director)}</dt><dd>${e(notice.director)}</dd><dt>${e(l.contact)}</dt><dd>${e(notice.contact)}</dd></dl>`;
+      : `<dl><dt>${e(l.publisher)}</dt><dd>${e(notice.publisher)}</dd><dt>${e(l.registration)}</dt><dd>${e(notice.registration)}</dd><dt>${e(l.address)}</dt><dd>${e(notice.address)}</dd><dt>${e(l.director)}</dt><dd>${e(notice.director)}</dd><dt>${e(l.contact)}</dt><dd>${emailOff(notice.contact)}</dd></dl>`;
   const body = `<div class="form-page legal">
 <h1>${e(l.title)}</h1>
 <h2>${e(l.publisherTitle)}</h2>

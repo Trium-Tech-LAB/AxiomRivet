@@ -155,18 +155,25 @@ existing A or CNAME record of that name has to be deleted first.
 ## Quote requests
 
 A plain HTML form posted to its own page, without the site's script, a cookie or a third-party
-captcha. A robot is caught by a hidden field it fills (`website`), by a form posted less than three
-seconds or more than a day after the page was served, by the rate limit (five posts a minute from
-one address, the sender's address never written) and by a cap of 100 requests a UTC day in all;
-it is answered with the thank-you page and nothing is stored. A refused field brings the form back
-with what was typed. Every post must come from the site's own origin; the page's CSP allows its form
-to post to the site itself and its referrer policy is `same-origin` so that the browser sends that
-origin.
+captcha. A robot is caught by a hidden field it fills (`axr_leave_empty`, a name no autofill profile
+holds), by a form posted less than three seconds after the page was first served, by the rate limit
+(five posts a minute from one address, the sender's address never written) and by a cap of 100
+requests a UTC day in all; a robot is answered with the thank-you page and nothing is stored. A
+refused field, the rate limit or the cap brings the form back with what was typed; the time the
+form was first served travels with it, so that a quick correction is not taken for a robot, and a
+form served more than a day earlier is given back to be sent again, never dropped. Every post must
+come from the site's own origin; the page's CSP allows its form to post to the site itself and its
+referrer policy is `same-origin` so that the browser sends that origin.
+
+The time field is not signed: a sender who posts slowly enough can use up the day's cap and delay
+genuine requests until the next UTC day, as with bug reports. That is the accepted price of storing
+no address and loading no captcha. The cap's message says so and gives the publisher's contact, and
+`/admin/quotes/` deletes a whole list at once, which frees the cap.
 
 A request (name, company, work e-mail, optional phone, needs, trades, team size, server, message,
 consent) is stored in the table `quote_request` of the D1 database and read by the maintainer on
 `/admin/quotes/`, where it moves between `new`, `contacted`, `closed` and `dismissed`, or is deleted
-for good when the person asks. Requests older than twelve months are deleted each night. Deploying
+for good, after a confirmation, when the person asks. Requests older than twelve months are deleted each night. Deploying
 it needs the migration `0003_quote_request.sql` (`pnpm db:migrate`).
 
 The form and the services section stay closed until the publisher's legal notice is set, as Worker
@@ -179,6 +186,10 @@ pnpm wrangler secret put LEGAL_ADDRESS
 pnpm wrangler secret put LEGAL_DIRECTOR      # publication director
 pnpm wrangler secret put LEGAL_CONTACT       # where people exercise their rights
 ```
+
+E-mail addresses on the legal notice, the cap's message and `/admin/quotes/` sit between
+`<!--email_off-->` comments, so that Cloudflare's address obfuscation leaves them readable without
+the script it would need, which the CSP refuses.
 
 The services section promises no result: support covers installing and using the tool, never the
 technical validity of a customer's documents.

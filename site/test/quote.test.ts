@@ -80,7 +80,7 @@ function filled(overrides: Record<string, string | string[]> = {}): URLSearchPar
     hosting: "own_server",
     message: "Two jobs a year.\nWe would like to try it on a closed one.",
     consent: "yes",
-    website: "",
+    axr_leave_empty: "",
     t: String(Date.now() - 10_000),
     ...overrides,
   };
@@ -149,11 +149,17 @@ describe("parsing a quote request", () => {
     expect(parsed.quote.message).toContain("\n");
   });
 
-  it("treats a filled trap or a form posted at once or a day later as a robot", () => {
-    expect(parseQuote(filled({ website: "http://spam.example" }), now).kind).toBe("robot");
+  it("treats a filled trap or a form posted at once as a robot, and a day-old form as expired", () => {
+    expect(parseQuote(filled({ axr_leave_empty: "http://spam.example" }), now).kind).toBe("robot");
     expect(parseQuote(filled({ t: String(now - 1_000) }), now).kind).toBe("robot");
-    expect(parseQuote(filled({ t: String(now - 2 * 86_400_000) }), now).kind).toBe("robot");
     expect(parseQuote(filled({ t: "soon" }), now).kind).toBe("robot");
+    expect(parseQuote(filled({ t: "1e3" }), now).kind).toBe("robot");
+    expect(parseQuote(filled({ t: String(now - 2 * 86_400_000) }), now).kind).toBe("expired");
+  });
+
+  it("removes the invisible characters ordinary text carries from a message", () => {
+    const parsed = parseQuote(filled({ message: "co\u00ADord\u200Bination \u2764\uFE0F" }), now);
+    expect(parsed.kind === "quote" && parsed.quote.message).toBe("coordination \u2764");
   });
 
   it.each([
@@ -168,7 +174,8 @@ describe("parsing a quote request", () => {
     [{ trades: ["hvac", "roofing"] }, "trades"],
     [{ team_size: ["1-10", "11-50"] }, "teamSize"],
     [{ hosting: "cloud" }, "hosting"],
-    [{ message: "hidden\u200Btext" }, "message"],
+    [{ message: "reversed\u202Etext" }, "message"],
+    [{ name: "Jane\u00ADExample" }, "name"],
     [{ message: "x".repeat(QUOTE_LIMITS.message + 1) }, "message"],
     [{ consent: "" }, "consent"],
   ] as const)("refuses %j as %s", (override, field) => {
@@ -215,7 +222,7 @@ describe("the quote request page", () => {
       expect(response.headers.get("cache-control")).toBe("no-store");
       const html = await response.text();
       expect(html).toContain(`<form class="quote-form" method="post" action="${path}">`);
-      expect(html).toContain('name="website"');
+      expect(html).toContain('name="axr_leave_empty"');
       // No script of its own beyond the site's, nothing from another site.
       expect(html).not.toMatch(/<script\b/i);
       expect(html).not.toMatch(/https?:\/\/(?!axiomrivet\.trium-tech\.com|github\.com)[a-z]/i);
@@ -251,7 +258,7 @@ describe("the quote request page", () => {
   });
 
   it("answers a robot as a person, and stores nothing", async () => {
-    const response = await post("/devis/", filled({ website: "x" }));
+    const response = await post("/devis/", filled({ axr_leave_empty: "x" }));
     expect(response.status).toBe(303);
     expect(rows()).toHaveLength(0);
   });
@@ -263,7 +270,28 @@ describe("the quote request page", () => {
     expect(html).toContain('role="alert"');
     expect(html).toContain("&lt;b&gt;&quot;Acme&quot;&lt;/b&gt;");
     expect(html).not.toContain("<b>");
-    expect(html).toMatch(/id="q-email"[^>]*aria-invalid="true"/);
+    expect(html).toMatch(/id="q-email"[^>]*aria-invalid="true"[^>]*autofocus/);
+    expect(html).toContain("<title>Erreur : Demander un devis");
+    expect(rows()).toHaveLength(0);
+  });
+
+  it("keeps the time the form was first served, so that a quick correction goes through", async () => {
+    const first = String(Date.now() - 10_000);
+    const refused = await post("/devis/", filled({ email: "nope", t: first }));
+    expect(await refused.text()).toContain(`name="t" value="${first}"`);
+    const corrected = await post("/devis/", filled({ t: first }));
+    expect(corrected.status).toBe(303);
+    expect(rows()).toHaveLength(1);
+  });
+
+  it("gives a day-old form back with what was typed and a fresh time, storing nothing", async () => {
+    const old = String(Date.now() - 2 * 86_400_000);
+    const response = await post("/en/quote/", filled({ t: old }));
+    expect(response.status).toBe(400);
+    const html = await response.text();
+    expect(html).toContain(QUOTE_TEXT.en.page.expired);
+    expect(html).toContain('value="Jane Example"');
+    expect(html).not.toContain(`value="${old}"`);
     expect(rows()).toHaveLength(0);
   });
 
@@ -280,7 +308,9 @@ describe("the quote request page", () => {
 
   it("stops at the rate limit and at the daily cap", async () => {
     allowed = false;
-    expect((await post("/devis/", filled())).status).toBe(429);
+    const limited = await post("/devis/", filled());
+    expect(limited.status).toBe(429);
+    expect(await limited.text()).toContain('value="Jane Example"');
     allowed = true;
     const insert = sqlite.prepare(
       "INSERT INTO quote_request (id, received_at, locale, name, company, email, services, team_size, hosting) VALUES (?, ?, 'fr', 'n', 'c', 'e@x.y', 'install', '1-10', 'undecided')",
@@ -289,6 +319,8 @@ describe("the quote request page", () => {
     for (let i = 0; i < QUOTE_LIMITS.perDay; i++) insert.run(crypto.randomUUID(), today);
     const capped = await post("/devis/", filled());
     expect(capped.status).toBe(429);
+    // The cap is honest about lasting until tomorrow and gives the contact, kept from obfuscation.
+    expect(await capped.text()).toContain("<!--email_off-->contact@example.org<!--/email_off-->");
     expect(rows()).toHaveLength(QUOTE_LIMITS.perDay);
   });
 

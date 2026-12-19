@@ -18,9 +18,16 @@ import {
   parseQuote,
   purgeQuotes,
   QUOTE_LIMITS,
+  shownAtOf,
   storeQuote,
 } from "./quote.ts";
-import { QUOTE_CSP, renderLegalPage, renderQuotePage, renderThanksPage } from "./quote-page.ts";
+import {
+  type FormState,
+  QUOTE_CSP,
+  renderLegalPage,
+  renderQuotePage,
+  renderThanksPage,
+} from "./quote-page.ts";
 import { fetchLatestRelease, RELEASE_TTL_SECONDS, type Release } from "./releases.ts";
 import { LIMITS, parseReport, purgeReports, storeReport } from "./reports.ts";
 
@@ -190,42 +197,35 @@ async function receiveQuote(
 ): Promise<Response> {
   const notice = legalNotice(env);
   const now = Date.now();
-  if (notice === null)
-    return htmlPage(renderQuotePage(locale, url.origin, false, now), 403, locale);
+  if (notice === null) return htmlPage(renderQuotePage(locale, url.origin, null, now), 403, locale);
   if (request.headers.get("origin") !== url.origin) {
     return new Response("Forbidden", { status: 403, headers: { "content-type": "text/plain" } });
   }
-  if (
-    !(request.headers.get("content-type") ?? "").startsWith("application/x-www-form-urlencoded")
-  ) {
+  const type = request.headers.get("content-type") ?? "";
+  if (!type.startsWith("application/x-www-form-urlencoded")) {
     return new Response("Unsupported media type", { status: 415 });
-  }
-  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
-  if (!(await env.REPORT_LIMIT.limit({ key: `quote:${ip}` })).success) {
-    return htmlPage(renderQuotePage(locale, url.origin, true, now, { error: "busy" }), 429, locale);
   }
   const raw = await readCapped(request, QUOTE_LIMITS.body);
   if (raw === null) return new Response("Too large", { status: 413 });
   const form = new URLSearchParams(raw);
+  // The time the form was first served travels with it through every page that brings it back.
+  const shownAt = shownAtOf(form) ?? now;
+  const back = (status: number, error: FormState["error"], at = shownAt) =>
+    htmlPage(
+      renderQuotePage(locale, url.origin, notice, at, { values: form, error }),
+      status,
+      locale,
+    );
+  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+  if (!(await env.REPORT_LIMIT.limit({ key: `quote:${ip}` })).success) return back(429, "busy");
   const parsed = parseQuote(form, now);
   const thanks = `${url.origin}${locale === "fr" ? "/devis/merci/" : "/en/quote/thanks/"}`;
   // A robot is answered as a person would be, so that it learns nothing; nothing is stored.
   if (parsed.kind === "robot") return Response.redirect(thanks, 303);
-  if (parsed.kind === "invalid") {
-    return htmlPage(
-      renderQuotePage(locale, url.origin, true, now, { values: form, error: parsed.field }),
-      400,
-      locale,
-    );
-  }
+  if (parsed.kind === "expired") return back(400, "expired", now);
+  if (parsed.kind === "invalid") return back(400, parsed.field);
   const id = await storeQuote(env.REPORTS, parsed.quote, locale, new Date(now));
-  if (id === null) {
-    return htmlPage(
-      renderQuotePage(locale, url.origin, true, now, { values: form, error: "busy" }),
-      429,
-      locale,
-    );
-  }
+  if (id === null) return back(429, "cap");
   return Response.redirect(thanks, 303);
 }
 
@@ -271,11 +271,7 @@ export async function route(request: Request, env: Env, ctx: ExecutionContext): 
         headers: { allow: "GET, HEAD, POST" },
       });
     }
-    return htmlPage(
-      renderQuotePage(locale, url.origin, legalNotice(env) !== null, Date.now()),
-      200,
-      locale,
-    );
+    return htmlPage(renderQuotePage(locale, url.origin, legalNotice(env), Date.now()), 200, locale);
   }
   if (method !== "GET" && method !== "HEAD") {
     return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });

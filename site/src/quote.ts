@@ -52,8 +52,9 @@ export const FIELD = {
   hosting: "hosting",
   message: "message",
   consent: "consent",
-  /** Hidden from people by the stylesheet and labelled for screen readers as "leave empty". */
-  trap: "website",
+  /** Hidden from people by the stylesheet and labelled for screen readers as "leave empty"; a
+   * name no autofill profile holds, so that a browser or a password manager never fills it. */
+  trap: "axr_leave_empty",
   /** When the page was served, in milliseconds since the epoch. */
   shownAt: "t",
 } as const;
@@ -72,10 +73,12 @@ export type Quote = {
   message: string;
 };
 
-/** What a submitted form became: a request to store, a refused field, or a robot to drop quietly. */
+/** What a submitted form became: a request to store, a refused field, a form served too long ago
+ * to be taken as it is, or a robot to drop quietly. */
 export type Parsed =
   | { kind: "quote"; quote: Quote }
   | { kind: "invalid"; field: QuoteField }
+  | { kind: "expired" }
   | { kind: "robot" };
 
 /** The publisher's legal notice, from Worker secrets, never from the repository. */
@@ -124,11 +127,15 @@ const HIDDEN =
   /[\p{Cf}\p{Co}\p{Cs}\p{Cn}\p{Zl}\p{Zp}\u{115F}\u{1160}\u{3164}\u{FFA0}\u{180E}]|\p{Variation_Selector}|(?![\t\n\r])\p{Cc}/u;
 const EMAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 const PHONE = /^\+?[0-9 ().-]{6,}$/;
+/** Invisible characters that ordinary text carries (a soft hyphen pasted from a word processor, the
+ * joiners and variation selectors of an emoji): removed from a message rather than refused. */
+const HARMLESS = /[\u00AD\u200B\u200C\u200D\u2060\uFE0E\uFE0F]/g;
 /** A single line: names, companies, addresses and phone numbers hold no line break. */
 const LINE_BREAK = /[\r\n\t]/;
 
 function text(form: URLSearchParams, name: string, max: number, oneLine: boolean): string | null {
-  const value = (form.get(name) ?? "").replace(/\r\n/g, "\n").trim();
+  let value = (form.get(name) ?? "").replace(/\r\n/g, "\n").trim();
+  if (!oneLine) value = value.replace(HARMLESS, "");
   if (value.length > max || HIDDEN.test(value)) return null;
   if (oneLine && LINE_BREAK.test(value)) return null;
   return value;
@@ -152,14 +159,23 @@ function one<T extends string>(form: URLSearchParams, name: string, allowed: rea
   return (allowed as readonly string[]).includes(value) ? (value as T) : null;
 }
 
-/** Reads a posted form; `now` in milliseconds. */
+/** When the form was first served, as posted; null when the field is missing or not a time. */
+export function shownAtOf(form: URLSearchParams): number | null {
+  const raw = form.get(FIELD.shownAt) ?? "";
+  if (!/^\d{1,15}$/.test(raw)) return null;
+  return Number(raw);
+}
+
+/** Reads a posted form; `now` in milliseconds. A form brought back after a refused field keeps the
+ * time it was first served, so that a quick correction is not taken for a robot. */
 export function parseQuote(form: URLSearchParams, now: number): Parsed {
   if ((form.get(FIELD.trap) ?? "") !== "") return { kind: "robot" };
-  const shownAt = Number(form.get(FIELD.shownAt) ?? "");
+  const shownAt = shownAtOf(form);
+  if (shownAt === null) return { kind: "robot" };
   const age = (now - shownAt) / 1000;
-  if (!Number.isFinite(shownAt) || age < QUOTE_LIMITS.minSeconds || age > QUOTE_LIMITS.maxSeconds) {
-    return { kind: "robot" };
-  }
+  if (age < QUOTE_LIMITS.minSeconds) return { kind: "robot" };
+  // A tab left open for a day: given back to the person with what they typed, never dropped.
+  if (age > QUOTE_LIMITS.maxSeconds) return { kind: "expired" };
 
   const name = text(form, FIELD.name, QUOTE_LIMITS.name, true);
   if (name === null || name === "") return { kind: "invalid", field: "name" };
