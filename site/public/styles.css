@@ -752,6 +752,7 @@ table.fields tbody th {
 .hero-art {
   position: absolute;
   inset: 0;
+  overflow: clip;
   pointer-events: none;
 }
 .art {
@@ -1961,8 +1962,7 @@ table.fields tbody th {
   .top nav.home-nav {
     display: flex;
   }
-  .home-nav .page-link,
-  .home-nav .lang {
+  .home-nav .page-link {
     display: none;
   }
   .stats,
@@ -2002,6 +2002,9 @@ table.fields tbody th {
   .home-nav .pill:not(.accent) span {
     display: none;
   }
+  .home-nav .pill {
+    padding: 0.5rem 0.8rem;
+  }
   .stats,
   .trail {
     grid-template-columns: 1fr;
@@ -2036,6 +2039,12 @@ table.fields tbody th {
     margin: 0 calc(-1 * var(--gutter));
     padding-inline: var(--gutter);
     grid-auto-columns: 15rem;
+  }
+}
+@media (max-width: 400px) {
+  /* The hero's "see the code" button and the footer keep the repository's link. */
+  .home-nav .pill:not(.accent) {
+    display: none;
   }
 }
 
