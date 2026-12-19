@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SecondFactorErrorCode } from "./auth";
+import { challengeAndVerify } from "./challenge.server";
 import type { Database } from "./database.types";
 import { sha256 } from "./mail.server";
 import { claimPasswordAttempt } from "./password-attempts.server";
@@ -21,7 +22,7 @@ export async function verifyCode(
   if (claimed.error?.code === "AR020") return "tooManyAttempts";
   if (claimed.error) return "invalidCode";
   if (!claimed.data) return "codeUsed";
-  const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code });
+  const error = await challengeAndVerify(supabase, factorId, code);
   return error ? "invalidCode" : null;
 }
 
