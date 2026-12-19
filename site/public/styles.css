@@ -758,26 +758,31 @@ table.fields tbody th {
   position: absolute;
   height: auto;
   user-select: none;
+  filter: drop-shadow(0 14px 18px rgb(15 23 42 / 0.12));
 }
 .a-fan {
-  width: clamp(90px, 11vw, 150px);
+  width: clamp(110px, 14vw, 210px);
+  rotate: 6deg;
   right: 4%;
   top: 9rem;
 }
 .a-duct {
-  width: clamp(110px, 14vw, 190px);
+  width: clamp(130px, 16vw, 240px);
+  rotate: -5deg;
   left: 2%;
-  top: 4.5rem;
+  top: 6.5rem;
 }
 .a-sprinkler {
-  width: clamp(60px, 6.5vw, 92px);
+  width: clamp(80px, 9vw, 140px);
+  rotate: -8deg;
   left: 9%;
   top: 22rem;
 }
 .a-valve {
-  width: clamp(90px, 10vw, 140px);
+  width: clamp(110px, 13vw, 190px);
+  rotate: 7deg;
   right: 10%;
-  top: 25rem;
+  top: 22rem;
 }
 .float {
   animation: float 7s ease-in-out infinite;
@@ -1625,9 +1630,10 @@ table.fields tbody th {
   padding-top: 4rem;
 }
 .a-damper {
-  width: clamp(100px, 13vw, 170px);
-  right: 12%;
-  top: 0;
+  width: clamp(80px, 9vw, 130px);
+  right: 6%;
+  top: -3rem;
+  rotate: 6deg;
 }
 .trail {
   list-style: none;
@@ -1667,7 +1673,7 @@ table.fields tbody th {
   position: relative;
   scroll-snap-align: start;
   border-radius: 24px;
-  padding: 5.5rem 1.4rem 1.5rem;
+  padding: 6.8rem 1.4rem 1.5rem;
   min-height: 19rem;
 }
 .trade:nth-child(even) {
@@ -1684,10 +1690,13 @@ table.fields tbody th {
 }
 .trade-art {
   position: absolute;
-  top: -2rem;
-  right: 1rem;
-  width: 8.5rem;
-  max-height: 7.5rem;
+  top: -2.2rem;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: 9rem;
+  max-height: 8rem;
+  filter: drop-shadow(0 10px 12px rgb(15 23 42 / 0.14));
   object-fit: contain;
   transition: transform 0.4s var(--ease);
 }

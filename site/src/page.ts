@@ -1,7 +1,7 @@
 // The landing page, rendered from a catalog of src/content.ts. Plain HTML, one stylesheet and one
 // small script of the site's own (public/site.js, which only starts the scenes when they come into
 // view): no cookie, no analytics, nothing loaded from another site (the font, the video and its
-// poster come from the site's own R2 bucket, under /media/; the drawings from public/art/).
+// poster come from the site's own R2 bucket, under /media/; the equipment renders from public/art/).
 import { CONTENT, type Content, type Locale } from "./content.ts";
 import { escapeHtml, LOGO, PATHS, POSTER, REPOSITORY, SECURITY } from "./layout.ts";
 import { heroScene, ROLE_KEYS, roleScene } from "./scenes.ts";
@@ -33,9 +33,9 @@ const ICON = {
   play: `<svg viewBox="0 0 20 20" aria-hidden="true" class="icon"><path d="M7 5.5v9l7-4.5z" fill="currentColor"/></svg>`,
 };
 
-/** An isometric drawing of a piece of equipment, from public/art/. Decorative. */
+/** A rendered piece of equipment, from public/art/ (modelled by site/art/objects.py). Decorative. */
 function art(name: string, className: string): string {
-  return `<img class="art ${className}" src="/art/${name}.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">`;
+  return `<img class="art ${className}" src="/art/${name}.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">`;
 }
 
 const TRAIL_ICONS = [ICON.layers, ICON.quote, ICON.chain, ICON.shield];
