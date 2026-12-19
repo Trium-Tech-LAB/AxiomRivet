@@ -237,6 +237,19 @@ describe("the quote request page", () => {
     }
   });
 
+  it("offers the quote from the top of the landing page only while the form is open", () => {
+    for (const locale of LOCALES) {
+      const form = locale === "fr" ? 'href="/devis/"' : 'href="/en/quote/"';
+      const top = (html: string) => html.slice(0, html.indexOf("data-scene"));
+      const open = top(renderPage(locale, ORIGIN, { quotes: true }));
+      // Header link and the second hero button, the free installation staying the first action.
+      expect(open.split(form).length - 1).toBe(2);
+      expect(open.indexOf('href="#install"')).toBeLessThan(open.lastIndexOf(form));
+      expect(open).toContain('href="https://github.com/Trium-Tech-LAB/AxiomRivet"');
+      expect(top(renderPage(locale, ORIGIN))).not.toContain(form);
+    }
+  });
+
   it("stores a request and sends the person to the thank-you page", async () => {
     const response = await post("/en/quote/", filled());
     expect(response.status).toBe(303);

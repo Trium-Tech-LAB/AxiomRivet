@@ -63,12 +63,13 @@ const CHANGE_ICONS = [
   [ICON.download, "lime"],
 ] as const;
 
-function header(c: Content, locale: Locale, other: Content): string {
+function header(c: Content, locale: Locale, other: Content, quotes: boolean): string {
   const brand = `<a class="brand" href="${c.path}">${LOGO}<span>Axiom<span class="rivet">Rivet</span></span></a>`;
   return `<header class="top home-top">
   <div class="top-inner">
     ${brand}
     <nav class="home-nav" aria-label="${e(c.nav.label)}">
+      ${quotes ? `<a class="page-link" href="${PATHS[locale].quote}">${e(QUOTE_TEXT[locale].top.nav)}</a>` : ""}
       <a class="page-link" href="${PATHS[locale].docs}">${e(c.nav.docs)}</a>
       <a class="page-link" href="${PATHS[locale].api}">${e(c.nav.api)}</a>
       <a href="${other.path}" hreflang="${other.lang}" lang="${other.lang}" aria-label="${e(c.nav.languageLabel)}" class="lang">${e(c.nav.language)}</a>
@@ -79,15 +80,24 @@ function header(c: Content, locale: Locale, other: Content): string {
 </header>`;
 }
 
-function hero(c: Content): string {
+/**
+ * The free installation stays the first action; while the quote form is open, the second button
+ * offers to have it installed on a quote, and the link to the code moves to the line below.
+ */
+function hero(c: Content, locale: Locale, quotes: boolean): string {
   const h = c.hero;
+  const top = QUOTE_TEXT[locale].top;
+  const second = quotes
+    ? `<a class="pill big" href="${PATHS[locale].quote}"><span>${e(QUOTE_TEXT[locale].footer.quote)}</span></a>`
+    : `<a class="pill big" href="${REPOSITORY}">${ICON.github}<span>${e(h.source)}</span></a>`;
+  const code = quotes ? ` · <a href="${REPOSITORY}">${e(top.source)}</a>` : "";
   return `<section class="hero2" aria-labelledby="hero-title">
   <div class="hero-art" aria-hidden="true">${art("fan", "a-fan float", { depth: true, spin: true })}${art("duct", "a-duct float slow", { depth: true })}${art("sprinkler", "a-sprinkler float", { depth: true })}${art("valve", "a-valve float slow", { depth: true })}</div>
   <p class="eyebrow-pill">${e(h.badge)}</p>
   <h1 id="hero-title">${e(h.title)}</h1>
   <p class="hero-lead">${e(h.intro)}</p>
-  <p class="actions center-actions"><a class="pill big accent" href="#install">${e(h.install)}</a><a class="pill big" href="${REPOSITORY}">${ICON.github}<span>${e(h.source)}</span></a></p>
-  <p class="fine">${e(h.fine)} <a href="${INSTALL_GUIDE}">${e(h.guide)}</a></p>
+  <p class="actions center-actions"><a class="pill big accent" href="#install">${e(h.install)}</a>${second}</p>
+  <p class="fine">${e(h.fine)} <a href="${INSTALL_GUIDE}">${e(h.guide)}</a>${code}</p>
   ${heroScene(c)}
 </section>`;
 }
@@ -272,9 +282,9 @@ export function renderPage(
 </head>
 <body class="home">
 <a class="skip" href="#main">${e(c.skip)}</a>
-${header(c, locale, other)}
+${header(c, locale, other, options.quotes === true)}
 <main id="main">
-${hero(c)}
+${hero(c, locale, options.quotes === true)}
 ${guarantees(c, locale)}
 ${roles(c)}
 ${trail(c, locale)}
