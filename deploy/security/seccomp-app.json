@@ -1041,9 +1041,9 @@
       }
     },
     {
-      "names": ["clone", "mount", "pivot_root", "umount2", "unshare"],
+      "names": ["clone", "mount", "pivot_root", "sethostname", "umount2", "unshare"],
       "action": "SCMP_ACT_ALLOW",
-      "comment": "AxiomRivet: bubblewrap creates its user, mount, network and PID namespaces without any capability (deploy/security/README.md)"
+      "comment": "AxiomRivet: bubblewrap creates its user, mount, network, PID and UTS namespaces without any capability, and names its own UTS namespace; the kernel still refuses sethostname outside a namespace the caller owns (deploy/security/README.md)"
     }
   ]
 }

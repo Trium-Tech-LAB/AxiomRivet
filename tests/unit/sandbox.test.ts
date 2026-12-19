@@ -113,6 +113,26 @@ describe("choice of the sandbox", () => {
     expect(line).toContain("--unshare-all --unshare-user --disable-userns --hostname sandbox");
   });
 
+  it("is let name its host by the container's system call filter", async () => {
+    // bubblewrap calls sethostname for --hostname; Docker's default profile refuses it without
+    // CAP_SYS_ADMIN, and the container has none, so the deployment's own rule must allow it.
+    const [, argv] = findSandbox("linux", always)?.wrap("/bin/x", [], options) ?? ["", []];
+    const { readFile } = await import("node:fs/promises");
+    const profile = JSON.parse(await readFile("deploy/security/seccomp-app.json", "utf8")) as {
+      syscalls: { names: string[]; action: string; includes?: object; comment?: string }[];
+    };
+    const ours = profile.syscalls.filter(
+      (rule) =>
+        rule.action === "SCMP_ACT_ALLOW" &&
+        !rule.includes &&
+        rule.comment?.startsWith("AxiomRivet"),
+    );
+    const allowed = new Set(ours.flatMap((rule) => rule.names));
+    for (const call of ["clone", "mount", "pivot_root", "umount2", "unshare"])
+      expect(allowed.has(call)).toBe(true);
+    if (argv.includes("--hostname")) expect(allowed.has("sethostname")).toBe(true);
+  });
+
   it("requires a bubblewrap that can size a file system and forbid nested user namespaces", () => {
     expect(bubblewrapVersionProblem("bubblewrap 0.11.0\n")).toBeNull();
     expect(bubblewrapVersionProblem("bubblewrap 0.8.0\n")).toBeNull();

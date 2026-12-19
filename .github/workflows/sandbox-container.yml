@@ -1,0 +1,65 @@
+# Runs the sandbox inside a container started as deploy/compose.yml starts the application: its
+# user, no capability, no new privileges, a read-only root, the system call filter and the
+# AppArmor profile of deploy/security/. A development machine and the test suites run the
+# sandbox without them, so only this job sees a bubblewrap option they refuse.
+name: sandbox-container
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - deploy/security/**
+      - deploy/image/Dockerfile
+      - src/lib/checks/sandbox.server.ts
+      - scripts/sandbox-container-check.ts
+      - .github/workflows/sandbox-container.yml
+
+permissions:
+  contents: read
+
+jobs:
+  sandbox:
+    name: sandbox-container
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Load the AppArmor profile
+        run: |
+          sudo aa-status --enabled
+          sudo apparmor_parser -r -W deploy/security/axiomrivet-app.apparmor
+          sudo aa-status | grep -qw axiomrivet-app
+      - name: Build an image with the application's base and bubblewrap
+        run: |
+          base=$(grep -m1 -o 'docker.io/library/node:[^ ]* AS app' deploy/image/Dockerfile | cut -d' ' -f1)
+          snapshot=$(grep -m1 -o 'DEBIAN_SNAPSHOT=[0-9TZ]*' deploy/image/Dockerfile | cut -d= -f2)
+          docker build -t axr-sandbox-check - <<DOCKERFILE
+          FROM $base
+          RUN rm -f /etc/apt/sources.list.d/debian.sources && \
+            echo "deb [check-valid-until=no] http://snapshot.debian.org/archive/debian/$snapshot trixie main" >/etc/apt/sources.list && \
+            apt-get update -qq && apt-get install -y -qq --no-install-recommends bubblewrap >/dev/null && \
+            rm -rf /var/lib/apt/lists/*
+          DOCKERFILE
+      - name: Run the sandbox under the server's protections
+        run: |
+          docker run --rm --user 1000:1000 --read-only --tmpfs /tmp:size=64m,mode=1777 \
+            --cap-drop ALL --security-opt no-new-privileges:true \
+            --security-opt seccomp=$PWD/deploy/security/seccomp-app.json \
+            --security-opt systempaths=unconfined --security-opt apparmor=axiomrivet-app \
+            -e HOME=/tmp -v "$PWD:/app:ro" -w /app \
+            axr-sandbox-check node scripts/sandbox-container-check.ts
+      # A deny rule is silent: on failure, load the profile again with every deny audited, run
+      # once more and print what was refused.
+      - name: What AppArmor refused
+        if: failure()
+        run: |
+          sed 's/^  deny /  audit deny /' deploy/security/axiomrivet-app.apparmor >"$RUNNER_TEMP/audited"
+          sudo apparmor_parser -r -W "$RUNNER_TEMP/audited"
+          docker run --rm --user 1000:1000 --read-only --tmpfs /tmp:size=64m,mode=1777 \
+            --cap-drop ALL --security-opt no-new-privileges:true \
+            --security-opt seccomp=$PWD/deploy/security/seccomp-app.json \
+            --security-opt systempaths=unconfined --security-opt apparmor=axiomrivet-app \
+            -e HOME=/tmp -v "$PWD:/app:ro" -w /app \
+            axr-sandbox-check node scripts/sandbox-container-check.ts || true
+          sudo dmesg | grep 'apparmor="DENIED"' | tail -20

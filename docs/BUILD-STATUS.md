@@ -126,6 +126,8 @@ Release 1.15.2 adds to the simple interface the client's remarks sorted one at a
 response sheet export, the checks to review again, the handover snags and the long-lead supplies,
 and hardens imports, sign-in, the database's write rules and the sandbox (three migrations; the
 server needs Docker Engine 28.0 or later) ([releases/1.15.2.md](releases/1.15.2.md)).
+Release 1.15.3 lets the sandbox run again inside the application's container: its system call
+filter now allows bubblewrap to name its own host ([releases/1.15.3.md](releases/1.15.3.md)).
 
 | R | Step | State | Notes |
 | --- | --- | --- | --- |
