@@ -129,7 +129,7 @@ const EMAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 const PHONE = /^\+?[0-9 ().-]{6,}$/;
 /** Invisible characters that ordinary text carries (a soft hyphen pasted from a word processor, the
  * joiners and variation selectors of an emoji): removed from a message rather than refused. */
-const HARMLESS = /[\u00AD\u200B\u200C\u200D\u2060\uFE0E\uFE0F]/g;
+const HARMLESS = /\u00AD|\u200B|\u200C|\u200D|\u2060|\uFE0E|\uFE0F/g;
 /** A single line: names, companies, addresses and phone numbers hold no line break. */
 const LINE_BREAK = /[\r\n\t]/;
 
