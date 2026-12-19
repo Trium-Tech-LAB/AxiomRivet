@@ -2272,3 +2272,152 @@ table.fields tbody th {
   color: var(--muted);
   font-size: 0.9rem;
 }
+
+/* Installation and support */
+.offers {
+  grid-template-columns: repeat(4, 1fr);
+}
+.offer p {
+  color: var(--ink-2);
+  font-size: 0.95rem;
+}
+@media (max-width: 960px) {
+  .offers {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .offers {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Quote request form and legal notice */
+.form-page {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 3rem 1.25rem 4rem;
+}
+.form-page h1 {
+  font-size: clamp(1.8rem, 4vw, 2.4rem);
+  margin-bottom: 0.8rem;
+}
+.form-page h2 {
+  font-size: 1.25rem;
+  margin: 2rem 0 0.6rem;
+}
+.form-page .lead {
+  color: var(--ink-2, #3f3f46);
+  margin-bottom: 0.6rem;
+}
+.quote-form {
+  display: grid;
+  gap: 1.2rem;
+  margin-top: 1.6rem;
+}
+.quote-form label,
+.quote-form legend {
+  font-weight: 600;
+  display: block;
+  margin-bottom: 0.35rem;
+}
+.quote-form fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.quote-form input[type="text"],
+.quote-form input[type="email"],
+.quote-form input[type="tel"],
+.quote-form textarea {
+  width: 100%;
+  font: inherit;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid #a1a1aa;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--fg);
+}
+.quote-form textarea {
+  min-height: 8rem;
+  resize: vertical;
+}
+.quote-form input:focus-visible,
+.quote-form textarea:focus-visible {
+  outline: 3px solid #38bdf8;
+  outline-offset: 1px;
+}
+.quote-form .choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  font-weight: 400;
+  margin: 0.4rem 0;
+  min-height: 1.75rem;
+}
+.quote-form .choice input {
+  margin-top: 0.3rem;
+  width: 1.05rem;
+  height: 1.05rem;
+  flex: none;
+}
+.quote-form .choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 1rem;
+}
+@media (max-width: 560px) {
+  .quote-form .choices {
+    grid-template-columns: 1fr;
+  }
+}
+.quote-form button {
+  justify-self: start;
+  font: inherit;
+  cursor: pointer;
+  border: 0;
+}
+.trap {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.form-warning {
+  border-left: 3px solid #f59e0b;
+  padding: 0.5rem 0.9rem;
+  background: #fffbeb;
+  color: #78350f;
+  border-radius: 0 10px 10px 0;
+}
+.form-error {
+  border: 1px solid #dc2626;
+  background: #fef2f2;
+  color: #7f1d1d;
+  padding: 0.8rem 1rem;
+  border-radius: 12px;
+}
+.form-error h2 {
+  margin: 0 0 0.3rem;
+  font-size: 1.05rem;
+}
+.legal dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.4rem 1rem;
+}
+.legal dt {
+  font-weight: 600;
+}
+.legal dd {
+  margin: 0;
+}
+@media (max-width: 560px) {
+  .legal dl {
+    grid-template-columns: 1fr;
+  }
+  .legal dd {
+    margin-bottom: 0.5rem;
+  }
+}

@@ -4,6 +4,7 @@
 // poster come from the site's own R2 bucket, under /media/; the equipment renders from public/art/).
 import { CONTENT, type Content, type Locale } from "./content.ts";
 import { escapeHtml, LOGO, PATHS, POSTER, REPOSITORY, SECURITY } from "./layout.ts";
+import { QUOTE_TEXT } from "./quote-content.ts";
 import { heroScene, ROLE_KEYS, roleScene } from "./scenes.ts";
 
 export { escapeHtml, POSTER, REPOSITORY };
@@ -194,6 +195,23 @@ function server(c: Content): string {
 </section>`;
 }
 
+/** Installation and support on a quote; shown only while the quote form is open. */
+function services(locale: Locale): string {
+  const q = QUOTE_TEXT[locale].section;
+  return `<section id="services" class="block" aria-labelledby="services-title">
+  <h2 id="services-title">${e(q.title)}</h2>
+  <p class="sub">${e(q.intro)}</p>
+  <div class="columns offers">${q.offers
+    .map(
+      (offer) =>
+        `<article class="column offer offer-${offer.id}"><h3>${e(offer.title)}</h3><p>${e(offer.text)}</p></article>`,
+    )
+    .join("")}</div>
+  <p class="trust">${e(q.note)}</p>
+  <p class="center"><a class="pill big accent" href="${PATHS[locale].quote}">${e(q.action)} ${ICON.arrow}</a></p>
+</section>`;
+}
+
 function faq(c: Content): string {
   const f = c.faq;
   return `<section id="faq" class="block" aria-labelledby="faq-title">
@@ -221,7 +239,11 @@ function closing(c: Content, locale: Locale): string {
 }
 
 /** The whole page for one language; `origin` makes the canonical and alternate links absolute. */
-export function renderPage(locale: Locale, origin: string): string {
+export function renderPage(
+  locale: Locale,
+  origin: string,
+  options: { quotes?: boolean } = {},
+): string {
   const c = CONTENT[locale];
   const other = CONTENT[locale === "fr" ? "en" : "fr"];
   const brand = `<a class="brand" href="${c.path}">${LOGO}<span>Axiom<span class="rivet">Rivet</span></span></a>`;
@@ -260,13 +282,14 @@ ${trades(c)}
 ${video(c)}
 ${changes(c)}
 ${server(c)}
+${options.quotes === true ? services(locale) : ""}
 ${faq(c)}
 ${closing(c, locale)}
 </main>
 <footer class="bottom">
   ${brand}
   <p><a href="${PATHS[locale].docs}">${e(c.nav.docs)}</a> · <a href="${PATHS[locale].api}">${e(c.nav.api)}</a> · <a href="${REPOSITORY}">${e(c.footer.source)}</a> · <a href="${REPOSITORY}/blob/main/LICENSE">${e(c.footer.licence)}</a> · <a href="${SECURITY}">${e(c.footer.security)}</a></p>
-  <p class="small">${e(c.footer.privacy)}</p>
+  <p class="small">${e(c.footer.privacy)} <a href="${PATHS[locale].legal}">${e(QUOTE_TEXT[locale].footer.legal)}</a></p>
 </footer>
 </body>
 </html>

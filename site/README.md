@@ -5,8 +5,9 @@
 Cloudflare, each deployer runs it on a server they control (`docs/DEPLOY.md`). The maintainer
 decided on 2026-12-11 that the site runs on Cloudflare Workers.
 
-The site does four things: it explains the tool, documents it, tells servers which release is
-the latest, and receives the reports servers send, which only the maintainer reads.
+The site does five things: it explains the tool, documents it, tells servers which release is
+the latest, receives the reports servers send, which only the maintainer reads, and receives the
+quote requests people leave for installation and support.
 
 | Path | What |
 | --- | --- |
@@ -17,8 +18,10 @@ the latest, and receives the reports servers send, which only the maintainer rea
 | `/media/*` | From the R2 bucket `axiomrivet-site-media` (binaries stay out of git): the presentation video and its poster, two screenshots of the application on its demonstration project (`app-today-fr.webp`, `app-comments-fr.webp`, taken from `pnpm demo:load` with the simulated model) and the Geist font (`geist.woff2`, SIL Open Font License, from `@fontsource-variable/geist`). Byte ranges are served. |
 | `GET /api/v1/releases/latest` | The update channel: the latest published release of the public repository, read from GitHub and cached 15 minutes. |
 | `POST /api/v1/reports` | Bug reports a server sends after its administrator reviewed them; stored in the D1 database `axiomrivet-reports`. |
-| `/admin/` | The maintainer's reading screen (`src/admin.ts`): the bug reports and the classification reports received, behind Cloudflare Access. Answers 404 while Access is not configured. |
+| `/admin/` | The maintainer's reading screen (`src/admin.ts`): the bug reports, the classification reports and the quote requests received, behind Cloudflare Access. Answers 404 while Access is not configured. |
 | `POST /api/v1/classification-reports` | Anonymised classification reports (R136) a server sends after its administrator read them; same database, table `learning_report`. |
+| `/devis/`, `/en/quote/` | The quote request form for installation, configuration, training or a pilot project (`src/quote.ts`, `src/quote-page.ts`, `src/quote-content.ts`), added at the maintainer's request on 2026-12-19. Open only once the legal notice is configured (below); until then the page says so and the landing page shows no services section. |
+| `/mentions-legales/`, `/en/legal/` | The legal notice and the privacy notice: publisher (from Worker secrets), host, and how the data the site receives is handled. Linked from every page's footer. |
 
 Paths written without their final slash (`/docs`, `/api`, `/en/docs/api`) are redirected.
 
@@ -148,3 +151,35 @@ The reading screen also needs its Access application and `ACCESS_AUD` (above).
 
 The custom domain of `wrangler.jsonc` creates the DNS record of `axiomrivet.trium-tech.com`; an
 existing A or CNAME record of that name has to be deleted first.
+
+## Quote requests
+
+A plain HTML form posted to its own page, without the site's script, a cookie or a third-party
+captcha. A robot is caught by a hidden field it fills (`website`), by a form posted less than three
+seconds or more than a day after the page was served, by the rate limit (five posts a minute from
+one address, the sender's address never written) and by a cap of 100 requests a UTC day in all;
+it is answered with the thank-you page and nothing is stored. A refused field brings the form back
+with what was typed. Every post must come from the site's own origin; the page's CSP allows its form
+to post to the site itself and its referrer policy is `same-origin` so that the browser sends that
+origin.
+
+A request (name, company, work e-mail, optional phone, needs, trades, team size, server, message,
+consent) is stored in the table `quote_request` of the D1 database and read by the maintainer on
+`/admin/quotes/`, where it moves between `new`, `contacted`, `closed` and `dismissed`, or is deleted
+for good when the person asks. Requests older than twelve months are deleted each night. Deploying
+it needs the migration `0003_quote_request.sql` (`pnpm db:migrate`).
+
+The form and the services section stay closed until the publisher's legal notice is set, as Worker
+secrets so that it never enters the repository and survives each deploy:
+
+```bash
+pnpm wrangler secret put LEGAL_PUBLISHER     # name and legal form
+pnpm wrangler secret put LEGAL_REGISTRATION  # e.g. RCS city and number, or SIREN
+pnpm wrangler secret put LEGAL_ADDRESS
+pnpm wrangler secret put LEGAL_DIRECTOR      # publication director
+pnpm wrangler secret put LEGAL_CONTACT       # where people exercise their rights
+```
+
+The services section promises no result: support covers installing and using the tool, never the
+technical validity of a customer's documents.
+

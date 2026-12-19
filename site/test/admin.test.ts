@@ -407,4 +407,43 @@ describe("maintainer's screen", () => {
     const response = await adminRoute(request, env, Date.now(), async () => jwks as never);
     expect(response.status).toBe(200);
   });
+
+  it("lists the quote requests, escaped, and moves or deletes one", async () => {
+    sqlite
+      .prepare(
+        "INSERT INTO quote_request (id, received_at, locale, name, company, email, phone, services, trades, team_size, hosting, message) VALUES (?, '2026-12-19T09:00:00.000Z', 'fr', ?, 'Example Climate', 'jane@example.org', '', 'install,pilot', 'hvac', '11-50', 'own_server', ?)",
+      )
+      .run(ID, "<script>Jane</script>", "Two jobs a year.");
+    const jwt = await token();
+    const auth = { "cf-access-jwt-assertion": jwt, "accept-language": "en" };
+    const page = await get("/admin/quotes/", jwt, { "accept-language": "en" });
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    expect(html).toContain("&lt;script&gt;Jane&lt;/script&gt;");
+    expect(html).not.toContain("<script>");
+    expect(html).toContain("Installation on your server, A pilot project on a closed job");
+    expect(html).toContain("Two jobs a year.");
+    const status = () => sqlite.prepare("SELECT status FROM quote_request").get();
+    expect((await post("/admin/quotes/status", { id: ID, status: "contacted" })).status).toBe(403);
+    expect(
+      (
+        await post(
+          "/admin/quotes/status",
+          { id: ID, status: "contacted" },
+          { ...auth, origin: "https://evil.example" },
+        )
+      ).status,
+    ).toBe(403);
+    expect((await post("/admin/quotes/status", { id: ID, status: "won" }, auth)).status).toBe(400);
+    const moved = await post(
+      "/admin/quotes/status",
+      { id: ID, status: "contacted", from: "new" },
+      auth,
+    );
+    expect(moved.status).toBe(303);
+    expect(moved.headers.get("location")).toBe("/admin/quotes/?status=new");
+    expect(status()).toEqual({ status: "contacted" });
+    expect((await post("/admin/quotes/delete", { id: ID }, auth)).status).toBe(303);
+    expect(status()).toBeUndefined();
+  });
 });
