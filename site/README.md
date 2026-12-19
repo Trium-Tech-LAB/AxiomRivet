@@ -5,8 +5,9 @@
 Cloudflare, each deployer runs it on a server they control (`docs/DEPLOY.md`). The maintainer
 decided on 2026-12-11 that the site runs on Cloudflare Workers.
 
-The site does four things: it explains the tool, documents it, tells servers which release is
-the latest, and receives the reports servers send, which only the maintainer reads.
+The site does five things: it explains the tool, documents it, tells servers which release is
+the latest, receives the reports servers send, which only the maintainer reads, and receives the
+quote requests people leave for installation and support.
 
 | Path | What |
 | --- | --- |
@@ -17,8 +18,10 @@ the latest, and receives the reports servers send, which only the maintainer rea
 | `/media/*` | From the R2 bucket `axiomrivet-site-media` (binaries stay out of git): the presentation video and its poster, two screenshots of the application on its demonstration project (`app-today-fr.webp`, `app-comments-fr.webp`, taken from `pnpm demo:load` with the simulated model) and the Geist font (`geist.woff2`, SIL Open Font License, from `@fontsource-variable/geist`). Byte ranges are served. |
 | `GET /api/v1/releases/latest` | The update channel: the latest published release of the public repository, read from GitHub and cached 15 minutes. |
 | `POST /api/v1/reports` | Bug reports a server sends after its administrator reviewed them; stored in the D1 database `axiomrivet-reports`. |
-| `/admin/` | The maintainer's reading screen (`src/admin.ts`): the bug reports and the classification reports received, behind Cloudflare Access. Answers 404 while Access is not configured. |
+| `/admin/` | The maintainer's reading screen (`src/admin.ts`): the bug reports, the classification reports and the quote requests received, behind Cloudflare Access. Answers 404 while Access is not configured. |
 | `POST /api/v1/classification-reports` | Anonymised classification reports (R136) a server sends after its administrator read them; same database, table `learning_report`. |
+| `/devis/`, `/en/quote/` | The quote request form for installation, configuration, training or a pilot project (`src/quote.ts`, `src/quote-page.ts`, `src/quote-content.ts`), added at the maintainer's request on 2026-12-19. Open only once the legal notice is configured (below); until then the page says so and the landing page shows no services section. |
+| `/mentions-legales/`, `/en/legal/` | The legal notice and the privacy notice: publisher (from Worker secrets), host, and how the data the site receives is handled. Linked from every page's footer. |
 
 Paths written without their final slash (`/docs`, `/api`, `/en/docs/api`) are redirected.
 
@@ -148,3 +151,70 @@ The reading screen also needs its Access application and `ACCESS_AUD` (above).
 
 The custom domain of `wrangler.jsonc` creates the DNS record of `axiomrivet.trium-tech.com`; an
 existing A or CNAME record of that name has to be deleted first.
+
+## Quote requests
+
+A plain HTML form posted to its own page, without the site's script, a cookie or a third-party
+captcha. A robot is caught by a hidden field it fills (`axr_leave_empty`, a name no autofill profile
+holds), by a form posted less than three seconds after the page was first served, by the rate limit
+(five posts a minute from one address, the sender's address never written) and by a cap of 100
+requests a UTC day in all; a robot is answered with the thank-you page and nothing is stored. A
+refused field, the rate limit or the cap brings the form back with what was typed; the time the
+form was first served travels with it, so that a quick correction is not taken for a robot, and a
+form served more than a day earlier is given back to be sent again at once, never dropped. The body may reach 64 KiB, enough for every field at its limit once percent-encoded. Every post must
+come from the site's own origin; the page's CSP allows its form to post to the site itself and its
+referrer policy is `same-origin` so that the browser sends that origin.
+
+The time field is not signed: a sender who posts slowly enough can use up the day's cap and delay
+genuine requests until the next UTC day, as with bug reports. That is the accepted price of storing
+no address and loading no captcha. The cap's message says so and gives the publisher's contact, and
+`/admin/quotes/` deletes a whole list at once, which frees the cap.
+
+A request (name, company, work e-mail, optional phone, needs, trades, team size, server, message,
+consent) is stored in the table `quote_request` of the D1 database and read by the maintainer on
+`/admin/quotes/`, where it moves between `new`, `contacted`, `closed` and `dismissed`, or is deleted
+for good, after a confirmation, when the person asks. Requests older than twelve months are deleted each night. Deploying
+it needs the migration `0003_quote_request.sql` (`pnpm db:migrate`).
+
+The form and the services section stay closed until the publisher's legal notice is set, as Worker
+secrets so that it never enters the repository and survives each deploy:
+
+```bash
+pnpm wrangler secret put LEGAL_PUBLISHER     # name and legal form
+pnpm wrangler secret put LEGAL_REGISTRATION  # e.g. RCS city and number, or SIREN
+pnpm wrangler secret put LEGAL_ADDRESS
+pnpm wrangler secret put LEGAL_DIRECTOR      # publication director
+pnpm wrangler secret put LEGAL_CONTACT       # where people exercise their rights
+```
+
+A stored request also sends one e-mail to the publisher (`notifyQuote` in `src/quote.ts`), at most
+one an hour: a request claims the hour in one statement on the one-row table `quote_mail`, the
+ones that follow within that hour stay quiet and the next e-mail counts them, and a failed sending
+gives the hour back. The e-mail holds nothing of the request (no name, company, address
+or message, and no reply-to): it gives the number of requests waiting and the link to
+`/admin/quotes/`. So the form cannot carry a stranger's text into the publisher's mailbox under the
+site's own sender, and a request deleted from the database leaves no copy in a mailbox. A failed
+sending never loses the request.
+
+It goes through Cloudflare Email Sending and the `send_email` binding `QUOTE_MAIL` of
+`wrangler.jsonc`, which can reach only its `destination_address`; the sender, the recipient and the
+e-mail's language are the vars `QUOTE_MAIL_FROM`, `QUOTE_MAIL_TO` and `QUOTE_MAIL_LOCALE`. Setting it
+up, once, in the Cloudflare dashboard (Compute > Email Service):
+
+1. Email Sending > Onboard Domain: the site's own subdomain, `axiomrivet.trium-tech.com`. Its
+   records go only on `cf-bounce.axiomrivet.trium-tech.com` and `_dmarc.axiomrivet.trium-tech.com`.
+   Never turn on Email Routing for `trium-tech.com` itself: it would take over the MX records of the
+   mailbox that receives the company's mail.
+2. Destination addresses: add `QUOTE_MAIL_TO` and click the verification link it receives. A
+   verified address is reached free of charge on any Workers plan.
+
+Without the binding, or with `QUOTE_MAIL_TO` empty, no e-mail is sent and the screen alone shows
+the requests.
+
+E-mail addresses on the legal notice, the cap's message and `/admin/quotes/` sit between
+`<!--email_off-->` comments, so that Cloudflare's address obfuscation leaves them readable without
+the script it would need, which the CSP refuses.
+
+The services section promises no result: support covers installing and using the tool, never the
+technical validity of a customer's documents.
+

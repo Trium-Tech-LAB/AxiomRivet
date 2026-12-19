@@ -1,18 +1,41 @@
 // The frame shared by the documentation and API pages: head, header, footer. The landing page
 // (src/page.ts) keeps its own header, with the anchors of its sections, and links to these pages.
 import { CONTENT, type Locale } from "./content.ts";
+import { QUOTE_TEXT } from "./quote-content.ts";
 
 export const REPOSITORY = "https://github.com/Trium-Tech-LAB/AxiomRivet";
 export const SECURITY = `${REPOSITORY}/blob/main/SECURITY.md`;
-export const POSTER = "/media/presentation-fr.jpg";
+/**
+ * Version of the presentation video and its poster in R2. The objects keep their keys; raising this
+ * when they are replaced makes browsers drop the copy they cached for a day.
+ */
+export const MEDIA_VERSION = "2026-12-19";
+export const POSTER = `/media/presentation-fr.jpg?v=${MEDIA_VERSION}`;
 
 /** A file of the repository on GitHub, at the head of `main`. */
 export const repo = (path: string) => `${REPOSITORY}/blob/main/${path}`;
 
 /** The pages of the site, per language. French is the site's first language, at the root. */
-export const PATHS: Record<Locale, { home: string; docs: string; api: string }> = {
-  fr: { home: "/", docs: "/docs/", api: "/docs/api/" },
-  en: { home: "/en/", docs: "/en/docs/", api: "/en/docs/api/" },
+export const PATHS: Record<
+  Locale,
+  { home: string; docs: string; api: string; quote: string; thanks: string; legal: string }
+> = {
+  fr: {
+    home: "/",
+    docs: "/docs/",
+    api: "/docs/api/",
+    quote: "/devis/",
+    thanks: "/devis/merci/",
+    legal: "/mentions-legales/",
+  },
+  en: {
+    home: "/en/",
+    docs: "/en/docs/",
+    api: "/en/docs/api/",
+    quote: "/en/quote/",
+    thanks: "/en/quote/thanks/",
+    legal: "/en/legal/",
+  },
 };
 
 /** The OpenAPI document of the application, as the site serves it (src/api-page.ts). */
@@ -35,7 +58,7 @@ export function inline(text: string): string {
 
 export const LOGO = `<svg class="logo" viewBox="0 0 100 90" aria-hidden="true"><path d="M50 8 L91 80 H70 L50 44 L30 80 H9 Z" fill="#0a0a0a"/><path d="M50 44 L72 57 L72 68 L28 68 L28 57 Z" fill="#38bdf8"/><circle cx="50" cy="59" r="6" fill="#0a0a0a"/></svg>`;
 
-export type Page = "docs" | "api";
+export type Page = "docs" | "api" | "quote" | "thanks" | "legal";
 
 /** One page of the documentation, in the frame of the site. */
 export function shell(options: {
@@ -100,7 +123,7 @@ ${body}
 <footer class="bottom">
   ${brand}
   <p><a href="${REPOSITORY}">${e(c.footer.source)}</a> · <a href="${REPOSITORY}/blob/main/LICENSE">${e(c.footer.licence)}</a> · <a href="${SECURITY}">${e(c.footer.security)}</a></p>
-  <p class="small">${e(c.footer.privacy)}</p>
+  <p class="small">${e(c.footer.privacy)} <a href="${PATHS[locale].legal}">${e(QUOTE_TEXT[locale].footer.legal)}</a></p>
 </footer>
 </body>
 </html>

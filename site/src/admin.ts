@@ -11,6 +11,8 @@
 import { type AccessIdentity, accessConfig, type FetchKeys, verifyAccess } from "./access.ts";
 import { readCapped } from "./body.ts";
 import { escapeHtml, LOGO } from "./layout.ts";
+import { QUOTE_STATUSES, type QuoteStatus } from "./quote.ts";
+import { QUOTE_TEXT } from "./quote-content.ts";
 
 export type AdminEnv = {
   REPORTS: D1Database;
@@ -38,6 +40,34 @@ const TEXT = {
     title: "Signalements reçus",
     reports: "Signalements de bugs",
     learning: "Rapports de classement",
+    quotes: "Demandes de devis",
+    quoteStatus: {
+      new: "Nouvelle",
+      contacted: "Contactée",
+      closed: "Close",
+      dismissed: "Écartée",
+      all: "Toutes",
+    },
+    noneQuotes: "Aucune demande de devis dans cette liste.",
+    quoteNote:
+      "Heures de Paris. Les demandes de plus de douze mois sont effacées chaque nuit. Supprimez une demande dès que la personne le demande.",
+    quoteFields: {
+      company: "Entreprise",
+      email: "E-mail",
+      phone: "Téléphone",
+      services: "Besoins",
+      trades: "Lots",
+      teamSize: "Équipe",
+      hosting: "Serveur",
+    },
+    remove: "Supprimer définitivement",
+    removeList: "Supprimer toutes les demandes de cette liste",
+    removeAsk: (n: number) =>
+      n === 1
+        ? "Supprimer définitivement cette demande ? Elle ne pourra pas être récupérée depuis cet écran."
+        : `Supprimer définitivement ces ${n} demandes ? Elles ne pourront pas être récupérées depuis cet écran.`,
+    confirm: "Oui, supprimer",
+    cancel: "Annuler",
     logout: "Se déconnecter",
     status: {
       new: "Nouveau",
@@ -83,6 +113,34 @@ const TEXT = {
     title: "Reports received",
     reports: "Bug reports",
     learning: "Classification reports",
+    quotes: "Quote requests",
+    quoteStatus: {
+      new: "New",
+      contacted: "Contacted",
+      closed: "Closed",
+      dismissed: "Dismissed",
+      all: "All",
+    },
+    noneQuotes: "No quote request in this list.",
+    quoteNote:
+      "Paris time. Requests older than twelve months are deleted each night. Delete a request as soon as the person asks.",
+    quoteFields: {
+      company: "Company",
+      email: "E-mail",
+      phone: "Phone",
+      services: "Needs",
+      trades: "Trades",
+      teamSize: "Team",
+      hosting: "Server",
+    },
+    remove: "Delete for good",
+    removeList: "Delete every request in this list",
+    removeAsk: (n: number) =>
+      n === 1
+        ? "Delete this request for good? It cannot be recovered from this screen."
+        : `Delete these ${n} requests for good? They cannot be recovered from this screen.`,
+    confirm: "Yes, delete",
+    cancel: "Cancel",
     logout: "Sign out",
     status: {
       new: "New",
@@ -164,18 +222,14 @@ function notFound(): Response {
 
 const e = escapeHtml;
 
-function frame(
-  lang: Lang,
-  title: string,
-  body: string,
-  nav: "reports" | "learning",
-  who: AccessIdentity,
-): string {
+type Nav = "reports" | "learning" | "quotes";
+
+function frame(lang: Lang, title: string, body: string, nav: Nav, who: AccessIdentity): string {
   const t = TEXT[lang];
-  const link = (href: string, name: "reports" | "learning", label: string) =>
+  const link = (href: string, name: Nav, label: string) =>
     `<a href="${href}"${nav === name ? ' aria-current="page"' : ""}>${e(label)}</a>`;
   // Signing out is Access's own page, which ends the Access session on this site.
-  const header = `<nav class="admin-nav" aria-label="${e(t.title)}">${link("/admin/", "reports", t.reports)}${link("/admin/classification/", "learning", t.learning)}<span class="admin-who">${e(who.email)}</span><a href="/cdn-cgi/access/logout">${e(t.logout)}</a></nav>`;
+  const header = `<nav class="admin-nav" aria-label="${e(t.title)}">${link("/admin/", "reports", t.reports)}${link("/admin/classification/", "learning", t.learning)}${link("/admin/quotes/", "quotes", t.quotes)}<span class="admin-who">${e(who.email)}</span><a href="/cdn-cgi/access/logout">${e(t.logout)}</a></nav>`;
   return `<!DOCTYPE html>
 <html lang="${lang}">
 <head>
@@ -362,6 +416,182 @@ ${rows.length === 0 ? `<p>${e(t.noneLearning)}</p>` : items}`;
   return html(frame(lang, t.learning, body, "learning", who));
 }
 
+type QuoteRow = {
+  id: string;
+  received_at: string;
+  locale: "fr" | "en";
+  name: string;
+  company: string;
+  email: string;
+  phone: string;
+  services: string;
+  trades: string;
+  team_size: string;
+  hosting: string;
+  message: string;
+  status: QuoteStatus;
+};
+
+function isQuoteStatus(value: string | null): value is QuoteStatus {
+  return value !== null && (QUOTE_STATUSES as readonly string[]).includes(value);
+}
+
+/** The labels of a stored list of identifiers, in the screen's language. */
+function labels(list: string, names: Record<string, string>): string {
+  if (list === "") return "—";
+  return list
+    .split(",")
+    .map((value) => names[value] ?? value)
+    .join(", ");
+}
+
+async function quotesPage(
+  env: AdminEnv,
+  lang: Lang,
+  url: URL,
+  who: AccessIdentity,
+): Promise<Response> {
+  const t = TEXT[lang];
+  const q = QUOTE_TEXT[lang];
+  const asked = url.searchParams.get("status");
+  const filter: QuoteStatus | "all" =
+    asked === "all" ? "all" : isQuoteStatus(asked) ? asked : "new";
+  const counts = new Map<string, number>();
+  const tally = await env.REPORTS.prepare(
+    "SELECT status, count(*) AS n FROM quote_request GROUP BY status",
+  ).all<{ status: string; n: number }>();
+  for (const row of tally.results) counts.set(row.status, row.n);
+  const total = [...counts.values()].reduce((a, b) => a + b, 0);
+  const rows = (
+    filter === "all"
+      ? await env.REPORTS.prepare("SELECT * FROM quote_request ORDER BY received_at DESC LIMIT ?")
+          .bind(LIST_LIMIT)
+          .all<QuoteRow>()
+      : await env.REPORTS.prepare(
+          "SELECT * FROM quote_request WHERE status = ? ORDER BY received_at DESC LIMIT ?",
+        )
+          .bind(filter, LIST_LIMIT)
+          .all<QuoteRow>()
+  ).results;
+  const inList = filter === "all" ? total : (counts.get(filter) ?? 0);
+  const tabs = [...QUOTE_STATUSES, "all" as const]
+    .map((s) => {
+      const n = s === "all" ? total : (counts.get(s) ?? 0);
+      const current = s === filter ? ' aria-current="page"' : "";
+      return `<a href="/admin/quotes/?status=${s}"${current}>${e(t.quoteStatus[s])} <span class="admin-count">${n}</span></a>`;
+    })
+    .join("");
+  const f = t.quoteFields;
+  const cards = rows
+    .map((r) => {
+      const buttons = QUOTE_STATUSES.filter((s) => s !== r.status)
+        .map(
+          (s) =>
+            `<button type="submit" name="status" value="${s}" class="admin-link">${e(t.quoteStatus[s])}</button>`,
+        )
+        .join(" ");
+      const message = r.message === "" ? "" : `<p class="admin-comment">${e(r.message)}</p>`;
+      return `<article class="admin-card">
+<header><time datetime="${e(r.received_at)}">${e(when(lang, r.received_at))}</time> <span class="admin-badge admin-${e(r.status)}">${e(t.quoteStatus[r.status] ?? r.status)}</span> <strong>${e(r.name)}</strong></header>
+${message}
+<dl><dt>${e(f.company)}</dt><dd>${e(r.company)}</dd><dt>${e(f.email)}</dt><dd><!--email_off-->${e(r.email)}<!--/email_off--></dd><dt>${e(f.phone)}</dt><dd>${e(r.phone === "" ? "—" : r.phone)}</dd><dt>${e(f.services)}</dt><dd>${e(labels(r.services, q.services))}</dd><dt>${e(f.trades)}</dt><dd>${e(labels(r.trades, q.trades))}</dd><dt>${e(f.teamSize)}</dt><dd>${e(labels(r.team_size, q.teamSizes))}</dd><dt>${e(f.hosting)}</dt><dd>${e(labels(r.hosting, q.hosting))}</dd><dt>${e(t.language)}</dt><dd>${e(r.locale)}</dd></dl>
+<form method="post" action="/admin/quotes/status"><input type="hidden" name="id" value="${e(r.id)}"><input type="hidden" name="from" value="${filter}">${e(t.markAs)} ${buttons}</form>
+<form method="post" action="/admin/quotes/delete"><input type="hidden" name="id" value="${e(r.id)}"><input type="hidden" name="from" value="${filter}"><button type="submit" class="admin-link">${e(t.remove)}</button></form>
+</article>`;
+    })
+    .join("\n");
+  const removeList =
+    inList === 0
+      ? ""
+      : `<form method="post" action="/admin/quotes/delete-list"><input type="hidden" name="from" value="${filter}"><button type="submit" class="admin-link">${e(t.removeList)} (${inList})</button></form>`;
+  const body = `<h1>${e(t.quotes)}</h1>
+<nav class="admin-tabs" aria-label="${e(t.quotes)}">${tabs}</nav>
+<p class="admin-note">${e(t.shown(rows.length, inList))} ${e(t.quoteNote)}</p>
+${removeList}
+${rows.length === 0 ? `<p>${e(t.noneQuotes)}</p>` : cards}`;
+  return html(frame(lang, t.quotes, body, "quotes", who));
+}
+
+/** Asks before a deletion: the same form posted again with `confirm=yes`. */
+function confirmDelete(
+  lang: Lang,
+  who: AccessIdentity,
+  action: string,
+  fields: Record<string, string>,
+  count: number,
+  from: string,
+): Response {
+  const t = TEXT[lang];
+  const hidden = Object.entries(fields)
+    .map(([name, value]) => `<input type="hidden" name="${e(name)}" value="${e(value)}">`)
+    .join("");
+  const body = `<h1>${e(t.quotes)}</h1>
+<p>${e(t.removeAsk(count))}</p>
+<form method="post" action="${action}">${hidden}<input type="hidden" name="from" value="${e(from)}"><input type="hidden" name="confirm" value="yes"><button type="submit" class="admin-link">${e(t.confirm)}</button> <a href="/admin/quotes/?status=${e(from)}">${e(t.cancel)}</a></form>`;
+  return html(frame(lang, t.quotes, body, "quotes", who));
+}
+
+async function quoteAction(
+  request: Request,
+  env: AdminEnv,
+  action: "status" | "delete" | "delete-list",
+  lang: Lang,
+  who: AccessIdentity,
+): Promise<Response> {
+  const form = await readForm(request);
+  const asked = form?.get("from") ?? "new";
+  const from = asked === "all" || isQuoteStatus(asked) ? asked : "new";
+  const confirmed = form?.get("confirm") === "yes";
+  if (form === null) return new Response("Bad request", { status: 400 });
+  if (action === "delete-list") {
+    // The confirmation carries what it counted: how many requests and the newest one's time. The
+    // deletion is one statement that runs only if the same requests are still there, so one that
+    // arrives or changes status while the confirmation is open is never deleted unseen.
+    const where = from === "all" ? "" : "status = ? AND ";
+    const filter = from === "all" ? [] : [from];
+    const counted = async () =>
+      (await env.REPORTS.prepare(
+        `SELECT count(*) AS n, coalesce(max(received_at), '') AS upto FROM quote_request${from === "all" ? "" : " WHERE status = ?"}`,
+      )
+        .bind(...filter)
+        .first<{ n: number; upto: string }>()) ?? { n: 0, upto: "" };
+    const ask = async () => {
+      const { n, upto } = await counted();
+      return confirmDelete(lang, who, "/admin/quotes/delete-list", { n: String(n), upto }, n, from);
+    };
+    if (!confirmed) return ask();
+    const n = Number(form.get("n") ?? "");
+    const upto = form.get("upto") ?? "";
+    if (n === 0) return redirect(`/admin/quotes/?status=${from}`);
+    if (!Number.isInteger(n) || n < 0 || !/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(upto)) {
+      return new Response("Bad request", { status: 400 });
+    }
+    const done = await env.REPORTS.prepare(
+      `DELETE FROM quote_request WHERE ${where}received_at <= ?
+       AND (SELECT count(*) FROM quote_request WHERE ${where}received_at <= ?) = ?
+       AND (SELECT count(*) FROM quote_request${from === "all" ? "" : " WHERE status = ?"}) = ?`,
+    )
+      .bind(...filter, upto, ...filter, upto, n, ...filter, n)
+      .run();
+    // Something changed meanwhile: ask again with what is there now.
+    if (n > 0 && (done.meta.changes ?? 0) === 0) return ask();
+    return redirect(`/admin/quotes/?status=${from}`);
+  }
+  const id = form?.get("id") ?? "";
+  if (!/^[0-9a-f-]{36}$/.test(id)) return new Response("Bad request", { status: 400 });
+  if (action === "delete") {
+    if (!confirmed) return confirmDelete(lang, who, "/admin/quotes/delete", { id }, 1, from);
+    await env.REPORTS.prepare("DELETE FROM quote_request WHERE id = ?").bind(id).run();
+  } else {
+    const status = form?.get("status") ?? null;
+    if (!isQuoteStatus(status)) return new Response("Bad request", { status: 400 });
+    await env.REPORTS.prepare("UPDATE quote_request SET status = ? WHERE id = ?")
+      .bind(status, id)
+      .run();
+  }
+  return redirect(`/admin/quotes/?status=${from}`);
+}
+
 async function setStatus(request: Request, env: AdminEnv): Promise<Response> {
   const form = await readForm(request);
   const id = form?.get("id") ?? "";
@@ -400,6 +630,15 @@ export async function adminRoute(
   if (method === "POST") {
     if (!sameOrigin(request, url)) return new Response("Forbidden", { status: 403 });
     if (pathname === "/admin/reports/status") return setStatus(request, env);
+    if (pathname === "/admin/quotes/status") {
+      return quoteAction(request, env, "status", lang, who);
+    }
+    if (pathname === "/admin/quotes/delete") {
+      return quoteAction(request, env, "delete", lang, who);
+    }
+    if (pathname === "/admin/quotes/delete-list") {
+      return quoteAction(request, env, "delete-list", lang, who);
+    }
     return notFound();
   }
   if (pathname === "/admin") return Response.redirect(`${url.origin}/admin/`, 301);
@@ -407,6 +646,8 @@ export async function adminRoute(
     return Response.redirect(`${url.origin}/admin/classification/`, 301);
   }
   if (pathname === "/admin/classification/") return learningPage(env, lang, who);
+  if (pathname === "/admin/quotes") return Response.redirect(`${url.origin}/admin/quotes/`, 301);
+  if (pathname === "/admin/quotes/") return quotesPage(env, lang, url, who);
   if (pathname === "/admin/") return reportsPage(env, lang, url, who);
   return notFound();
 }

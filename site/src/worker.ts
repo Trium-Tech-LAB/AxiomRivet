@@ -12,21 +12,41 @@ import { parseLearningReport } from "./learning.ts";
 import { LEARNING_LIMITS, purgeLearningReports, storeLearningReport } from "./learning-store.ts";
 import { mediaKey, serveMedia } from "./media.ts";
 import { renderPage } from "./page.ts";
+import {
+  type LegalEnv,
+  legalNotice,
+  notifyQuote,
+  parseQuote,
+  purgeQuotes,
+  QUOTE_LIMITS,
+  type QuoteMailEnv,
+  shownAtOf,
+  storeQuote,
+} from "./quote.ts";
+import { QUOTE_TEXT } from "./quote-content.ts";
+import {
+  type FormState,
+  QUOTE_CSP,
+  renderLegalPage,
+  renderQuotePage,
+  renderThanksPage,
+} from "./quote-page.ts";
 import { fetchLatestRelease, RELEASE_TTL_SECONDS, type Release } from "./releases.ts";
 import { LIMITS, parseReport, purgeReports, storeReport } from "./reports.ts";
 
 /** The rate-limit binding of wrangler.jsonc: a few calls per minute and per key. */
 type RateLimiter = { limit(options: { key: string }): Promise<{ success: boolean }> };
 
-export type Env = {
-  REPORTS: D1Database;
-  MEDIA: R2Bucket;
-  REPORT_LIMIT: RateLimiter;
-  /** Cloudflare Access settings of the maintainer's screen (wrangler.jsonc vars); unset, /admin/
-   * does not exist. */
-  ACCESS_TEAM_DOMAIN?: string;
-  ACCESS_AUD?: string;
-};
+export type Env = LegalEnv &
+  QuoteMailEnv & {
+    REPORTS: D1Database;
+    MEDIA: R2Bucket;
+    REPORT_LIMIT: RateLimiter;
+    /** Cloudflare Access settings of the maintainer's screen (wrangler.jsonc vars); unset, /admin/
+     * does not exist. */
+    ACCESS_TEAM_DOMAIN?: string;
+    ACCESS_AUD?: string;
+  };
 
 const SECURITY_HEADERS: Record<string, string> = {
   "content-security-policy":
@@ -37,6 +57,10 @@ const SECURITY_HEADERS: Record<string, string> = {
   "permissions-policy": "camera=(), microphone=(), geolocation=(), interest-cohort=()",
   "cross-origin-opener-policy": "same-origin",
 };
+
+/** The quote request pages, whose form posts to the site itself. */
+const QUOTE_PATHS = new Set(["/devis/", "/en/quote/"]);
+const THANKS_PATHS = new Set(["/devis/merci/", "/en/quote/thanks/"]);
 
 /** A path of the maintainer's screen: its pages are never cached, indexed or framed. */
 export function isAdminPath(pathname: string): boolean {
@@ -54,6 +78,13 @@ export function withSecurity(response: Response, pathname = "/"): Response {
     out.headers.set("cache-control", "no-store");
     out.headers.set("x-robots-tag", "noindex, nofollow");
   }
+  if (QUOTE_PATHS.has(pathname)) {
+    out.headers.set("content-security-policy", QUOTE_CSP);
+    // Under no-referrer a browser posts a form with `Origin: null`; same-origin keeps the Origin of
+    // the site's own form and still sends nothing to another site.
+    out.headers.set("referrer-policy", "same-origin");
+  }
+  if (THANKS_PATHS.has(pathname)) out.headers.set("x-robots-tag", "noindex");
   return out;
 }
 
@@ -68,7 +99,11 @@ function json(body: unknown, status = 200, headers: Record<string, string> = {})
   });
 }
 
-function page(locale: Locale, url: URL, render = renderPage): Response {
+function page(
+  locale: Locale,
+  url: URL,
+  render: (locale: Locale, origin: string) => string = renderPage,
+): Response {
   return new Response(render(locale, url.origin), {
     headers: {
       "content-type": "text/html; charset=utf-8",
@@ -146,6 +181,66 @@ async function receiveLearningReport(request: Request, env: Env): Promise<Respon
   return json({ id }, 201);
 }
 
+function htmlPage(body: string, status = 200, locale: Locale = "fr"): Response {
+  return new Response(body, {
+    status,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      "content-language": locale,
+    },
+  });
+}
+
+/** A quote request posted by the form of /devis/ or /en/quote/. */
+async function receiveQuote(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+  url: URL,
+  locale: Locale,
+): Promise<Response> {
+  const notice = legalNotice(env);
+  const now = Date.now();
+  if (notice === null) return htmlPage(renderQuotePage(locale, url.origin, null, now), 403, locale);
+  if (request.headers.get("origin") !== url.origin) {
+    return new Response("Forbidden", { status: 403, headers: { "content-type": "text/plain" } });
+  }
+  const type = request.headers.get("content-type") ?? "";
+  if (!type.startsWith("application/x-www-form-urlencoded")) {
+    return new Response("Unsupported media type", { status: 415 });
+  }
+  const raw = await readCapped(request, QUOTE_LIMITS.body);
+  if (raw === null) return new Response("Too large", { status: 413 });
+  const form = new URLSearchParams(raw);
+  // The time the form was first served travels with it through every page that brings it back.
+  const shownAt = shownAtOf(form) ?? now;
+  const back = (status: number, error: FormState["error"], at = shownAt) =>
+    htmlPage(
+      renderQuotePage(locale, url.origin, notice, at, { values: form, error }),
+      status,
+      locale,
+    );
+  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+  if (!(await env.REPORT_LIMIT.limit({ key: `quote:${ip}` })).success) return back(429, "busy");
+  const parsed = parseQuote(form, now);
+  const thanks = `${url.origin}${locale === "fr" ? "/devis/merci/" : "/en/quote/thanks/"}`;
+  // A robot is answered as a person would be, so that it learns nothing; nothing is stored.
+  if (parsed.kind === "robot") return Response.redirect(thanks, 303);
+  // Served again as if shown the minimum time ago, so that sending it at once is not taken for
+  // a robot's.
+  if (parsed.kind === "expired") {
+    return back(400, "expired", now - QUOTE_LIMITS.minSeconds * 1000);
+  }
+  if (parsed.kind === "invalid") return back(400, parsed.field);
+  const id = await storeQuote(env.REPORTS, parsed.quote, locale, new Date(now));
+  if (id === null) return back(429, "cap");
+  ctx.waitUntil(
+    notifyQuote(env, id, new Date(now), url.origin, (language) => QUOTE_TEXT[language].mail),
+  );
+  return Response.redirect(thanks, 303);
+}
+
 /** Paths written without their final slash, or under the old /fr prefix. */
 const SLASHLESS: Record<string, string> = {
   "/en": "/en/",
@@ -157,6 +252,12 @@ const SLASHLESS: Record<string, string> = {
   "/en/docs/api": "/en/docs/api/",
   "/api": "/docs/api/",
   "/api/": "/docs/api/",
+  "/devis": "/devis/",
+  "/devis/merci": "/devis/merci/",
+  "/en/quote": "/en/quote/",
+  "/en/quote/thanks": "/en/quote/thanks/",
+  "/mentions-legales": "/mentions-legales/",
+  "/en/legal": "/en/legal/",
 };
 
 export async function route(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -173,12 +274,31 @@ export async function route(request: Request, env: Env, ctx: ExecutionContext): 
     if (method !== "POST") return json({ error: "method_not_allowed" }, 405, { allow: "POST" });
     return receiveReport(request, env);
   }
+  if (QUOTE_PATHS.has(pathname)) {
+    const locale: Locale = pathname === "/devis/" ? "fr" : "en";
+    if (method === "POST") return receiveQuote(request, env, ctx, url, locale);
+    if (method !== "GET" && method !== "HEAD") {
+      return new Response("Method not allowed", {
+        status: 405,
+        headers: { allow: "GET, HEAD, POST" },
+      });
+    }
+    return htmlPage(renderQuotePage(locale, url.origin, legalNotice(env), Date.now()), 200, locale);
+  }
   if (method !== "GET" && method !== "HEAD") {
     return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
   }
   if (pathname === "/api/v1/releases/latest") return latestRelease(ctx);
-  if (pathname === "/") return page("fr", url);
-  if (pathname === "/en/") return page("en", url);
+  const quotes = legalNotice(env) !== null;
+  const home = (locale: Locale, origin: string) => renderPage(locale, origin, { quotes });
+  if (pathname === "/") return page("fr", url, home);
+  if (pathname === "/en/") return page("en", url, home);
+  if (pathname === "/devis/merci/") return page("fr", url, renderThanksPage);
+  if (pathname === "/en/quote/thanks/") return page("en", url, renderThanksPage);
+  if (pathname === "/mentions-legales/" || pathname === "/en/legal/") {
+    const locale: Locale = pathname === "/en/legal/" ? "en" : "fr";
+    return page(locale, url, (l, origin) => renderLegalPage(l, origin, legalNotice(env)));
+  }
   if (pathname === "/docs/") return page("fr", url, renderDocs);
   if (pathname === "/en/docs/") return page("en", url, renderDocs);
   if (pathname === "/docs/api/") return page("fr", url, renderApiPage);
@@ -208,5 +328,6 @@ export default {
   async scheduled(_controller, env, ctx): Promise<void> {
     ctx.waitUntil(purgeReports(env.REPORTS, new Date()));
     ctx.waitUntil(purgeLearningReports(env.REPORTS, new Date()));
+    ctx.waitUntil(purgeQuotes(env.REPORTS, new Date()));
   },
 } satisfies ExportedHandler<Env>;

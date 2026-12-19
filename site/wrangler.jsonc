@@ -23,6 +23,11 @@
   "ratelimits": [
     { "name": "REPORT_LIMIT", "namespace_id": "4201", "simple": { "limit": 5, "period": 60 } }
   ],
+  // The e-mail that tells the publisher a quote request arrived (src/quote.ts, notifyQuote). It
+  // holds nothing of the request. The binding can reach only the one address below; the sender's
+  // domain is onboarded to Cloudflare Email Sending (site/README.md, "Quote requests"). Remove the
+  // binding or empty QUOTE_MAIL_TO to send no e-mail.
+  "send_email": [{ "name": "QUOTE_MAIL", "destination_address": "contact@trium-tech.com" }],
   // Deletes the reports older than twelve months, each night.
   "triggers": { "crons": ["17 3 * * *"] },
   // The maintainer's screen /admin/ (src/admin.ts): Cloudflare Access protects it at the edge and
@@ -31,7 +36,10 @@
   // /admin path answers 404.
   "vars": {
     "ACCESS_TEAM_DOMAIN": "trium-tech.cloudflareaccess.com",
-    "ACCESS_AUD": "a8e92bc07c7f4733922e132b84c26a8ad42482d2a2bff4105bcc00cacb486b7a"
+    "ACCESS_AUD": "a8e92bc07c7f4733922e132b84c26a8ad42482d2a2bff4105bcc00cacb486b7a",
+    "QUOTE_MAIL_FROM": "devis@axiomrivet.trium-tech.com",
+    "QUOTE_MAIL_TO": "contact@trium-tech.com",
+    "QUOTE_MAIL_LOCALE": "fr"
   },
   // No stored request logs: `wrangler tail` shows them live when needed.
   "observability": { "enabled": false }
