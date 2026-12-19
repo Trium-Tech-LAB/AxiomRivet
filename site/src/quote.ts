@@ -264,7 +264,7 @@ export type QuoteMailEnv = {
   QUOTE_MAIL_LOCALE?: string;
 };
 
-/** One e-mail at most per quiet period, whatever the number of requests. */
+/** One e-mail at most per this many minutes, whatever the number of requests. */
 export const QUOTE_MAIL_QUIET_MINUTES = 60;
 
 export type QuoteMailText = { subject: string; body: (origin: string, waiting: number) => string };
@@ -273,12 +273,12 @@ export type QuoteMailText = { subject: string; body: (origin: string, waiting: n
  * Tells the publisher that request `id` arrived, without any of its content: the e-mail names
  * no person, company or message and points to the screen /admin/quotes/. The form can therefore
  * not be used to carry text into the publisher's mailbox, and a request deleted from the
- * database leaves no copy behind. No e-mail when another request arrived in the quiet period
- * before it: that one already told.
+ * database leaves no copy behind. At most one e-mail an hour: a request that comes within the
+ * hour of the last e-mail stays quiet, and the next e-mail gives the count of all those waiting.
  */
 export async function notifyQuote(
   env: QuoteMailEnv & { REPORTS: D1Database },
-  id: string,
+  _id: string,
   now: Date,
   origin: string,
   text: (locale: "fr" | "en") => QuoteMailText,
@@ -287,16 +287,14 @@ export async function notifyQuote(
   const to = (env.QUOTE_MAIL_TO ?? "").trim();
   if (env.QUOTE_MAIL === undefined || from === "" || to === "") return "off";
   const since = new Date(now.getTime() - QUOTE_MAIL_QUIET_MINUTES * 60_000).toISOString();
-  // Only the first request of the quiet period tells, ordered by time then id: of two requests
-  // stored at the same moment, one always sends.
-  const at = now.toISOString();
-  const recent = await env.REPORTS.prepare(
-    `SELECT count(*) AS n FROM quote_request
-     WHERE received_at >= ? AND (received_at < ? OR (received_at = ? AND id < ?))`,
+  // One request claims the hour in a single statement; any other within it stays quiet, however
+  // close together they arrive.
+  const claim = await env.REPORTS.prepare(
+    "UPDATE quote_mail SET last_sent = ? WHERE id = 1 AND last_sent < ?",
   )
-    .bind(since, at, at, id)
-    .first<{ n: number }>();
-  if ((recent?.n ?? 0) > 0) return "quiet";
+    .bind(now.toISOString(), since)
+    .run();
+  if ((claim.meta.changes ?? 0) === 0) return "quiet";
   const waiting = await env.REPORTS.prepare(
     "SELECT count(*) AS n FROM quote_request WHERE status = 'new'",
   ).first<{ n: number }>();
@@ -310,7 +308,11 @@ export async function notifyQuote(
     });
     return "sent";
   } catch {
-    // The request is stored whatever happens here; the screen shows it.
+    // The request is stored whatever happens here; the screen shows it. The hour is given back,
+    // so that the next request tries again.
+    await env.REPORTS.prepare("UPDATE quote_mail SET last_sent = '' WHERE id = 1 AND last_sent = ?")
+      .bind(now.toISOString())
+      .run();
     return "failed";
   }
 }

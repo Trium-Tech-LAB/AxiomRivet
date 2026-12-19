@@ -131,7 +131,7 @@ const en = {
   mail: {
     subject: "New quote request on the AxiomRivet site",
     body: (origin: string, waiting: number) =>
-      `A quote request arrived on ${origin}.\n\nRequests waiting: ${waiting}.\nRead them on ${origin}/admin/quotes/\n\nThis e-mail holds nothing of the request: it stays in the site's database. No other e-mail is sent before an hour passes without a request.\n`,
+      `A quote request arrived on ${origin}.\n\nRequests waiting: ${waiting}.\nRead them on ${origin}/admin/quotes/\n\nThis e-mail holds nothing of the request: it stays in the site's database. No other e-mail is sent within the hour.\n`,
   },
   footer: {
     legal: "Legal notice and privacy",
@@ -273,7 +273,7 @@ const fr: QuoteText = {
   mail: {
     subject: "Nouvelle demande de devis sur le site AxiomRivet",
     body: (origin: string, waiting: number) =>
-      `Une demande de devis est arrivée sur ${origin}.\n\nDemandes en attente : ${waiting}.\nÀ lire sur ${origin}/admin/quotes/\n\nCet e-mail ne contient rien de la demande : elle reste dans la base du site. Aucun autre e-mail n'est envoyé avant une heure sans demande.\n`,
+      `Une demande de devis est arrivée sur ${origin}.\n\nDemandes en attente : ${waiting}.\nÀ lire sur ${origin}/admin/quotes/\n\nCet e-mail ne contient rien de la demande : elle reste dans la base du site. Aucun autre e-mail n'est envoyé dans l'heure.\n`,
   },
   footer: {
     legal: "Mentions légales et confidentialité",

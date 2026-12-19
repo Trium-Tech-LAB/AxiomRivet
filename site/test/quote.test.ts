@@ -438,21 +438,16 @@ describe("the e-mail that tells the publisher", () => {
   });
 
   it("is sent once for two requests stored at the same moment", async () => {
-    const at = "2026-12-19T09:00:00.000Z";
-    const insert = sqlite.prepare(
-      "INSERT INTO quote_request (id, received_at, locale, name, company, email, services, team_size, hosting) VALUES (?, ?, 'fr', 'n', 'c', 'e@x.y', 'install', '1-10', 'undecided')",
-    );
-    const a = "00000000-0000-4000-8000-000000000001";
-    const b = "00000000-0000-4000-8000-000000000002";
-    insert.run(a, at);
-    insert.run(b, at);
+    const at = new Date("2026-12-19T09:00:00.000Z");
     const text = (language: "fr" | "en") => QUOTE_TEXT[language].mail;
-    const results = [
-      await notifyQuote(mailEnv, b, new Date(at), ORIGIN, text),
-      await notifyQuote(mailEnv, a, new Date(at), ORIGIN, text),
-    ];
-    expect(results).toEqual(["quiet", "sent"]);
+    const results = await Promise.all([
+      notifyQuote(mailEnv, "a", at, ORIGIN, text),
+      notifyQuote(mailEnv, "b", at, ORIGIN, text),
+    ]);
+    expect(results.sort()).toEqual(["quiet", "sent"]);
     expect(sent).toHaveLength(1);
+    const later = new Date(at.getTime() + 61 * 60_000);
+    expect(await notifyQuote(mailEnv, "c", later, ORIGIN, text)).toBe("sent");
   });
 
   it("keeps the request when sending fails", async () => {
@@ -466,5 +461,8 @@ describe("the e-mail that tells the publisher", () => {
     };
     expect((await postWith(failing)).status).toBe(303);
     expect(rows()).toHaveLength(1);
+    // The hour is given back: the next request tells.
+    await postWith(mailEnv);
+    expect(sent).toHaveLength(1);
   });
 });

@@ -188,8 +188,9 @@ pnpm wrangler secret put LEGAL_CONTACT       # where people exercise their right
 ```
 
 A stored request also sends one e-mail to the publisher (`notifyQuote` in `src/quote.ts`), at most
-one an hour: the first request after an hour without any sends it, the ones that follow within the
-hour add to the count it gives. The e-mail holds nothing of the request (no name, company, address
+one an hour: a request claims the hour in one statement on the one-row table `quote_mail`, the
+ones that follow within that hour stay quiet and the next e-mail counts them, and a failed sending
+gives the hour back. The e-mail holds nothing of the request (no name, company, address
 or message, and no reply-to): it gives the number of requests waiting and the link to
 `/admin/quotes/`. So the form cannot carry a stranger's text into the publisher's mailbox under the
 site's own sender, and a request deleted from the database leaves no copy in a mailbox. A failed

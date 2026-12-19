@@ -18,3 +18,11 @@ CREATE TABLE quote_request (
   status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'contacted', 'closed', 'dismissed'))
 );
 CREATE INDEX quote_request_received_at ON quote_request (received_at);
+
+-- When the publisher was last told by e-mail (src/quote.ts, notifyQuote): one row, claimed by a
+-- single UPDATE so that one request alone sends within each hour.
+CREATE TABLE quote_mail (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  last_sent TEXT NOT NULL
+);
+INSERT INTO quote_mail (id, last_sent) VALUES (1, '');
