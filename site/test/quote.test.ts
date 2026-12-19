@@ -352,3 +352,90 @@ describe("the quote request page", () => {
     for (const locale of LOCALES) expect(JSON.stringify(QUOTE_TEXT[locale])).not.toMatch(banned);
   });
 });
+
+describe("the e-mail that tells the publisher", () => {
+  type Sent = Parameters<SendEmail["send"]>[0];
+  let sent: Sent[];
+  let pending: Promise<unknown>[];
+  let mailEnv: Env;
+  const waitingCtx = {
+    waitUntil(promise: Promise<unknown>) {
+      pending.push(promise);
+    },
+    passThroughOnException() {},
+  } as unknown as ExecutionContext;
+
+  beforeEach(() => {
+    sent = [];
+    pending = [];
+    mailEnv = {
+      ...env,
+      QUOTE_MAIL: {
+        async send(message: Sent) {
+          sent.push(message);
+          return { messageId: "fake" };
+        },
+      } as SendEmail,
+      QUOTE_MAIL_FROM: "quotes@example.org",
+      QUOTE_MAIL_TO: "publisher@example.org",
+      QUOTE_MAIL_LOCALE: "fr",
+    };
+  });
+
+  async function postWith(withEnv: Env, form = filled()) {
+    const request = new Request(`${ORIGIN}/devis/`, {
+      method: "POST",
+      body: form.toString(),
+      headers: { "content-type": "application/x-www-form-urlencoded", origin: ORIGIN },
+      redirect: "manual",
+    }) as Request<unknown, IncomingRequestCfProperties>;
+    const response = await worker.fetch(request, withEnv, waitingCtx);
+    await Promise.all(pending);
+    return response;
+  }
+
+  it("goes to the one recipient and holds nothing of the request", async () => {
+    expect((await postWith(mailEnv)).status).toBe(303);
+    expect(sent).toHaveLength(1);
+    const mail = sent[0] as Sent & { text: string; to: string };
+    expect(mail.to).toBe("publisher@example.org");
+    expect(mail.subject).toBe(QUOTE_TEXT.fr.mail.subject);
+    expect(mail.text).toContain(`${ORIGIN}/admin/quotes/`);
+    const whole = JSON.stringify(mail);
+    for (const part of ["Jane", "Example Climate", "jane@example.org", "23 45", "Two jobs"]) {
+      expect(whole).not.toContain(part);
+    }
+    expect(mail.replyTo).toBeUndefined();
+  });
+
+  it("is sent once for requests that follow within the quiet hour", async () => {
+    await postWith(mailEnv);
+    await postWith(mailEnv);
+    await postWith(mailEnv);
+    expect(rows()).toHaveLength(3);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("is not sent for a robot, a refused form or without its settings", async () => {
+    await postWith(mailEnv, filled({ axr_leave_empty: "x" }));
+    await postWith(mailEnv, filled({ email: "nope" }));
+    expect(sent).toHaveLength(0);
+    await postWith({ ...mailEnv, QUOTE_MAIL_TO: " " });
+    await postWith({ ...mailEnv, QUOTE_MAIL: undefined });
+    expect(sent).toHaveLength(0);
+    expect(rows()).toHaveLength(2);
+  });
+
+  it("keeps the request when sending fails", async () => {
+    const failing = {
+      ...mailEnv,
+      QUOTE_MAIL: {
+        async send() {
+          throw new Error("E_RECIPIENT_NOT_ALLOWED");
+        },
+      } as unknown as SendEmail,
+    };
+    expect((await postWith(failing)).status).toBe(303);
+    expect(rows()).toHaveLength(1);
+  });
+});

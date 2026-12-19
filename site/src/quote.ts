@@ -249,3 +249,62 @@ export async function purgeQuotes(db: D1Database, now: Date): Promise<number> {
     .run();
   return result.meta.changes ?? 0;
 }
+
+/** The e-mail that tells the publisher a request arrived; every part unset means no e-mail. */
+export type QuoteMailEnv = {
+  /** `send_email` binding of wrangler.jsonc, restricted there to the one destination. */
+  QUOTE_MAIL?: SendEmail;
+  /** Sender, on a domain onboarded to Cloudflare Email Sending. */
+  QUOTE_MAIL_FROM?: string;
+  /** Recipient, the same address as the binding's `destination_address`. */
+  QUOTE_MAIL_TO?: string;
+  /** Language of the e-mail: `fr` or `en` (default). */
+  QUOTE_MAIL_LOCALE?: string;
+};
+
+/** One e-mail at most per quiet period, whatever the number of requests. */
+export const QUOTE_MAIL_QUIET_MINUTES = 60;
+
+export type QuoteMailText = { subject: string; body: (origin: string, waiting: number) => string };
+
+/**
+ * Tells the publisher that request `id` arrived, without any of its content: the e-mail names
+ * no person, company or message and points to the screen /admin/quotes/. The form can therefore
+ * not be used to carry text into the publisher's mailbox, and a request deleted from the
+ * database leaves no copy behind. No e-mail when another request arrived in the quiet period
+ * before it: that one already told.
+ */
+export async function notifyQuote(
+  env: QuoteMailEnv & { REPORTS: D1Database },
+  id: string,
+  now: Date,
+  origin: string,
+  text: (locale: "fr" | "en") => QuoteMailText,
+): Promise<"sent" | "off" | "quiet" | "failed"> {
+  const from = (env.QUOTE_MAIL_FROM ?? "").trim();
+  const to = (env.QUOTE_MAIL_TO ?? "").trim();
+  if (env.QUOTE_MAIL === undefined || from === "" || to === "") return "off";
+  const since = new Date(now.getTime() - QUOTE_MAIL_QUIET_MINUTES * 60_000).toISOString();
+  const recent = await env.REPORTS.prepare(
+    "SELECT count(*) AS n FROM quote_request WHERE received_at >= ? AND received_at <= ? AND id <> ?",
+  )
+    .bind(since, now.toISOString(), id)
+    .first<{ n: number }>();
+  if ((recent?.n ?? 0) > 0) return "quiet";
+  const waiting = await env.REPORTS.prepare(
+    "SELECT count(*) AS n FROM quote_request WHERE status = 'new'",
+  ).first<{ n: number }>();
+  const mail = text(env.QUOTE_MAIL_LOCALE === "fr" ? "fr" : "en");
+  try {
+    await env.QUOTE_MAIL.send({
+      from: { name: "AxiomRivet", email: from },
+      to,
+      subject: mail.subject,
+      text: mail.body(origin, waiting?.n ?? 1),
+    });
+    return "sent";
+  } catch {
+    // The request is stored whatever happens here; the screen shows it.
+    return "failed";
+  }
+}

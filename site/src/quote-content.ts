@@ -128,6 +128,11 @@ const en = {
       "A bug report a server's administrator chooses to send holds no personal data; it is kept twelve months.",
     ],
   },
+  mail: {
+    subject: "New quote request on the AxiomRivet site",
+    body: (origin: string, waiting: number) =>
+      `A quote request arrived on ${origin}.\n\nRequests waiting: ${waiting}.\nRead them on ${origin}/admin/quotes/\n\nThis e-mail holds nothing of the request: it stays in the site's database. No other e-mail is sent before an hour passes without a request.\n`,
+  },
   footer: {
     legal: "Legal notice and privacy",
     quote: "Ask for a quote",
@@ -264,6 +269,11 @@ const fr: QuoteText = {
       "Vous pouvez accéder à vos données, les corriger, les faire effacer ou vous opposer à leur usage en écrivant au contact ci-dessus. Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr).",
       "Un rapport de bug qu'un administrateur de serveur choisit d'envoyer ne contient aucune donnée personnelle ; il est gardé douze mois.",
     ],
+  },
+  mail: {
+    subject: "Nouvelle demande de devis sur le site AxiomRivet",
+    body: (origin: string, waiting: number) =>
+      `Une demande de devis est arrivée sur ${origin}.\n\nDemandes en attente : ${waiting}.\nÀ lire sur ${origin}/admin/quotes/\n\nCet e-mail ne contient rien de la demande : elle reste dans la base du site. Aucun autre e-mail n'est envoyé avant une heure sans demande.\n`,
   },
   footer: {
     legal: "Mentions légales et confidentialité",

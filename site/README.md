@@ -187,6 +187,29 @@ pnpm wrangler secret put LEGAL_DIRECTOR      # publication director
 pnpm wrangler secret put LEGAL_CONTACT       # where people exercise their rights
 ```
 
+A stored request also sends one e-mail to the publisher (`notifyQuote` in `src/quote.ts`), at most
+one an hour: the first request after an hour without any sends it, the ones that follow within the
+hour add to the count it gives. The e-mail holds nothing of the request (no name, company, address
+or message, and no reply-to): it gives the number of requests waiting and the link to
+`/admin/quotes/`. So the form cannot carry a stranger's text into the publisher's mailbox under the
+site's own sender, and a request deleted from the database leaves no copy in a mailbox. A failed
+sending never loses the request.
+
+It goes through Cloudflare Email Sending and the `send_email` binding `QUOTE_MAIL` of
+`wrangler.jsonc`, which can reach only its `destination_address`; the sender, the recipient and the
+e-mail's language are the vars `QUOTE_MAIL_FROM`, `QUOTE_MAIL_TO` and `QUOTE_MAIL_LOCALE`. Setting it
+up, once, in the Cloudflare dashboard (Compute > Email Service):
+
+1. Email Sending > Onboard Domain: the site's own subdomain, `axiomrivet.trium-tech.com`. Its
+   records go only on `cf-bounce.axiomrivet.trium-tech.com` and `_dmarc.axiomrivet.trium-tech.com`.
+   Never turn on Email Routing for `trium-tech.com` itself: it would take over the MX records of the
+   mailbox that receives the company's mail.
+2. Destination addresses: add `QUOTE_MAIL_TO` and click the verification link it receives. A
+   verified address is reached free of charge on any Workers plan.
+
+Without the binding, or with `QUOTE_MAIL_TO` empty, no e-mail is sent and the screen alone shows
+the requests.
+
 E-mail addresses on the legal notice, the cap's message and `/admin/quotes/` sit between
 `<!--email_off-->` comments, so that Cloudflare's address obfuscation leaves them readable without
 the script it would need, which the CSP refuses.

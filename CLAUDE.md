@@ -25,8 +25,8 @@ specification and a flag on requests that fall outside the contract. A human val
   reviewed and chose to send; a documentation page and an API reference page generated from the
   OpenAPI document were added at the maintainer's request (2026-12-13), and a screen where the
   maintainer alone reads the reports received, behind Cloudflare Access (2026-12-14), and a quote
-  request form for installation and support with the site's legal notice, read on that screen
-  (2026-12-19). Version 1.11, reverse questions in AxiomRivet's own search and then
+  request form for installation and support with the site's legal notice, read on that screen and announced to the
+  publisher by an e-mail that holds none of the request (2026-12-19). Version 1.11, reverse questions in AxiomRivet's own search and then
   an API for an outside model in code mode (steps R115 to R124, section "Reverse questions and
   the code-mode API" of ROADMAP.md), is approved too (2026-12-11), and so is version 1.12, bulk
   upload through the screen and then the API, with learning to classify better (steps R125 to

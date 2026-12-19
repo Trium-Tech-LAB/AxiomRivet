@@ -15,12 +15,15 @@ import { renderPage } from "./page.ts";
 import {
   type LegalEnv,
   legalNotice,
+  notifyQuote,
   parseQuote,
   purgeQuotes,
   QUOTE_LIMITS,
+  type QuoteMailEnv,
   shownAtOf,
   storeQuote,
 } from "./quote.ts";
+import { QUOTE_TEXT } from "./quote-content.ts";
 import {
   type FormState,
   QUOTE_CSP,
@@ -34,15 +37,16 @@ import { LIMITS, parseReport, purgeReports, storeReport } from "./reports.ts";
 /** The rate-limit binding of wrangler.jsonc: a few calls per minute and per key. */
 type RateLimiter = { limit(options: { key: string }): Promise<{ success: boolean }> };
 
-export type Env = LegalEnv & {
-  REPORTS: D1Database;
-  MEDIA: R2Bucket;
-  REPORT_LIMIT: RateLimiter;
-  /** Cloudflare Access settings of the maintainer's screen (wrangler.jsonc vars); unset, /admin/
-   * does not exist. */
-  ACCESS_TEAM_DOMAIN?: string;
-  ACCESS_AUD?: string;
-};
+export type Env = LegalEnv &
+  QuoteMailEnv & {
+    REPORTS: D1Database;
+    MEDIA: R2Bucket;
+    REPORT_LIMIT: RateLimiter;
+    /** Cloudflare Access settings of the maintainer's screen (wrangler.jsonc vars); unset, /admin/
+     * does not exist. */
+    ACCESS_TEAM_DOMAIN?: string;
+    ACCESS_AUD?: string;
+  };
 
 const SECURITY_HEADERS: Record<string, string> = {
   "content-security-policy":
@@ -192,6 +196,7 @@ function htmlPage(body: string, status = 200, locale: Locale = "fr"): Response {
 async function receiveQuote(
   request: Request,
   env: Env,
+  ctx: ExecutionContext,
   url: URL,
   locale: Locale,
 ): Promise<Response> {
@@ -226,6 +231,9 @@ async function receiveQuote(
   if (parsed.kind === "invalid") return back(400, parsed.field);
   const id = await storeQuote(env.REPORTS, parsed.quote, locale, new Date(now));
   if (id === null) return back(429, "cap");
+  ctx.waitUntil(
+    notifyQuote(env, id, new Date(now), url.origin, (language) => QUOTE_TEXT[language].mail),
+  );
   return Response.redirect(thanks, 303);
 }
 
@@ -264,7 +272,7 @@ export async function route(request: Request, env: Env, ctx: ExecutionContext): 
   }
   if (QUOTE_PATHS.has(pathname)) {
     const locale: Locale = pathname === "/devis/" ? "fr" : "en";
-    if (method === "POST") return receiveQuote(request, env, url, locale);
+    if (method === "POST") return receiveQuote(request, env, ctx, url, locale);
     if (method !== "GET" && method !== "HEAD") {
       return new Response("Method not allowed", {
         status: 405,
