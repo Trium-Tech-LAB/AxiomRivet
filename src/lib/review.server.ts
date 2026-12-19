@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Anchor } from "./comments/types";
 import { latestPrecedence } from "./contract/precedence";
 import type { Database } from "./database.types";
+import { OCR_ENGINE } from "./ocr/context.server";
 import { readFileReviewers, readReviewers } from "./reviewers/reviewers.server";
 import { all } from "./tags/tags.server";
 import { featureIndicative, validatedFeatures } from "./validation/features";
@@ -23,7 +24,7 @@ export async function readReview(
         supabase
           .from("comment")
           .select(
-            "id, ordinal, anchor, original_text, author, item_mark, reviewed_document, bcf_status, bcf_type, snapshot_path, model_file, element_ids, document(id, file_name, type, storage_path), comment_ocr(words, zone, origin), current_assessment(id, technical_merit, contract_status, proposed_reply, missing_information, undetermined_reason, origin, model, prompt_version, status, created_at, citation(ordinal, fragment_id, passage))",
+            "id, ordinal, anchor, original_text, author, item_mark, reviewed_document, bcf_status, bcf_type, snapshot_path, model_file, element_ids, document(id, file_name, type, storage_path), comment_ocr(words, zone, origin, engine, word_count), current_assessment(id, technical_merit, contract_status, proposed_reply, missing_information, undetermined_reason, origin, model, prompt_version, status, created_at, citation(ordinal, fragment_id, passage))",
           )
           .eq("project_id", projectId)
           .order("document_id")
@@ -57,6 +58,11 @@ export async function readReview(
   const rows = await Promise.all(
     comments.map(async (comment) => {
       const assessment = comment.current_assessment[0] ?? null;
+      // The current engine's reading, the one the assessment uses; an earlier engine's only if it
+      // read words (a blank one may be a page whose image was not drawn, read again since).
+      const reading =
+        comment.comment_ocr.find((r) => r.engine === OCR_ENGINE) ??
+        comment.comment_ocr.find((r) => r.word_count > 0);
       return {
         id: comment.id,
         anchor: comment.anchor as Anchor,
@@ -71,10 +77,10 @@ export async function readReview(
         },
         // The zone the local OCR read, rendered next to the remark (step 15): evidence only.
         drawing:
-          comment.comment_ocr[0] && comment.document?.type === "annotated_pdf"
+          reading && comment.document?.type === "annotated_pdf"
             ? {
-                words: comment.comment_ocr[0].words,
-                zone: comment.comment_ocr[0].zone as number[],
+                words: reading.words,
+                zone: reading.zone as number[],
                 url: await sign(comment.document.storage_path),
               }
             : null,

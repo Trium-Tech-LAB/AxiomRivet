@@ -1,8 +1,9 @@
 // Renders one zone of one PDF page as a PNG, in a child process of its own so that a hostile PDF
 // can stall or bloat only this process, which its parent kills past a time cap (zone.ts).
 // stdin: 4-byte big-endian length of a JSON header {page, box, dpi, maxSide, maxImagePixels},
-// then the PDF bytes. stdout: the PNG, in base64. Exit codes: 0 rendered, 3 zone too large, 1
-// failure. It runs in the sandbox of the checks (zone.ts): no network, no file of the host.
+// then the PDF bytes. stdout: the PNG, in base64. Exit codes: 0 rendered, 3 zone too large, 4 an
+// image of the page was not drawn, 1 failure. It runs in the sandbox of the checks
+// (zone.ts): no network, no file of the host.
 import { createRequire } from "node:module";
 import { getDocumentProxy, getResolvedPDFJS } from "unpdf";
 
@@ -28,6 +29,22 @@ Object.assign(globalThis, {
   [Symbol.for("unpdf.canvasModule")]: napi,
 });
 
+// pdf.js warns about an image it could not decode (a broken stream, or memory past the
+// sandbox's limit) or would not decode (over maxImagePixels), and draws the page without it: the
+// zone would come back white and be read as a zone without text. Any such image fails the zone,
+// even one drawn outside it.
+const NOT_DRAWN = [
+  "Warning: Unable to decode image",
+  "Warning: Image exceeded maximum allowed size",
+];
+let undrawn = false;
+const warn = console.warn;
+console.warn = (...args) => {
+  if (typeof args[0] === "string" && NOT_DRAWN.some((start) => args[0].startsWith(start)))
+    undrawn = true;
+  warn(...args);
+};
+
 const pdfjs = await getResolvedPDFJS();
 const pdf = await getDocumentProxy(bytes, { maxImageSize: maxImagePixels, isEvalSupported: false });
 const page = await pdf.getPage(pageNumber);
@@ -50,4 +67,5 @@ await page.render({
   transform: [1, 0, 0, 1, -Math.min(ax, bx), -Math.min(ay, by)],
   annotationMode: pdfjs.AnnotationMode.DISABLE,
 }).promise;
+if (undrawn) process.exit(4);
 process.stdout.write(canvas.toBuffer("image/png").toString("base64"), () => process.exit(0));

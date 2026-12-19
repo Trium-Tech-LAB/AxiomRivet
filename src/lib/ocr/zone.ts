@@ -33,10 +33,15 @@ export const OCR_MEMORY_MB = 1024;
 /** Heap of the rendering process, in MiB (V8's old space). */
 export const RENDER_HEAP_MB = 512;
 /**
- * Memory the rendering process may allocate, in MiB (RLIMIT_DATA): its heap, the canvas and the
- * images pdf.js decodes (MAX_IMAGE_PIXELS), with room to spare.
+ * Memory the rendering process may reserve, in MiB (RLIMIT_DATA): its heap, the canvas and the
+ * images pdf.js decodes (MAX_IMAGE_PIXELS), with room to spare. The limit counts reservations,
+ * not memory in use: Node 26 reserves about 570 MiB before any work, and a scanned sheet at the
+ * largest image size reserves 2.8 GiB at its peak for about 0.8 GiB in use (measured, 2026-12-19).
+ * What is in use stays bounded by MAX_IMAGE_PIXELS, MAX_ZONE_PIXELS and RENDER_SLOTS.
  */
-export const RENDER_DATA_MB = 1024;
+export const RENDER_DATA_MB = 3072;
+/** Zones rendered at once by one server process; the next ones wait for a free slot. */
+export const RENDER_SLOTS = 2;
 /** Largest canvas side, in pixels: the largest zone at the OCR resolution. */
 export const MAX_ZONE_PIXELS = Math.ceil((MAX_ZONE_PT * OCR_DPI) / 72);
 /** Largest image pdf.js decodes, in pixels; a bigger one is skipped, not decoded. */
@@ -175,6 +180,23 @@ const childEnv = () => ({
   OMP_THREAD_LIMIT: "1",
 });
 
+let rendering = 0;
+const waiting: (() => void)[] = [];
+
+/** Runs one rendering once fewer than RENDER_SLOTS run in this process, and frees its slot after. */
+export async function inRenderSlot<T>(render: () => Promise<T>): Promise<T> {
+  if (rendering >= RENDER_SLOTS) await new Promise<void>((resolve) => waiting.push(resolve));
+  else rendering++;
+  try {
+    return await render();
+  } finally {
+    // The slot passes to the next waiting rendering, or is given back.
+    const next = waiting.shift();
+    if (next) next();
+    else rendering--;
+  }
+}
+
 /**
  * Renders the zone of one page as a PNG, without the annotations themselves (the remark's own
  * text must not be read back as drawing context). pdf.js runs in a Node child process confined
@@ -185,9 +207,11 @@ const childEnv = () => ({
  * and its memory is bounded by RLIMIT_DATA rather than by an address-space limit, which V8's
  * reservations of unused address space make fail at random. On macOS (sandbox-exec) it has no
  * network and writes only to /dev, but its reads and its memory are not restricted beyond the
- * heap cap. Without a sandbox nothing is rendered. Only the rendering is confined: the server's own
- * process still parses the PDF elsewhere (pdf.js for its text and annotations, pdf-lib for the
- * callout lines above).
+ * heap cap. Without a sandbox nothing is rendered. A page with an image pdf.js did not draw (one
+ * it could not decode, or one over MAX_IMAGE_PIXELS) fails the zone: it would come back white,
+ * read as a zone without text. At most RENDER_SLOTS zones render at once. Only the rendering is
+ * confined: the server's own process still parses the PDF elsewhere (pdf.js for its text and
+ * annotations, pdf-lib for the callout lines above).
  */
 export async function renderZone(
   bytes: Uint8Array,
@@ -207,23 +231,26 @@ export async function renderZone(
   );
   const size = Buffer.alloc(4);
   size.writeUInt32BE(header.length);
-  const run = await runSandboxed(
-    process.execPath,
-    [`--max-old-space-size=${RENDER_HEAP_MB}`, WORKER],
-    {
-      input: Buffer.concat([size, header, Buffer.from(bytes)]),
-      timeoutMs,
-      // The PNG of the largest zone, in base64.
-      maxOutputBytes: MAX_RENDER_OUTPUT_BYTES,
-      env: childEnv(),
-      readable: [process.execPath, WORKER, ...workerModules()],
-      writable: [],
-      processes: RENDER_PROCESSES,
-      dataMb: RENDER_DATA_MB,
-    },
-    sandbox,
+  const run = await inRenderSlot(() =>
+    runSandboxed(
+      process.execPath,
+      [`--max-old-space-size=${RENDER_HEAP_MB}`, WORKER],
+      {
+        input: Buffer.concat([size, header, Buffer.from(bytes)]),
+        timeoutMs,
+        // The PNG of the largest zone, in base64.
+        maxOutputBytes: MAX_RENDER_OUTPUT_BYTES,
+        env: childEnv(),
+        readable: [process.execPath, WORKER, ...workerModules()],
+        writable: [],
+        processes: RENDER_PROCESSES,
+        dataMb: RENDER_DATA_MB,
+      },
+      sandbox,
+    ),
   );
   if (run.timedOut) throw new Error("zone rendering stopped (SIGKILL)");
+  if (run.code === 4) throw new Error("zone rendering stopped: an image of the page was not drawn");
   if (run.code !== 0 || run.truncated)
     throw new Error(`zone rendering stopped (${run.truncated ? "output cap" : run.code})`);
   return new Uint8Array(Buffer.from(run.stdout, "base64"));
