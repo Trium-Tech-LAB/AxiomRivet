@@ -542,44 +542,39 @@ async function quoteAction(
   const asked = form?.get("from") ?? "new";
   const from = asked === "all" || isQuoteStatus(asked) ? asked : "new";
   const confirmed = form?.get("confirm") === "yes";
+  if (form === null) return new Response("Bad request", { status: 400 });
   if (action === "delete-list") {
-    // The confirmation carries the very requests it counted: one that arrives, or changes status,
-    // while it is open is never deleted with them.
-    if (!confirmed) {
-      const listed =
-        from === "all"
-          ? await env.REPORTS.prepare("SELECT id FROM quote_request").all<{ id: string }>()
-          : await env.REPORTS.prepare("SELECT id FROM quote_request WHERE status = ?")
-              .bind(from)
-              .all<{ id: string }>();
-      const ids = listed.results.map((row) => row.id);
-      return confirmDelete(
-        lang,
-        who,
-        "/admin/quotes/delete-list",
-        { ids: ids.join(",") },
-        ids.length,
-        from,
-      );
-    }
-    const ids = (form?.get("ids") ?? "").split(",").filter((id) => id !== "");
-    if (!ids.every((id) => /^[0-9a-f-]{36}$/.test(id))) {
+    // The confirmation carries what it counted: how many requests and the newest one's time. The
+    // deletion is one statement that runs only if the same requests are still there, so one that
+    // arrives or changes status while the confirmation is open is never deleted unseen.
+    const where = from === "all" ? "" : "status = ? AND ";
+    const filter = from === "all" ? [] : [from];
+    const counted = async () =>
+      (await env.REPORTS.prepare(
+        `SELECT count(*) AS n, coalesce(max(received_at), '') AS upto FROM quote_request${from === "all" ? "" : " WHERE status = ?"}`,
+      )
+        .bind(...filter)
+        .first<{ n: number; upto: string }>()) ?? { n: 0, upto: "" };
+    const ask = async () => {
+      const { n, upto } = await counted();
+      return confirmDelete(lang, who, "/admin/quotes/delete-list", { n: String(n), upto }, n, from);
+    };
+    if (!confirmed) return ask();
+    const n = Number(form.get("n") ?? "");
+    const upto = form.get("upto") ?? "";
+    if (n === 0) return redirect(`/admin/quotes/?status=${from}`);
+    if (!Number.isInteger(n) || n < 0 || !/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(upto)) {
       return new Response("Bad request", { status: 400 });
     }
-    const chosen = JSON.stringify(ids);
-    if (from === "all") {
-      await env.REPORTS.prepare(
-        "DELETE FROM quote_request WHERE id IN (SELECT value FROM json_each(?))",
-      )
-        .bind(chosen)
-        .run();
-    } else {
-      await env.REPORTS.prepare(
-        "DELETE FROM quote_request WHERE status = ? AND id IN (SELECT value FROM json_each(?))",
-      )
-        .bind(from, chosen)
-        .run();
-    }
+    const done = await env.REPORTS.prepare(
+      `DELETE FROM quote_request WHERE ${where}received_at <= ?
+       AND (SELECT count(*) FROM quote_request WHERE ${where}received_at <= ?) = ?
+       AND (SELECT count(*) FROM quote_request${from === "all" ? "" : " WHERE status = ?"}) = ?`,
+    )
+      .bind(...filter, upto, ...filter, upto, n, ...filter, n)
+      .run();
+    // Something changed meanwhile: ask again with what is there now.
+    if (n > 0 && (done.meta.changes ?? 0) === 0) return ask();
     return redirect(`/admin/quotes/?status=${from}`);
   }
   const id = form?.get("id") ?? "";

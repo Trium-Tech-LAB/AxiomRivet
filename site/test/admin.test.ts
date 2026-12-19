@@ -463,26 +463,47 @@ describe("maintainer's screen", () => {
     expect(ask).toContain("Delete these 3 requests for good?");
     const count = () => sqlite.prepare("SELECT count(*) AS n FROM quote_request").get();
     expect(count()).toEqual({ n: 4 });
-    const ids = ask.match(/name="ids" value="([^"]*)"/)?.[1] ?? "";
-    expect(ids.split(",")).toHaveLength(3);
-    // A request that arrives while the confirmation is open is not deleted with the others.
+    const field = (name: string) =>
+      ask.match(new RegExp(`name="${name}" value="([^"]*)"`))?.[1] ?? "";
+    const confirm = { from: "new", n: field("n"), upto: field("upto"), confirm: "yes" };
+    expect(confirm.n).toBe("3");
+    // A request that arrives while the confirmation is open stops the deletion, which asks again.
     const late = crypto.randomUUID();
-    insert.run(late, "new");
-    const done = await post(
-      "/admin/quotes/delete-list",
-      { from: "new", ids, confirm: "yes" },
-      auth,
-    );
+    sqlite
+      .prepare(
+        "INSERT INTO quote_request (id, received_at, locale, name, company, email, services, team_size, hosting) VALUES (?, '2026-12-19T09:05:00.000Z', 'fr', 'n', 'c', 'e@x.y', 'install', '1-10', 'undecided')",
+      )
+      .run(late);
+    const again = await (await post("/admin/quotes/delete-list", confirm, auth)).text();
+    expect(again).toContain("Delete these 4 requests for good?");
+    expect(count()).toEqual({ n: 5 });
+    sqlite.prepare("DELETE FROM quote_request WHERE id = ?").run(late);
+    const done = await post("/admin/quotes/delete-list", confirm, auth);
     expect(done.status).toBe(303);
-    expect(count()).toEqual({ n: 2 });
-    expect(sqlite.prepare("SELECT id FROM quote_request WHERE status = 'new'").all()).toEqual([
-      { id: late },
-    ]);
+    expect(count()).toEqual({ n: 1 });
     const bad = await post(
       "/admin/quotes/delete-list",
-      { from: "new", ids: "x", confirm: "yes" },
+      { from: "new", n: "2", upto: "x", confirm: "yes" },
       auth,
     );
     expect(bad.status).toBe(400);
+  });
+
+  it("deletes a list of a hundred requests within the form's size", async () => {
+    const insert = sqlite.prepare(
+      "INSERT INTO quote_request (id, received_at, locale, name, company, email, services, team_size, hosting) VALUES (?, '2026-12-19T09:00:00.000Z', 'fr', 'n', 'c', 'e@x.y', 'install', '1-10', 'undecided')",
+    );
+    for (let i = 0; i < 100; i++) insert.run(crypto.randomUUID());
+    const auth = { "cf-access-jwt-assertion": await token(), "accept-language": "en" };
+    const ask = await (await post("/admin/quotes/delete-list", { from: "all" }, auth)).text();
+    const field = (name: string) =>
+      ask.match(new RegExp(`name="${name}" value="([^"]*)"`))?.[1] ?? "";
+    const done = await post(
+      "/admin/quotes/delete-list",
+      { from: "all", n: field("n"), upto: field("upto"), confirm: "yes" },
+      auth,
+    );
+    expect(done.status).toBe(303);
+    expect(sqlite.prepare("SELECT count(*) AS n FROM quote_request").get()).toEqual({ n: 0 });
   });
 });
