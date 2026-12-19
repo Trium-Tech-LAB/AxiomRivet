@@ -280,7 +280,7 @@ const en = {
     fire: "In fire safety, the tool only flags possible gaps, never a safety opinion.",
   },
   video: {
-    title: "The tool in three minutes",
+    title: "The tool in under three minutes",
     intro: "The presentation video, in French, with subtitles on screen.",
     label: "Video presentation of AxiomRivet",
     unsupported: "Your browser cannot play this video.",
@@ -685,7 +685,7 @@ const fr: Content = {
     fire: "En sécurité incendie, l'outil signale seulement des écarts possibles, jamais un avis de sécurité.",
   },
   video: {
-    title: "L'outil en trois minutes",
+    title: "L'outil en moins de trois minutes",
     intro: "La vidéo de présentation, en français, sous-titrée à l'écran.",
     label: "Vidéo de présentation d'AxiomRivet",
     unsupported: "Votre navigateur ne peut pas lire cette vidéo.",
