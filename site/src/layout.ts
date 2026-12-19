@@ -5,7 +5,12 @@ import { QUOTE_TEXT } from "./quote-content.ts";
 
 export const REPOSITORY = "https://github.com/Trium-Tech-LAB/AxiomRivet";
 export const SECURITY = `${REPOSITORY}/blob/main/SECURITY.md`;
-export const POSTER = "/media/presentation-fr.jpg";
+/**
+ * Version of the presentation video and its poster in R2. The objects keep their keys; raising this
+ * when they are replaced makes browsers drop the copy they cached for a day.
+ */
+export const MEDIA_VERSION = "2026-12-19";
+export const POSTER = `/media/presentation-fr.jpg?v=${MEDIA_VERSION}`;
 
 /** A file of the repository on GitHub, at the head of `main`. */
 export const repo = (path: string) => `${REPOSITORY}/blob/main/${path}`;

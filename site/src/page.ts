@@ -3,7 +3,7 @@
 // view): no cookie, no analytics, nothing loaded from another site (the font, the video and its
 // poster come from the site's own R2 bucket, under /media/; the equipment renders from public/art/).
 import { CONTENT, type Content, type Locale } from "./content.ts";
-import { escapeHtml, LOGO, PATHS, POSTER, REPOSITORY, SECURITY } from "./layout.ts";
+import { escapeHtml, LOGO, MEDIA_VERSION, PATHS, POSTER, REPOSITORY, SECURITY } from "./layout.ts";
 import { QUOTE_TEXT } from "./quote-content.ts";
 import { heroScene, ROLE_KEYS, roleScene } from "./scenes.ts";
 
@@ -11,7 +11,7 @@ export { escapeHtml, POSTER, REPOSITORY };
 export const INSTALL_GUIDE = `${REPOSITORY}/blob/main/docs/DEPLOY.md#install`;
 export const RELEASES = `${REPOSITORY}/releases`;
 const ISSUES = `${REPOSITORY}/issues/new`;
-export const VIDEO = "/media/presentation-fr.mp4";
+export const VIDEO = `/media/presentation-fr.mp4?v=${MEDIA_VERSION}`;
 
 const e = escapeHtml;
 
