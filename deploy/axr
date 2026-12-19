@@ -194,6 +194,21 @@ cmd_up() {
 	# R119: the key the application presents to the API's signer, added once to an older server.
 	grep -q '^AXR_API_SIGNER_KEY=' "$ETC/stack.env" ||
 		echo "AXR_API_SIGNER_KEY=$(openssl rand -hex 32)" >>"$ETC/stack.env"
+	# A network whose settings changed (1.15.2: both internal networks, isolated gateway mode) has
+	# to be removed and created again, which Docker refuses while a container still uses it.
+	# Started by groups, compose 2.x stops the first group then fails with the network kept and
+	# those containers stopped (detached ones too, after such a failure); compose 5 keeps the old
+	# network with a warning. So, only when a dry run says so, everything stops first: the
+	# containers and networks are removed, the data stays (bind mounts and named volumes, never
+	# removed without -v), and both groups below create them again.
+	# The whole plan is read first: a reader that stops at the first match would end the dry run
+	# with SIGPIPE, which pipefail turns into "no change".
+	local plan
+	plan=$(compose --dry-run up -d --remove-orphans --no-build db auth rest storage gateway proxy 2>&1) || true
+	if grep -qE ' Network .* Removed|config has changed' <<<"$plan"; then
+		echo "axr: a network's settings changed: every container stops until it is created again" >&2
+		compose down --remove-orphans
+	fi
 	# Recreates only the containers whose settings or image changed.
 	compose up -d --remove-orphans --no-build db auth rest storage gateway proxy
 	cmd_migrate
