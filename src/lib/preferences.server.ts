@@ -18,17 +18,30 @@ export function rememberOnDevice(appearance: { theme: string; accent: string }) 
 }
 
 /**
+ * Whether the request carries a session, read from its cookie without asking Auth or the
+ * database. Without one, nothing of person_preference is read: the sign-in page, fetched every
+ * 10 s by the deployment's health check, would otherwise log a refusal in the database each time.
+ */
+export async function hasSession(supabase: {
+  auth: { getSession(): Promise<{ data: { session: object | null } }> };
+}) {
+  return (await supabase.auth.getSession()).data.session !== null;
+}
+
+/**
  * The person's own choices (R32): their row, which row-level security limits to them. Before
  * sign-in, or before the second factor (the database refuses the read then), the device's last
  * appearance.
  */
 export async function readPreferences(supabase: SupabaseClient<Database>) {
-  const { data, error } = await supabase
-    .from("person_preference")
-    .select(
-      "theme, accent, guide_hidden, digest, locale, mail_opt_out, ui_mode, ui_offer_hidden, tours_seen, tours_off, tours_skipped",
-    )
-    .maybeSingle();
+  const { data, error } = (await hasSession(supabase))
+    ? await supabase
+        .from("person_preference")
+        .select(
+          "theme, accent, guide_hidden, digest, locale, mail_opt_out, ui_mode, ui_offer_hidden, tours_seen, tours_off, tours_skipped",
+        )
+        .maybeSingle()
+    : { data: null, error: "no session" };
   // A signed-in person without a row has the defaults, never the device's last person's choice.
   if (!error) {
     // R42: the locale of the person's e-mails, kept once from the screens they read.
