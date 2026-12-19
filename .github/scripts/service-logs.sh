@@ -29,6 +29,18 @@ summary() {
 summary auth '"level":"(error|fatal|panic)"|"status":5[0-9]{2}'
 summary rest 'HTTP/[0-9.]+" 5[0-9]{2} '
 summary gateway 'HTTP/[0-9.]+" 5[0-9]{2} '
-summary storage '"level":"?(warn|error|fatal)|"statusCode":5[0-9]{2}'
-summary database 'FATAL:|PANIC:|timeout|could not|too many|out of memory|deadlock|terminating'
+# Storage logs one JSON object per line (pino: level 50 is an error): the failed requests,
+# grouped by error, bucket and status, with their first and last time.
+if [ -s "$out/storage.log" ]; then
+	echo "== storage"
+	grep -a '"level":[56]0' "$out/storage.log" | sed 's/^[^{]*//' |
+		jq -rR 'fromjson? | [(.time / 1000 | todate),
+			((.req.url // "") | split("/")[2:3][0] // ""), (.res.statusCode // ""),
+			(.error.message // .msg // "")] | @tsv' |
+		sort | awk -F'\t' '{key = $2 "\t" $3 "\t" $4; n[key]++; if (!(key in first)) first[key] = $1;
+			last[key] = $1} END {for (k in n) print n[k] "\t" first[k] "\t" last[k] "\t" k}' |
+		sort -k2 | sed 's/^/count, first, last, bucket, status, error: /' | head -n 20
+fi
+# Only the server's own lines (with its log prefix), not the text of statements it logs.
+summary database 'UTC \[[0-9]+\] .*((FATAL|PANIC):|canceling statement due to|remaining connection slots|too many clients|out of memory|deadlock detected|terminating)'
 exit 0

@@ -430,12 +430,20 @@ describe("upload batches", () => {
       { path: "a.dwg", size: bytes.length, sha256: await sha256Hex(bytes) },
     ]);
     const service = serviceClient();
-    // Objects under the batch's folder, as many parts of large files would leave.
-    await Promise.all(
-      Array.from({ length: 1050 }, (_, n) =>
-        service.storage.from("uploads").upload(`${opened.batchId}/0/${n}`, new Uint8Array(1)),
-      ),
-    );
+    // Objects under the batch's folder, as many parts of large files would leave. Sent 25 at a
+    // time: 1,050 at once took every connection of Storage's pool for 15 s, so that most of them
+    // failed unnoticed, and another test file's upload in that window failed with "The
+    // connection to the database timed out".
+    for (let start = 0; start < 1050; start += 25) {
+      const sent = await Promise.all(
+        Array.from({ length: 25 }, (_, i) =>
+          service.storage
+            .from("uploads")
+            .upload(`${opened.batchId}/0/${start + i}`, new Uint8Array(1)),
+        ),
+      );
+      expect(sent.filter((r) => r.error)).toEqual([]);
+    }
     ownerSql(
       `set session_replication_role = replica; update public.upload_batch set created_at = now() - interval '73 hours' where id = '${opened.batchId}'`,
     );
