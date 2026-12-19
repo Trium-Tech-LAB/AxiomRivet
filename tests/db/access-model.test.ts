@@ -1216,6 +1216,17 @@ describe("the catalog (design test 2)", () => {
       "register_status_record_insert",
     ]);
   });
+
+  it("reads the owner's projects as a set, never through owns_project per row", () => {
+    // owns_project runs require_aal2 (a session lookup) for each row it is asked about: on 25,000
+    // citations that was most of a limited account's read, through the assessments and remarks
+    // its policy reads in turn.
+    const found = ownerSql(`select policyname from pg_policies
+      where schemaname in ('public', 'storage') and cmd = 'SELECT'
+        and coalesce(qual, '') ~ 'owns_project\\('
+      order by 1`);
+    expect(found).toBe("");
+  });
 });
 
 describe("removing an account's last role (expert review, M1)", () => {
