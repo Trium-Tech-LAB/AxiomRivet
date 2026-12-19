@@ -10962,6 +10962,9 @@ isOneToOne: false
 "other_label_key":
 { Args: { "p_label": string }; Returns: string
                            },
+"owned_projects":
+{ Args: Record<PropertyKey, never>; Returns: string[]
+                           },
 "owns_project":
 { Args: { "p_project_id": string }; Returns: boolean
                            },

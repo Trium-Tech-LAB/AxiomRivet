@@ -257,7 +257,7 @@ describe("the catalog (design test 2)", () => {
       on n.oid = p.pronamespace where n.nspname = 'public' and p.prosecdef
       and p.proname = any (array['access_level', 'my_party', 'my_work_packages',
         'is_external_account', 'in_scope', 'shared_with', 'can_read_document', 'can_read_entry',
-        'full_projects', 'readable_documents', 'can_read_intake', 'can_read_object', 'is_member',
+        'full_projects', 'owned_projects', 'readable_documents', 'can_read_intake', 'can_read_object', 'is_member',
         'require_scope_of', 'require_full_access', 'limited_projects', 'external_projects',
         'member_projects', 'my_parties', 'my_listed_work_packages', 'readable_entries',
         'party_members', 'party_read_list', 'link_exposure', 'require_confirmed_list',
@@ -689,6 +689,8 @@ describe("the catalog (design test 2)", () => {
         "my_parties",
         "my_party",
         "my_work_packages",
+        // The owner's read policies, as a set (owns_project per row was too slow).
+        "owned_projects",
         "readable_documents",
         "readable_entries",
       ],
