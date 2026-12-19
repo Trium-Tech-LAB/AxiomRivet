@@ -459,12 +459,30 @@ describe("maintainer's screen", () => {
     insert.run(ID, "contacted");
     const jwt = await token();
     const auth = { "cf-access-jwt-assertion": jwt, "accept-language": "en" };
-    const ask = await post("/admin/quotes/delete-list", { from: "new" }, auth);
-    expect(await ask.text()).toContain("Delete these 3 requests for good?");
+    const ask = await (await post("/admin/quotes/delete-list", { from: "new" }, auth)).text();
+    expect(ask).toContain("Delete these 3 requests for good?");
     const count = () => sqlite.prepare("SELECT count(*) AS n FROM quote_request").get();
     expect(count()).toEqual({ n: 4 });
-    const done = await post("/admin/quotes/delete-list", { from: "new", confirm: "yes" }, auth);
+    const ids = ask.match(/name="ids" value="([^"]*)"/)?.[1] ?? "";
+    expect(ids.split(",")).toHaveLength(3);
+    // A request that arrives while the confirmation is open is not deleted with the others.
+    const late = crypto.randomUUID();
+    insert.run(late, "new");
+    const done = await post(
+      "/admin/quotes/delete-list",
+      { from: "new", ids, confirm: "yes" },
+      auth,
+    );
     expect(done.status).toBe(303);
-    expect(count()).toEqual({ n: 1 });
+    expect(count()).toEqual({ n: 2 });
+    expect(sqlite.prepare("SELECT id FROM quote_request WHERE status = 'new'").all()).toEqual([
+      { id: late },
+    ]);
+    const bad = await post(
+      "/admin/quotes/delete-list",
+      { from: "new", ids: "x", confirm: "yes" },
+      auth,
+    );
+    expect(bad.status).toBe(400);
   });
 });

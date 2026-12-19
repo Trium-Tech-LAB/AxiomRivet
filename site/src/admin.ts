@@ -543,20 +543,43 @@ async function quoteAction(
   const from = asked === "all" || isQuoteStatus(asked) ? asked : "new";
   const confirmed = form?.get("confirm") === "yes";
   if (action === "delete-list") {
+    // The confirmation carries the very requests it counted: one that arrives, or changes status,
+    // while it is open is never deleted with them.
     if (!confirmed) {
-      const n =
-        (from === "all"
-          ? await env.REPORTS.prepare("SELECT count(*) AS n FROM quote_request").first<{
-              n: number;
-            }>()
-          : await env.REPORTS.prepare("SELECT count(*) AS n FROM quote_request WHERE status = ?")
+      const listed =
+        from === "all"
+          ? await env.REPORTS.prepare("SELECT id FROM quote_request").all<{ id: string }>()
+          : await env.REPORTS.prepare("SELECT id FROM quote_request WHERE status = ?")
               .bind(from)
-              .first<{ n: number }>()
-        )?.n ?? 0;
-      return confirmDelete(lang, who, "/admin/quotes/delete-list", {}, n, from);
+              .all<{ id: string }>();
+      const ids = listed.results.map((row) => row.id);
+      return confirmDelete(
+        lang,
+        who,
+        "/admin/quotes/delete-list",
+        { ids: ids.join(",") },
+        ids.length,
+        from,
+      );
     }
-    if (from === "all") await env.REPORTS.prepare("DELETE FROM quote_request").run();
-    else await env.REPORTS.prepare("DELETE FROM quote_request WHERE status = ?").bind(from).run();
+    const ids = (form?.get("ids") ?? "").split(",").filter((id) => id !== "");
+    if (!ids.every((id) => /^[0-9a-f-]{36}$/.test(id))) {
+      return new Response("Bad request", { status: 400 });
+    }
+    const chosen = JSON.stringify(ids);
+    if (from === "all") {
+      await env.REPORTS.prepare(
+        "DELETE FROM quote_request WHERE id IN (SELECT value FROM json_each(?))",
+      )
+        .bind(chosen)
+        .run();
+    } else {
+      await env.REPORTS.prepare(
+        "DELETE FROM quote_request WHERE status = ? AND id IN (SELECT value FROM json_each(?))",
+      )
+        .bind(from, chosen)
+        .run();
+    }
     return redirect(`/admin/quotes/?status=${from}`);
   }
   const id = form?.get("id") ?? "";

@@ -287,10 +287,14 @@ export async function notifyQuote(
   const to = (env.QUOTE_MAIL_TO ?? "").trim();
   if (env.QUOTE_MAIL === undefined || from === "" || to === "") return "off";
   const since = new Date(now.getTime() - QUOTE_MAIL_QUIET_MINUTES * 60_000).toISOString();
+  // Only the first request of the quiet period tells, ordered by time then id: of two requests
+  // stored at the same moment, one always sends.
+  const at = now.toISOString();
   const recent = await env.REPORTS.prepare(
-    "SELECT count(*) AS n FROM quote_request WHERE received_at >= ? AND received_at <= ? AND id <> ?",
+    `SELECT count(*) AS n FROM quote_request
+     WHERE received_at >= ? AND (received_at < ? OR (received_at = ? AND id < ?))`,
   )
-    .bind(since, now.toISOString(), id)
+    .bind(since, at, at, id)
     .first<{ n: number }>();
   if ((recent?.n ?? 0) > 0) return "quiet";
   const waiting = await env.REPORTS.prepare(

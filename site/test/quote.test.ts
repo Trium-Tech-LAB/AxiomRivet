@@ -5,7 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import { LOCALES } from "../src/content.ts";
 import { renderPage } from "../src/page.ts";
-import { legalNotice, parseQuote, purgeQuotes, QUOTE_LIMITS } from "../src/quote.ts";
+import { legalNotice, notifyQuote, parseQuote, purgeQuotes, QUOTE_LIMITS } from "../src/quote.ts";
 import { QUOTE_TEXT } from "../src/quote-content.ts";
 import worker, { type Env } from "../src/worker.ts";
 
@@ -435,6 +435,24 @@ describe("the e-mail that tells the publisher", () => {
     await postWith({ ...mailEnv, QUOTE_MAIL: undefined });
     expect(sent).toHaveLength(0);
     expect(rows()).toHaveLength(2);
+  });
+
+  it("is sent once for two requests stored at the same moment", async () => {
+    const at = "2026-12-19T09:00:00.000Z";
+    const insert = sqlite.prepare(
+      "INSERT INTO quote_request (id, received_at, locale, name, company, email, services, team_size, hosting) VALUES (?, ?, 'fr', 'n', 'c', 'e@x.y', 'install', '1-10', 'undecided')",
+    );
+    const a = "00000000-0000-4000-8000-000000000001";
+    const b = "00000000-0000-4000-8000-000000000002";
+    insert.run(a, at);
+    insert.run(b, at);
+    const text = (language: "fr" | "en") => QUOTE_TEXT[language].mail;
+    const results = [
+      await notifyQuote(mailEnv, b, new Date(at), ORIGIN, text),
+      await notifyQuote(mailEnv, a, new Date(at), ORIGIN, text),
+    ];
+    expect(results).toEqual(["quiet", "sent"]);
+    expect(sent).toHaveLength(1);
   });
 
   it("keeps the request when sending fails", async () => {
