@@ -761,24 +761,28 @@ table.fields tbody th {
   filter: drop-shadow(0 14px 18px rgb(15 23 42 / 0.12));
 }
 .a-fan {
+  --d: 1.4;
   width: clamp(110px, 14vw, 210px);
   rotate: 6deg;
   right: 4%;
   top: 9rem;
 }
 .a-duct {
+  --d: 0.8;
   width: clamp(130px, 16vw, 240px);
   rotate: -5deg;
   left: 2%;
   top: 6.5rem;
 }
 .a-sprinkler {
+  --d: 1.8;
   width: clamp(80px, 9vw, 140px);
   rotate: -8deg;
   left: 9%;
   top: 22rem;
 }
 .a-valve {
+  --d: 1.1;
   width: clamp(110px, 13vw, 190px);
   rotate: 7deg;
   right: 10%;
@@ -786,6 +790,24 @@ table.fields tbody th {
 }
 .float {
   animation: float 7s ease-in-out infinite;
+}
+/* Moved by public/site.js with the pointer (--px, --py from -0.5 to 0.5) and the scroll (--sy, in
+   pixels), each object by its depth (--d). */
+[data-depth] {
+  translate: calc(var(--px, 0) * var(--d) * -28px)
+    calc(var(--py, 0) * var(--d) * -20px - var(--sy, 0) * var(--d) * 0.12px);
+}
+/* Appears once in view; hidden beforehand only when the script runs and motion is allowed. */
+.moving .art.pop {
+  opacity: 0;
+  scale: 0.82;
+  transition:
+    opacity 0.5s var(--ease),
+    scale 0.9s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.moving .art.pop.in {
+  opacity: 1;
+  scale: 1;
 }
 .float.slow {
   animation-duration: 9s;
@@ -2031,6 +2053,9 @@ table.fields tbody th {
   .faq-sign,
   .pill {
     transition: none;
+  }
+  [data-depth] {
+    translate: none;
   }
 }
 

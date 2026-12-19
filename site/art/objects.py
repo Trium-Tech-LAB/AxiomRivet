@@ -2,7 +2,9 @@
 
 Run with Blender (5.3 or later), headless:
 
-    blender -b --factory-startup --python objects.py -- OUT_DIR [NAME ...] [--samples N] [--size PX]
+    blender -b --factory-startup --python objects.py -- OUT_DIR [NAME ...] [--samples N] [--size PX] [--spin FRAMES]
+
+With --spin and no NAME, only the fan frames are rendered.
 
 Each object is modelled from primitives as a matte moulded toy in its trade's hue (one hue in
 three values, an off-white and an ink), lit by three area lights and rendered with Cycles on a
@@ -26,6 +28,9 @@ OUT = argv[0] if argv else "/tmp/art3d/out"
 names = [a for a in argv[1:] if not a.startswith("--") and not a.replace(".", "").isdigit()]
 SAMPLES = int(argv[argv.index("--samples") + 1]) if "--samples" in argv else 128
 SIZE = int(argv[argv.index("--size") + 1]) if "--size" in argv else 1000
+# With --spin, the fan is also rendered as FRAMES frames of its blades turning by one blade pitch.
+SPIN = int(argv[argv.index("--spin") + 1]) if "--spin" in argv else 0
+BLADE_OFFSET = 0.0
 
 # ---------------------------------------------------------------- palette
 
@@ -247,7 +252,7 @@ def make_fan():
         b.location = (0.0, 0, 0.35)
         bpy.ops.object.transform_apply(location=True)
         b.rotation_mode = "ZYX"
-        b.rotation_euler = (a, 0, math.radians(35))
+        b.rotation_euler = (a + BLADE_OFFSET, 0, math.radians(35))
         finalize(b, white(), 0.03)
         parts.append(b)
     for x in (-0.18, 0.18):
@@ -424,14 +429,19 @@ def stage():
     light("rim", "AREA", centre + Vector((3, 6, 4)) * span / 2, 600 * k, 2 * span / 2, "#ffffff")
 
 
-def render(name):
+def render(name, out_name=None):
     reset()
     MAKERS[name]()
     stage()
-    bpy.context.scene.render.filepath = f"{OUT}/{name}.png"
+    bpy.context.scene.render.filepath = f"{OUT}/{out_name or name}.png"
     bpy.ops.render.render(write_still=True)
-    print(f"rendered {name}")
+    print(f"rendered {out_name or name}")
 
 
-for n in names or list(MAKERS):
+for n in names or ([] if SPIN else list(MAKERS)):
     render(n)
+if SPIN:
+    # Five blades: one pitch is a fifth of a turn, so the last frame loops back to the first.
+    for k in range(SPIN):
+        BLADE_OFFSET = k * (math.tau / 5) / SPIN
+        render("fan", f"fan-spin-{k:02d}")

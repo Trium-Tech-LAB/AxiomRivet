@@ -33,9 +33,23 @@ const ICON = {
   play: `<svg viewBox="0 0 20 20" aria-hidden="true" class="icon"><path d="M7 5.5v9l7-4.5z" fill="currentColor"/></svg>`,
 };
 
-/** A rendered piece of equipment, from public/art/ (modelled by site/art/objects.py). Decorative. */
-function art(name: string, className: string): string {
-  return `<img class="art ${className}" src="/art/${name}.webp" alt="" aria-hidden="true" loading="lazy" decoding="async">`;
+/**
+ * A rendered piece of equipment, from public/art/ (modelled by site/art/objects.py). Decorative.
+ * `depth` moves it with the pointer and the scroll (public/site.js), by the depth its class sets
+ * in public/styles.css (--d); `pop`
+ * lets it appear when it comes into view; `spin` plays the animated render, with the still image
+ * when the reader asked for less motion.
+ */
+function art(
+  name: string,
+  className: string,
+  options: { depth?: boolean; pop?: boolean; spin?: boolean } = {},
+): string {
+  const classes = `art ${className}${options.pop ? " pop" : ""}`;
+  const depth = options.depth ? " data-depth" : "";
+  const img = `<img class="${classes}"${depth} src="/art/${name}${options.spin ? "-spin" : ""}.webp" alt="" aria-hidden="true" decoding="async">`;
+  if (!options.spin) return img;
+  return `<picture><source srcset="/art/${name}.webp" media="(prefers-reduced-motion: reduce)">${img}</picture>`;
 }
 
 const TRAIL_ICONS = [ICON.layers, ICON.quote, ICON.chain, ICON.shield];
@@ -67,7 +81,7 @@ function header(c: Content, locale: Locale, other: Content): string {
 function hero(c: Content): string {
   const h = c.hero;
   return `<section class="hero2" aria-labelledby="hero-title">
-  <div class="hero-art" aria-hidden="true">${art("fan", "a-fan float")}${art("duct", "a-duct float slow")}${art("sprinkler", "a-sprinkler float")}${art("valve", "a-valve float slow")}</div>
+  <div class="hero-art" aria-hidden="true">${art("fan", "a-fan float", { depth: true, spin: true })}${art("duct", "a-duct float slow", { depth: true })}${art("sprinkler", "a-sprinkler float", { depth: true })}${art("valve", "a-valve float slow", { depth: true })}</div>
   <p class="eyebrow-pill">${e(h.badge)}</p>
   <h1 id="hero-title">${e(h.title)}</h1>
   <p class="hero-lead">${e(h.intro)}</p>
@@ -110,7 +124,7 @@ function roles(c: Content): string {
 function trail(c: Content, locale: Locale): string {
   const t = c.trail;
   return `<section id="trail" class="block" aria-labelledby="trail-title">
-  <div class="trail-head">${art("damper", "a-damper float slow")}<h2 id="trail-title">${e(t.title)}</h2></div>
+  <div class="trail-head">${art("damper", "a-damper float slow", { pop: true })}<h2 id="trail-title">${e(t.title)}</h2></div>
   <ul class="trail">${t.items
     .map(
       (item, i) =>
@@ -129,7 +143,7 @@ function trades(c: Content): string {
   <ul class="trade-strip" tabindex="0" aria-label="${e(t.title)}">${t.items
     .map(
       (item) =>
-        `<li class="trade tone-${item.tone}">${art(item.art, "trade-art")}<p class="mono">${e(item.category)}</p><h3>${e(item.title)}</h3><p>${e(item.text)}</p></li>`,
+        `<li class="trade tone-${item.tone}">${art(item.art, "trade-art", { pop: true })}<p class="mono">${e(item.category)}</p><h3>${e(item.title)}</h3><p>${e(item.text)}</p></li>`,
     )
     .join("")}</ul>
   <p class="center small-note">${e(t.fire)}</p>
@@ -196,7 +210,7 @@ function faq(c: Content): string {
 function closing(c: Content, locale: Locale): string {
   return `<section class="cta2" aria-labelledby="cta-title">
   <h2 id="cta-title">${e(c.cta.title)}</h2>
-  ${art("tray", "a-tray float")}
+  ${art("tray", "a-tray float", { pop: true })}
   <p class="center"><a class="pill big accent" href="${INSTALL_GUIDE}">${e(c.cta.action)}</a></p>
 </section>
 <aside class="about" aria-labelledby="about-title">
