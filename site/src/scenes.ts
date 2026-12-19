@@ -13,6 +13,9 @@ const ICON = {
   plus: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4.5v11M4.5 10h11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>`,
   chevron: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`,
   arrow: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10h10m-4-4 4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`,
+  left: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 6-4 4 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`,
+  right: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 6 4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`,
+  minus: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 10h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>`,
   back: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.5 10h-10m4-4-4 4 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>`,
   help: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.6 7.6a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"/><circle cx="10" cy="14.6" r="1" fill="currentColor"/></svg>`,
   bug: `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 7.5h6v4a3 3 0 0 1-6 0zM8 7.5V6.6a2 2 0 0 1 4 0v.9M4 9.5h3m6 0h3M4.5 14.5l2.7-1.3m8.3 1.3-2.7-1.3M5 5.5l2 2m8-2-2 2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" fill="none"/></svg>`,
@@ -27,9 +30,11 @@ function frame(inner: string, chip: string): string {
   return `<div class="w-bar" aria-hidden="true"><span class="w-dots"><i></i><i></i><i></i></span>${title}</div>${inner}`;
 }
 
-/** The simple interface's top bar: logo, project, the three entries and "Add documents". */
+/** The research preview banner above every screen, then the simple interface's top bar: logo,
+ * project, the three entries and "Add documents". */
 function topBar(a: Content["app"]): string {
-  return `<div class="app-top">
+  return `<p class="app-preview"><b>${e(a.preview)}</b> <span>${e(a.previewDetail)}</span></p>
+<div class="app-top">
   <span class="app-brand">${LOGO}<span>Axiom<b>Rivet</b></span></span>
   <span class="app-project"><span>${e(a.project)}</span>${ICON.chevron}</span>
   <span class="app-tabs"><span class="app-tab is-current">${e(a.today)}</span><span class="app-tab">${e(a.documents)}</span><span class="app-tab">${e(a.assistant)}</span></span>
@@ -37,9 +42,9 @@ function topBar(a: Content["app"]): string {
 </div>`;
 }
 
-/** Radio choices of one assessment axis: the first is picked at `at`. */
-function axis(legend: string, options: string[], at: number): string {
-  return `<div class="app-axis"><p class="app-legend">${e(legend)}</p><div class="app-choices">${options
+/** Radio choices of one assessment axis, under its question: the first is picked at `at`. */
+function axis(legend: string, help: string, options: string[], at: number): string {
+  return `<div class="app-axis"><p class="app-legend">${e(legend)}</p><p class="app-question">${e(help)}</p><div class="app-choices">${options
     .map(
       (option, i) =>
         `<span class="app-choice${i === 0 ? ` is-picked pick at-${at}` : ""}"><span class="app-radio"></span>${e(option)}</span>`,
@@ -58,7 +63,8 @@ export function heroScene(c: Content): string {
   <div class="app-card ring at-5 show at-2"><div><p class="app-card-title">${e(a.sort)}</p><p class="app-card-text">${e(a.sortDetail)}</p></div><span class="app-btn press at-6">${e(a.start)} ${ICON.arrow}</span></div>
 </div>`;
   const page = `<div class="app-doc show at-8" aria-hidden="true">
-  <div class="app-doc-bar">${ICON.file}<span>${e(a.document)}</span><span class="app-doc-page">2 / 6</span></div>
+  <div class="app-doc-bar"><span class="app-doc-name">${ICON.file}<span>${e(a.document)}</span></span><span class="app-doc-tools"><span class="app-mini">${ICON.left}</span><span class="app-page-num">2</span><span>/ 6</span><span class="app-mini">${ICON.right}</span><span class="app-mini">${ICON.minus}</span><span>${e(a.zoom)}</span><span class="app-mini">${ICON.plus}</span></span></div>
+  <div class="app-doc-find"><span class="app-find">${e(a.find)}</span></div>
   <div class="app-page">
     <p class="pg-h">${e(l0)}</p><i class="pg-l w90"></i><i class="pg-l w70"></i>
     <p class="pg-h2">${e(l1)}</p><i class="pg-l w95"></i><i class="pg-l w80"></i><i class="pg-l w60"></i>
@@ -70,17 +76,19 @@ export function heroScene(c: Content): string {
   const proposal = `<div class="app-panel show at-10">
   <p class="app-meta">${e(a.proposed)}</p>
   <p class="app-indicative">${e(a.indicative)}</p>
-  ${axis(a.merit, a.meritOptions, 12)}
-  ${axis(a.contract, a.contractOptions, 13)}
+  ${axis(a.merit, a.meritHelp, a.meritOptions, 12)}
+  ${axis(a.contract, a.contractHelp, a.contractOptions, 13)}
   <div class="show at-14"><p class="app-legend">${e(a.reply)}</p><p class="app-field">${e(a.replyText)}</p></div>
   <div class="show at-15"><p class="app-legend">${e(a.citations)}</p><p class="app-where">${e(a.passageWhere)}</p><blockquote class="app-quote">${e(a.passage)}</blockquote></div>
+  <p class="app-hint">${e(a.validateHint)}</p>
   <div class="app-row"><span class="app-btn primary ring at-17 press at-18">${e(a.validate)}</span><span class="app-btn">${e(a.reject)}</span></div>
-</div>`;
+</div>
+<p class="app-row"><span class="app-btn outline">${e(a.report)}</span></p>`;
   const sort = `<div class="app-screen app-sort show at-7">
   <p class="app-back">${ICON.back}<span>${e(a.today)}</span></p>
   <p class="app-kicker">${e(a.remarkKind)}</p>
   <p class="app-h2">${e(a.remark)}</p>
-  <p class="app-position"><span class="swap"><span class="hide at-19">${e(a.position)}</span><span class="show at-19">${e(a.nextPosition)}</span></span></p>
+  <p class="app-position"><span class="swap"><span class="hide at-19">${e(a.position)}</span><span class="show at-19">${e(a.nextPosition)}</span></span><span class="app-mini">${ICON.left}</span><span class="app-mini">${ICON.right}</span></p>
   <div class="app-split">
     ${page}
     <div class="app-side">

@@ -884,6 +884,21 @@ table.fields tbody th {
   height: 1.1em;
   flex: none;
 }
+.app-preview {
+  padding: 0.3rem 1rem;
+  border-bottom: 1px solid var(--app-line);
+  background: #f8fafc;
+  color: var(--app-muted);
+  font-size: 0.7rem;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app-preview b {
+  color: var(--app-ink);
+  font-weight: 650;
+}
 .app-top {
   display: flex;
   align-items: center;
@@ -1038,6 +1053,12 @@ table.fields tbody th {
 .app-btn.primary {
   background: var(--app-sky);
 }
+.app-btn.outline {
+  background: #fff;
+  border-color: var(--app-line);
+  font-weight: 500;
+  font-size: 0.8rem;
+}
 .app-btn.small {
   padding: 0.25rem 0.6rem;
   font-size: 0.8rem;
@@ -1058,6 +1079,9 @@ table.fields tbody th {
   margin-bottom: 0.3rem;
 }
 .app-position {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
   color: var(--app-muted);
   font-size: 0.82rem;
   margin-bottom: 0.9rem;
@@ -1083,10 +1107,53 @@ table.fields tbody th {
   font-size: 0.8rem;
   font-weight: 600;
 }
-.app-doc-page {
+.app-doc-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.app-doc-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
   margin-left: auto;
   color: var(--app-muted);
   font-weight: 500;
+}
+.app-mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border: 1px solid var(--app-line);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--app-muted);
+}
+.app-page-num {
+  display: inline-flex;
+  justify-content: center;
+  min-width: 1.9rem;
+  padding: 0.1rem 0;
+  border: 1px solid var(--app-line);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--app-ink);
+}
+.app-doc-find {
+  padding: 0.4rem 0.8rem;
+  border-bottom: 1px solid var(--app-line);
+}
+.app-find {
+  display: inline-block;
+  width: 7.5rem;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--app-line);
+  border-radius: 7px;
+  color: var(--app-muted);
+  font-size: 0.75rem;
 }
 .app-page {
   margin: 0.8rem;
@@ -1170,6 +1237,14 @@ table.fields tbody th {
 }
 .app-legend {
   font-weight: 650;
+}
+.app-question,
+.app-hint {
+  color: var(--app-muted);
+  font-size: 0.78rem;
+}
+.app-hint {
+  margin-top: 0.8rem;
 }
 .app-choices {
   display: flex;
