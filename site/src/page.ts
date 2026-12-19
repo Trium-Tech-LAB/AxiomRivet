@@ -1,83 +1,215 @@
-// The landing page, rendered from a catalog of src/content.ts. Plain HTML and one stylesheet: no
-// script, no cookie, nothing loaded from another site (the font and the pictures come from the
-// site's own R2 bucket, under /media/).
+// The landing page, rendered from a catalog of src/content.ts. Plain HTML, one stylesheet and one
+// small script of the site's own (public/site.js, which only starts the scenes when they come into
+// view): no cookie, no analytics, nothing loaded from another site (the font, the video and its
+// poster come from the site's own R2 bucket, under /media/; the drawings from public/art/).
 import { CONTENT, type Content, type Locale } from "./content.ts";
 import { escapeHtml, LOGO, PATHS, POSTER, REPOSITORY, SECURITY } from "./layout.ts";
+import { heroScene, ROLE_KEYS, roleScene } from "./scenes.ts";
 
 export { escapeHtml, POSTER, REPOSITORY };
 export const INSTALL_GUIDE = `${REPOSITORY}/blob/main/docs/DEPLOY.md#install`;
+export const RELEASES = `${REPOSITORY}/releases`;
 const ISSUES = `${REPOSITORY}/issues/new`;
 export const VIDEO = "/media/presentation-fr.mp4";
-export const SCREEN_TODAY = "/media/app-today-fr.webp";
-export const SCREEN_COMMENTS = "/media/app-comments-fr.webp";
 
 const e = escapeHtml;
 
 /** Small line icons, drawn for this site. */
 const ICON = {
-  check: `<svg viewBox="0 0 20 20" aria-hidden="true" class="icon"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   arrow: `<svg viewBox="0 0 20 20" aria-hidden="true" class="icon"><path d="M4 10h11m-4-4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  out: `<svg viewBox="0 0 20 20" aria-hidden="true" class="icon"><path d="M7 13l6-6m-5 0h5v5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  github: `<svg viewBox="0 0 24 24" aria-hidden="true" class="icon"><path fill="currentColor" d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.87-1.37-3.87-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.73-1.54-2.56-.29-5.25-1.28-5.25-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.27 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>`,
+  quote: `<svg viewBox="0 0 20 20" aria-hidden="true" class="icon"><path d="M4 5h12v8H9l-4 3v-3H4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
+  layers: `<svg viewBox="0 0 20 20" aria-hidden="true" class="icon"><path d="m10 3 7 3.5-7 3.5-7-3.5zm-7 7 7 3.5 7-3.5M3 13.5 10 17l7-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
+  chain: `<svg viewBox="0 0 20 20" aria-hidden="true" class="icon"><path d="M8.5 11.5a3 3 0 0 0 4.2 0l2.6-2.6a3 3 0 0 0-4.2-4.2l-1 1m.4 4.6a3 3 0 0 0-4.2 0l-2.6 2.6a3 3 0 0 0 4.2 4.2l1-1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+  shield: `<svg viewBox="0 0 20 20" aria-hidden="true" class="icon"><path d="M10 2.8 16 5v4.6c0 3.6-2.5 6.3-6 7.6-3.5-1.3-6-4-6-7.6V5zm-3 7.4 2.1 2.1L13.4 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`,
+  plus: `<svg viewBox="0 0 20 20" aria-hidden="true" class="faq-sign"><path d="M10 4.5v11M4.5 10h11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+  spark: `<svg viewBox="0 0 20 20" aria-hidden="true" class="icon"><path d="M10 3v4m0 6v4M3 10h4m6 0h4M5.5 5.5l2 2m5 5 2 2m0-9-2 2m-5 5-2 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+  route: `<svg viewBox="0 0 20 20" aria-hidden="true" class="icon"><circle cx="5" cy="5" r="2" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="15" cy="15" r="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7 5h5a2.5 2.5 0 0 1 0 5H8a2.5 2.5 0 0 0 0 5h5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>`,
+  people: `<svg viewBox="0 0 20 20" aria-hidden="true" class="icon"><circle cx="7.5" cy="7" r="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="13.5" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3 16a4.5 4.5 0 0 1 9 0m1-3.2A3.5 3.5 0 0 1 17 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+  sort: `<svg viewBox="0 0 20 20" aria-hidden="true" class="icon"><path d="M4 5h12M4 10h8M4 15h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`,
+  inbox: `<svg viewBox="0 0 20 20" aria-hidden="true" class="icon"><path d="M3.5 11 5.5 4.5h9l2 6.5v4.5h-13zm0 0H7l1 2h4l1-2h3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
+  download: `<svg viewBox="0 0 20 20" aria-hidden="true" class="icon"><path d="M10 3.5v9m-3.5-3.5L10 12.5 13.5 9M4 15.5h12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   play: `<svg viewBox="0 0 20 20" aria-hidden="true" class="icon"><path d="M7 5.5v9l7-4.5z" fill="currentColor"/></svg>`,
 };
 
-const two = (i: number) => String(i + 1).padStart(2, "0");
-
-function steps(items: string[]): string {
-  return `<ol class="steps-list">${items
-    .map((item, i) => `<li><span class="num">${two(i)}</span><p>${e(item)}</p></li>`)
-    .join("")}</ol>`;
+/** An isometric drawing of a piece of equipment, from public/art/. Decorative. */
+function art(name: string, className: string): string {
+  return `<img class="art ${className}" src="/art/${name}.svg" alt="" aria-hidden="true" loading="lazy" decoding="async">`;
 }
 
-function browser(src: string, alt: string, eager: boolean): string {
-  const loading = eager ? 'fetchpriority="high"' : 'loading="lazy"';
-  return `<div class="browser"><div class="browser-bar" aria-hidden="true"><span></span><span></span><span></span></div><img src="${src}" alt="${e(alt)}" width="1280" height="832" ${loading} decoding="async"></div>`;
+const TRAIL_ICONS = [ICON.layers, ICON.quote, ICON.chain, ICON.shield];
+const CHANGE_ICONS = [
+  [ICON.spark, "sky"],
+  [ICON.route, "amber"],
+  [ICON.people, "violet"],
+  [ICON.sort, "rose"],
+  [ICON.inbox, "teal"],
+  [ICON.download, "lime"],
+] as const;
+
+function header(c: Content, locale: Locale, other: Content): string {
+  const brand = `<a class="brand" href="${c.path}">${LOGO}<span>Axiom<span class="rivet">Rivet</span></span></a>`;
+  return `<header class="top home-top">
+  <div class="top-inner">
+    ${brand}
+    <nav class="home-nav" aria-label="${e(c.nav.label)}">
+      <a class="page-link" href="${PATHS[locale].docs}">${e(c.nav.docs)}</a>
+      <a class="page-link" href="${PATHS[locale].api}">${e(c.nav.api)}</a>
+      <a href="${other.path}" hreflang="${other.lang}" lang="${other.lang}" aria-label="${e(c.nav.languageLabel)}" class="lang">${e(c.nav.language)}</a>
+      <a class="pill" href="${REPOSITORY}">${ICON.github}<span>${e(c.nav.github)}</span></a>
+      <a class="pill accent" href="#install">${e(c.nav.install)}</a>
+    </nav>
+  </div>
+</header>`;
 }
 
-function examples(c: Content): string {
-  const { note, comment, daily } = c.examples;
-  return `<div class="examples">
-  <article class="example">
-    <h3>${e(note.title)}</h3>
-    <div class="field"><span class="label">${e(note.requirement)}</span><strong>${e(note.requirementText)}</strong></div>
-    <div class="field"><span class="label">${e(note.values)}</span>${e(note.valuesText)}</div>
-    <div class="field gap"><span class="label">${e(note.result)}</span><span class="big">${e(note.resultText)}</span><span class="gap-text">${e(note.gap)}</span></div>
-    <p class="you">${e(note.decide)}</p>
-  </article>
-  <article class="example">
-    <h3>${e(comment.title)}</h3>
-    <p class="muted">${e(comment.propose)}</p>
-    <div class="field"><span class="label">${e(comment.remark)}</span>${e(comment.remarkText)}</div>
-    <div class="field model"><span class="label">${e(comment.reply)}</span>${e(comment.replyText)}</div>
-    <div class="field"><span class="label">${e(comment.passage)}</span><mark>${e(comment.passageText)}</mark></div>
-    <p class="you">${e(comment.decide)}</p>
-  </article>
-  <article class="example">
-    <h3>${e(daily.title)}</h3>
-    <p class="muted">${e(daily.text)}</p>
-    <dl class="counts">
-      <div><dt>${e(daily.us)}</dt><dd>1</dd></div>
-      <div><dt>${e(daily.office)}</dt><dd>3</dd></div>
-      <div><dt>${e(daily.manager)}</dt><dd>0</dd></div>
-      <div class="late"><dt>${e(daily.late)}</dt><dd>1</dd></div>
-    </dl>
-  </article>
-</div>`;
-}
-
-/** A section with its heading on the left and its body on the right, on wide screens. */
-function split(id: string, title: string, intro: string, body: string): string {
-  const lead = intro ? `<p class="lead">${e(intro)}</p>` : "";
-  return `<section id="${id}" class="section split" aria-labelledby="${id}-title">
-  <div class="split-head"><h2 id="${id}-title">${e(title)}</h2>${lead}</div>
-  <div class="split-body">${body}</div>
+function hero(c: Content): string {
+  const h = c.hero;
+  return `<section class="hero2" aria-labelledby="hero-title">
+  <div class="hero-art" aria-hidden="true">${art("fan", "a-fan float")}${art("duct", "a-duct float slow")}${art("sprinkler", "a-sprinkler float")}${art("valve", "a-valve float slow")}</div>
+  <p class="eyebrow-pill">${e(h.badge)}</p>
+  <h1 id="hero-title">${e(h.title)}</h1>
+  <p class="hero-lead">${e(h.intro)}</p>
+  <p class="actions center-actions"><a class="pill big accent" href="#install">${e(h.install)}</a><a class="pill big" href="${REPOSITORY}">${ICON.github}<span>${e(h.source)}</span></a></p>
+  <p class="fine">${e(h.fine)} <a href="${INSTALL_GUIDE}">${e(h.guide)}</a></p>
+  ${heroScene(c)}
 </section>`;
+}
+
+function guarantees(c: Content, locale: Locale): string {
+  const g = c.guarantees;
+  return `<section id="guarantees" class="block" aria-labelledby="guarantees-title">
+  <h2 id="guarantees-title">${e(g.title)}</h2>
+  <p class="sub">${e(g.intro)}</p>
+  <ul class="stats">${g.items
+    .map(
+      (item) =>
+        `<li><p class="stat-figure">${e(item.figure)}</p><p class="stat-label">${e(item.label)}</p><p class="stat-text">${e(item.text)}</p></li>`,
+    )
+    .join("")}</ul>
+  <p class="center"><a class="quiet" href="${PATHS[locale].docs}#principles">${e(g.more)}</a></p>
+</section>`;
+}
+
+function roles(c: Content): string {
+  const r = c.roles;
+  return `<section id="roles" class="block" aria-labelledby="roles-title">
+  <h2 id="roles-title">${e(r.title)}</h2>
+  <p class="sub">${e(r.intro)}</p>
+  <div class="role-box">${ROLE_KEYS.map((key) => {
+    const role = r[key];
+    return `<article class="role-row">
+    ${roleScene(r, key)}
+    <div class="role-text"><p class="mono">${e(role.name)}</p><h3>${e(role.title)}</h3>${role.text.map((p) => `<p>${e(p)}</p>`).join("")}</div>
+  </article>`;
+  }).join("")}</div>
+</section>`;
+}
+
+function trail(c: Content, locale: Locale): string {
+  const t = c.trail;
+  return `<section id="trail" class="block" aria-labelledby="trail-title">
+  <div class="trail-head">${art("damper", "a-damper float slow")}<h2 id="trail-title">${e(t.title)}</h2></div>
+  <ul class="trail">${t.items
+    .map(
+      (item, i) =>
+        `<li><h3>${TRAIL_ICONS[i] ?? ""}${e(item.title)}</h3><p>${e(item.text)}</p></li>`,
+    )
+    .join("")}</ul>
+  <p class="center small-note"><a class="quiet" href="${PATHS[locale].docs}#concepts">${e(t.more)}</a></p>
+</section>`;
+}
+
+function trades(c: Content): string {
+  const t = c.trades;
+  return `<section id="trades" class="block" aria-labelledby="trades-title">
+  <h2 id="trades-title">${e(t.title)}</h2>
+  <p class="sub">${e(t.intro)}</p>
+  <ul class="trade-strip" tabindex="0" aria-label="${e(t.title)}">${t.items
+    .map(
+      (item) =>
+        `<li class="trade tone-${item.tone}">${art(item.art, "trade-art")}<p class="mono">${e(item.category)}</p><h3>${e(item.title)}</h3><p>${e(item.text)}</p></li>`,
+    )
+    .join("")}</ul>
+  <p class="center small-note">${e(t.fire)}</p>
+</section>`;
+}
+
+function video(c: Content): string {
+  const v = c.video;
+  return `<section id="video" class="block" aria-labelledby="video-title">
+  <h2 id="video-title">${e(v.title)}</h2>
+  <p class="sub">${e(v.intro)}</p>
+  <figure class="video2">
+    <video controls preload="none" poster="${POSTER}" aria-label="${e(v.label)}">
+      <source src="${VIDEO}" type="video/mp4">
+      ${e(v.unsupported)}
+    </video>
+  </figure>
+</section>`;
+}
+
+function changes(c: Content): string {
+  const ch = c.changes;
+  return `<section id="changes" class="block" aria-labelledby="changes-title">
+  <h2 id="changes-title">${e(ch.title)}</h2>
+  <p class="sub">${e(ch.intro)} <a href="${RELEASES}">${e(ch.all)}</a></p>
+  <ul class="changes">${ch.items
+    .map((item, i) => {
+      const [icon, tone] = CHANGE_ICONS[i % CHANGE_ICONS.length] ?? CHANGE_ICONS[0];
+      return `<li><span class="dot-icon tone-${tone}">${icon}</span><p><strong>${e(item.title)}</strong> ${e(item.text)}</p></li>`;
+    })
+    .join("")}</ul>
+</section>`;
+}
+
+function server(c: Content): string {
+  const s = c.server;
+  return `<section id="install" class="block" aria-labelledby="install-title">
+  <h2 id="install-title">${e(s.title)}</h2>
+  <p class="sub">${e(s.intro)}</p>
+  <div class="columns">${s.columns
+    .map(
+      (col) =>
+        `<article class="column"><h3>${e(col.title)}</h3><ol>${col.steps.map((step) => `<li>${e(step)}</li>`).join("")}</ol></article>`,
+    )
+    .join("")}</div>
+  <p class="trust">${e(s.trust)}</p>
+  <p class="center"><a class="pill big accent" href="${INSTALL_GUIDE}">${e(s.guide)} ${ICON.arrow}</a></p>
+</section>`;
+}
+
+function faq(c: Content): string {
+  const f = c.faq;
+  return `<section id="faq" class="block" aria-labelledby="faq-title">
+  <h2 id="faq-title">${e(f.title)}</h2>
+  <div class="faq">${f.items
+    .map(
+      (item) =>
+        `<details><summary><span>${e(item.q)}</span>${ICON.plus}</summary><p>${e(item.a)}</p></details>`,
+    )
+    .join("")}</div>
+</section>`;
+}
+
+function closing(c: Content, locale: Locale): string {
+  return `<section class="cta2" aria-labelledby="cta-title">
+  <h2 id="cta-title">${e(c.cta.title)}</h2>
+  ${art("tray", "a-tray float")}
+  <p class="center"><a class="pill big accent" href="${INSTALL_GUIDE}">${e(c.cta.action)}</a></p>
+</section>
+<aside class="about" aria-labelledby="about-title">
+  <h2 id="about-title">${e(c.about.title)}</h2>
+  <p>${e(c.about.text)}</p>
+  <p class="about-links"><a href="${PATHS[locale].docs}">${e(c.about.docs)} ${ICON.out}</a><a href="${ISSUES}">${e(c.about.issue)} ${ICON.out}</a></p>
+</aside>`;
 }
 
 /** The whole page for one language; `origin` makes the canonical and alternate links absolute. */
 export function renderPage(locale: Locale, origin: string): string {
   const c = CONTENT[locale];
   const other = CONTENT[locale === "fr" ? "en" : "fr"];
-  const nav = c.nav;
   const brand = `<a class="brand" href="${c.path}">${LOGO}<span>Axiom<span class="rivet">Rivet</span></span></a>`;
   return `<!DOCTYPE html>
 <html lang="${c.lang}">
@@ -95,121 +227,31 @@ export function renderPage(locale: Locale, origin: string): string {
 <meta property="og:description" content="${e(c.meta.description)}">
 <meta property="og:url" content="${origin}${c.path}">
 <meta property="og:image" content="${origin}${POSTER}">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#fafafa">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/media/geist.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/styles.css">
+<noscript><link rel="stylesheet" href="/noscript.css"></noscript>
+<script src="/site.js" defer></script>
 </head>
-<body>
+<body class="home">
 <a class="skip" href="#main">${e(c.skip)}</a>
-<header class="top">
-  <div class="top-inner">
-    ${brand}
-    <nav aria-label="${e(nav.label)}">
-      <a href="#how">${e(nav.how)}</a>
-      <a href="#examples">${e(nav.examples)}</a>
-      <a href="#install">${e(nav.install)}</a>
-      <a href="#updates">${e(nav.updates)}</a>
-      <a href="#bugs">${e(nav.bugs)}</a>
-    </nav>
-    <div class="top-actions">
-      <a class="page-link" href="${PATHS[locale].docs}">${e(nav.docs)}</a>
-      <a class="page-link" href="${PATHS[locale].api}">${e(nav.api)}</a>
-      <a href="${other.path}" hreflang="${other.lang}" lang="${other.lang}" aria-label="${e(nav.languageLabel)}" class="lang">${e(nav.language)}</a>
-      <a class="button dark small" href="${REPOSITORY}">${e(nav.source)}</a>
-    </div>
-  </div>
-</header>
+${header(c, locale, other)}
 <main id="main">
-<section class="hero" aria-labelledby="hero-title">
-  <div class="grid-bg" aria-hidden="true"></div>
-  <p class="badge rise"><span class="dot"></span>${e(c.preview)}</p>
-  <h1 id="hero-title" class="rise">${e(c.hero.title)}</h1>
-  <p class="hero-intro rise">${e(c.hero.intro)}</p>
-  <p class="actions rise"><a class="button dark" href="#install">${e(c.hero.install)} ${ICON.arrow}</a><a class="button light" href="#video">${ICON.play} ${e(c.video.title)}</a></p>
-  <div class="hero-shot rise">${browser(SCREEN_TODAY, c.product.today.alt, true)}</div>
-</section>
-<ul class="proof" aria-label="${e(c.hero.motto)}">${c.proof.map((item) => `<li>${ICON.check}${e(item)}</li>`).join("")}</ul>
-${split(
-  "problem",
-  c.problem.title,
-  "",
-  `<ol class="rows">${c.problem.items
-    .map(
-      (item, i) =>
-        `<li><span class="num">${two(i)}</span><div><h3>${e(item.title)}</h3><p>${e(item.text)}</p></div></li>`,
-    )
-    .join("")}</ol>`,
-)}
-<section id="solution" class="section statement" aria-labelledby="solution-title">
-  <h2 class="eyebrow" id="solution-title">${e(c.solution.title)}</h2>
-  <p class="big-lines">${c.solution.items.map((item) => `<span>${e(item)}</span>`).join(" ")} <strong>${e(c.solution.decide)}</strong></p>
-</section>
-<section id="how" class="section" aria-labelledby="how-title">
-  <h2 id="how-title" class="center">${e(c.how.title)}</h2>
-  <ol class="how">
-    <li><span class="step">01</span><h3>${e(c.how.upload.title)}</h3><p>${e(c.how.upload.text)}</p></li>
-    <li><span class="step">02</span><h3>${e(c.how.read.title)}</h3><p class="chip model">${e(c.how.read.ai)}</p><p class="chip program">${e(c.how.read.program)}</p></li>
-    <li><span class="step">03</span><h3>${e(c.how.decide.title)}</h3><p class="chip person">${e(c.how.decide.text)}</p></li>
-  </ol>
-  <p class="note center">${e(c.how.safeguard)}</p>
-</section>
-<section id="product" class="section" aria-labelledby="product-title">
-  <h2 id="product-title" class="center">${e(c.product.title)}</h2>
-  <p class="lead center">${e(c.product.intro)}</p>
-  <div class="shots">
-    <figure>${browser(SCREEN_TODAY, c.product.today.alt, false)}<figcaption>${e(c.product.today.caption)}</figcaption></figure>
-    <figure>${browser(SCREEN_COMMENTS, c.product.comments.alt, false)}<figcaption>${e(c.product.comments.caption)}</figcaption></figure>
-  </div>
-</section>
-<section id="examples" class="section" aria-labelledby="examples-title">
-  <h2 id="examples-title" class="center">${e(c.examples.title)}</h2>
-  <p class="center"><span class="tag">${e(c.examples.fictional)}</span></p>
-  ${examples(c)}
-</section>
-<section id="video" class="section" aria-labelledby="video-title">
-  <h2 id="video-title" class="center">${e(c.video.title)}</h2>
-  <figure class="video">
-    <video controls preload="none" poster="${POSTER}" aria-label="${e(c.video.label)}">
-      <source src="${VIDEO}" type="video/mp4">
-      ${e(c.video.unsupported)}
-    </video>
-    <figcaption>${e(c.video.note)}</figcaption>
-  </figure>
-</section>
-<section id="trades" class="section" aria-labelledby="trades-title">
-  <h2 id="trades-title" class="center">${e(c.trades.title)}</h2>
-  <ul class="trades">${c.trades.items.map((item) => `<li>${e(item)}</li>`).join("")}</ul>
-  <p class="note center">${e(c.trades.fire)}</p>
-</section>
-${split(
-  "install",
-  c.install.title,
-  c.install.intro,
-  `${steps(c.install.steps)}<p class="actions"><a class="button dark" href="${INSTALL_GUIDE}">${e(c.install.guide)} ${ICON.arrow}</a></p>`,
-)}
-${split("updates", c.updates.title, c.updates.intro, `${steps(c.updates.steps)}<p class="callout">${e(c.updates.trust)}</p>`)}
-${split(
-  "bugs",
-  c.bugs.title,
-  c.bugs.intro,
-  `${steps(c.bugs.steps)}<p class="note">${e(c.bugs.retention)}</p><p class="note">${e(c.bugs.github)} <a href="${ISSUES}">${e(c.bugs.githubLink)}</a></p>`,
-)}
-<section id="limits" class="section" aria-labelledby="limits-title">
-  <h2 id="limits-title" class="center">${e(c.limits.title)}</h2>
-  <div class="limits">${c.limits.items
-    .map((item) => `<article><h3>${e(item.title)}</h3><p>${e(item.text)}</p></article>`)
-    .join("")}</div>
-</section>
-<section class="cta" aria-labelledby="cta-title">
-  <h2 id="cta-title">${e(c.cta.title)}</h2>
-  <p class="actions center-actions"><a class="button dark" href="${INSTALL_GUIDE}">${e(c.cta.action)} ${ICON.arrow}</a><a class="button light" href="${REPOSITORY}">${e(c.hero.source)}</a></p>
-  <p class="small">${e(c.hero.licence)}</p>
-</section>
+${hero(c)}
+${guarantees(c, locale)}
+${roles(c)}
+${trail(c, locale)}
+${trades(c)}
+${video(c)}
+${changes(c)}
+${server(c)}
+${faq(c)}
+${closing(c, locale)}
 </main>
 <footer class="bottom">
   ${brand}
-  <p><a href="${PATHS[locale].docs}">${e(nav.docs)}</a> · <a href="${PATHS[locale].api}">${e(nav.api)}</a> · <a href="${REPOSITORY}">${e(c.footer.source)}</a> · <a href="${REPOSITORY}/blob/main/LICENSE">${e(c.footer.licence)}</a> · <a href="${SECURITY}">${e(c.footer.security)}</a></p>
+  <p><a href="${PATHS[locale].docs}">${e(c.nav.docs)}</a> · <a href="${PATHS[locale].api}">${e(c.nav.api)}</a> · <a href="${REPOSITORY}">${e(c.footer.source)}</a> · <a href="${REPOSITORY}/blob/main/LICENSE">${e(c.footer.licence)}</a> · <a href="${SECURITY}">${e(c.footer.security)}</a></p>
   <p class="small">${e(c.footer.privacy)}</p>
 </footer>
 </body>
