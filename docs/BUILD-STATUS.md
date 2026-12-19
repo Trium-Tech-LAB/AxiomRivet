@@ -127,7 +127,10 @@ response sheet export, the checks to review again, the handover snags and the lo
 and hardens imports, sign-in, the database's write rules and the sandbox (three migrations; the
 server needs Docker Engine 28.0 or later) ([releases/1.15.2.md](releases/1.15.2.md)).
 Release 1.15.3 lets the sandbox run again inside the application's container: its system call
-filter now allows bubblewrap to name its own host ([releases/1.15.3.md](releases/1.15.3.md)).
+filter and AppArmor profile now let bubblewrap run with the options of 1.15.2
+([releases/1.15.3.md](releases/1.15.3.md)).
+Release 1.15.4 fixes the server's selftest after 1.15.3 and lets a manual install wait for the
+upgrade agent's lock ([releases/1.15.4.md](releases/1.15.4.md)).
 
 | R | Step | State | Notes |
 | --- | --- | --- | --- |
