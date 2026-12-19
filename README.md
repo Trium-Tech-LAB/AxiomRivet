@@ -83,6 +83,26 @@ the calculation, not the choice of the formula nor the values entered) and the r
 validated, indicative result"). A person reads the gap and decides: reply, ask the design
 office, or record a justified exception.
 
+## Two interfaces
+
+Each person chooses, in their settings, between two interfaces over the same data and the same
+rights:
+
+- **Simple**, the default for a new account: task first, for someone who has never been trained
+  on the tool. "To do" lists what waits on you, each card opening the task itself: add documents
+  by where they come from, sort the client's remarks one at a time with the contract beside, review
+  checks again after a change, follow the handover snags and long-lead supplies, invite the team,
+  entrust work to a design office, prepare questions to the project manager. A "?" button explains
+  every control of the screen without running it, and a guided tour per role and per screen opens
+  on a first visit; neither is ever required.
+- **Complete**: every screen of the tool, for the work the simple interface does not cover yet.
+
+![The simple interface's To do screen on the fabricated demonstration project](docs/images/simple-to-do.png)
+
+The rules both follow are in [docs/UI-SIMPLE.md](docs/UI-SIMPLE.md). The public site,
+[axiomrivet.trium-tech.com](https://axiomrivet.trium-tech.com), shows the simple interface at
+work, with a presentation video in French.
+
 ## What it covers
 
 A deliverable's whole cycle, over the contract baseline (signed documents and change orders, the
@@ -196,8 +216,10 @@ revision ([docs/PLAN-v2.md](docs/PLAN-v2.md), steps 20 to 27):
   its source. Lean 4 (`lean/`) recomputes the certificate and proves or refutes the inequality.
   A result concerns one requirement on one object, with its assurance level: `calculation` or
   `formal_proof`. Nothing is aggregated into a statement on a document or a project.
-- **Roles and workflow**: seven project roles enforced by the database; producer, checker and
-  approver of one revision are three different accounts; a stale snapshot cannot be approved; a
+- **Roles and workflow**: three roles and a reader, enforced by the database: project lead
+  (organises the project), contributor (produces, and checks other people's work), approver, and
+  reader. A four-eyes rule asks for two persons: whoever checks produced nothing of the revision,
+  whoever approves did not check it; a stale snapshot cannot be approved; a
   blocking result needs a reasoned, signed derogation.
 - **Change impact**: a validated change flags dependent checks `to_revalidate`; screens of
   requirements, checks and decisions can be read as of a date.
@@ -333,7 +355,8 @@ language's full-text configuration.
 
 ## Run it on a shared server
 
-A team can share one Linux server over HTTPS. On a server with Docker, one command installs
+A team can share one Linux server over HTTPS. On a server with Docker Engine 28.0 or later, one
+command installs
 everything, the rule engine, Lean and Qdrant included, each at its pinned version, and can load a
 fabricated demonstration project:
 
@@ -352,10 +375,14 @@ installed.
 
 Research preview, built in the order of [docs/ROADMAP.md](docs/ROADMAP.md); the state of each
 step is in [docs/BUILD-STATUS.md](docs/BUILD-STATUS.md). Scope and acceptance criteria:
-[docs/PRD.md](docs/PRD.md). The latest published release is 1.14.0
-([notes](docs/releases/1.14.0.md), after [1.13.4](docs/releases/1.13.4.md), [1.13.3](docs/releases/1.13.3.md), [1.13.2](docs/releases/1.13.2.md), [1.13.1](docs/releases/1.13.1.md) and [1.13.0](docs/releases/1.13.0.md)), which holds versions 1.11 (reverse questions and the API),
-1.12 (bulk upload and learning to classify), 1.13 (tender pieces and deposits through the API) and 1.14
-(standards in hybrid search, site decisions and the validated memory of the job). The project's public
+[docs/PRD.md](docs/PRD.md). The latest published release is 1.15.4
+([notes](docs/releases/1.15.4.md), after [1.15.3](docs/releases/1.15.3.md),
+[1.15.2](docs/releases/1.15.2.md), [1.15.1](docs/releases/1.15.1.md) and
+[1.15.0](docs/releases/1.15.0.md)). Version 1.15 brings the simple interface and its guided tours,
+three roles and a reader in place of seven profiles, the documents a design office adds and reads
+on arrival (R143) and the passages proposed for a design office deliverable (R142); 1.15.2 also
+hardens imports, sign-in, the database's write rules and the sandbox after a review of the whole
+code. Earlier versions are described in their notes, from [1.14.0](docs/releases/1.14.0.md) back. The project's public
 site, [axiomrivet.trium-tech.com](https://axiomrivet.trium-tech.com), presents the tool, its
 documentation and the API reference, and is the update channel servers read
 ([site/README.md](site/README.md)).
