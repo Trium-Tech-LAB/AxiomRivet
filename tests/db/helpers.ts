@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { challengeAndVerify } from "@/lib/challenge.server";
 import type { Database, Json } from "@/lib/database.types";
 import { serviceClient as serverServiceClient } from "@/lib/service.server";
 import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase-config";
@@ -27,11 +28,8 @@ export async function newUser() {
   const factor = await db.auth.mfa.enroll({ factorType: "totp" });
   if (factor.error) throw factor.error;
   const secret = factor.data.totp.secret;
-  const verified = await db.auth.mfa.challengeAndVerify({
-    factorId: factor.data.id,
-    code: totp(secret),
-  });
-  if (verified.error) throw verified.error;
+  const refused = await challengeAndVerify(db, factor.data.id, totp(secret));
+  if (refused) throw refused;
   return { db, userId: data.user.id, email, password, factorId: factor.data.id, secret };
 }
 
