@@ -50,7 +50,7 @@ const en: DocsContent = {
   intro:
     "Everything the tool does, and how to use it, in one page. For the operator's details, each section links to the guides of the repository.",
   version:
-    "This page describes release 1.14.0, which holds versions 1.11 to 1.14 (search options, the API, bulk upload, tender pieces and deposits through the API, standards in hybrid search, site decisions and the validated memory of the job).",
+    "This page describes release 1.15.3, which holds versions 1.11 to 1.15 (search options, the API, bulk upload, tender pieces and deposits through the API, standards in hybrid search, site decisions, the validated memory of the job, then the simple interface, its guided tours and three roles with a reader).",
   toc: "On this page",
   sections: [
     {
@@ -105,7 +105,7 @@ const en: DocsContent = {
       blocks: [
         h3("Install it on a server"),
         p(
-          "AxiomRivet is not an online service: each company installs it on a Linux server it controls (Docker, 4 GB of memory, 30 GB of disk). One command installs everything at pinned versions, the rule engine, Lean and the search index included; `--demo` adds an invented demonstration project.",
+          "AxiomRivet is not an online service: each company installs it on a Linux server it controls (Docker Engine 28 or later, 4 GB of memory, 30 GB of disk). One command installs everything at pinned versions, the rule engine, Lean and the search index included; `--demo` adds an invented demonstration project.",
         ),
         code(INSTALL),
         steps(
@@ -117,8 +117,12 @@ const en: DocsContent = {
         steps(
           "Create the project, then its work packages, each with its trade.",
           "Add the contract documents on Add documents: a whole folder at once. The tool proposes a kind and a work package for each file; you confirm.",
-          "Invite the project's members with their roles, and, if there is one, the external design office, which reads only its own work packages.",
+          "Invite the project's members, each as project lead, contributor, approver or reader, and, if there is one, the external design office, which reads only its own work packages.",
           "Import the client's comments when they arrive, and the design office's deliverables as they are delivered.",
+        ),
+        h3("Simple or complete interface"),
+        p(
+          "A new account starts in the simple interface: To do lists what is waiting for you, and sorting the client's comments or checking a deliverable goes one item at a time, beside its document. The complete interface shows every screen and every tab. Each person switches between them under My settings, Interface; both read the same data with the same rights. In the simple interface, a guided tour welcomes each role and each screen on its first visit, and the “?” button explains every control without running it.",
         ),
         links(["Installation guide (DEPLOY.md)", repo("docs/DEPLOY.md#install")]),
       ],
@@ -143,7 +147,7 @@ const en: DocsContent = {
           ],
           [
             "Roles",
-            "Change manager, producer, checker, approver, regulatory officer, management, administrator. Producer, checker and approver of one revision are three different accounts.",
+            "Project lead (organises the project), contributor (produces, and checks the work of others), approver (signs approvals, derogations and requirements) and reader. Whoever checks produced nothing of it, and whoever approves did not check it: two persons are enough to run a project.",
           ],
           [
             "Requirement",
@@ -415,7 +419,7 @@ const fr: DocsContent = {
   intro:
     "Tout ce que fait l'outil, et comment s'en servir, sur une seule page. Pour le détail de l'exploitation, chaque partie renvoie aux guides du dépôt (en anglais).",
   version:
-    "Cette page décrit la version 1.14.0, qui contient les versions 1.11 à 1.14 (options de recherche, API, envoi en masse, pièces de chiffrage et dépôts par l'API, normes dans la recherche hybride, décisions de chantier et mémoire validée du chantier).",
+    "Cette page décrit la version 1.15.3, qui contient les versions 1.11 à 1.15 (options de recherche, API, envoi en masse, pièces de chiffrage et dépôts par l'API, normes dans la recherche hybride, décisions de chantier, mémoire validée du chantier, puis l'interface simple, ses visites guidées et trois rôles avec un lecteur).",
   toc: "Sur cette page",
   sections: [
     {
@@ -470,7 +474,7 @@ const fr: DocsContent = {
       blocks: [
         h3("L'installer sur un serveur"),
         p(
-          "AxiomRivet n'est pas un service en ligne : chaque entreprise l'installe sur un serveur Linux qu'elle maîtrise (Docker, 4 Go de mémoire, 30 Go de disque). Une commande installe tout à des versions figées, moteur de règles, Lean et index de recherche compris ; `--demo` ajoute un projet de démonstration inventé.",
+          "AxiomRivet n'est pas un service en ligne : chaque entreprise l'installe sur un serveur Linux qu'elle maîtrise (Docker Engine 28 ou plus récent, 4 Go de mémoire, 30 Go de disque). Une commande installe tout à des versions figées, moteur de règles, Lean et index de recherche compris ; `--demo` ajoute un projet de démonstration inventé.",
         ),
         code(INSTALL),
         steps(
@@ -482,8 +486,12 @@ const fr: DocsContent = {
         steps(
           "Créez le projet, puis ses lots, chacun avec son métier.",
           "Déposez les pièces du marché dans Ajouter des documents : un dossier entier d'un coup. L'outil propose un type et un lot pour chaque fichier ; vous confirmez.",
-          "Invitez les membres du projet avec leurs rôles et, s'il y en a un, le bureau d'études extérieur, qui ne lit que ses propres lots.",
+          "Invitez les membres du projet, chacun comme responsable du projet, contributeur, approbateur ou lecteur, et, s'il y en a un, le bureau d'études extérieur, qui ne lit que ses propres lots.",
           "Importez les remarques du client à leur arrivée, et les livrables du bureau d'études au fil des remises.",
+        ),
+        h3("Interface simple ou complète"),
+        p(
+          "Un nouveau compte commence dans l'interface simple : À faire liste ce qui vous attend, et le tri des remarques du client ou la vérification d'un livrable se font un élément à la fois, à côté du document. L'interface complète montre tous les écrans et tous les onglets. Chacun passe de l'une à l'autre dans Mes réglages, Interface ; les deux lisent les mêmes données avec les mêmes droits. Dans l'interface simple, une visite guidée accueille chaque rôle et chaque écran à sa première ouverture, et le bouton « ? » explique chaque commande sans l'exécuter.",
         ),
         links(["Guide d'installation (DEPLOY.md, en anglais)", repo("docs/DEPLOY.md#install")]),
       ],
@@ -508,7 +516,7 @@ const fr: DocsContent = {
           ],
           [
             "Rôles",
-            "Responsable des modifications, producteur, vérificateur, approbateur, responsable réglementaire, direction, administrateur. Producteur, vérificateur et approbateur d'une révision sont trois comptes différents.",
+            "Responsable du projet (organise le projet), contributeur (produit, et vérifie le travail des autres), approbateur (signe approbations, dérogations et exigences) et lecteur. Qui vérifie n'a rien produit de ce qu'il vérifie, et qui approuve ne l'a pas vérifié : deux personnes suffisent pour mener un projet.",
           ],
           [
             "Exigence",

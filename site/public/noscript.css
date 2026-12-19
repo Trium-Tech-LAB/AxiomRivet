@@ -1,0 +1,6 @@
+/* Loaded only when scripts are off (src/page.ts): the scenes of the landing page then play as
+   soon as the page opens, instead of when they come into view, and the equipment shows where it
+   rests. */
+.scene {
+  --run: running;
+}

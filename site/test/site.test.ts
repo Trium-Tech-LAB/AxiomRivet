@@ -152,7 +152,8 @@ describe("landing page", () => {
       expect(html).toContain('hreflang="fr" href="https://axiomrivet.trium-tech.com/"');
       expect(html).toContain('hreflang="en" href="https://axiomrivet.trium-tech.com/en/"');
       expect(html).toContain(escapeHtml(CONTENT[locale].hero.title));
-      expect(html).not.toMatch(/<script/i);
+      // One script, the site's own file; nothing inline and nothing from another site.
+      expect(html.match(/<script\b[^>]*>/gi)).toEqual(['<script src="/site.js" defer>']);
     });
   }
 
