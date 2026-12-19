@@ -131,6 +131,9 @@ filter and AppArmor profile now let bubblewrap run with the options of 1.15.2
 ([releases/1.15.3.md](releases/1.15.3.md)).
 Release 1.15.4 fixes the server's selftest after 1.15.3 and lets a manual install wait for the
 upgrade agent's lock ([releases/1.15.4.md](releases/1.15.4.md)).
+Release 1.15.5 reads large scanned drawings, reads the owner's projects once per statement in the
+access rules (one migration) and fixes a second-factor code refused as used
+([releases/1.15.5.md](releases/1.15.5.md)).
 
 | R | Step | State | Notes |
 | --- | --- | --- | --- |

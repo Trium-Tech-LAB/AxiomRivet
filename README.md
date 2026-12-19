@@ -375,8 +375,9 @@ installed.
 
 Research preview, built in the order of [docs/ROADMAP.md](docs/ROADMAP.md); the state of each
 step is in [docs/BUILD-STATUS.md](docs/BUILD-STATUS.md). Scope and acceptance criteria:
-[docs/PRD.md](docs/PRD.md). The latest published release is 1.15.4
-([notes](docs/releases/1.15.4.md), after [1.15.3](docs/releases/1.15.3.md),
+[docs/PRD.md](docs/PRD.md). The latest published release is 1.15.5
+([notes](docs/releases/1.15.5.md), after [1.15.4](docs/releases/1.15.4.md),
+[1.15.3](docs/releases/1.15.3.md),
 [1.15.2](docs/releases/1.15.2.md), [1.15.1](docs/releases/1.15.1.md) and
 [1.15.0](docs/releases/1.15.0.md)). Version 1.15 brings the simple interface and its guided tours,
 three roles and a reader in place of seven profiles, the documents a design office adds and reads
