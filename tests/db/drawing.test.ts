@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { assessComment } from "@/lib/assessment/assess.server";
 import { importCommentFile } from "@/lib/comments/import.server";
 import type { AssessmentModel, CandidateFragment, LlmAssessment, Prompt } from "@/lib/llm";
-import { drawingContext } from "@/lib/ocr/context.server";
+import { drawingContext, OCR_ENGINE } from "@/lib/ocr/context.server";
+import { readReview } from "@/lib/review.server";
 import { DRAWING_FIXTURE } from "../fixtures/drawing";
 import { type Db, newUser, serviceClient, storedAt } from "./helpers";
 
@@ -115,6 +116,30 @@ describe("drawing context read by the local OCR", () => {
     expect(
       (await service.from("comment_ocr").delete().eq("comment_id", d1.id)).error,
     ).not.toBeNull();
+  });
+
+  it("shows on the review screen the reading of the current engine, not an earlier one", async () => {
+    const { db } = await newUser();
+    const { projectId, byId } = await drawingProject(db);
+    const d1 = byId("D1");
+    // A reading an earlier engine stored blank (a page whose image was not drawn), then the
+    // current engine's reading of the same remark.
+    const earlier = await db.from("comment_ocr").insert({
+      comment_id: d1.id,
+      project_id: projectId,
+      zone: [0, 0, 10, 10],
+      origin: "rectangle",
+      words: "",
+      word_count: 0,
+      confidence: null,
+      engine: "an earlier engine",
+    });
+    expect(earlier.error).toBeNull();
+    await drawingContext(db, d1);
+    const review = await readReview(db, projectId, async () => null);
+    const shown = review.comments.find((c) => c.id === d1.id)?.drawing;
+    expect(shown?.words).toContain("CTA");
+    expect(OCR_ENGINE).not.toBe("an earlier engine");
   });
 
   it("feeds the search and the prompt with the drawing words, inside a data block", async () => {
