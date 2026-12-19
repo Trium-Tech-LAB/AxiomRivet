@@ -49,6 +49,17 @@ jobs:
             --security-opt systempaths=unconfined --security-opt apparmor=axiomrivet-app \
             -e HOME=/tmp -v "$PWD:/app:ro" -w /app \
             axr-sandbox-check node scripts/sandbox-container-check.ts
+      # A deny rule is silent: on failure, load the profile again with every deny audited, run
+      # once more and print what was refused.
       - name: What AppArmor refused
         if: failure()
-        run: sudo dmesg | grep -i 'apparmor="DENIED"' | tail -20 || true
+        run: |
+          sed 's/^  deny /  audit deny /' deploy/security/axiomrivet-app.apparmor >"$RUNNER_TEMP/audited"
+          sudo apparmor_parser -r -W "$RUNNER_TEMP/audited"
+          docker run --rm --user 1000:1000 --read-only --tmpfs /tmp:size=64m,mode=1777 \
+            --cap-drop ALL --security-opt no-new-privileges:true \
+            --security-opt seccomp=$PWD/deploy/security/seccomp-app.json \
+            --security-opt systempaths=unconfined --security-opt apparmor=axiomrivet-app \
+            -e HOME=/tmp -v "$PWD:/app:ro" -w /app \
+            axr-sandbox-check node scripts/sandbox-container-check.ts || true
+          sudo dmesg | grep 'apparmor="DENIED"' | tail -20
