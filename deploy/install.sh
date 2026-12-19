@@ -54,10 +54,11 @@ if [ "$mode" = server ]; then
 	[ "$(id -u)" = 0 ] || die "run as root (sudo deploy/install.sh), or use --evaluation on a workstation"
 	[ "$APP" = /opt/axiomrivet/app ] || die "the repository must be checked out at /opt/axiomrivet/app"
 	# Never beside an upgrade from the status page: the agent holds this lock, and runs this script
-	# itself with the lock inherited.
+	# itself with the lock inherited. Its timer also takes the lock each minute for under a second
+	# to look for a request, so wait a little before saying an upgrade is running.
 	if [ -z "${AXR_UPGRADE_LOCKED:-}" ]; then
 		exec 9>/run/axiomrivet-upgrade.lock
-		flock -n 9 || die "an upgrade requested on the status page is running (journalctl -u axiomrivet-upgrade)"
+		flock -w 30 9 || die "an upgrade requested on the status page is running (journalctl -u axiomrivet-upgrade)"
 	fi
 else
 	[ "$(id -u)" != 0 ] || die "--evaluation runs as your own account, not root"

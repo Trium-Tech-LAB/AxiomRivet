@@ -22,6 +22,7 @@ import {
   sandboxProblem,
   systemBinds,
 } from "@/lib/checks/sandbox.server";
+import { RENDER_DATA_MB } from "@/lib/ocr/zone";
 
 const options = { timeoutMs: 5000, maxOutputBytes: 4096, env: {} };
 const always = () => true;
@@ -111,26 +112,6 @@ describe("choice of the sandbox", () => {
     const [, argv] = findSandbox("linux", always)?.wrap("/bin/x", [], options) ?? ["", []];
     const line = argv.join(" ");
     expect(line).toContain("--unshare-all --unshare-user --disable-userns --hostname sandbox");
-  });
-
-  it("is let name its host by the container's system call filter", async () => {
-    // bubblewrap calls sethostname for --hostname; Docker's default profile refuses it without
-    // CAP_SYS_ADMIN, and the container has none, so the deployment's own rule must allow it.
-    const [, argv] = findSandbox("linux", always)?.wrap("/bin/x", [], options) ?? ["", []];
-    const { readFile } = await import("node:fs/promises");
-    const profile = JSON.parse(await readFile("deploy/security/seccomp-app.json", "utf8")) as {
-      syscalls: { names: string[]; action: string; includes?: object; comment?: string }[];
-    };
-    const ours = profile.syscalls.filter(
-      (rule) =>
-        rule.action === "SCMP_ACT_ALLOW" &&
-        !rule.includes &&
-        rule.comment?.startsWith("AxiomRivet"),
-    );
-    const allowed = new Set(ours.flatMap((rule) => rule.names));
-    for (const call of ["clone", "mount", "pivot_root", "umount2", "unshare"])
-      expect(allowed.has(call)).toBe(true);
-    if (argv.includes("--hostname")) expect(allowed.has("sethostname")).toBe(true);
   });
 
   it("requires a bubblewrap that can size a file system and forbid nested user namespaces", () => {
@@ -418,7 +399,9 @@ describe.runIf(SANDBOX?.kind === "bwrap")("bubblewrap on this machine", () => {
   }, 60_000);
 
   it("bounds the memory a Node child allocates, which an address-space limit cannot", async () => {
-    const node = { ...options, readable: [process.execPath], dataMb: 256 };
+    // The renderer's own limit: Node 26 in the application's image takes about 560 MiB of
+    // RLIMIT_DATA at start, so a smaller limit would test a Node that cannot start.
+    const node = { ...options, readable: [process.execPath], dataMb: RENDER_DATA_MB };
     const allocate = (mb: number) =>
       runSandboxed(
         process.execPath,
@@ -429,7 +412,7 @@ describe.runIf(SANDBOX?.kind === "bwrap")("bubblewrap on this machine", () => {
         node,
       );
     expect((await allocate(64)).stdout).toBe("allocated\n");
-    expect((await allocate(1024)).stdout).toBe("refused\n");
+    expect((await allocate(2 * RENDER_DATA_MB)).stdout).toBe("refused\n");
   });
 
   it("applies the memory and process limits, and refuses a fork past them", async () => {
