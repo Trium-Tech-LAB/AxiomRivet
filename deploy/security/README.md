@@ -12,7 +12,7 @@ relaxations, set in `deploy/compose.yml` and checked by `sudo axr selftest`:
 
 | Relaxation | Why | What still holds |
 |---|---|---|
-| `seccomp=seccomp-app.json` | Docker's default profile refuses `unshare`, `clone` with namespace flags, `mount`, `umount2` and `pivot_root` to a process without `CAP_SYS_ADMIN` | Every other rule of Docker's default profile. The container has no capability at all (`cap_drop: [ALL]`), so a mount succeeds only inside a namespace bubblewrap created, never on the host |
+| `seccomp=seccomp-app.json` | Docker's default profile refuses `unshare`, `clone` with namespace flags, `mount`, `umount2`, `pivot_root` and `sethostname` to a process without `CAP_SYS_ADMIN` | Every other rule of Docker's default profile. The container has no capability at all (`cap_drop: [ALL]`), so a mount or a host name succeeds only inside a namespace bubblewrap created, never on the host or for the container itself |
 | `systempaths=unconfined` | Docker masks parts of `/proc`, and the kernel then refuses the fresh `/proc` that bubblewrap mounts for each check | The container runs as a non-root account, so it still cannot write `core_pattern`, `sysrq-trigger` or any file of `/proc/sys`, nor read `kcore` (tested). **Never run this container as root**: root could reach the host through `/proc` |
 | `apparmor=axiomrivet-app` | Docker's `docker-default` AppArmor profile has `deny mount,`, and Ubuntu restricts unprivileged user namespaces (`kernel.apparmor_restrict_unprivileged_userns=1`) to profiles that allow them | Every rule of `docker-default`; only `userns,`, `mount,` and `pivot_root,` are added. Ignored by Docker where AppArmor is off |
 
@@ -35,8 +35,9 @@ the bubblewrap command of the sandbox, as uid 10001, no capability, read-only ro
 - `seccomp-app.json`: Docker's default profile, `seccomp/default.json` of
   [moby/profiles](https://github.com/moby/profiles) (Apache-2.0) as fetched on 2026-12-04
   (SHA-256 of the fetched file `3320527d4568265ac97a077609b1bfd4cfd0d789eeb9239b7e094b1526675406`),
-  reformatted, with one rule added at the end: `clone`, `mount`, `pivot_root`, `umount2` and
-  `unshare` allowed. The host's Docker is not pinned: when its own default profile changes, this
+  reformatted, with one rule added at the end: `clone`, `mount`, `pivot_root`, `sethostname`,
+  `umount2` and `unshare` allowed (`sethostname` since 1.15.3: bubblewrap names its own UTS
+  namespace `sandbox`). The host's Docker is not pinned: when its own default profile changes, this
   copy does not follow; `sudo axr selftest` runs the sandbox tests on every install.
 - `axiomrivet-app.apparmor`: Docker's `docker-default` profile, from the template of
   [moby/moby](https://github.com/moby/moby) `profiles/apparmor/template.go` (Apache-2.0), with
