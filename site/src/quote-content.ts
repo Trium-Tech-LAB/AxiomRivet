@@ -137,6 +137,11 @@ const en = {
     legal: "Legal notice and privacy",
     quote: "Ask for a quote",
   },
+  // The landing page's header link and second hero button, shown only while the form is open.
+  top: {
+    nav: "Quote",
+    source: "See the code",
+  },
 };
 
 export type QuoteText = typeof en;
@@ -278,6 +283,10 @@ const fr: QuoteText = {
   footer: {
     legal: "Mentions légales et confidentialité",
     quote: "Demander un devis",
+  },
+  top: {
+    nav: "Devis",
+    source: "Voir le code",
   },
 };
 
